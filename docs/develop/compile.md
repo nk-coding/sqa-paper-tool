@@ -261,7 +261,9 @@ An old PDF is handed out only if the engine did not run at all; if it ran and wr
 build has none.
 
 **Sandbox** (`sandbox.py`). `COMPILER_SANDBOX` is `bwrap` (default) or `none`, and the sandbox
-**fails closed**: there is no silent fallback to running TeX without namespaces.
+**fails closed**: there is no silent fallback to running TeX without namespaces. A third mode for
+Kubernetes clusters whose nodes cannot be changed, one pod per run, is proposed in
+[ADR 1](./decisions/0001-one-pod-per-compile).
 
 | Mode | What |
 |---|---|

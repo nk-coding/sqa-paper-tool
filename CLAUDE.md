@@ -79,7 +79,9 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   without Docling, so tests that need it must skip themselves.
 - Item keys beyond the contract: `sec:abstract`, `sec:references`, unnumbered formulas
   `eq:u<n>`, repeated keys get a `-2` suffix.
-- Design rationale goes on the matching `docs/develop/*` page, not into a dated log.
+- Design rationale goes on the matching `docs/develop/*` page, not into a dated log. A decision that
+  needs sign-off before code is an ADR, `docs/develop/decisions/NNNN-*.md` (both languages, status
+  proposed → accepted); once built, its outcome is described on the matching page.
 - Secrets: never read, print or copy key files (`../key*`, `*-donotuse`, `litellm-access.md`)
   or `.env`. `.env.example` documents every key without values.
 

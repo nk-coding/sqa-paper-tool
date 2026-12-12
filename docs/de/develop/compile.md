@@ -286,7 +286,9 @@ Durchgang (`-g`). Ein altes PDF wird nur ausgeliefert, wenn die Engine gar nicht
 und schrieb kein PDF, hat der Build keines.
 
 **Sandbox** (`sandbox.py`). `COMPILER_SANDBOX` ist `bwrap` (Standard) oder `none`, und die
-Sandbox **schließt im Fehlerfall**: Es gibt keinen stillen Rückfall auf TeX ohne Namensräume.
+Sandbox **schließt im Fehlerfall**: Es gibt keinen stillen Rückfall auf TeX ohne Namensräume. Ein
+dritter Modus für Kubernetes-Cluster, deren Knoten sich nicht ändern lassen, ein Pod pro Lauf, ist
+in [ADR 1](./decisions/0001-one-pod-per-compile) vorgeschlagen.
 
 | Modus | Was |
 |---|---|

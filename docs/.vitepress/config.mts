@@ -51,6 +51,7 @@ const SECTIONS: Section[] = [
       { path: 'auth', en: 'Accounts and sign-in', de: 'Konten und Anmeldung' },
       { path: 'deployment', en: 'Deployment', de: 'Bereitstellung' },
       { path: 'licensing', en: 'Licensing', de: 'Lizenzen' },
+      { path: 'decisions/0001-one-pod-per-compile', en: 'ADR 1: One pod per compile', de: 'ADR 1: Ein Pod pro Kompilierlauf' },
       { path: 'testing', en: 'Testing', de: 'Tests' },
     ],
   },
