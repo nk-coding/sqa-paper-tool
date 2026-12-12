@@ -161,3 +161,7 @@ def test_latexmk_reads_no_project_rc_only_the_services_fixed_rules():
     assert f"COPY latexmkrc {jobs.LATEXMKRC}" in dockerfile
     rules = (root / "compiler" / "latexmkrc").read_text()
     assert "makeglossaries'" not in rules and "system('makeindex'" in rules, "makeindex, list form, no shell"
+    assert "system('repstopdf'" in rules, "EPS conversion in list form, restricted epstopdf"
+    calls = [line for line in rules.splitlines() if "system(" in line]
+    assert all("system('" in line for line in calls), f"commands as lists, never a shell: {calls}"
+    assert "`" not in rules and "qx" not in rules and "exec(" not in rules

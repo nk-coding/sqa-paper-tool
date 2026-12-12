@@ -12,8 +12,9 @@ See [docs/PLAN.md](docs/PLAN.md) (architecture, milestones, decisions) and
 
 ## Licence
 
-Apache License 2.0 (see [LICENSE](LICENSE)). Nothing in this repository or the images it builds is
-under the AGPL ([docs/develop/licensing.md](docs/develop/licensing.md)).
+Apache License 2.0 (see [LICENSE](LICENSE)). Our code and everything linked into it is under
+permissive or weak-copyleft licences; the images also carry third-party programs and data under
+their own licences, GPL and AGPL included, as separate works ([docs/develop/licensing.md](docs/develop/licensing.md)).
 
 ### Third-party code and components
 
@@ -25,6 +26,7 @@ under the AGPL ([docs/develop/licensing.md](docs/develop/licensing.md)).
 - Notable dependency licences: PDFium/pypdfium2 (BSD-3-Clause / Apache-2.0), psycopg 3 (LGPL-3.0),
   spylls (MPL-2.0); the rest of the backend and the frontend are MIT, BSD, Apache-2.0 or ISC.
 - The images bring upstream software under its own licence: TeX Live (LPPL, GPL and others;
-  without Ghostscript and the AGPL packages), Debian packages such as git and the Hunspell
+  Ghostscript and a few CTAN packages under the AGPL, listed with their sources in the compiler
+  image's `/usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md`), Debian packages such as git and the Hunspell
   dictionaries (GPL/LGPL, run as separate programs or read as data), and the bundled GROBID
   (Apache-2.0) and pgvector images.

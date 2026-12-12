@@ -26,9 +26,8 @@ They are shared by all members; only editors change them:
   check the prose of the text, not commands, math, keys or labels (see
   [the editor](./writing#the-editor)).
 
-**Figures** may be PDF, PNG or JPEG (and TikZ/PGF drawn in the document). EPS and PostScript
-figures are not converted on this server, so a document that includes one fails to build: convert
-such a figure to PDF before uploading it (why: [Licensing](../develop/licensing#compiler-image)).
+**Figures** may be PDF, PNG, JPEG or EPS (and TikZ/PGF drawn in the document), with every engine;
+EPS figures are converted to PDF on the server before TeX runs.
 
 ## Compile targets
 

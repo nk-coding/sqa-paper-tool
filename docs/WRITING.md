@@ -19,7 +19,7 @@ parallel build: `docs/CONTRACTS-WRITING.md`. Schema: `migrations/005_writing.sql
 | Agent edits | The **in-platform agent proposes** edits (suggestions you accept/reject per change). **External agents** (MCP/REST token with `projects:write`) edit directly; every edit is attributed and in git history. |
 | References | Project links to collections; the platform generates a read-only `sqa-refs.bib` with keys that never change once assigned. User `.bib` files keep working and are matched to library papers (DOI → arXiv → title). Unknown `\cite` keys get a quick-fix (add paper / register). |
 | TeX | TeX Live 2026 **full**, pinned by digest (`texlive/texlive@sha256:eab4fd94…`, pulled 2026-12-11, latest-full of 2026-12-06), latexmk, pdf/xe/lualatex, biber + bibtex, synctex, texcount. |
-| Licenses | No AGPL anywhere (no Overleaf code, no `codemirror-lang-latex` ≥0.5 or any Overleaf-derived lezer grammar). No GPL in the browser. GPL is fine server-side as separate programs (git, TeX Live, latexmk). LaTeX Workshop (MIT) may be ported with attribution; its `data/packages/*.json` (derived from GPL TeXstudio cwl) must **not** be used. |
+| Licenses | The tool stays Apache-2.0 (docs/develop/licensing.md, 2026-12-12): no AGPL/GPL in our code or linked dependencies (no Overleaf code, no `codemirror-lang-latex` ≥0.5 or any Overleaf-derived lezer grammar). No GPL in the browser. GPL is fine server-side as separate programs (git, TeX Live, latexmk). LaTeX Workshop (MIT) may be ported with attribution; its `data/packages/*.json` (derived from GPL TeXstudio cwl) must **not** be used. |
 
 ## 2. Architecture
 

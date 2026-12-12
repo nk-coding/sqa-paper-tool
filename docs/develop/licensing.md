@@ -1,8 +1,20 @@
 # Licensing
 
-**Nothing under the AGPL**: not in the code, not in a dependency, not in an image this repository
-builds. GPL software runs on the server only, as separate programs (git, TeX Live, latexmk, biber,
-texcount); nothing GPL reaches the browser. The editor-specific rules (no Overleaf code, the MIT
+The SQA Paper Tool is licensed under the **Apache License 2.0**, and everything that becomes part
+of its programs has to allow that:
+
+- **Code and linked dependencies** (Python packages in the backend process, npm packages in the
+  browser bundle): permissive or weak-copyleft licences only (MIT, BSD, Apache, ISC, MPL, LGPL).
+  **No AGPL and no GPL here**: a library loaded into our process would make the combined program
+  fall under it. This is why PDFs are read with PDFium, not PyMuPDF ([PDF engine](#pdf-engine)).
+- **Separate programs and data in the images** (git, TeX Live and its packages, Ghostscript, fonts,
+  Hunspell dictionaries) keep their own licences, GPL and AGPL included. The service runs them as
+  separate programs or TeX reads them as input, unmodified; that is an aggregate, which leaves our
+  licence alone. What distributing them asks of us is to say where their source is: for AGPL
+  components the compiler image carries a notice with each one's version and source address
+  ([Compiler image](#compiler-image)); Debian packages' sources are at `snapshot.debian.org` by
+  name and version, TeX Live's in the dated snapshot the image installs from.
+- Documents and PDFs users make are their own: output of a program is not covered by its licence. The editor-specific rules (no Overleaf code, the MIT
 ports from LaTeX Workshop and synctex-js) are under [Compile service → Licences](./compile#licences).
 
 ## What is checked
@@ -10,7 +22,7 @@ ports from LaTeX Workshop and synctex-js) are under [Compile service → Licence
 | Where | Guard |
 |---|---|
 | Python dependencies | `sqa_papers/licenses.py` reads every installed distribution's licence metadata (`License-Expression`, the first line of `License`, `License ::` classifiers, licence file names). `test_no_installed_python_dependency_is_agpl.py` runs it in CI; the release job runs `python -m sqa_papers.licenses` in the built backend image, Docling extra included |
-| Compiler image | the build of `infra/Dockerfile.compiler` fails if a Debian package's copyright file declares `License: AGPL…`, if a TeX Live package lists the AGPL in its catalogue licence, or if `gs` is still there |
+| Compiler image | `compiler/third-party-notice.sh` writes `/usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md` from what is installed: every Debian package whose copyright file declares the AGPL and every TeX Live package whose catalogue licence lists it, each with version and source address; the build fails if an entry lacks its address |
 | Frontend | `package-lock.json` has no GPL-family licence (checked 2026-12-12); the browser bundle stays MIT/BSD/Apache/ISC |
 
 ## PDF engine
@@ -31,13 +43,10 @@ no rendering), Poppler (GPL, separate programs, no gain), a commercial MuPDF lic
 ## Compiler image
 
 The TeX Live medium base image brings Ghostscript with `libgs`, jbig2dec, the URW base35 fonts and
-poppler-data, all AGPL-3. The collections the image adds (`latexextra`, `pictures`, `publishers`)
-bring 21 CTAN packages that list the AGPL in their catalogue licence (niche packages such as
-`codehighlight` and `tikz-umld`; only those collections depend on them). The image removes all of
-them in the same build step that installs them, so they never land in a layer; DejaVu takes over
-the fontconfig dependency the URW fonts satisfied. TeX Live's own URW fonts (Times, Helvetica, …
-under `fonts/type1/urw`) are not AGPL and stay.
-
-The price: **EPS and PostScript graphics are not converted** (`epstopdf`, `dvipdfmx` call
-Ghostscript), so a document that includes an `.eps` figure fails to build. Convert such figures to
-PDF before uploading. PDF, PNG and JPEG figures, TikZ/PGF and all three engines are unaffected.
+poppler-data (AGPL-3), and the collections the image adds bring about 20 niche CTAN packages that
+list the AGPL in their catalogue licence (`codehighlight`, `tikz-umld`, …). They stay: Ghostscript
+converts EPS and PostScript figures, and every TeX package a document may load is there. Each is
+used unmodified, and the image's `THIRD-PARTY-NOTICES.md` lists it with its version and source:
+`https://snapshot.debian.org/package/<source>/<version>/` for the Debian packages, the package's
+archive in the dated TeX Live snapshot (`TL_REPOSITORY` in the Dockerfile) for TeX packages.
+Read it with `docker run --rm --entrypoint cat <image> /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md`.

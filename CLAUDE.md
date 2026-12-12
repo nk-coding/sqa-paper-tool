@@ -55,10 +55,12 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   `APP_ENV=development|test` plus `ALLOW_INSECURE_HTTP=true` (`scripts/dev.sh` sets both).
 - Agent tokens are created inside a project and see only that project's papers and files; they
   act as their owning user; the secret is shown once and stored hashed.
-- **No AGPL anywhere** (docs/develop/licensing.md): not in code, dependencies or the images this repo
-  builds; GPL only server-side as separate programs. Guards: `sqa_papers/licenses.py` (CI test and
-  release image check) and the compiler image build. Every PDF is read through `sqa_papers/pdf.py`
-  (PDFium); PyMuPDF and Ghostscript are AGPL and stay out.
+- **Apache-2.0, kept permissive** (docs/develop/licensing.md): no AGPL or GPL in our code or in
+  anything linked into it (Python packages, the npm bundle); guard `sqa_papers/licenses.py` (CI test
+  and release image check). Every PDF is read through `sqa_papers/pdf.py` (PDFium, never PyMuPDF).
+  Separate programs and data in the images (TeX Live, Ghostscript, git, fonts) may be GPL/AGPL,
+  unmodified; the compiler image lists its AGPL components with source addresses
+  (`compiler/third-party-notice.sh`).
 - **Agent parity.** Every writing capability a project member has in the UI is also available to
   project-token agents (MCP + REST from `access/tools.py`), unless docs/develop/agent-parity.md lists
   it as deliberately excluded with a reason (table: `access/agent_parity.py`). A new UI capability

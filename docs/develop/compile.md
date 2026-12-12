@@ -253,7 +253,10 @@ latexmk -norc -r /usr/local/share/sqa-compiler/latexmkrc -pdf|-xelatex|-lualatex
 `-norc` because a project `latexmkrc` would be Perl code; `-r` then loads only the service's own
 fixed rules (`compiler/latexmkrc`, copied into the image under `/usr` so every sandbox can read it):
 glossaries (`\makeglossaries`: `.glo`/`.acn`/`.slo`) and nomenclature (nomencl: `.nlo`) run
-`makeindex` with fixed argument lists on the job's own files, without a shell. The glossaries
+`makeindex` with fixed argument lists on the job's own files, without a shell; and every `.eps` of
+the project is converted beforehand with `repstopdf` (Ghostscript with `-dSAFER`) to
+`sqa-out/<path>-eps-converted-to.pdf`, the name the epstopdf package looks for, so pdfLaTeX and
+LuaLaTeX take EPS figures without shell escape (XeLaTeX's driver converts them itself). The glossaries
 package's `makeglossaries` script is deliberately not used: it takes a style file name from the
 document's `.aux` and passes it to a shell. User input reaches exactly one argv
 position, the main file, validated by `safe_main` and always passed as `./<main>` so it can never
@@ -314,9 +317,9 @@ compressed, against 9 GB / 2.6 GB for TeX Live full): the collections `latexextr
 `bibtexextra` and `publishers` (every member but `yb-book`, the one package that pulls in the 2.2 GB
 `fontsextra`), and single font packages from `fontsextra` (Libertine, Libertinus, Inconsolata,
 newtx, newpx, Fira, Source Serif/Sans/Code, STIX 2, bbm, dsfont, ccicons). They come from the dated
-TeX Live snapshot the base image was built from, so a rebuild installs the same versions. Without
-Ghostscript and the other AGPL parts (also the AGPL packages the collections bring), so
-EPS/PostScript graphics are not converted ([Licensing](./licensing#compiler-image)).
+TeX Live snapshot the base image was built from, so a rebuild installs the same versions. Ghostscript
+and the CTAN packages under the AGPL stay in, as separate works listed with their sources in the
+image's `THIRD-PARTY-NOTICES.md` ([Licensing](./licensing#compiler-image)).
 
 **Guaranteed** is what the documents in `backend/tests/fixtures/tex-coverage/` use, each with the
 engines its first line names; the guard
@@ -341,8 +344,8 @@ shell escape, never allowed; it fails with "minted executable is unavailable or 
 through the service's rules, as does nomencl).
 
 **Adding a package:** put it (or its collection) on the list with the reason, extend or add a
-coverage document that uses it, rebuild, and run the guard; the build fails if the package is under
-the AGPL.
+coverage document that uses it, rebuild, and run the guard; a package under the AGPL is listed in the image's third-party notice
+automatically.
 
 A luaotfload/font cache built at image build time seeds each project's `TEXMFVAR`, so the first
 `lualatex` run does not spend ~10 s on it.
@@ -489,7 +492,7 @@ original are listed in the module docstring.
 
 ## Licences
 
-- **No AGPL anywhere** (the project-wide rule and its guards: [Licensing](./licensing)).
+- **No AGPL or GPL code in the app** (the project-wide rule and its guards: [Licensing](./licensing)).
   No Overleaf code, no `codemirror-lang-latex` (≥ 0.5) or any
   Overleaf-derived grammar. The editor is Monaco (MIT); the LaTeX and BibTeX Monarch grammars
   (`frontend/src/components/editor/latex/grammar.ts`) were written for this project; parsing uses

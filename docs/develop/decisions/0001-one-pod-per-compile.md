@@ -139,7 +139,7 @@ does not post back in time or is evicted (for example its emptyDir over the limi
 TeX Live **medium** (`texlive/texlive:latest-medium`, 0.87 GiB compressed against 2.61 GiB),
 pinned by digest. On top come the packages real papers need, as a short reviewed list
 (`tlmgr install`), plus what the image adds today: the patched `texcount` with its build guard,
-the seeded `TEXMFVAR`, and the AGPL removal with its guard ([Licensing](../licensing)). The
+the seeded `TEXMFVAR`, and the generated third-party notice ([Licensing](../licensing)). The
 list is validated before the switch: every sample and demo project, plus the usual class files
 (`acmart`, `IEEEtran`, `llncs`, `elsarticle`, `biblatex` with `biber`, `pgfplots`, `siunitx`,
 `cleveref`, `microtype`), must compile and give the same PDF text as with the full image. A missing

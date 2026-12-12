@@ -1,0 +1,10 @@
+% engines: pdflatex xelatex lualatex
+% expect-text: EPS figures
+\documentclass{article}
+\usepackage{graphicx}
+% EPS figures, with and without extension and in a subfolder: XeLaTeX converts them itself, for
+% pdfLaTeX and LuaLaTeX the service's rules convert them beforehand (compiler/latexmkrc).
+\begin{document}
+\section{EPS figures}
+\includegraphics{plot} \includegraphics[width=2cm]{plot.eps} \includegraphics{figures/arch}
+\end{document}

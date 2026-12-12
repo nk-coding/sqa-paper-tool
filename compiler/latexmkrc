@@ -21,3 +21,29 @@ sub sqa_glossary     { return sqa_makeindex($_[0], "$_[0].ist", 'glg', 'gls', 'g
 sub sqa_acronyms     { return sqa_makeindex($_[0], "$_[0].ist", 'alg', 'acr', 'acn'); }
 sub sqa_symbols      { return sqa_makeindex($_[0], "$_[0].ist", 'slg', 'sls', 'slo'); }
 sub sqa_nomenclature { return sqa_makeindex($_[0], 'nomencl.ist', 'nlg', 'nls', 'nlo'); }
+
+# EPS and PostScript figures. XeLaTeX's driver converts them itself; pdfLaTeX and LuaLaTeX ask the
+# epstopdf package for <name>-eps-converted-to.pdf, which it would only create through shell escape
+# (never allowed here). So every .eps of the project is converted before TeX runs, with repstopdf
+# (epstopdf's restricted mode, Ghostscript with -dSAFER), into the output directory, and TeX finds
+# the result there (TEXINPUTS); a figure is converted again only when it changed. File names come
+# from the project tree, never from the document, and reach repstopdf as list arguments (no shell).
+use File::Find ();
+use File::Path ();
+
+sub sqa_convert_eps {
+    my $out = 'sqa-out';  # jobs.OUTDIR
+    my @eps;
+    File::Find::find({ no_chdir => 1, wanted => sub {
+        if ($File::Find::name eq "./$out") { $File::Find::prune = 1; return; }
+        push @eps, substr($File::Find::name, 2) if -f $_ && /\.(eps)\z/i;
+    } }, '.');
+    for my $eps (@eps) {
+        (my $pdf = "$out/$eps") =~ s/\.(eps)\z/-$1-converted-to.pdf/i;
+        next if -e $pdf && -M $pdf <= -M $eps;
+        File::Path::make_path(($pdf =~ m{^(.*)/})[0]);
+        system('repstopdf', "--outfile=$pdf", $eps);
+    }
+}
+sqa_convert_eps();
+ensure_path('TEXINPUTS', './sqa-out//');
