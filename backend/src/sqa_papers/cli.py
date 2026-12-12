@@ -6,6 +6,7 @@ import argparse
 import getpass
 import logging
 import sys
+from pathlib import Path
 
 from .config import settings
 
@@ -54,9 +55,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
         raise SystemExit(str(exc)) from exc
     if not args.no_migrate:
         cmd_migrate(args)
+    # Development reload watches the package only (a test file written elsewhere must not restart the
+    # API) and does not wait for open live connections (editor sockets, event streams) on a reload.
+    dev = {"reload_dirs": [str(Path(__file__).resolve().parent)], "timeout_graceful_shutdown": 3} \
+        if args.reload else {}
     uvicorn.run(
         "sqa_papers.api.app:create_app", factory=True, host=args.host or settings.host,
-        port=args.port or settings.port, reload=args.reload, proxy_headers=True,
+        port=args.port or settings.port, reload=args.reload, proxy_headers=True, **dev,
     )
     return 0
 
