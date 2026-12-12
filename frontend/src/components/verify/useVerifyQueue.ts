@@ -1,0 +1,154 @@
+/**
+ * State of the Verify mode (docs/guide/verifying-claims.md): the project's queue of claims and
+ * unsupported statements in reading order, the filter, the current item and what can be done to it.
+ * Decisions go to the server and update the item in place, then the view moves on to the next item
+ * the filter still lists. Project events (`claims`) update the items they name in place (a burst
+ * in one request, lib/annotations/verifyQueueUpdates.ts) or reload the queue, keeping the current item.
+ */
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
+import { errorText } from "@/lib/api";
+import { matchesFilter, nextAfter, progress } from "@/lib/annotations/review";
+import type { Claim, ReviewState, VerifyFilter, VerifyItem, VerifyQueue } from "@/lib/annotations/types";
+import { createQueueUpdater, eventItem, mergeQueue } from "@/lib/annotations/verifyQueueUpdates";
+
+export function useVerifyQueue() {
+    const a = useAnnotations();
+    const api = () => a.store.api();
+    const queue = shallowRef<VerifyQueue | null>(null);
+    const filter = ref<VerifyFilter>("open");
+    const currentId = ref<string | null>(null);
+    const error = ref<string | null>(null);
+    const busy = ref(false);
+    const loading = ref(true);
+
+    /** The filtered list; the current item stays listed after a decision until the view moves on. */
+    const items = computed(() => (queue.value?.items ?? []).filter((i) => matchesFilter(i, filter.value) || i.id === currentId.value));
+    const index = computed(() => Math.max(0, items.value.findIndex((i) => i.id === currentId.value)));
+    const current = computed<VerifyItem | null>(() => items.value[index.value] ?? null);
+    const counts = computed(() => queue.value?.counts ?? null);
+    const done = computed(() => progress(queue.value));
+
+    async function load(): Promise<void> {
+        try {
+            queue.value = await api().verify.queue("all");
+            error.value = null;
+            const listed = items.value;
+            if (!listed.some((i) => i.id === currentId.value)) currentId.value = listed[0]?.id ?? null;
+        } catch (err) {
+            error.value = errorText(err);
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    /** Fetch just `ids` and merge them in; false if the queue has to be reloaded instead. */
+    async function update(ids: Set<string>): Promise<boolean> {
+        const q = queue.value;
+        if (!q) return false;
+        try {
+            const merged = mergeQueue(q, ids, await api().verify.items([...ids]));
+            if (!merged) return false;
+            queue.value = merged;
+            error.value = null;
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    const updater = createQueueUpdater({ reload: load, update });
+    /** Refresh the item `id` (and the counts) soon; null: the whole queue. */
+    const refresh = (id: string | null) => updater.note(id);
+    const off = a.ctx.onEvent("claims", (e) => refresh(eventItem(e.data)));
+    onBeforeUnmount(() => {
+        off();
+        updater.stop();
+    });
+    watch(filter, () => {
+        const listed = (queue.value?.items ?? []).filter((i) => matchesFilter(i, filter.value));
+        currentId.value = listed[0]?.id ?? null;
+    });
+
+    function go(step: number): void {
+        const list = items.value;
+        if (!list.length) return;
+        currentId.value = list[(index.value + step + list.length) % list.length].id;
+    }
+
+    /** Move on from the current item to the next one the filter still lists. */
+    function advance(): void {
+        const list = items.value;
+        const next = nextAfter(list, index.value, (i) => i.id !== currentId.value && matchesFilter(i, filter.value));
+        currentId.value = list[next]?.id !== currentId.value ? (list[next]?.id ?? null) : null;
+    }
+
+    function replace(updated: VerifyItem): void {
+        const q = queue.value;
+        if (!q) return;
+        queue.value = { ...q, items: q.items.map((i) => (i.id === updated.id ? updated : i)) };
+    }
+
+    async function guarded(fn: () => Promise<void>): Promise<boolean> {
+        busy.value = true;
+        error.value = null;
+        try {
+            await fn();
+            return true;
+        } catch (err) {
+            error.value = errorText(err);
+            return false;
+        } finally {
+            busy.value = false;
+        }
+    }
+
+    async function review(state: ReviewState, note?: string): Promise<void> {
+        const item = current.value;
+        if (!item || item.type !== "claim") return;
+        const ok = await guarded(async () => {
+            const claim = await api().claims.review(item.id, state, note);
+            replace({ ...claim, type: "claim", context: item.context });
+        });
+        if (ok && state !== "unverified") advance();
+        if (ok) refresh(item.id); // counts and progress
+    }
+
+    async function dismiss(): Promise<void> {
+        const item = current.value;
+        if (!item || item.type !== "statement") return;
+        if (await guarded(() => api().verify.dismissStatement(item.id))) {
+            advance();
+            refresh(item.id);
+        }
+    }
+
+    /** Link evidence: to the claim, or (an unsupported statement) as a new claim on its sentence. */
+    async function addEvidence(paper: string, itemKey: string): Promise<void> {
+        const item = current.value;
+        if (!item) return;
+        await guarded(async () => {
+            if (item.type === "claim") {
+                const claim: Claim = await api().claims.addEvidence(item.id, paper, itemKey);
+                replace({ ...claim, type: "claim", context: item.context });
+            } else {
+                const a = item.anchor;
+                const made = await api().claims.create({ file_id: a.file_id!, start: a.start, end: a.end }, undefined, undefined, [{ paper, item_key: itemKey }]);
+                currentId.value = made.id;
+            }
+        });
+        refresh(item.type === "claim" ? item.id : null); // a new claim's place in the queue is the server's
+    }
+
+    async function checkNow(): Promise<void> {
+        const item = current.value;
+        if (!item || item.type !== "claim") return;
+        await guarded(async () => {
+            const claim = await api().claims.check(item.id);
+            replace({ ...claim, type: "claim", context: item.context });
+        });
+    }
+
+    void load();
+    return { a, queue, filter, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
+}

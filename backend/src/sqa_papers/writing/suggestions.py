@@ -1,0 +1,159 @@
+"""Suggestions: pending edits (from the project agent or a user in suggest mode).
+
+Nothing touches the live text until a member with the editor role accepts. Accept applies the
+replacement through ``ydocs.service.apply_edits`` with ``expect = {start: original}``: if the text
+at the resolved anchor is no longer the text the suggestion was made against (or the anchor is
+orphaned), the suggestion turns ``stale`` and accept answers 409.
+"""
+
+from __future__ import annotations
+
+from psycopg.types.json import Jsonb
+
+from ..access.common import AccessError, jsonable
+from . import _ext, anchored
+from . import project as P
+from .project import Who
+
+MAX_REPLACEMENT = 100_000
+
+
+def _rationale(row: dict, external: bool) -> str | None:
+    """The agent's rationale may quote library papers (it reads them with uncapped internal tools):
+    external callers (agent tokens, share-link guests) get None; a person's own rationale stays."""
+    return None if external and row["author_kind"] == "agent" else row["rationale"]
+
+
+def list_suggestions(conn, project_id: str, status: str | None = "pending", *,
+                     external: bool = False) -> list[dict]:
+    """Suggestions with their anchors; ``external``: no agent rationale (see ``_rationale``)."""
+    sql = "SELECT * FROM suggestions WHERE project_id = %s"
+    params: list = [str(project_id)]
+    if status:
+        sql += " AND status = %s"
+        params.append(status)
+    rows = conn.execute(sql + " ORDER BY created_at, id", params).fetchall()
+    anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
+    return [jsonable({
+        "id": r["id"], "anchor": anchors.get(str(r["anchor_id"])), "original": r["original"],
+        "replacement": r["replacement"], "rationale": _rationale(r, external),
+        "author_kind": r["author_kind"],
+        "chat_id": r["chat_id"], "turn_id": r["turn_id"], "created_by": r["created_by"],
+        "status": r["status"], "evidence": r.get("evidence") or [],
+        "decided_by": r["decided_by"], "decided_at": r["decided_at"], "created_at": r["created_at"]})
+        for r in rows]
+
+
+def get(conn, project_id: str, suggestion_id: str, *, external: bool = False) -> dict:
+    hit = [s for s in list_suggestions(conn, project_id, None, external=external)
+           if str(s["id"]) == str(suggestion_id)]
+    if not hit:
+        raise AccessError("Suggestion not found", "not_found", 404)
+    return hit[0]
+
+
+def create(conn, who: Who, *, file_id: str, replacement: str, rationale: str = "",
+           start: int | None = None, end: int | None = None, rel_start: str | None = None,
+           rel_end: str | None = None, author_kind: str = "user", chat_id: str | None = None,
+           turn_id: str | None = None, evidence: list[dict] | None = None) -> dict:
+    """A pending suggestion to replace ``[start, end)`` (empty range = insertion). ``evidence``
+    (project agent): ``[{sentence, address}]`` linked as claims on accept (``agent_evidence``)."""
+    from . import agent_evidence
+
+    who.require("commenter")
+    links = agent_evidence.validate(replacement, evidence)
+    if len(replacement or "") > MAX_REPLACEMENT:
+        raise AccessError("replacement is too long", "too_large", 413)
+    P.require_writable(P.text_file(conn, who.project_id, file_id))
+    anchor_id = anchored.create(conn, who.project_id, file_id, start, end, rel_start, rel_end,
+                                allow_empty=True)
+    original = anchored.resolve(conn, anchor_id).get("quote") or ""
+    if original == (replacement or ""):
+        conn.execute("DELETE FROM anchors WHERE id = %s", (anchor_id,))
+        raise AccessError("the replacement equals the current text", "invalid", 422)
+    row = conn.execute(
+        "INSERT INTO suggestions (project_id, anchor_id, original, replacement, rationale, author_kind, "
+        "chat_id, turn_id, created_by, evidence) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "RETURNING id",
+        (who.project_id, anchor_id, original, replacement or "", (rationale or "")[:5000], author_kind,
+         chat_id, turn_id, who.user_id, Jsonb(links))).fetchone()
+    changed(conn, who.project_id, row["id"], "pending")
+    return get(conn, who.project_id, row["id"], external=who.is_external)
+
+
+def _row(conn, project_id: str, suggestion_id: str) -> dict:
+    row = None
+    if P._is_uuid(str(suggestion_id)):
+        row = conn.execute("SELECT * FROM suggestions WHERE id = %s AND project_id = %s",
+                           (str(suggestion_id), str(project_id))).fetchone()
+    if not row:
+        raise AccessError("Suggestion not found", "not_found", 404)
+    return row
+
+
+def _pending(conn, project_id: str, suggestion_id: str) -> dict:
+    row = _row(conn, project_id, suggestion_id)
+    if row["status"] != "pending":
+        raise AccessError(f"Suggestion is {row['status']}", "conflict", 409)
+    return row
+
+
+def _decide(conn, who: Who, row: dict, status: str) -> None:
+    conn.execute("UPDATE suggestions SET status = %s, decided_by = %s, decided_at = now() WHERE id = %s",
+                 (status, who.user_id, row["id"]))
+    changed(conn, who.project_id, row["id"], status)
+
+
+def accept(conn, who: Who, suggestion_id: str) -> str:
+    """Apply a pending suggestion → ``accepted`` or ``stale`` (the caller answers 409 for stale).
+
+    The status change is part of the caller's transaction, so a stale mark survives the 409."""
+    who.require("editor")
+    row = _pending(conn, who.project_id, suggestion_id)
+    anchor = anchored.resolve(conn, str(row["anchor_id"]))
+    start, end, file_id = anchor.get("start"), anchor.get("end"), anchor.get("file_id")
+    original = row["original"] or ""
+    if anchor.get("state") == "orphaned" or file_id is None or start is None or end - start != len(original):
+        _decide(conn, who, row, "stale")
+        return "stale"
+    P.require_writable(P.text_file(conn, who.project_id, file_id))
+    try:
+        _ext.ydocs().apply_edits(conn, str(file_id), [(int(start), int(end), row["replacement"])],
+                                 who.actor(), expect={int(start): original})
+    except ValueError:
+        _decide(conn, who, row, "stale")
+        return "stale"
+    _decide(conn, who, row, "accepted")
+    from . import agent_evidence
+
+    agent_evidence.on_accept(conn, who, row, str(file_id), int(start))  # the agent's own evidence links
+    return "accepted"
+
+
+def reattach(conn, who: Who, suggestion_id: str, *, file_id: str, start: int | None = None,
+             end: int | None = None, rel_start: str | None = None, rel_end: str | None = None) -> dict:
+    """Re-attach a pending (or stale) suggestion to a passage a person picked: its anchor is ``ok``,
+    ``original`` becomes the text there (what accept will expect) and it is pending again."""
+    who.require("editor")
+    row = _row(conn, who.project_id, suggestion_id)
+    if row["status"] not in ("pending", "stale"):
+        raise AccessError(f"Suggestion is {row['status']}", "conflict", 409)
+    P.require_writable(P.text_file(conn, who.project_id, file_id))
+    res = anchored.reattach(conn, who.project_id, str(row["anchor_id"]), file_id, start, end,
+                            rel_start, rel_end, allow_empty=True)
+    original = res.get("quote") or ""
+    if original == row["replacement"]:
+        raise AccessError("the replacement equals the text there", "invalid", 422)
+    conn.execute("UPDATE suggestions SET original = %s, status = 'pending', decided_by = NULL, "
+                 "decided_at = NULL WHERE id = %s", (original, row["id"]))
+    changed(conn, who.project_id, row["id"], "pending")
+    return get(conn, who.project_id, row["id"], external=who.is_external)
+
+
+def reject(conn, who: Who, suggestion_id: str) -> None:
+    who.require("editor")
+    _decide(conn, who, _pending(conn, who.project_id, suggestion_id), "rejected")
+
+
+def changed(conn, project_id: str, suggestion_id, status: str) -> None:
+    _ext.publish(conn, project_id, "suggestions", {"suggestion_id": str(suggestion_id), "status": status})

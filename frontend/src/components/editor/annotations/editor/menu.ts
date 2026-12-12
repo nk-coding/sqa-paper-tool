@@ -1,0 +1,96 @@
+/**
+ * The selection menu: select text → "Comment", "Link claim…", "Suggest edit", "Ask the agent",
+ * as far as the role allows — a Monaco content widget above the selection. Picking a draft kind
+ * turns the selection into a draft (range + Yjs sticky positions + quote) that the review margin
+ * completes; "Ask the agent" hands the selection to the chat dock. Either way the selection
+ * collapses so the menu closes. While an annotation is being re-attached
+ * (`suspended`) the menu stays closed: the selection is the new passage. Owner: M3.
+ */
+import type * as Monaco from "monaco-editor";
+import type { AnnotationRights } from "@/lib/annotations/roles";
+import type { DraftKind } from "@/lib/annotations/store";
+import type { MonacoApi } from "@/components/editor/monaco/types";
+
+export type MenuKind = DraftKind | "ask";
+/** What the menu may offer: the annotation rights plus asking the project chat (members, not guests). */
+export type MenuRights = AnnotationRights & { ask: boolean };
+
+export interface MenuHooks {
+    rights(): MenuRights;
+    label(kind: MenuKind): string;
+    pick(kind: DraftKind, from: number, to: number, quote: string): void;
+    /** Hand the current selection to the chat dock. */
+    ask(): void;
+    suspended?(): boolean;
+}
+
+const ENTRIES: { kind: MenuKind; right: keyof MenuRights }[] = [
+    { kind: "comment", right: "comment" },
+    { kind: "claim", right: "claim" },
+    { kind: "suggest", right: "suggest" },
+    { kind: "ask", right: "ask" },
+];
+
+/** The menu entries the rights allow. */
+export function menuKinds(rights: MenuRights): MenuKind[] {
+    return ENTRIES.filter((e) => rights[e.right]).map((e) => e.kind);
+}
+
+let nextId = 0;
+
+export function selectionMenu(monaco: MonacoApi, editor: Monaco.editor.IStandaloneCodeEditor, hooks: MenuHooks): Monaco.IDisposable[] {
+    const dom = document.createElement("div");
+    dom.className = "annot-menu motion-anchored";
+    dom.dataset.state = "open";
+    dom.dataset.side = "top";
+    dom.setAttribute("role", "toolbar");
+    // Overflowing the editor it would sit under the review margin (later in the DOM).
+    dom.style.zIndex = "50";
+    let at: Monaco.IPosition | null = null;
+    let shown = false;
+    const id = `annot-menu-${++nextId}`;
+    const widget: Monaco.editor.IContentWidget = {
+        allowEditorOverflow: true,
+        suppressMouseDown: true,
+        getId: () => id,
+        getDomNode: () => dom,
+        getPosition: () => (at ? { position: at, preference: [monaco.editor.ContentWidgetPositionPreference.ABOVE, monaco.editor.ContentWidgetPositionPreference.BELOW] } : null),
+    };
+
+    function choose(kind: MenuKind) {
+        const model = editor.getModel();
+        const sel = editor.getSelection();
+        if (!model || !sel || sel.isEmpty()) return;
+        if (kind === "ask") hooks.ask();
+        else hooks.pick(kind, model.getOffsetAt(sel.getStartPosition()), model.getOffsetAt(sel.getEndPosition()), model.getValueInRange(sel));
+        // The draft (or the dock) holds the selection now: collapse it so the menu closes.
+        const end = sel.getEndPosition();
+        editor.setSelection(new monaco.Selection(end.lineNumber, end.column, end.lineNumber, end.column));
+    }
+
+    function render(kinds: MenuKind[]) {
+        dom.replaceChildren(...kinds.map((kind) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = hooks.label(kind);
+            b.addEventListener("click", () => choose(kind));
+            return b;
+        }));
+    }
+
+    function update() {
+        const sel = editor.getSelection();
+        const kinds: MenuKind[] = sel && !sel.isEmpty() && !hooks.suspended?.() ? menuKinds(hooks.rights()) : [];
+        at = kinds.length && sel ? sel.getStartPosition() : null;
+        if (at) render(kinds);
+        if (at && !shown) editor.addContentWidget(widget);
+        else if (!at && shown) editor.removeContentWidget(widget);
+        else if (at) editor.layoutContentWidget(widget);
+        shown = !!at;
+    }
+
+    return [
+        editor.onDidChangeCursorSelection(update),
+        { dispose: () => shown && editor.removeContentWidget(widget) },
+    ];
+}

@@ -1,0 +1,147 @@
+/**
+ * The related work of one project (docs/REORG.md §4): its papers, adding them
+ * (identifier, title, PDF, BibTeX) with the reuse lookup, the reader routes
+ * (structure, items, crops, PDF, in-paper search) and the hybrid search over
+ * all of the project's papers. Guests of a share link pass their {@link ShareAuth}.
+ */
+import { ApiError, apiUrl, normaliseStructure, type RawStructure } from "@/lib/api";
+import { shareQuery, writingRequest, type ShareAuth } from "@/lib/writing/http";
+import type { PaperBibtex } from "@/components/related/bibtexEntry";
+import type {
+    AddedPaper, BibtexPreviewRow, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState,
+} from "@/types";
+
+const enc = encodeURIComponent;
+
+/** The project's view of a paper state (`registered` = no PDF yet = the former "wanted"). */
+export function relatedState(state: PaperState): RelatedState {
+    if (state === "ready") return "ready";
+    if (state === "failed") return "failed";
+    if (state === "registered") return "missing";
+    return "processing";
+}
+
+/** A list row may come flat or as `{paper: {...}, key, note, …}`; both become a {@link ProjectPaper}. */
+export function normaliseProjectPaper(raw: Record<string, unknown>): ProjectPaper {
+    const inner = (raw.paper && typeof raw.paper === "object" ? raw.paper : {}) as Record<string, unknown>;
+    const merged = { ...inner, ...raw } as Record<string, unknown>;
+    delete merged.paper;
+    const id = String(merged.paper_id ?? inner.id ?? merged.id);
+    return {
+        ...(merged as unknown as ProjectPaper),
+        id,
+        authors: (merged.authors as ProjectPaper["authors"]) ?? [],
+        key: (merged.key ?? merged.bib_key ?? merged.bibtex_key ?? null) as string | null,
+        note: (merged.note as string) ?? "",
+        confidential: !!merged.confidential,
+        source: (merged.source as ProjectPaper["source"]) ?? null,
+        added_at: (merged.added_at as string) ?? null,
+        claim_count: Number(merged.claim_count ?? (merged.counts as { claims?: number } | undefined)?.claims ?? 0),
+    };
+}
+
+function listOf(raw: unknown): Record<string, unknown>[] {
+    if (Array.isArray(raw)) return raw;
+    const o = raw as { items?: unknown[]; papers?: unknown[] } | null;
+    return (o?.items ?? o?.papers ?? []) as Record<string, unknown>[];
+}
+
+function added(raw: Record<string, unknown>): AddedPaper {
+    const paper = raw.paper && typeof raw.paper === "object" && "id" in (raw.paper as object) && !("paper_id" in raw)
+        ? (raw.paper as Record<string, unknown>) : raw;
+    return { paper: normaliseProjectPaper(paper), reused: !!raw.reused, already: !!raw.already };
+}
+
+function hitsOf(raw: unknown): RelatedHit[] {
+    const list = Array.isArray(raw) ? raw : ((raw as { hits?: unknown[] } | null)?.hits ?? []);
+    return (list as Record<string, unknown>[]).map((h) => ({
+        ...(h as unknown as RelatedHit),
+        key: String(h.key ?? h.item_key ?? ""),
+        text: String(h.text ?? h.snippet ?? ""),
+        kind: (h.kind as RelatedHit["kind"]) ?? null,
+        label: (h.label as string) ?? null,
+        locator: (h.locator as RelatedHit["locator"]) ?? null,
+    }));
+}
+
+/** SHA-256 of a file as hex (the reuse lookup of a PDF before uploading it). */
+export async function sha256Hex(file: Blob): Promise<string | null> {
+    if (!globalThis.crypto?.subtle) return null;
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** What the add field holds: an identifier the backend can resolve, or a title to search for. */
+export function identifierLike(text: string): boolean {
+    const s = text.trim();
+    return /^(doi:|arxiv:|sqa:|https?:\/\/)/i.test(s)
+        || /^10\.\d{4,9}\/\S+$/.test(s)
+        || /^\d{4}\.\d{4,5}(v\d+)?$/.test(s)
+        || /^[a-z-]+(\.[A-Z]{2})?\/\d{7}(v\d+)?$/.test(s);
+}
+
+export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
+    const base = `/projects/${enc(projectId)}`;
+    const papers = `${base}/papers`;
+    const req = <T>(path: string, opts = {}) => writingRequest<T>(path, opts, auth);
+    const direct = (path: string, query?: Record<string, string | number | undefined>) => {
+        const url = apiUrl(path, query);
+        const share = shareQuery(auth);
+        return share ? url + (url.includes("?") ? "&" : "?") + share : url;
+    };
+    return {
+        list: () => req<unknown>(papers).then((r) => listOf(r).map(normaliseProjectPaper)),
+        get: (paperId: string) => req<Record<string, unknown>>(`${papers}/${enc(paperId)}`).then(normaliseProjectPaper),
+        /** Register or link by DOI / arXiv id / URL, by title (metadata search), or link the stored PDF of `sha256`. */
+        add: (body: { identifier?: string; title?: string; sha256?: string }) =>
+            req<Record<string, unknown>>(papers, { body }).then(added),
+        upload: (file: File, opts: { paperId?: string } = {}) => {
+            const form = new FormData();
+            form.append("file", file);
+            if (opts.paperId) form.append("paper_id", opts.paperId);
+            return req<Record<string, unknown>>(`${papers}/upload`, { body: form }).then(added);
+        },
+        /** Is it already in the house (non-confidential somewhere, or here)? An identifier may be a title. */
+        lookup: (body: { identifier?: string; sha256?: string }) =>
+            req<PaperLookup>(`${papers}/lookup`, { body }).catch((e: unknown) => {
+                if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return { exists: false, paper: null };
+                throw e;
+            }),
+        update: (paperId: string, patch: { confidential?: boolean; note?: string }) =>
+            req<Record<string, unknown>>(`${papers}/${enc(paperId)}`, { method: "PATCH", body: patch }).then(normaliseProjectPaper),
+        remove: (paperId: string) => req<void>(`${papers}/${enc(paperId)}`, { method: "DELETE" }),
+        bibtexPreview: (text: string) =>
+            req<{ rows: BibtexPreviewRow[] } | BibtexPreviewRow[]>(`${papers}/bibtex/preview`, { body: { text } })
+                .then((r) => (Array.isArray(r) ? r : r.rows)),
+        bibtexImport: (text: string, keys: string[]) =>
+            req<{ added: number; created: number; skipped: number }>(`${papers}/bibtex/import`, { body: { text, keys } }),
+        /** The paper's entry as in sqa-refs.bib (or its user .bib entry); save / reset are for editors. */
+        paperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`),
+        savePaperBibtex: (paperId: string, text: string, renameCitations = false) =>
+            req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`, { method: "PUT", body: { text, rename_citations: renameCitations } }),
+        resetPaperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`, { method: "DELETE" }),
+
+        structure: (paperId: string) =>
+            req<RawStructure>(`${papers}/${enc(paperId)}/structure`).then(normaliseStructure),
+        item: (paperId: string, key: string) => req<Item>(`${papers}/${enc(paperId)}/items/${enc(key)}`),
+        search: (paperId: string, q: string) =>
+            req<{ hits: Item[] }>(`${papers}/${enc(paperId)}/search`, { query: { q } }).then((r) => r.hits),
+        /** URL of the PDF itself (Range-capable) — hand it to pdf.js. */
+        pdfUrl: (paperId: string) => direct(`${papers}/${enc(paperId)}/pdf`),
+        /** Image of a figure / table / equation item. */
+        itemImageUrl: (paperId: string, key: string) => direct(`${papers}/${enc(paperId)}/items/${enc(key)}/image`),
+        /** Hybrid search over all of the project's papers. */
+        searchAll: (q: string, k = 30) => req<unknown>(`${base}/related/search`, { query: { q, k } }).then(hitsOf),
+    };
+}
+
+export type RelatedApi = ReturnType<typeof relatedApi>;
+
+/** The project paper a ref / DOI / arXiv id names (agent addresses, `\cite` hovers), or null. */
+export function findPaper(papers: ProjectPaper[], ref: string): ProjectPaper | null {
+    const r = ref.trim().toLowerCase().replace(/^(doi|arxiv):/, "");
+    return papers.find((p) =>
+        p.id === ref || p.ref.toLowerCase() === ref.trim().toLowerCase() || p.key === ref
+        || (!!p.doi && p.doi.toLowerCase() === r) || (!!p.arxiv_id && p.arxiv_id.toLowerCase() === r),
+    ) ?? null;
+}

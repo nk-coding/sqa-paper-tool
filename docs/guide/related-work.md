@@ -1,0 +1,86 @@
+# Literature
+
+Every project has one **Literature** view (rail item with the books icon) for everything
+paper-related. There is no global library: papers belong to projects. Like a file explorer it
+has two parts:
+
+- the **side panel** holds the project's one paper list: the add field, a filter, the states
+  as pills and the rows. Selecting a row opens the paper in the main area.
+- the **main area** shows the selected paper in the reader or, with none selected, the
+  overview: *Search in papers* and — in projects with a manuscript — *Claims* and *References*.
+
+Clicking the active rail item folds the side panel away; the main area then offers
+**Show the paper list** to bring it back.
+
+## Papers
+
+Each row shows title, authors, year, the cite key, how many claims of the manuscript cite
+the paper, your note and a state pill (ready papers need none):
+
+| State | Meaning |
+|---|---|
+| ready | Analysed: sentences, figures, tables, equations and references are citable |
+| processing | The PDF is queued or being analysed |
+| missing PDF | Known by identifier, no PDF yet (formerly the *Wanted PDFs* inbox) |
+| failed | The analysis failed; the reader's *Processing* tab shows why |
+
+Filter the list by text (title, author, key, DOI, note) and by state (the pills with their
+counts). The list follows changes by itself: a paper added by identifier shows its title as
+soon as the metadata lookup has answered, a state pill moves on when the analysis is done.
+Hovering a row (or focusing it) shows its actions: note, confidential, remove.
+
+## Search in papers
+
+The overview's **Search in papers** searches the sentences, figures and tables of all analysed
+papers of the project at once; a hit opens the reader at its place.
+
+## Adding papers
+
+Editors add papers in three ways:
+
+- **One field** for a DOI, an arXiv id, a URL or a **title**. A title is looked up in the
+  metadata services (Crossref, arXiv, OpenAlex); only the title leaves the house.
+- **PDFs**: drop them anywhere on the side panel or use the upload button. A paper without a
+  PDF gets one from the upload button on its row or by dropping it on the reader.
+- **Import BibTeX**: paste or choose a `.bib`. The preview shows for each entry whether
+  an existing paper is reused, a new one is registered, or the match is ambiguous, and
+  whether a PDF is there. Entries without a PDF appear as *missing PDF*.
+
+**"This paper was already uploaded — use it?"** Papers are stored once for the whole
+house. Before a paper is added the tool checks (by DOI, arXiv id, title or the PDF's
+checksum) whether it already exists in another project. *Use it* links the existing PDF and
+analysis in one step, so nothing is uploaded or analysed twice. Which project holds it and
+who uploaded it stay invisible. Notes, cite keys, claims and comments stay per project.
+
+## Confidential papers
+
+Mark a paper as **confidential** (lock icon on its row, switch in the reader) when it is
+unpublished or under review. A confidential paper is never offered for reuse to other
+projects and is invisible to guests of share links. The project's agent tokens reach it only
+in capped excerpts (never whole, never the PDF), while they may read the other papers of the
+project whole. A PDF you upload without a DOI or arXiv id starts confidential. The built-in chat
+of the project can still read everything.
+
+## Reader
+
+Selecting a paper in the list opens the reader: the PDF beside the extracted structure (outline,
+figures, tables, equations, references, processing). Rows of the structure jump to their
+place; the copy button puts the agent address (`arxiv:2401.01234#fig:3`) on the clipboard.
+**Cite** inserts `\cite{key}` at the cursor of the open editor, or copies it when no editor
+is open. The reader is for project members; share-link guests see the list only.
+
+**BibTeX** (in the reader's header, or the braces icon when you hover a row of the list) shows the
+paper's BibTeX entry as `sqa-refs.bib` holds it, to copy; editors change it there, the key
+included, for this project only ([References](./writing-references)).
+
+## Claims and references
+
+In projects with a manuscript, the **Claims** tab lists every claim with its evidence,
+unlinked citations and orphans; the **References** tab shows the keys, the managed
+`sqa-refs.bib` (all papers of the project) and unresolved keys with a quick fix. See
+[Claims](./writing-claims) and [References](./writing-references).
+
+## What leaves the house
+
+Only identifiers and titles are sent to Crossref, arXiv or OpenAlex to fill in metadata.
+PDFs and their content never leave. The tool never downloads closed-access PDFs itself.

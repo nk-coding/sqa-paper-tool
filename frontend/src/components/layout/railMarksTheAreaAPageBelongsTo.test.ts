@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { router } from "@/router";
+import { areaOf, defaultSection, visibleSections } from "./nav";
+import { shellRouteName } from "./projectShell";
+
+describe("the side rail marks the area a page belongs to", () => {
+    it.each([
+        ["/", "projects"],
+        ["/admin/users", "admin"],
+    ])("%s → %s", (path, id) => {
+        expect(areaOf(path)?.id).toBe(id);
+    });
+
+    it("leaves project pages to the project rail and matches whole path segments only", () => {
+        expect(areaOf("/p/abc/files")).toBeNull();
+        expect(areaOf("/s/token")).toBeNull();
+        expect(areaOf("/admin-not")).toBeNull();
+    });
+});
+
+describe("the project rail is the project's activity bar", () => {
+    const ids = (guest: boolean, manuscript: boolean) => visibleSections({ guest, manuscript }).map((s) => s.id);
+
+    it("lists every section for members of a project with a manuscript", () => {
+        expect(ids(false, true)).toEqual(["files", "search", "related", "verify", "chat", "history", "share"]);
+    });
+
+    it("drops files, search and history from a related-work-only project", () => {
+        expect(ids(false, false)).toEqual(["related", "chat", "share"]);
+        expect(defaultSection(false)).toBe("related");
+        expect(defaultSection(true)).toBe("files");
+    });
+
+    it("gives share-link guests files, search and related work only", () => {
+        expect(ids(true, true)).toEqual(["files", "search", "related"]);
+    });
+});
+
+describe("links inside a project work for members and share-link guests", () => {
+    it.each([
+        ["files", false, { projectId: "p1" }, "/p/p1/files"],
+        ["paper", false, { projectId: "p1", paperId: "x" }, "/p/p1/related/x"],
+        ["chat", false, { projectId: "p1" }, "/p/p1/chat"],
+        ["chat", false, { projectId: "p1", chatId: "c" }, "/p/p1/chat/c"],
+        ["report", false, { projectId: "p1", reportId: "r" }, "/p/p1/reports/r"],
+        ["related", true, { token: "t" }, "/s/t/related"],
+        ["paper", true, { token: "t", paperId: "x" }, "/s/t/related/x"],
+    ] as const)("%s (guest: %s)", (target, guest, params, path) => {
+        expect(router.resolve({ name: shellRouteName(target, guest), params }).path).toBe(path);
+    });
+
+    it("sends old areas to the project list and old editor links into the project", () => {
+        for (const old of ["/collections", "/collections/7", "/wanted", "/chat/3", "/reports", "/w"]) {
+            expect(router.resolve(old).matched[0]?.redirect).toBe("/");
+        }
+        expect(router.resolve("/w/abc").matched[0]?.path).toBe("/w/:projectId/:rest(.*)*");
+    });
+});

@@ -1,0 +1,37 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "papers.fullname" . }}
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ required "ingress.host is required" .Values.ingress.host | quote }}]
+      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" (include "papers.fullname" .)) }}
+  {{- end }}
+  rules:
+    # Without a host: one catch-all rule, e.g. for access by IP (see allowInsecureHttp).
+    - {{- with .Values.ingress.host }}
+      host: {{ . | quote }}
+      {{- end }}
+      http:
+        # Everything (under basePath) goes to the app pod's nginx, which serves the SPA and proxies
+        # /api, /mcp and /git.
+        paths:
+          - path: {{ .Values.basePath | default "/" }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "papers.fullname" . }}
+                port:
+                  name: http
+{{- end }}

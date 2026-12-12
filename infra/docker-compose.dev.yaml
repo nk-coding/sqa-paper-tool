@@ -1,0 +1,62 @@
+# Local development dependencies only: Postgres (pgvector), GROBID and the LaTeX compiler. The
+# backend, worker and Vite run on the host (scripts/dev.sh). Usage from the repo root:
+#   docker compose -f infra/docker-compose.dev.yaml up -d
+# Postgres: postgresql://papers:papers@localhost:5432/papers   GROBID: http://localhost:8070
+# Compiler: http://localhost:8060 (COMPILER_URL)
+name: sqa-paper-tool-dev
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: papers
+      POSTGRES_PASSWORD: papers
+      POSTGRES_DB: papers
+    ports: ["127.0.0.1:${DEV_PG_PORT:-5432}:5432"]
+    volumes:
+      - dev-pg-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U papers -d papers"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  grobid:
+    image: ${GROBID_IMAGE:-grobid/grobid:0.9.1-crf}
+    init: true
+    ulimits:
+      core: 0
+    mem_limit: 4g
+    ports: ["127.0.0.1:${DEV_GROBID_PORT:-8070}:8070"]
+
+  # LaTeX compile service; sandbox options as in docker-compose.yaml (see the comments there and
+  # infra/apparmor/sqa-compiler). Docker publishes no ports from `internal` networks, so unlike
+  # production this one sits on a normal network: with bwrap the TeX runs still have no network
+  # (own net namespace). Development defaults to COMPILER_SANDBOX=none (most dev hosts cannot run
+  # bwrap without the AppArmor profile): NO sandbox, TeX runs could read the container and reach
+  # the network, lualatex is off (COMPILER_ALLOW_LUALATEX_UNSANDBOXED=1 enables it). Single-user
+  # development only; the service logs a warning and /health carries it. To test the real sandbox:
+  # COMPILER_SANDBOX=bwrap COMPILER_APPARMOR_PROFILE=sqa-compiler (profile loaded, see above).
+  compiler:
+    build:
+      context: ../compiler
+      dockerfile: ../infra/Dockerfile.compiler
+    image: sqa-paper-tool/compiler:local
+    environment:
+      COMPILER_SANDBOX: ${COMPILER_SANDBOX:-none}
+      COMPILER_ALLOW_LUALATEX_UNSANDBOXED: ${COMPILER_ALLOW_LUALATEX_UNSANDBOXED:-}
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=unconfined
+      - apparmor=${COMPILER_APPARMOR_PROFILE:-unconfined}
+      - systempaths=unconfined
+    mem_limit: 4g
+    pids_limit: 512
+    ports: ["127.0.0.1:${DEV_COMPILER_PORT:-8060}:8060"]
+    volumes:
+      - dev-compiler-work:/var/lib/compiler
+
+volumes:
+  dev-pg-data:
+  dev-compiler-work:

@@ -1,0 +1,55 @@
+"""Guard (decision 2026-12-11): agent tokens may use the project's confidential papers as evidence —
+link, cite, see and remove such items — but get their text only through the capped paper tools: claim
+views give tokens confidential evidence as address and locator, open papers' evidence with text.
+Share-link guests still never see, attach or probe confidential evidence."""
+# ruff: noqa: F811
+
+from db_fixtures import app, temp_db  # noqa: F401
+from fastapi.testclient import TestClient
+from verify_support import SENTENCE, setup_project, tool
+from writing_fakes import fakes  # noqa: F401
+
+from sqa_papers import db
+from sqa_papers.projects import share
+
+
+def _guest(app, s) -> TestClient:
+    with db.connection() as conn:
+        link = share.create_link(conn, s["pid"], "editor", "guests", None, str(s["owner"]["id"]))
+    return TestClient(app, headers={"X-Share-Token": link["token"], "X-Guest-Name": "Gast"})
+
+
+def test_a_token_links_and_cites_confidential_items_and_sees_them_without_text(app, fakes):
+    s = setup_project(app, fakes)
+    secret, public = f"{s['secret']['ref']}#s:2", f"{s['paper']['ref']}#s:3"
+    linked = tool(s["token"], "link_evidence", path="main.tex", quote=SENTENCE, evidence=[secret, public])
+    assert linked.status_code == 200, linked.text
+    assert set(linked.json()["evidence"]) == {secret, public}
+    claim = s["token"].get(f"/api/projects/{s['pid']}/claims").json()[0]
+    by_address = {e["address"]: e for e in claim["evidence"]}
+    assert by_address[secret]["confidential"] and "text" not in by_address[secret]
+    assert by_address[secret]["locator"] is not None
+    assert by_address[public]["text"].startswith("Attention sentence 3")
+    cited = tool(s["token"], "cite_item", path="main.tex", after="We build a new tool",
+                 paper=s["secret"]["ref"], item_key="s:4")
+    assert cited.status_code == 200, cited.text
+    removed = tool(s["token"], "remove_claim_evidence", claim=claim["id"], address=secret)
+    assert removed.status_code == 200 and secret not in removed.json()["evidence"]
+
+
+def test_a_guest_never_sees_attaches_or_removes_confidential_evidence(app, fakes):
+    s = setup_project(app, fakes)
+    secret = f"{s['secret']['ref']}#s:2"
+    linked = tool(s["token"], "link_evidence", path="main.tex", quote=SENTENCE, evidence=[secret])
+    cid = linked.json()["claim"]
+    guest = _guest(app, s)
+    for url in (f"/api/projects/{s['pid']}/claims", f"/api/projects/{s['pid']}/verify"):
+        body = guest.get(url)
+        assert body.status_code == 200, body.text
+        assert s["secret"]["ref"] not in body.text
+    added = guest.post(f"/api/projects/{s['pid']}/claims/{cid}/evidence", json={"paper": secret})
+    assert added.status_code == 404
+    gone = guest.delete(f"/api/projects/{s['pid']}/claims/{cid}/evidence/{s['secret']['id']}/s:2")
+    assert gone.status_code == 404
+    kept = s["member"].get(f"/api/projects/{s['pid']}/claims").json()[0]["evidence"]
+    assert secret in {e["address"] for e in kept}

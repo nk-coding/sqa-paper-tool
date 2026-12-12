@@ -1,0 +1,95 @@
+/**
+ * State of the review margin beside the editor (Overleaf-style rail of comment, claim and
+ * suggestion cards). Owner: R5.
+ *
+ * - `reviewMargin.open` is remembered per project in localStorage. Closed by default; it opens
+ *   by itself the first time a file with items (comments, claims, suggestions) is shown in the
+ *   project (`autoOpen`), never for a file without any. Once opened or closed — by that, the
+ *   toolbar toggle, focusing an annotation or starting a draft — the choice is remembered and
+ *   nothing opens it automatically again.
+ * - `filter` / `showResolved` are the margin's chips (session only).
+ * - `countsFor` gives the per-file numbers for the toggle's badge.
+ */
+import { reactive } from "vue";
+import type { AnnotationData } from "./ranges";
+
+export type MarginFilter = "all" | "comments" | "claims" | "suggestions";
+
+export interface MarginCounts {
+    comments: number;
+    claims: number;
+    suggestions: number;
+    /** What waits for someone: open comments and pending suggestions. */
+    pending: number;
+    /** All items of the file (the toggle's badge). */
+    total: number;
+}
+
+/** localStorage key prefix (`sqa-papers-` convention of lib/storageKeys.ts). */
+export const MARGIN_KEY_PREFIX = "sqa-papers-review-margin-";
+
+function storage(): Storage | null {
+    try {
+        return typeof localStorage === "undefined" ? null : localStorage;
+    } catch {
+        return null;
+    }
+}
+
+/** The remembered choice of the project: true/false, or null when nothing was decided yet. */
+function load(projectId: string): boolean | null {
+    const raw = storage()?.getItem(MARGIN_KEY_PREFIX + projectId);
+    return raw == null ? null : raw === "1";
+}
+
+interface MarginState {
+    projectId: string | null;
+    open: boolean;
+    filter: MarginFilter;
+    showResolved: boolean;
+    /** Nothing remembered for this project yet: the first file with items opens the margin. */
+    undecided: boolean;
+    /** Use the margin of this project (loads its remembered open state). Idempotent. */
+    bind(projectId: string): void;
+    setOpen(open: boolean): void;
+    toggle(): void;
+    /** Open the margin if this project never decided and the shown file has `items` > 0. */
+    autoOpen(items: number): void;
+}
+
+export const reviewMargin: MarginState = reactive({
+    projectId: null as string | null,
+    open: false,
+    filter: "all" as MarginFilter,
+    showResolved: false,
+    undecided: true,
+    bind(projectId: string) {
+        if (reviewMargin.projectId === projectId) return;
+        reviewMargin.projectId = projectId;
+        const remembered = load(projectId);
+        reviewMargin.open = remembered ?? false;
+        reviewMargin.undecided = remembered == null;
+        reviewMargin.filter = "all";
+        reviewMargin.showResolved = false;
+    },
+    setOpen(open: boolean) {
+        reviewMargin.open = open;
+        reviewMargin.undecided = false;
+        if (reviewMargin.projectId) storage()?.setItem(MARGIN_KEY_PREFIX + reviewMargin.projectId, open ? "1" : "0");
+    },
+    toggle() {
+        reviewMargin.setOpen(!reviewMargin.open);
+    },
+    autoOpen(items: number) {
+        if (reviewMargin.undecided && items > 0 && reviewMargin.projectId) reviewMargin.setOpen(true);
+    },
+});
+
+/** Numbers of one file: unresolved threads, claims, pending suggestions. */
+export function countsFor(data: AnnotationData, fileId: string | null | undefined): MarginCounts {
+    const here = (a: { file_id: string | null }) => !!fileId && a.file_id === fileId;
+    const comments = data.threads.filter((t) => !t.resolved_at && here(t.anchor)).length;
+    const claims = data.claims.filter((c) => here(c.anchor)).length;
+    const suggestions = data.suggestions.filter((s) => s.status === "pending" && here(s.anchor)).length;
+    return { comments, claims, suggestions, pending: comments + suggestions, total: comments + claims + suggestions };
+}

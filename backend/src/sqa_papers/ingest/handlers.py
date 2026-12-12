@@ -1,0 +1,192 @@
+"""Job handlers: `ingest_file` (analyse a PDF version) and `describe_figures`.
+
+States: paper_files.status queued → processing → ready|failed; papers.state follows the
+current file (processing → ready|failed). The analysis itself runs outside any
+transaction; results and status land in one transaction.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from psycopg.types.json import Jsonb
+
+from sqa_papers import blobs, db
+from sqa_papers.jobs import enqueue, handler
+
+from . import describe, pipeline
+from ._cfg import setting
+from .model import Analysis
+from .store import nul_free, save_analysis
+
+log = logging.getLogger(__name__)
+
+
+def _load_file(file_id: str) -> dict:
+    with db.connection() as conn:
+        row = conn.execute(
+            "SELECT f.id, f.paper_id, f.sha256, p.current_file_id FROM paper_files f "
+            "JOIN papers p ON p.id = f.paper_id WHERE f.id = %s",
+            (file_id,),
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"paper file {file_id} not found")
+        conn.execute("UPDATE paper_files SET status = 'processing', error = NULL WHERE id = %s", (file_id,))
+        if row["current_file_id"] in (None, row["id"]):
+            conn.execute(
+                "UPDATE papers SET state = 'processing', updated_at = now() WHERE id = %s", (row["paper_id"],)
+            )
+    return row
+
+
+def _refresh_bibliographies(conn, paper_id) -> None:
+    """The paper may have its first metadata now: rewrite sqa-refs.bib of the projects holding it."""
+    from ..writing import refs  # lazy: the worker loads ingest without the writing side
+
+    rows = conn.execute("SELECT pp.project_id FROM project_papers pp JOIN projects p ON p.id = pp.project_id "
+                        "WHERE pp.paper_id = %s AND p.manuscript", (paper_id,)).fetchall()
+    for row in rows:
+        refs.regenerate(conn, str(row["project_id"]))
+
+
+def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
+    """Fill only what the paper row does not know yet (resolved metadata wins)."""
+    h = analysis.header
+    conn.execute(
+        """UPDATE papers SET
+             title = coalesce(nullif(title, ''), %s, title),
+             authors = coalesce(nullif(authors, '[]'::jsonb), %s, authors),
+             year = coalesce(year, %s), venue = coalesce(nullif(venue, ''), %s),
+             abstract = coalesce(nullif(abstract, ''), %s), doi = coalesce(doi, %s),
+             arxiv_id = coalesce(arxiv_id, %s), updated_at = now()
+           WHERE id = %s""",
+        (
+            nul_free(h.title),
+            Jsonb(nul_free(h.authors)) if h.authors else None,
+            h.year,
+            nul_free(h.venue),
+            nul_free(h.abstract),
+            h.doi,
+            h.arxiv_id,
+            paper_id,
+        ),
+    )
+    # Provenance: GROBID fills only what nobody set; existing sources (right side of ||) win.
+    filled = {
+        "title": h.title,
+        "authors": h.authors,
+        "year": h.year,
+        "venue": h.venue,
+        "abstract": h.abstract,
+        "doi": h.doi,
+        "arxiv_id": h.arxiv_id,
+    }
+    grobid = {k: "grobid" for k, v in filled.items() if v}
+    if grobid:
+        conn.execute(
+            """UPDATE papers SET metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{sources}',
+                 %s::jsonb || coalesce(metadata->'sources', '{}'::jsonb))
+               WHERE id = %s""",
+            (Jsonb(grobid), paper_id),
+        )
+
+
+def _mark_failed(file_id: str, paper_id, error: str) -> None:
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE paper_files SET status = 'failed', error = %s WHERE id = %s", (error[:2000], file_id)
+        )
+        conn.execute(
+            "UPDATE papers SET state = 'failed', updated_at = now() "
+            "WHERE id = %s AND (current_file_id IS NULL OR current_file_id = %s)",
+            (paper_id, file_id),
+        )
+
+
+def _ingest_meta(analysis: Analysis) -> dict:
+    meta: dict = {"sources": analysis.sources, "warnings": analysis.warnings}
+    if analysis.embedding is not None:
+        meta["embedding"] = analysis.embedding
+    return meta
+
+
+@handler("ingest_file")
+def ingest_file(payload: dict) -> dict:
+    file_id = str(payload["file_id"])
+    row = _load_file(file_id)
+    try:
+        analysis = pipeline.analyse(Path(blobs.path_for(row["sha256"])))
+    except Exception as exc:
+        _mark_failed(file_id, row["paper_id"], f"{type(exc).__name__}: {exc}")
+        raise
+    with db.connection() as conn:
+        save_analysis(conn, row["paper_id"], file_id, analysis)
+        conn.execute(
+            "UPDATE paper_files SET status = 'ready', page_count = %s, processed_at = now(), "
+            "error = NULL WHERE id = %s",
+            (analysis.page_count, file_id),
+        )
+        conn.execute(
+            "UPDATE papers SET state = 'ready', current_file_id = coalesce(current_file_id, %s), "
+            "metadata = coalesce(metadata, '{}'::jsonb) || %s, updated_at = now() "
+            "WHERE id = %s AND (current_file_id IS NULL OR current_file_id = %s)",
+            (
+                file_id,
+                Jsonb({"ingest": _ingest_meta(analysis)}),
+                row["paper_id"],
+                file_id,
+            ),
+        )
+        _fill_metadata(conn, row["paper_id"], analysis)
+        _refresh_bibliographies(conn, row["paper_id"])
+        if setting("LLM_VISION_MODEL"):
+            enqueue("describe_figures", {"file_id": file_id}, conn=conn)
+    counts: dict[str, int] = {}
+    for item in analysis.items:
+        counts[item.kind] = counts.get(item.kind, 0) + 1
+    return {
+        "items": counts,
+        "chunks": len(analysis.chunks),
+        "sources": analysis.sources,
+        "warnings": analysis.warnings,
+        "embedding": analysis.embedding,
+    }
+
+
+@handler("describe_figures")
+def describe_figures(payload: dict) -> dict:
+    file_id = str(payload["file_id"])
+    with db.connection() as conn:
+        f = conn.execute("SELECT sha256 FROM paper_files WHERE id = %s", (file_id,)).fetchone()
+        figures = conn.execute(
+            "SELECT id, text, locator FROM items WHERE file_id = %s AND kind = 'figure' "
+            "AND locator IS NOT NULL AND NOT coalesce(data ? 'description', false) ORDER BY ordinal",
+            (file_id,),
+        ).fetchall()
+    if f is None:
+        return {"described": 0}
+    pdf = Path(blobs.path_for(f["sha256"]))
+    done = 0
+    for fig in figures:
+        rects = fig["locator"].get("rects") or []
+        if not rects:
+            continue
+        box = [
+            min(r[0] for r in rects),
+            min(r[1] for r in rects),
+            max(r[2] for r in rects),
+            max(r[3] for r in rects),
+        ]
+        text = describe.describe(pdf, fig["locator"]["page"], box, fig["text"] or "")
+        if text:
+            with db.connection() as conn:
+                conn.execute(
+                    "UPDATE items SET data = coalesce(data, '{}'::jsonb) || %s WHERE id = %s",
+                    (
+                        Jsonb({"description": text, "description_model": setting("LLM_VISION_MODEL")}),
+                        fig["id"],
+                    ),
+                )
+            done += 1
+    return {"described": done, "figures": len(figures)}

@@ -1,0 +1,174 @@
+"""``.sqa/claims.json``: the project's claims mirrored into its git repository (stream D calls this).
+
+Format (version 1, stable: claims sorted by id, keys sorted, two-space indent, trailing newline)::
+
+    {"version": 1,
+     "claims": [{"id": "<uuid>", "kind": "citation" | "free", "cite_keys": [...], "status": "...",
+                 "note": "...",
+                 "anchor": {"path": "main.tex", "quote": "...", "prefix": "...", "suffix": "...",
+                            "pos_hint": 123},
+                 "evidence": [{"address": "arxiv:2401.01234#s:12", "note": ""}]}],
+     "deleted": []}
+
+Import rules (a push that changed the file):
+
+- Claims are upserted by ``id``. A new or unknown id creates a claim; its anchor is found by
+  quote in ``anchor.path`` (prefix/suffix, then nearest ``pos_hint``). Claims whose quote is not
+  found are skipped. A changed quote/path re-anchors an existing claim.
+- ``kind``, ``cite_keys``, ``note`` and the evidence set follow the file; evidence addresses that
+  do not name an existing item of an analysed paper of the project are skipped.
+- Evidence notes are internal (they may quote paper text, e.g. the project agent's): the export
+  leaves them empty, and an empty note in the file keeps the stored one; a non-empty note replaces it.
+- ``status`` is export-only: verdicts come from verification, never from a pushed file.
+- A claim missing from the file is **kept**. Only ids listed in ``deleted`` are deleted.
+
+Confidential papers never leave the platform: the export omits their evidence, and an import never
+removes it (it was not in the file). Pushers are external (every git login is an agent token or a
+share link), so a pushed file cannot attach evidence of a confidential paper either.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from ..access.common import AccessError
+from . import anchored, claims, evidence, latex
+from . import project as P
+
+log = logging.getLogger(__name__)
+
+VERSION = 1
+
+
+def _export_rows(conn, project_id: str) -> list[dict]:
+    return conn.execute(
+        "SELECT c.id, c.kind, c.cite_keys, c.status, c.note, a.quote, a.prefix, a.suffix, a.pos_hint, "
+        "f.path FROM claims c JOIN anchors a ON a.id = c.anchor_id "
+        "LEFT JOIN project_files f ON f.id = a.file_id WHERE c.project_id = %s ORDER BY c.id",
+        (str(project_id),)).fetchall()
+
+
+def export_claims(conn, project_id: str) -> bytes | None:
+    """The sidecar for the project's claims; None when the project has no claims."""
+    rows = _export_rows(conn, project_id)
+    if not rows:
+        return None
+    ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=False, hide_confidential=True,
+                             with_notes=False)
+    out = []
+    for r in rows:
+        items = sorted(({"address": e["address"], "note": e["note"] or ""} for e in ev.get(str(r["id"]), [])),
+                       key=lambda e: e["address"])
+        out.append({"id": str(r["id"]), "kind": r["kind"], "cite_keys": list(r["cite_keys"] or []),
+                    "status": r["status"], "note": r["note"] or "", "evidence": items,
+                    "anchor": {"path": r["path"], "quote": r["quote"], "prefix": r["prefix"] or "",
+                               "suffix": r["suffix"] or "", "pos_hint": r["pos_hint"]}})
+    doc = {"version": VERSION, "claims": out, "deleted": []}
+    return (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _locate(conn, project_id: str, anchor: dict) -> tuple[str, int, int] | None:
+    try:
+        row = P.text_file(conn, project_id, path=str(anchor.get("path") or ""))
+    except AccessError:
+        return None
+    quote = str(anchor.get("quote") or "")
+    start = latex.locate_quote(P.read_text(conn, row["id"]), quote, str(anchor.get("prefix") or ""),
+                               str(anchor.get("suffix") or ""), anchor.get("pos_hint"))
+    return None if start is None else (str(row["id"]), start, start + len(quote))
+
+
+def _anchor_moved(conn, claim: dict, anchor: dict) -> bool:
+    current = conn.execute(
+        "SELECT a.quote, f.path FROM anchors a LEFT JOIN project_files f ON f.id = a.file_id "
+        "WHERE a.id = %s", (claim["anchor_id"],)).fetchone()
+    return not current or current["quote"] != anchor.get("quote") or current["path"] != anchor.get("path")
+
+
+def _sync_evidence(conn, project_id: str, claim_id: str, items: list[dict], external: bool) -> None:
+    """Evidence follows the file; confidential evidence (never exported) is left alone."""
+    wanted = set()
+    for item in items:
+        try:
+            paper, it = evidence.resolve_item(conn, project_id, str(item.get("address") or ""), None,
+                                              external=external)
+        except AccessError as exc:
+            log.info("sidecar evidence %s skipped: %s", item.get("address"), exc.detail)
+            continue
+        evidence.attach(conn, claim_id, str(paper["id"]), it["key"], note=str(item.get("note") or ""),
+                        external=external, keep_note=True)
+        wanted.add((str(paper["id"]), it["key"]))
+    shown = evidence.for_claims(conn, [claim_id], with_text=False, hide_confidential=True)
+    for e in shown.get(claim_id, []):
+        if (str(e["paper_id"]), e["item_key"]) not in wanted:
+            evidence.detach(conn, claim_id, str(e["paper_id"]), e["item_key"])
+
+
+def _claim_fields(item: dict) -> tuple[str, list[str], str]:
+    kind = item.get("kind") if item.get("kind") in claims.KINDS else "free"
+    keys = [str(k).strip() for k in item.get("cite_keys") or [] if str(k).strip()]
+    return kind, keys if kind == "citation" else [], str(item.get("note") or "")[:5000]
+
+
+def _new_anchor(conn, project_id: str, anchor: dict) -> str | None:
+    spot = _locate(conn, project_id, anchor)
+    if spot is None or spot[1] == spot[2]:
+        return None
+    return anchored.create(conn, project_id, spot[0], spot[1], spot[2])
+
+
+def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
+    """'updated' | 'created' | 'skipped' for one claim of the file."""
+    cid = str(item.get("id") or "")
+    existing = None
+    if P._is_uuid(cid):
+        existing = conn.execute("SELECT * FROM claims WHERE id = %s", (cid,)).fetchone()
+    if existing is not None and str(existing["project_id"]) != str(project_id):
+        existing, cid = None, ""  # an id of another project: never touch it, create a fresh claim
+    anchor = item.get("anchor") or {}
+    kind, keys, note = _claim_fields(item)
+    if existing is not None:
+        if _anchor_moved(conn, existing, anchor) and (new := _new_anchor(conn, project_id, anchor)):
+            conn.execute("UPDATE claims SET anchor_id = %s WHERE id = %s", (new, cid))
+            conn.execute("DELETE FROM anchors WHERE id = %s", (existing["anchor_id"],))
+        conn.execute("UPDATE claims SET kind = %s, cite_keys = %s, note = %s, updated_at = now() "
+                     "WHERE id = %s", (kind, keys, note, cid))
+        outcome = "updated"
+    else:
+        anchor_id = _new_anchor(conn, project_id, anchor)
+        if anchor_id is None:
+            return "skipped"
+        row = conn.execute(
+            "INSERT INTO claims (id, project_id, anchor_id, kind, cite_keys, note) "
+            "VALUES (coalesce(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s) RETURNING id",
+            (cid if P._is_uuid(cid) else None, str(project_id), anchor_id, kind, keys, note)).fetchone()
+        cid = str(row["id"])
+        outcome = "created"
+    _sync_evidence(conn, str(project_id), cid, list(item.get("evidence") or []), external)
+    return outcome
+
+
+def import_claims(conn, project_id: str, data: bytes, *, external: bool = True) -> dict:
+    """Apply a pushed sidecar (rules in the module doc); returns counts (D may ignore them).
+
+    ``external`` is the pusher's: True for every git login (agent token or share link)."""
+    try:
+        doc = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data)
+    except (UnicodeDecodeError, ValueError):
+        log.warning("project %s: .sqa/claims.json is not valid JSON; ignored", project_id)
+        return {"error": "invalid json"}
+    if not isinstance(doc, dict):
+        return {"error": "not an object"}
+    counts = {"created": 0, "updated": 0, "skipped": 0, "deleted": 0}
+    for item in doc.get("claims") or []:
+        if isinstance(item, dict):
+            counts[_upsert(conn, project_id, item, external)] += 1
+    for cid in doc.get("deleted") or []:
+        if P._is_uuid(str(cid)):
+            cur = conn.execute("DELETE FROM anchors WHERE id = (SELECT anchor_id FROM claims "
+                               "WHERE id = %s AND project_id = %s)", (str(cid), str(project_id)))
+            counts["deleted"] += cur.rowcount
+    if any(counts[k] for k in ("created", "updated", "deleted")):
+        claims.changed(conn, project_id, "*")
+    return counts

@@ -1,0 +1,161 @@
+# SQA Paper Tool, single-server deployment. Usage (from the repo root):
+#   cp .env.example .env    # then set SECRET_PEPPER, LLM_API_KEY, POSTGRES_PASSWORD, ADMIN_PASSWORD
+#   docker compose -f infra/docker-compose.yaml up -d --build
+# UI: http://127.0.0.1:8080  (put a TLS reverse proxy in front for anything shared)
+# Sign-in: AUTH_MODE from .env (local accounts by default; OIDC_* for Keycloak, no Keycloak runs
+# here). Plain HTTP needs APP_ENV=development + ALLOW_INSECURE_HTTP=true (as in .env.example);
+# behind TLS set APP_ENV=production and an https PUBLIC_BASE_URL (docs/develop/auth.md).
+#
+# Services: postgres (pgvector) · grobid (CPU) · compiler (TeX Live) · migrate (one-shot) · backend ·
+# worker · frontend. backend and worker share the `paper-data` volume (PDF blobs, figure crops, and
+# the project git repositories under /data/git — keep this volume backed up).
+# The compiler sits alone on the internal `compile` network (no egress); only backend and worker
+# reach it. See the compiler service below for the sandbox (bwrap) requirements.
+name: sqa-paper-tool
+
+x-backend: &backend
+  build:
+    context: ../backend
+    dockerfile: ../infra/Dockerfile.backend
+  image: sqa-paper-tool/backend:local
+  restart: unless-stopped
+  env_file:
+    - path: ../.env
+      required: false
+  environment: &backend-env
+    # Container-specific overrides (win over ../.env).
+    HOST: 0.0.0.0
+    PORT: "8050"
+    DATA_DIR: /data
+    DATABASE_URL: postgresql://${POSTGRES_USER:-papers}:${POSTGRES_PASSWORD:-papers}@postgres:5432/${POSTGRES_DB:-papers}
+    GROBID_URL: http://grobid:8070
+    COMPILER_URL: http://compiler:8060
+  volumes:
+    - paper-data:/data
+  networks: [default, compile]
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-papers}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-papers}
+      POSTGRES_DB: ${POSTGRES_DB:-papers}
+    # Postgres 18 images keep their data under /var/lib/postgresql/<major>/docker: mount the parent.
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # GROBID: header metadata, bibliography, sentence coordinates. The -crf image is the CPU-friendly
+  # one (no deep-learning models, ~1 GB); -full is more accurate on references but slow without a
+  # GPU. Reference "consolidation" (Crossref calls) is switched off per request by the backend.
+  grobid:
+    image: ${GROBID_IMAGE:-grobid/grobid:0.9.1-crf}
+    restart: unless-stopped
+    init: true
+    ulimits:
+      core: 0
+    mem_limit: 4g
+    # No healthcheck: the image's tools vary between tags. The worker retries an ingest job
+    # (3 attempts with backoff) while GROBID is still loading its models.
+
+  # LaTeX compile service (infra/Dockerfile.compiler). Each run is sandboxed with bubblewrap
+  # (no network, read-only system, only the project directory writable) when the container may
+  # create unprivileged user namespaces, which needs:
+  #   seccomp=unconfined          docker's default profile blocks unshare/clone(CLONE_NEWUSER)
+  #   apparmor=<profile>          docker-default denies mount; on Ubuntu >= 23.10 hosts
+  #                               (kernel.apparmor_restrict_unprivileged_userns=1) `unconfined` is
+  #                               not enough either: load infra/apparmor/sqa-compiler and set
+  #                               COMPILER_APPARMOR_PROFILE=sqa-compiler
+  #   systempaths=unconfined      lets bwrap mount a fresh /proc for the sandboxed pid namespace
+  # The trade-off: a wider syscall surface for this one container (non-root, no capabilities,
+  # no-new-privileges, no egress) in exchange for per-run namespaces. The sandbox fails closed:
+  # with COMPILER_SANDBOX=bwrap (default) and no working bwrap the container is unhealthy
+  # (GET /health 503) and every compile is refused with this explanation. COMPILER_SANDBOX=none
+  # turns the sandbox off (prlimit + timeout + paranoid kpathsea + -no-shell-escape only, no
+  # lualatex): single-tenant use only — documents can then read the container's files.
+  compiler:
+    build:
+      context: ../compiler
+      dockerfile: ../infra/Dockerfile.compiler
+    image: sqa-paper-tool/compiler:local
+    restart: unless-stopped
+    environment:
+      COMPILER_SANDBOX: ${COMPILER_SANDBOX:-bwrap}
+      COMPILER_MAX_PARALLEL: ${COMPILER_MAX_PARALLEL:-2}
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=unconfined
+      - apparmor=${COMPILER_APPARMOR_PROFILE:-unconfined}
+      - systempaths=unconfined
+    mem_limit: 4g
+    pids_limit: 512
+    volumes:
+      - compiler-work:/var/lib/compiler
+    networks: [compile]
+
+  migrate:
+    <<: *backend
+    command: ["migrate"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    command: ["serve"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      grobid:
+        condition: service_started
+      compiler:
+        condition: service_started
+
+  worker:
+    <<: *backend
+    command: ["worker"]
+    healthcheck:
+      disable: true
+    # Docling layout + table models on CPU; one worker handles one PDF at a time.
+    mem_limit: 6g
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      grobid:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.frontend
+    image: sqa-paper-tool/frontend:local
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]  # unprivileged nginx listens on 8080
+    environment:
+      # Path prefix (e.g. /paper, with PUBLIC_BASE_URL=<origin>/paper); empty = the root.
+      BASE_PATH: ${BASE_PATH:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pg-data:
+  paper-data:
+  # Warm project directories of the compiler (cache; safe to delete).
+  compiler-work:
+
+networks:
+  default:
+  # Backend/worker <-> compiler only; `internal` = no route to the outside.
+  compile:
+    internal: true

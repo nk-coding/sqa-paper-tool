@@ -1,0 +1,156 @@
+# Agent parity
+
+The whole writing process of a paper must be doable by an **external agent** holding a project
+token — typically Claude Code in a VM next to the code the paper is about — not only by people in
+the browser and the internal project chat. Rule (CLAUDE.md, Invariants):
+
+> Every writing capability a project member has in the UI is also available to project-token agents
+> (MCP + REST from `access/tools.py`), unless this page lists it as deliberately excluded with a
+> reason. A new UI capability ships with its tool, its matrix row and its guard in the same commit.
+
+## How it is enforced
+
+- **One source.** `backend/src/sqa_papers/access/agent_parity.py` (`ROWS`) lists every capability
+  with its status, the tools and the project routes behind it, and the reason. The table below is
+  generated from it (`cd backend && uv run python -m sqa_papers.access.agent_parity` rewrites both
+  language versions).
+- **Guard** `test_every_writing_route_is_reachable_by_agents_or_listed_as_excluded.py` walks
+  `api_routes(app)` and fails when a route below `/api/projects/{project_id}` is in no row, a row
+  names a route or tool that does not exist, a registered tool has no row, a "REST only" row's route
+  is closed to tokens, an excluded row's route is open to tokens without a named guard test proving
+  the refusal, or this page differs from the generated table.
+- **Guard** `test_every_agent_tool_is_documented_in_both_languages.py`: every tool of the registry
+  appears with its scope in [MCP and REST](../agents/mcp) and its German twin.
+- **Proof** `test_a_claude_code_agent_writes_a_paper_with_only_a_project_token.py`: with nothing but
+  a token, an agent writes `main.tex` and a section, uploads a figure, adds a paper by arXiv id and
+  uploads its PDF, finds evidence within the caps, cites it (`\cite` + claim with evidence),
+  compiles, reads diagnostics, the PDF and SyncTeX, adds a second root document, compiles it as
+  target and makes it the main file, answers and resolves a comment, cannot clobber a concurrent
+  edit, downloads the zip — and clones, pushes and sees the push in the live text with the same
+  token.
+- **Exclusions with open routes** are proven by `test_tokens_are_refused_what_agent_parity_excludes.py`
+  (and the verification guard for "only humans verify").
+
+How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks its dependency with
+`__tokens_ok__`; agent gates (`agent_principal`, `require_scope`) are token gates by definition.
+
+## Adding a capability
+
+1. Build the UI and its route as usual.
+2. Add the tool (`access/tools.py` or a module of `access/project_tools/`), with the scope that
+   matches the role (`projects:read` viewer-level, `projects:write` changes, `register` literature).
+3. Add or extend the row in `agent_parity.py`; regenerate this page; document the tool in
+   `docs/agents/mcp.md` (EN + DE).
+4. If agents must not do it: status `no`, a reason, and either keep the route closed to tokens
+   (`tokens_ok=False`) or refuse inside the handler and name the guard test in `guard`.
+
+## Decisions
+
+- **Scopes.** Reading the project: `projects:read`. Every change to text, files, comments,
+  suggestions, history and settings: `projects:write`, with the token user's current role (editor for
+  writing, commenter for comments). Managing the literature (add, upload PDF, import BibTeX, note,
+  remove): `register` plus the editor role. Paper content: `read`, always capped and budgeted.
+- **Direct edits, safely.** Tools write into the same live Yjs document as the editors (minimal diff
+  or exact find/replace), so people see agent edits live and comments and claims stay anchored.
+  `read_project_file` returns the file's `sha256`; `write_project_file`/`edit_project_file` take it
+  as `expected_sha256` and answer `conflict` instead of overwriting a concurrent human edit.
+  `propose_edit` is there for changes a person should approve.
+- **Binary uploads.** `upload_project_file` / `upload_paper_pdf` take base64 (≤ 25 MB); larger files
+  go through the multipart routes with the same token. Both count against one allowance of 120
+  uploads per user and hour (all tokens), from `audit_log`.
+- **Whole open papers, capped confidential ones** (decision 2026-12-11, docs/PLAN.md §10). A paper
+  the project holds non-confidentially can be read whole (`get_paper_text`, `get_paper_pdf`,
+  uncapped excerpts); a confidential one only as capped, budgeted excerpts and single figures/tables.
+  The member reader routes stay closed to tokens; only members flip the flag; share-link guests
+  never see confidential papers.
+- **SyncTeX on the server.** Agents cannot click into a PDF: `find_pdf_for_source` and
+  `find_source_for_pdf` answer both directions from the build's `output.synctex.gz` (a port of the
+  browser's parser).
+- **Owner things stay with people**: members, share links, tokens and their call log, archiving,
+  deleting and copying the project. The internal chat and its reports are not for tokens (uncapped,
+  confidential text); an external agent is its own agent.
+- **Git or tools.** Bulk file work (many files, binaries, refactorings) is easiest through git with a
+  `git`-scoped token: a push is merged three-way into the live documents. Literature, claims,
+  comments, compiling and SyncTeX are tools.
+
+## Open points
+
+- Rows marked *in progress* are being built by another stream and become `tool` or `no` when it lands.
+
+## Matrix
+
+<!-- parity:begin (generated from access/agent_parity.py) -->
+| Area | Capability (UI) | Agent | Scope | Tools | Why |
+|---|---|---|---|---|---|
+| Project | Open the project (title, role, manuscript, git URL) | tool | projects:read | `get_project` | Starting point of every session. |
+| Project | Project settings → General: title, description, spell language | tool | projects:write | `update_project_settings` | Editor-level settings of the text. |
+| Project | Add a manuscript (template) to a literature-only project | REST only | projects:write | – | One-time setup a person does when creating the project; PATCH {manuscript: true, template} with projects:write works for agents that need it. |
+| Project | Archive or delete the project | excluded | – | – | The project's lifecycle is its people's decision; a token must not remove the project it works in. |
+| Project | Copy the project | excluded | – | – | Creates a project outside the token's one project. |
+| Project | See the members | REST only | projects:read | – | Names and roles only; GET members with the token is enough. |
+| Project | Add, change or remove members | excluded | – | – | Who may see the project stays with its owner; a token cannot widen access. |
+| Project | Share links for guests | excluded | – | – | A token must not hand out access to people outside the project. |
+| Project | Agent tokens and their call log | excluded | – | – | No self-escalation; the call log is the people's oversight of agents. |
+| Project | Live updates of the project (event stream) | REST only | projects:read | – | Server-sent events; MCP has no streams, agents re-read instead. |
+| Files | File tree | tool | projects:read | `list_project_files` | Orientation. |
+| Files | Open a file | tool | projects:read | `read_project_file` | Text by lines with its version (sha256); binary files via the raw route. |
+| Files | Type in the editor | tool | projects:write | `write_project_file`, `edit_project_file` | Writes merge into the live document (minimal diff or exact find/replace); expected_sha256 refuses to overwrite a concurrent edit. |
+| Files | Live collaboration, cursors and presence | REST only | projects:read | – | Tool writes reach every open editor live; the raw Yjs websocket is for browsers. |
+| Files | New file, new folder | tool | projects:write | `write_project_file`, `create_project_folder` | write_project_file creates missing files. |
+| Files | Upload files, images, zips | tool | projects:write | `upload_project_file` | Base64 through the tool (≤ 25 MB) or multipart REST; rate-limited per user. |
+| Files | Rename or move | tool | projects:write | `move_project_file` | Structure work. |
+| Files | Delete files and folders | tool | projects:write | `delete_project_file` | History keeps every snapshot. |
+| Files | Search the project | tool | projects:read | `search_project` | Same rules as the search panel. |
+| Files | Replace across the project | tool | projects:write | `replace_in_project` | All files or none; expected_total guards against changes since the search. |
+| Files | Outline | tool | projects:read | `project_outline` | Computed in the browser; the tool does the same on the server. |
+| Files | Download the sources as zip | REST only | projects:read | – | Binary bulk download; agents use git clone for the same files. |
+| Files | Clone, pull and push the project with git | git | git | – | Bulk file work: clone with the token (scope git), push merges into the live text. |
+| Files | Spell check, add a word to the dictionary | tool | projects:write | `add_spelling_words`, `update_project_settings` | The check takes words (POST spellcheck); the dictionary and language are tools. |
+| Literature | Literature list with state, keys, notes | tool | read | `list_project_papers`, `find_paper`, `paper_status` | `confidential` marks papers tokens get only as capped excerpts. |
+| Literature | Add by DOI, arXiv id or title (reuse prompt) | tool | register | `register_paper` | Reuse of an analysed paper happens automatically; only identifiers leave the house. |
+| Literature | Upload a paper's PDF | tool | register | `upload_paper_pdf` | Rate-limited per user; a PDF without DOI/arXiv id starts confidential. |
+| Literature | Import BibTeX | tool | register | `import_bibtex` | Ambiguous entries are skipped (a person resolves them in the dialog). |
+| Literature | Note on a paper | tool | register | `set_paper_note` | Project text, not paper text. |
+| Literature | Mark a paper confidential | excluded | – | – | Decides what agents get whole and what guests see, so only members set it. |
+| Literature | Remove a paper | tool | register | `remove_project_paper` | Its key stays reserved. |
+| Literature | Edit a paper's BibTeX entry | tool | projects:read, projects:write | `get_paper_bibtex`, `set_paper_bibtex`, `reset_paper_bibtex` | Same rules as the dialog (free keys, cited keys only with renaming). |
+| Literature | Read a paper in the reader (outline, figures, tables, passages) | tool | read | `get_paper_text`, `paper_overview`, `list_figures`, `list_tables`, `list_equations`, `list_references`, `get_figure`, `get_table`, `get_reference`, `get_passage`, `search_paper`, `find_statement` | Open papers whole (full text in reading order); confidential ones only in capped, budgeted excerpts. The reader routes are for members. |
+| Literature | Open a paper's PDF | tool | read | `get_paper_pdf` | Non-confidential papers only (decision 2026-12-11); a confidential paper never leaves whole. |
+| Literature | Search the literature / find evidence for a sentence | tool | read | `search_papers` | Hybrid search over the project's papers; excerpts of confidential ones are capped and budgeted. |
+| Literature | Check a statement against one paper | tool | verify | `verify_claim`, `verify_status` | LLM verdict with evidence quotes (capped); not the human verification of a claim. |
+| References | References tab: keys and the managed sqa-refs.bib | tool | projects:read, read | `list_project_papers`, `read_project_file` | Keys come with the literature list; the file reads like any other (without confidential entries). |
+| References | Unresolved \cite keys and their quick fix | tool | projects:read, projects:write | `list_unresolved_citations`, `assign_citation_key` | List the sites, then give a paper exactly that key. |
+| Claims | Drop evidence into the text: \cite + claim with evidence | tool | projects:write | `cite_item` | One call: key, cite and claim. |
+| Claims | Claims overview, cite sites | tool | projects:read | `list_project_claims` | Confidential evidence as address and locator only; open papers' items with text. |
+| Claims | Create, edit, delete and re-attach claims | tool | projects:write | `link_evidence`, `update_claim`, `delete_claim`, `reattach_claim` | link_evidence creates the claim on a sentence. |
+| Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper, confidential ones included (share-link guests: never confidential). |
+| Claims | Check links (verdicts), verify queue, review states | tool | projects:read, projects:write | `request_claim_check`, `list_claim_reviews` | Agents request checks and read verdicts and the people's review states. |
+| Claims | Verify a claim (verified / rejected with a note) | excluded | – | – | Only humans verify: agents never set a review state or dismiss an unsupported statement (no tool; the routes refuse tokens). |
+| Review | Read comment threads | tool | projects:read | `list_comments` | Review margin. |
+| Review | Comment on a passage, reply | tool | projects:write | `add_comment`, `reply_comment` | Passages by path + unique quote. |
+| Review | Edit or delete own comments | tool | projects:write | `update_comment` | Own comments only. |
+| Review | Resolve or reopen a thread | tool | projects:write | `resolve_comment` | Closing the loop on review. |
+| Review | Re-attach a lost comment | tool | projects:write | `reattach_comment` | Orphaned or fuzzy anchors. |
+| Review | Read suggestions | tool | projects:read | `list_suggestions` | Agent rationales stay hidden from tokens (may quote papers). |
+| Review | Suggest a change | tool | projects:write | `propose_edit` | For changes a person should approve. |
+| Review | Accept or reject suggestions | tool | projects:write | `review_suggestion` | Editor role, like in the margin. |
+| Review | Re-attach a stale suggestion | tool | projects:write | `reattach_suggestion` | The new passage is what it will replace. |
+| Compile | Compile (main file or another root document) | tool | projects:read | `compile_project` | Waits or returns at once; viewers are rate-limited like in the UI. |
+| Compile | Compile targets | tool | projects:read | `list_compile_targets` | Root documents. |
+| Compile | Build status and problems | tool | projects:read | `get_project_build`, `get_project_diagnostics` | Diagnostics point at project files and lines. |
+| Compile | Raw log | tool | projects:read | `get_project_build_log` | Paged. |
+| Compile | Compiled PDF (view, download) | tool | projects:read | `get_project_pdf` | The project's own output, not literature. |
+| Compile | SyncTeX and exact positions: source line ↔ PDF position | tool | projects:read | `find_pdf_for_source`, `find_source_for_pdf` | Agents cannot click; the tools answer both directions (with the position build's exact point). |
+| Compile | Switch the main file | tool | projects:write | `set_project_main_file` | Editor role. |
+| Compile | Engine and auto-compile | tool | projects:write | `update_project_settings` | Project settings → Manuscript. |
+| Compile | Word count | tool | projects:read | `get_project_word_count` | texcount. |
+| History | Git clone URL and state | tool | projects:read | `get_project` | get_project carries the clone URL. |
+| History | Snapshot now | REST only | projects:write | – | Happens automatically before every clone, fetch and version. |
+| History | History, diffs, file at a commit | tool | projects:read | `list_history`, `get_history_diff`, `read_file_at_version` | Snapshots are the external view (no confidential references). |
+| History | Restore files or the project | tool | projects:write | `restore_version` | The restore is itself a commit. |
+| History | Named versions | tool | projects:read, projects:write | `list_versions`, `create_version` | Git tags v/1, v/2, … |
+| Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
+| Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
+
+69 → tool: 53, REST only: 6, git: 1, excluded: 9, in progress: 0
+<!-- parity:end -->

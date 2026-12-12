@@ -1,0 +1,176 @@
+# Architecture
+
+```
+            ┌──────────── nginx (SPA + /api + /mcp) ────────────┐
+ browser ──▶│  Vue 3 SPA                                         │
+ ext agent ─┼─▶ FastAPI backend ── /api (session cookie)         │
+            │     └─ /mcp  (FastMCP, Streamable HTTP, bearer)    │
+            └──────────────┬─────────────────────────────────────┘
+                  Postgres + pgvector        llm-proxy (OpenAI-compatible:
+                           │                   chat, vision, embeddings, rerank)
+                  ingest worker ── GROBID (Java, CPU)
+                     Docling + PDFium  
+                  blob directory (PDFs, crops)
+```
+
+- **One backend image, four commands**: `sqa-papers serve | worker | migrate | create-admin`.
+  `serve` runs `migrate` first (`--no-migrate` skips it; `--reload` for development);
+  `migrate` waits up to 60 s for the database, applies only pending files and creates the
+  first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD` when no account exists.
+- **Jobs** live in the `jobs` table and are claimed with `FOR UPDATE SKIP LOCKED`; no
+  Redis or Celery. Job kinds: `ingest_file`, `resolve_metadata`, `describe_figures`,
+  `verify_claim`.
+- **One service layer, two doors**: REST (`/api/v1/agent/*`) and MCP (`/mcp`) call the
+  same tool functions in `sqa_papers.access.tools`, so caps, budget and audit apply to both.
+- **Models** are reached only through the institute llm-proxy. Every model role other than
+  chat (vision, embeddings, rerank) is optional; features degrade instead of failing.
+- **Routers** in `sqa_papers/api/routes/` are discovered automatically (a module that fails
+  to import breaks app start); each must depend on an auth dependency (closed by default).
+
+## Built-in chat
+
+`sqa_papers/chat/` is a LangGraph loop (agent ⇄ tools) **without a LangGraph
+checkpointer**: the full message history lives in `chat_messages` and is handed to the
+graph at the start of each turn; the citation registry (stable `[Source n]` / `[Quelle n]`
+numbers, addressed `ref#key` with locator) lives in `chat_sources`. All calls into the
+access layer go through `chat/scope.py`. After each answer a verification pass turns
+citing sentences into claims, downgrades “supported” to “partial” when a number is missing
+from the cited text, lets the fast model judge each claim and strikes unsupported
+sentences (`~~…~~`).
+
+`POST /api/projects/{id}/chats/{chat_id}/messages` streams Server-Sent Events: `session`, `text`, `reasoning`,
+`discard`, `tool`, `subagent`, `sources`, `ask_user`, `report`, `verify`, `answer_patch`,
+`done`, `error` (payloads documented in `chat/engine.py`). Limits: `AGENT_MAX_STEPS`,
+`AGENT_MAX_SUBAGENTS`, `AGENT_CONTEXT_CHARS`; `CHAT_VERIFY=0` turns the verification pass
+off. Reports export as Markdown, BibTeX or a LaTeX zip (`report.tex` with `\cite`,
+`references.bib`, `main.tex`; keys from the project's managed keys, else generated).
+
+**Interactive turns first.** A chat turn and the worker's background model calls (embeddings,
+figure descriptions, queued `verify_claim` jobs) share the llm-proxy. While a turn runs (its
+thread in `chat/engine.py`, verification pass included), `llm_priority.interactive_turn()` holds
+a shared Postgres advisory lock on a dedicated connection; background code calls
+`llm_priority.yield_to_turns()` before each request and waits while any session of the
+database holds that lock, at most 20 s per request, then proceeds. A lock rather than
+in-process state because the API and the worker are separate processes (and pods); a lock
+rather than a table row because Postgres releases it when the turn ends or its process dies,
+so there is no heartbeat or expiry to maintain. Requests already running are not interrupted;
+MCP and REST agent calls are not turns and do not hold the lock. Every database error fails
+open (no waiting).
+
+## Frontend shell: rails and settings
+
+Two rails (`components/layout/`): the app rail outside projects, the project's activity bar
+inside one. Both are 48 px wide with every item a 40 px square and a 20 px icon — VS Code's
+activity bar and comparable workbenches use the same proportions; a wider rail only takes room
+from the editor. The geometry lives once in `nav.ts` (`RAIL_*`).
+
+**One grid for rail and pages** (2026-12-11). Every shell page — the project workbench and the
+global pages — starts 4 px down (the rail's padding, `SHELL_PAD`) with a **top bar** of 36 px
+(`TOP_BAR` in `components/layout/topBar.ts`, controls h-7) and leaves the rail's 4 px gap below it.
+The rail's logo cell has the bar's height, so logo, page or project title and bar share one
+centre line, and the sheets start exactly where the first rail item does (44 px). In the
+workbench the bar runs across all columns: the project name above the side panel (a link to the
+project settings), the main area's toolbar, the chat toggle above the chat panel.
+
+**Bands and tab strips** share one set of tokens (`index.css`): `--tab-band` (= `--panel-header`)
+only slightly darker than the sheet, the active tab in `--tab-active` (the sheet), inactive labels
+in `--tab-fg-muted`; no coloured bars on tabs. Editor tabs, PDF and Problems rows, side panel and
+chat dock headers, `Tabs` and `Segmented` all use them. **Tabs are floating pills** (`ui/tabs/pill.ts`,
+the look of mdeo-cloud's editor tabs): the editor's file tabs and every `Tabs` switch sit as h-7 pills
+on their h-10 band, never joined to the sheet below (the band shows between pill and editor); the
+active pill is the sheet colour with a hairline `--tab-edge`, an inactive tab is muted text that gets
+the same pill at 60 % (`--tab-hover`) on hover. The editor strip is a keyboard tablist (arrows,
+Home/End, Delete closes). `Segmented` switches stay segmented.
+
+**Resize handles** are VS Code sashes (`ResizableHandle gap`): a 4 px groove with an 8 px hit
+area, invisible at rest, filled in the focus blue after 150 ms of hover and while dragging, and
+only along the sheets (`--sash-top` clips handles whose columns start with the top bar).
+**Hidden panels collapse, they do not unmount**: the side panel, the chat panel, Source/PDF of the
+layout switch and the review margin keep their content (Monaco editors, outline, PDF zoom and
+scroll, the dock's composer); reka's `collapse()`/`expand()` restores the previous split.
+
+Settings are **dialogs, not pages** (2026-12-11): changing a setting should not take the user
+away from the manuscript or paper they are working on. The global settings (`SettingsDialog`,
+mounted once in `App.vue`) and a project's settings (`ProjectSettingsDialog`, mounted by the
+project rail inside the shell, where the project context is) both open over the current page.
+Their state is the query (`?settings=<section>`, `?projectSettings=<section>`, see
+`components/settings/dialogQuery.ts`), so a dialog stays deep-linkable and survives a reload;
+the former page addresses redirect to it. Language and theme sit in the settings (Appearance),
+not in the rail.
+
+The **file tree** (`components/editor/tree/`) follows mpa-corpus's project file tree: ONE tree
+widget, not recursive self-contained rows. Which row the arrows reach depends on which rows are
+drawn, so the tree is flattened as drawn (`visibleRows` in `treeContext.ts`) and every question
+about neighbours (arrows, Home/End, type-ahead, the row a new entry is named in) is asked of
+that list; each row draws one guide per open folder it hangs in (`guideLeft`: one icon, 14 px,
+per level, the guide through the middle of the folder's chevron). State and behaviour live in
+`useFileTree.ts`/`treeKeys.ts` and reach the rows by injection (`fileTreeKey`). The tree is one
+tab stop (roving `tabindex`); focus does not open files, Enter does. Naming (new entries and
+renames) happens in the row (`TreeNameInput`), checked like the server's `normalise`; only the
+delete confirmation is a dialog. Unlike mpa-corpus the tree is sorted by name, so a drop lands
+in a FOLDER (a file row hands it to its folder, which lights up) rather than between rows, and
+there is no multi-selection or virtualisation (a manuscript has tens, not thousands, of files).
+
+**Every other list of rows** (Literature, Verify queue, search results, outline, projects, chats,
+reports, chat sources, the paper reader's structure lists, history, problems) has ONE keyboard
+model, VS Code's: the list is one tab stop (roving `tabindex`), ↑/↓ move the focus row by row,
+Home/End jump to the ends, Enter and Space open the row, and the focused row scrolls into view.
+`useRowListKeys` (`lib/rowList.ts`) reads the rows from the DOM: a row is marked `data-row`, its
+main link `data-row-main` when that sits inside it; other controls in a row (actions, the note
+field) keep their keys and leave the tab order in every row but the current one. A focused row
+shows `row-focus` (`index.css`): a 1 px line in `--ring` just inside the row's edge, an outline,
+so it adds no halo, changes no radius and moves nothing; a row whose main link is focused reads
+as focused, the link draws nothing. The 3 px ring belongs to controls (buttons, inputs): on a row
+it was a thick grey box inside the row that any arrow key after a click revealed (Chrome's
+focus-visible). Hover actions sit over the row's end without re-wrapping the title; in the
+focused row they are laid out but transparent until Tab reaches one, so arrowing through a list
+never covers a title. The file tree keeps its own model and wears the same look.
+
+## Long PDFs and margins
+
+A 400-page PDF, a file with 300 comments or a queue of 1000 claims must not cost more than what is
+on screen. Measured on a 400-page PDF (dev server): the viewer used to mount 400 page components
+(400 page proxies, observers and text-layer hosts), extract the text of all pages at load and look
+for the current page by measuring the pages one by one on every scroll frame; the first page
+appeared only after all of that had been set up (seconds), and fast scrolling dropped most frames.
+
+**PDF viewer** (`components/pdf/`). Every page keeps a box in the column, so the scroll height and
+the scrollbar (`ScrollThumb`) are those of the whole document from the first frame, but only the
+pages within two viewport heights of the view are `PdfPage` components (`pageWindow.ts`,
+`usePageWindow.ts`); the others are plain boxes of the same size and look (`data-page`,
+`data-page-placeholder`). The window is computed, not measured: page sizes at scale 1 (page 1's
+box until a page's own is known: from its proxy when it mounts, or from the search index), the
+zoom, the gap and the padding give every page's top (`pageTops`), and a binary search gives the
+window and the current page on each scroll frame — no layout reads. Pages of the citation focus
+and the active search hit stay mounted wherever the reader is (their component remembers that it
+has scrolled to them). A mounted page still rasterises only near the view and gives the raster
+back when it leaves (IntersectionObserver, 150 %). The search index (the text of every page) is
+built when search is first opened (`ensureText`), not at load. pdf.js has no cheaper source of
+all page sizes than one `getPage` per page, so sizes arrive with the pages instead.
+
+**Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected margin item
+or Verify sentence and a citation's evidence are brought into view in two steps that repeat until
+they settle: the page is jumped to (its box exists even when it is not mounted), then the mark is
+located — its SyncTeX boxes on the page's box, its painted boxes once the page is rendered — and
+scrolled to; it is checked again after 0.45, 0.9 and 1.6 s and whenever page sizes or the zoom
+change, and put back if the layout moved it more than 48 px. A mark at the very edge of the view
+counts as not shown. Only the reader's own wheel, touch, drag (a pointer that moved, not a click)
+or scroll key stops this; Verify's queue keys (V/R/S/←/→ while the PDF has the focus) and the
+viewer's own scrolling do not. A page jump's late re-alignment yields to a settling reveal, and a
+rebuild checks the mark again unless the reader has scrolled since.
+
+**Review margin** (`ReviewMargin.vue`, `lib/annotations/marginWindow.ts`). The layout of all items
+stays (it is pure and cheap, and a card far down still pushes the ones after it), but only the
+cards within one screen above and below the visible band are rendered, plus the focused card,
+the draft, the card being re-attached and the claim card under a drag. Card heights are measured
+once rendered and kept per item and state (`useCardHeights`: folded and expanded separately), so
+the stack does not jump when a card comes back; unmeasured cards use a guess. The layout is
+memoised on the items' lines and heights (a keystroke that moves no card re-renders nothing), and
+the rendered set only changes when a card enters or leaves the band; scrolling itself only moves
+one transform per frame.
+
+Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.ts`,
+`aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,
+`marginCardsOutsideTheBandAreNotRenderedButTheFocusedOneIs.test.ts`; e2e
+`long-pdfs-margins-and-queues-render-only-what-is-in-view.spec.ts` (counts, not timings: bounded
+page components for a 400-page PDF, bounded margin DOM, a later page's mark in view in Verify).

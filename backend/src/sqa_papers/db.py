@@ -1,0 +1,103 @@
+"""Postgres access: one psycopg3 pool, a connection context manager and the migration runner.
+
+Raw SQL, rows as dicts. ``connection()`` commits on a clean exit and rolls back on error.
+Migrations are ``sqa_papers/migrations/NNN_name.sql`` applied in order and recorded in
+``schema_migrations``; each file runs in its own transaction.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import set_json_dumps
+from psycopg_pool import ConnectionPool
+
+from .config import settings
+
+log = logging.getLogger(__name__)
+
+# Jsonb payloads routinely carry UUIDs and datetimes (ids, timestamps); store them as strings.
+set_json_dumps(functools.partial(json.dumps, default=str))
+
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+
+_pool: ConnectionPool | None = None
+_pool_lock = threading.Lock()
+
+
+def _configure(conn: psycopg.Connection) -> None:
+    conn.row_factory = dict_row
+
+
+def get_pool() -> ConnectionPool:
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            _pool = ConnectionPool(
+                settings.database_url,
+                min_size=1,
+                max_size=10,
+                kwargs={"row_factory": dict_row},
+                configure=_configure,
+                open=True,
+            )
+        return _pool
+
+
+def close_pool() -> None:
+    global _pool
+    with _pool_lock:
+        if _pool is not None:
+            _pool.close()
+            _pool = None
+
+
+@contextmanager
+def connection() -> Iterator[psycopg.Connection]:
+    """A pooled connection in a transaction: commit on exit, rollback on exception."""
+    with get_pool().connection() as conn:
+        yield conn
+
+
+def migration_files() -> list[Path]:
+    files = [p for p in MIGRATIONS_DIR.glob("*.sql") if p.name[:3].isdigit()]
+    return sorted(files, key=lambda p: p.name)
+
+
+def run_migrations() -> list[str]:
+    """Apply pending migrations; returns the names applied."""
+    applied: list[str] = []
+    with connection() as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations ("
+            " name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+        )
+        conn.commit()
+        done = {r["name"] for r in conn.execute("SELECT name FROM schema_migrations").fetchall()}
+        for path in migration_files():
+            if path.name in done:
+                continue
+            log.info("applying migration %s", path.name)
+            with conn.transaction():
+                conn.execute(path.read_text(encoding="utf-8"))
+                conn.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (path.name,))
+            applied.append(path.name)
+    return applied
+
+
+def ping() -> bool:
+    """A quick direct connect (not via the pool, whose checkout waits up to 30 s)."""
+    try:
+        with psycopg.connect(settings.database_url, connect_timeout=3) as conn:
+            conn.execute("SELECT 1")
+        return True
+    except Exception:  # noqa: BLE001 - health check reports, never raises
+        return False

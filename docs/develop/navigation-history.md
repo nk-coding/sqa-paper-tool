@@ -1,0 +1,86 @@
+# Navigation history
+
+Back and forward inside a project, as in VS Code (user guide: [Writing projects](../guide/writing#back-and-forward)).
+Checking claims and papers switches between the editor, the literature reader and Verify all the
+time; the history brings you back to where you were, down to the file and line.
+
+## Model
+
+`frontend/src/lib/navHistory.ts` (pure) and the pinia store `stores/navHistory.ts`:
+
+- One history per project, in memory for the browser tab (a reload starts afresh), at most 50
+  entries. Opening another project keeps the first one's history in the store.
+- An entry is a **location**: the route (path + query, the settings dialogs' `?settings=` /
+  `?projectSettings=` left out), and in the manuscript area (Files, Search, History, Share: every
+  section without a main view of its own, one page `editor`) the active file with its cursor
+  (line, column) and the editor PDF's page.
+- `index` points at the entry the user is at. That entry follows the user: small cursor moves and
+  PDF scrolling update it in place. A new entry after going back drops the forward tail.
+- How a change is recorded (`RecordMode`):
+
+| Mode | When | Effect |
+|---|---|---|
+| `auto` | route push, tab switch, cursor move, PDF page change | new entry unless the same page and file and at most 10 lines away |
+| `jump` | deliberate jumps | new entry unless the same line and PDF page |
+| `track` | edits (typing, paste, undo, a collaborator's change) | updates the current entry if same page and file; never a new one |
+| `replace` | `router.replace` | overwrites the current entry |
+
+## Where entries come from
+
+- **Routes**: `router.afterEach` in the shell binding (`components/layout/useNavHistoryBinding.ts`):
+  opening a paper or item (`/related/:paperId?item=…`), Verify, chat, reports, the rail. A push is
+  `auto`, a replace (`history.state.replaced`) is `replace`, so the reader's search query or the
+  shell's default-section redirect do not pile up.
+- **Tabs and PDF page**: watchers on the active file and on the editor PDF's current page.
+- **Cursor**: `editor/monaco/navActions.ts` in every editor; only the active editor reports. A
+  cursor event in the same task as a content change is `track`.
+- **Jumps**: `session.openFile(id, reveal)` wraps the reveal in `useNavHistory().jump(…)`, so
+  every caller that reveals a place is a jump without its own code: search results, problems,
+  the outline, the references tab, review-margin items, the claims overview, Verify's *E open in
+  editor*. Inverse search (`revealFromPdf`) is a jump too; forward search (`revealInPdf`) calls
+  `recordJump()`, and the PDF page it lands on becomes the new entry. Opening a paper item is a
+  route push. A future go-to-definition inside a file is covered by the cursor rule; one that
+  opens another file should go through `openFile` with a reveal.
+
+## API for other parts
+
+```ts
+import { useNavHistory } from "@/stores/navHistory";
+const nav = useNavHistory();
+await nav.jump(() => revealSomething()); // the place left and the place reached, one entry each
+nav.recordJump();                         // the next change of location (within 1.5 s) is a jump
+nav.record("auto");                       // the location changed
+nav.back(); nav.forward(); nav.canBack; nav.canForward;
+```
+
+`jump` records the place left, ignores every change while the action runs (tab opening, route
+change, reveal; at most 4 s), then records the place reached. Restoring (`back`/`forward`) routes
+there with `router.replace`, opens the tab, sets the cursor (centring the line when it is off screen), and scrolls the
+PDF to the page, all without recording.
+
+## Keys and buttons
+
+The buttons (`components/layout/NavHistoryButtons.vue`, Lucide `ArrowLeft`/`ArrowRight`) sit at
+the left of the top bar before the project name: above the side panel, or at the start of the main
+bar when the side panel is closed (`WorkbenchBar`). Disabled at either end; tooltips name the keys.
+
+- **Alt+← / Alt+→** on Windows and Linux. Chrome and Firefox bind them to the browser's history;
+  the shell takes them in the capture phase (window) and cancels the browser's action everywhere
+  inside the project, inputs and Monaco included. Monaco binds Alt+←/→ only on macOS (word moves).
+- **Ctrl+- / Ctrl+Shift+-** on macOS (VS Code's keys there; Option+← stays a word move).
+- **Mouse buttons 4/5** (`button` 3/4): `mousedown` and `mouseup` are cancelled, `mouseup` navigates.
+- Monaco gets the actions *Go back* / *Go forward* with the same keys (command palette).
+
+## Browser history (decision)
+
+Inside the project, this history is the source of truth; the browser's history stays usable:
+
+- Route changes stay `router.push`, so the browser's back button still steps through the pages
+  and every address stays a deep link.
+- Our back/forward restore with `router.replace`: they add no browser entries, and the address
+  bar always shows the page you are on.
+- The browser's own back/forward (popstate, seen through `router.options.history.listen`) moves our
+  index to the nearest entry of the page it lands on in that direction, instead of adding one; in-file
+  positions have no browser entries, so browser back skips them.
+- Leaving the project (project list, another project) is ordinary browser navigation; the
+  history of a project waits in the store until it is opened again.

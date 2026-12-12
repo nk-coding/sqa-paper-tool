@@ -1,0 +1,19 @@
+.env
+/data/
+backend/data/
+samples/
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.dev.pids
+# Credentials never belong in the repo; these are names they have been left under before.
+key
+key[0-9]
+llm-key
+*-key.txt
+*.pem
+.uv-cache/

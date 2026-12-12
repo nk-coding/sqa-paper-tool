@@ -1,0 +1,32 @@
+"""Guard (Postgres): two simultaneous first uploads/registrations of one work yield one paper."""
+# ruff: noqa: F811  (pytest fixtures are imported from db_fixtures and used as arguments)
+
+import threading
+import uuid
+
+from db_fixtures import app, temp_db  # noqa: F401
+
+from sqa_papers import db, identifiers, papers
+
+
+def test_two_concurrent_creations_of_the_same_arxiv_paper_return_one_paper(app):
+    ident = identifiers.parse(f"arXiv:2502.{uuid.uuid4().int % 100000:05d}")
+    barrier = threading.Barrier(2)
+    results: list[str] = []
+    errors: list[BaseException] = []
+
+    def create() -> None:
+        try:
+            with db.connection() as conn:
+                barrier.wait()
+                results.append(papers.create(conn, ident=ident)["id"])
+        except BaseException as exc:  # noqa: BLE001 - collected and asserted below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=create) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors, errors
+    assert len(results) == 2 and results[0] == results[1]

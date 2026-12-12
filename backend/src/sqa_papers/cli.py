@@ -1,0 +1,154 @@
+"""Command line: ``sqa-papers serve | worker | migrate | create-admin | embed-missing``."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import logging
+import sys
+
+from .config import settings
+
+
+def _logging() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+def _wait_for_db(timeout: float = 60.0) -> None:
+    """Retry until Postgres answers (compose/helm start the API and DB together)."""
+    import time
+
+    from . import db
+
+    deadline = time.monotonic() + timeout
+    while not db.ping():
+        if time.monotonic() > deadline:
+            raise SystemExit("database not reachable: check DATABASE_URL")
+        logging.getLogger(__name__).info("waiting for database ...")
+        time.sleep(2)
+
+
+def cmd_migrate(_: argparse.Namespace) -> int:
+    """Idempotent: applies only pending migrations, then bootstraps the first admin from env."""
+    from . import db
+    from .auth import users
+
+    _wait_for_db()
+    applied = db.run_migrations()
+    print("applied: " + (", ".join(applied) if applied else "nothing (up to date)"))
+    users.bootstrap_admin()
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from . import logscrub
+
+    logscrub.install()
+    from .api.app import check_settings
+
+    try:
+        check_settings()  # fail before migrating; create_app checks again
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from exc
+    if not args.no_migrate:
+        cmd_migrate(args)
+    uvicorn.run(
+        "sqa_papers.api.app:create_app", factory=True, host=args.host or settings.host,
+        port=args.port or settings.port, reload=args.reload, proxy_headers=True,
+    )
+    return 0
+
+
+def cmd_worker(_: argparse.Namespace) -> int:
+    from . import worker
+
+    worker.run()
+    return 0
+
+
+def cmd_create_admin(args: argparse.Namespace) -> int:
+    from .auth import users
+
+    username = args.username or input("username: ").strip()
+    password = args.password or getpass.getpass("password: ")
+    try:
+        row = users.create_user(username, password, args.display_name or "", role="admin")
+    except users.UserError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"created admin {row['username']}")
+    return 0
+
+
+def cmd_set_role(args: argparse.Namespace) -> int:
+    from .auth import users
+    from .config import settings
+
+    try:
+        row = users.set_role(args.username, args.role)
+    except users.UserError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"{row['username']} is now {row['role']}")
+    if settings.oidc_admin_group:
+        print(f"note: OIDC_ADMIN_GROUP={settings.oidc_admin_group} sets OIDC accounts' roles again"
+              " at their next sign-in")
+    return 0
+
+
+def cmd_embed_missing(args: argparse.Namespace) -> int:
+    from .ingest import backfill
+
+    _logging()
+    try:
+        count = backfill.run(args.paper)
+    except RuntimeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"embedded {count} passages")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="sqa-papers")
+    sub = parser.add_subparsers(dest="command", required=True)
+    serve = sub.add_parser("serve", help="run the API (applies migrations first)")
+    serve.add_argument("--host")
+    serve.add_argument("--port", type=int)
+    serve.add_argument("--reload", action="store_true")
+    serve.add_argument("--no-migrate", action="store_true")
+    serve.set_defaults(func=cmd_serve)
+    sub.add_parser("worker", help="run the background job worker").set_defaults(func=cmd_worker)
+    sub.add_parser("migrate", help="apply pending SQL migrations").set_defaults(func=cmd_migrate)
+    admin = sub.add_parser("create-admin", help="create an admin account")
+    admin.add_argument("--username")
+    admin.add_argument("--password")
+    admin.add_argument("--display-name")
+    admin.set_defaults(func=cmd_create_admin)
+    role = sub.add_parser("set-role",
+                          help="set an account's role (e.g. the first admin without OIDC_ADMIN_GROUP)")
+    role.add_argument("username")
+    role.add_argument("role", choices=["admin", "member"])
+    role.set_defaults(func=cmd_set_role)
+    embed = sub.add_parser("embed-missing",
+                           help="embed passages without vector (after EMBED_MODEL was turned on)")
+    embed.add_argument("--paper", help="only this paper id")
+    embed.set_defaults(func=cmd_embed_missing)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    _logging()
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    finally:
+        from sqa_papers import db
+
+        db.close_pool()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

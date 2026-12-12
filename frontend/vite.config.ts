@@ -1,0 +1,70 @@
+import { fileURLToPath, URL } from "node:url";
+import { loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
+import vue from "@vitejs/plugin-vue";
+import tailwindcss from "@tailwindcss/vite";
+import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
+import { BACKEND_PATHS } from "./src/pwa/backendPaths.ts";
+
+/**
+ * Service worker (Workbox generateSW, as HyLiMo does): precaches the app shell and every hashed
+ * chunk (Monaco, pdf.js, KaTeX fonts, workers), so a repeat visit starts from the cache and the
+ * shell works offline. Only build output is cached: the backend prefixes are never routed to
+ * index.html and there is no runtime caching, so API, auth, SSE, websockets, PDFs and git always go
+ * to the network. Registration and the update notice: src/pwa/; docs/develop/deployment.md.
+ */
+const pwaOptions: Partial<VitePWAOptions> = {
+    registerType: "autoUpdate",
+    injectRegister: false,
+    manifest: false, // public/site.webmanifest, linked from index.html
+    workbox: {
+        globPatterns: ["**/*.{js,mjs,css,html,woff2,ttf,svg,png,ico,webmanifest}"],
+        // KaTeX also ships .woff/.ttf fallbacks every current browser skips (woff2 is enough).
+        globIgnores: ["**/KaTeX_*.{woff,ttf}"],
+        maximumFileSizeToCacheInBytes: 10 * 1024 ** 2, // Monaco's chunk is several MB
+        // Relative: resolved against the service worker's own URL, i.e. under the app's path prefix.
+        navigateFallback: "index.html",
+        // Backend paths; the SPA routes (including the guest link /s/:token) do get index.html.
+        navigateFallbackDenylist: [BACKEND_PATHS],
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
+        runtimeCaching: [],
+    },
+};
+
+// Dev server on 5173; /api and /mcp go to the backend (`sqa-papers serve`, 127.0.0.1:8050).
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, process.cwd(), "");
+    const apiTarget = process.env.SQA_API_TARGET || env.SQA_API_TARGET || "http://127.0.0.1:8050";
+    const proxy = { target: apiTarget, changeOrigin: true, secure: false };
+
+    return {
+        // Relative asset URLs: the same build serves at / or under any path prefix; index.html's
+        // <base href> (set by the image's nginx from BASE_PATH) anchors them (src/lib/basePath.ts).
+        base: "./",
+        plugins: [vue(), tailwindcss(), VitePWA(pwaOptions)],
+        resolve: {
+            alias: [
+                { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
+                // y-monaco imports the pre-0.5x path, which monaco-editor's export map no longer
+                // resolves; point it at the same module the loader uses (one Monaco instance).
+                {
+                    find: /^monaco-editor\/esm\/vs\/editor\/editor\.api(\.js)?$/,
+                    replacement: fileURLToPath(new URL("./node_modules/monaco-editor/esm/vs/editor/editor.api.js", import.meta.url)),
+                },
+            ],
+        },
+        server: {
+            port: 5173,
+            proxy: { "/api": { ...proxy, ws: true }, "/mcp": proxy, "/git": proxy },
+        },
+        // Monaco's editor worker is bundled as an ES module worker (`?worker` in monaco/setup.ts).
+        worker: { format: "es" as const },
+        build: { chunkSizeWarningLimit: 2000 },
+        test: {
+            environment: "jsdom",
+            include: ["src/**/*.test.ts"],
+        },
+    };
+});

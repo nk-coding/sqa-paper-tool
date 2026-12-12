@@ -1,0 +1,26 @@
+export default {
+    nav: { projects: "Projekte", settings: "Einstellungen", admin: "Benutzer" },
+    navHistory: { back: "Zurück", forward: "Vorwärts" },
+    rail: { label: "Hauptnavigation" },
+    update: { available: "Eine neue Version ist verfügbar.", reload: "Neu laden", dismiss: "Später" },
+    project: {
+        rail: "Projekt",
+        files: "Dateien",
+        search: "Suchen & ersetzen",
+        related: "Literatur",
+        verify: "Aussagen prüfen",
+        chat: "Chat",
+        history: "Git & Verlauf",
+        share: "Teilen & Mitglieder",
+        settings: "Projekteinstellungen",
+        titleHint: "{title} — Projekteinstellungen",
+    },
+    menu: { open: "Konto", signedInAs: "Angemeldet als", logout: "Abmelden" },
+    role: { admin: "Admin", member: "Mitglied" },
+    common: {
+        cancel: "Abbrechen", save: "Speichern", create: "Anlegen", delete: "Löschen", close: "Schließen", copy: "Kopieren",
+        copied: "Kopiert", loading: "Wird geladen …", retry: "Erneut versuchen", none: "Noch nichts vorhanden.", error: "Fehler: {detail}",
+        unreachable: "Der Server ist nicht erreichbar.",
+    },
+    states: { registered: "kein PDF", pdf_uploaded: "in Warteschlange", processing: "in Analyse", ready: "bereit", failed: "fehlgeschlagen" },
+};

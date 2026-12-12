@@ -1,0 +1,8 @@
+# Lint settings only: the service is stdlib-only and runs with the TeX image's python3
+# (infra/Dockerfile.compiler). Its tests live in backend/tests/test_builds_*.py.
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

@@ -1,0 +1,152 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "papers.fullname" . }}
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+spec:
+  # One pod: the data volume is ReadWriteOnce by default and the worker may run as a sidecar.
+  # Recreate, so an upgrade never runs two pods (or two migrations) against it.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "papers.selectorLabels" (dict "root" . "component" "app") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "papers.selectorLabels" (dict "root" . "component" "app") | nindent 8 }}
+      annotations:
+        # envFrom is read only at container start: roll the pod when the config changes.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        # Makes the data volume writable for the backend's uid.
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # A running agent turn or ingest step finishes rather than being cut mid-write.
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # Migrations before the app starts. An init container rather than a pre-install hook: with
+        # the bundled postgres the database is part of this release and does not exist yet when a
+        # pre-install hook would run. `migrate` waits for the database and is idempotent.
+        - name: migrate
+          image: {{ include "papers.image" (dict "root" . "component" "backend") | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["migrate"]
+          envFrom:
+            {{- include "papers.envFrom" . | nindent 12 }}
+          env:
+            {{- include "papers.env" . | nindent 12 }}
+          securityContext:
+            {{- include "papers.backendSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: backend-tmp
+              mountPath: /tmp
+      containers:
+        - name: backend
+          image: {{ include "papers.image" (dict "root" . "component" "backend") | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          envFrom:
+            {{- include "papers.envFrom" . | nindent 12 }}
+          env:
+            {{- include "papers.env" . | nindent 12 }}
+          securityContext:
+            {{- include "papers.backendSecurityContext" . | nindent 12 }}
+          # The backend listens on 127.0.0.1 only, which the kubelet cannot reach: probe it from inside.
+          startupProbe:
+            exec:
+              command: {{ include "papers.healthProbe" . }}
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 36
+          livenessProbe:
+            exec:
+              command: {{ include "papers.healthProbe" . }}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: backend-tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.resources.backend | nindent 12 }}
+        - name: frontend
+          image: {{ include "papers.image" (dict "root" . "component" "frontend") | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: BACKEND_UPSTREAM
+              value: "127.0.0.1:8050"
+            - name: BASE_PATH
+              value: {{ .Values.basePath | quote }}
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # Through nginx to the backend: ready means the whole pod can serve.
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          volumeMounts:
+            # The image renders its config from the template at start and keeps pid/temp files in /tmp.
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+            - name: frontend-tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.resources.frontend | nindent 12 }}
+        {{- if eq .Values.worker.mode "sidecar" }}
+        {{- include "papers.workerContainer" . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "papers.claimName" . }}
+        - name: backend-tmp
+          emptyDir: {}
+        - name: worker-tmp
+          emptyDir: {}
+        - name: nginx-conf
+          emptyDir: {}
+        - name: frontend-tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

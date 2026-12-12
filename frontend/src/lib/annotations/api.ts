@@ -1,0 +1,107 @@
+/**
+ * Typed client for the project's annotation routes (references, comments, claims,
+ * suggestions) and the bits of its related-work papers the claim cards need (pick a paper,
+ * search its items, figure crops). Owner: R5. Guests of a shared project authenticate with
+ * their share token (`writingRequest`), so every client is built from the editor context's auth.
+ */
+import { apiUrl, normaliseStructure, type RawStructure, type RequestOptions } from "@/lib/api";
+import { writingRequest, type ShareAuth } from "@/lib/writing/http";
+import type { Item, Page, Paper } from "@/types";
+import type {
+    BibEntry, Claim, ClaimContext, ClaimKind, EvidenceCandidate, RangeBody, ReviewEntry, ReviewState, ScanSite,
+    Suggestion, SuggestionStatus, Thread, UnresolvedKey, VerifyFilter, VerifyQueue,
+} from "./types";
+
+const enc = encodeURIComponent;
+
+/** What the client needs from the editor context (a subset of `EditorContext`). */
+export interface ProjectAuthSource {
+    projectId: string;
+    shareToken: string | null;
+    guestName: { value: string | null };
+}
+
+export function createAnnotationsApi(src: ProjectAuthSource) {
+    const base = `/projects/${enc(src.projectId)}`;
+    const auth = (): ShareAuth => ({ shareToken: src.shareToken, guestName: src.guestName.value });
+    const call = <T>(path: string, opts: RequestOptions = {}) => writingRequest<T>(`${base}${path}`, opts, auth());
+    const post = <T>(path: string, body: unknown = {}) => call<T>(path, { method: "POST", body });
+    const del = (path: string) => call<void>(path, { method: "DELETE" });
+    /** Re-attach an annotation's anchor to a new range (or confirm its fuzzy position). */
+    const put = <T>(path: string, range: RangeBody) => call<T>(path, { method: "PUT", body: range });
+
+    return {
+        refs: {
+            bib: () => call<BibEntry[]>("/bib"),
+            /** Gives a project paper (or a registered identifier) a key in the managed bib; `key` asks to keep a cited key. */
+            add: (body: { paper_id?: string; identifier?: string; key?: string }) =>
+                post<{ key: string }>("/bib/add", body),
+            unresolved: () => call<UnresolvedKey[]>("/bib/unresolved"),
+        },
+        threads: {
+            list: () => call<Thread[]>("/threads"),
+            create: (range: RangeBody, body: string) => post<Thread>("/threads", { ...range, body }),
+            reply: (tid: string, body: string) => post<unknown>(`/threads/${enc(tid)}/comments`, { body }),
+            edit: (_tid: string, cid: string, body: string) =>
+                call<Thread>(`/comments/${enc(cid)}`, { method: "PATCH", body: { body } }),
+            removeComment: (_tid: string, cid: string) => del(`/comments/${enc(cid)}`),
+            resolve: (tid: string) => post<Thread>(`/threads/${enc(tid)}/resolve`),
+            reopen: (tid: string) => post<Thread>(`/threads/${enc(tid)}/reopen`),
+            reanchor: (tid: string, range: RangeBody) => put<Thread>(`/threads/${enc(tid)}/anchor`, range),
+        },
+        claims: {
+            list: () => call<Claim[]>("/claims"),
+            /** `evidence`: items attached right away (`paper` = id or ref, e.g. a dropped reader item). */
+            create: (range: RangeBody, kind?: ClaimKind, citeKeys?: string[], evidence?: { paper: string; item_key: string }[]) =>
+                post<Claim>("/claims", { ...range, kind, cite_keys: citeKeys, evidence }),
+            /** What a claim on `start..end` (or the cursor) defaults to: kind, cite keys, sentence. */
+            context: (fileId: string, start: number, end: number) =>
+                call<ClaimContext>("/claims/context", { query: { file_id: fileId, start, end } }),
+            reanchor: (id: string, range: RangeBody) => put<Claim>(`/claims/${enc(id)}/anchor`, range),
+            update: (id: string, patch: { note?: string; kind?: ClaimKind; cite_keys?: string[] }) =>
+                call<Claim>(`/claims/${enc(id)}`, { method: "PATCH", body: patch }),
+            remove: (id: string) => del(`/claims/${enc(id)}`),
+            addEvidence: (id: string, paper: string, itemKey: string, note?: string) =>
+                post<Claim>(`/claims/${enc(id)}/evidence`, { paper, item_key: itemKey, note }),
+            removeEvidence: (id: string, paperId: string, itemKey: string) =>
+                del(`/claims/${enc(id)}/evidence/${enc(paperId)}/${enc(itemKey)}`),
+            verify: (id: string) => post<Claim>(`/claims/${enc(id)}/verify`),
+            suggestEvidence: (id: string) => post<EvidenceCandidate[]>(`/claims/${enc(id)}/suggest-evidence`),
+            scan: () => call<ScanSite[]>("/claims/scan"),
+            /** A person's verdict on the link (people only; agents are refused). */
+            review: (id: string, state: ReviewState, note?: string) =>
+                call<Claim>(`/claims/${enc(id)}/review`, { method: "PUT", body: { state, note } }),
+            reviewHistory: (id: string) => call<ReviewEntry[]>(`/claims/${enc(id)}/review/history`),
+            /** Run the link checker on this claim now (members). */
+            check: (id: string) => post<Claim>(`/claims/${enc(id)}/check`),
+        },
+        verify: {
+            queue: (filter: VerifyFilter = "all") => call<VerifyQueue>("/verify", { query: { filter } }),
+            /** Just these items (an update after events), with the counts of the whole queue. */
+            items: (ids: readonly string[], filter: VerifyFilter = "all") =>
+                call<VerifyQueue>("/verify", { query: { filter, ids } }),
+            /** Queue a check of every claim whose sentence or evidence changed. */
+            checkAll: () => post<{ job_id: number | null }>("/verify/check"),
+            dismissStatement: (id: string) => post<void>(`/statements/${enc(id)}/dismiss`),
+        },
+        suggestions: {
+            list: (status: SuggestionStatus | "" = "pending") => call<Suggestion[]>("/suggestions", { query: { status } }),
+            create: (range: RangeBody, replacement: string, rationale?: string) =>
+                post<Suggestion>("/suggestions", { ...range, replacement, rationale }),
+            accept: (id: string) => post<Suggestion>(`/suggestions/${enc(id)}/accept`),
+            reject: (id: string) => post<Suggestion>(`/suggestions/${enc(id)}/reject`),
+            reanchor: (id: string, range: RangeBody) => put<Suggestion>(`/suggestions/${enc(id)}/anchor`, range),
+        },
+        /** The project's related-work papers (evidence picker, reference quick-fix). */
+        papers: {
+            list: (q: string, limit = 8) =>
+                call<Paper[] | Page<Paper>>("/papers", { query: { q, limit } }).then((r) => (Array.isArray(r) ? r : r.items).slice(0, limit)),
+            structure: (paperId: string) => call<RawStructure>(`/papers/${enc(paperId)}/structure`).then(normaliseStructure),
+            search: (paperId: string, q: string) =>
+                call<{ hits: Item[] }>(`/papers/${enc(paperId)}/search`, { query: { q } }).then((r) => r.hits),
+            imageUrl: (paperId: string, itemKey: string) => apiUrl(`${base}/papers/${enc(paperId)}/items/${enc(itemKey)}/image`),
+        },
+    };
+}
+
+export type AnnotationsApi = ReturnType<typeof createAnnotationsApi>;

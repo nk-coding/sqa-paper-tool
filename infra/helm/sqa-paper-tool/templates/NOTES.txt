@@ -1,0 +1,38 @@
+SQA Paper Tool {{ .Chart.AppVersion }} is installed.
+
+{{- if .Values.ingress.enabled }}
+  Web UI:          {{ include "papers.publicBaseUrl" . }}
+  MCP endpoint:    {{ include "papers.publicBaseUrl" . }}/mcp   (Authorization: Bearer <agent token>)
+{{- else }}
+  kubectl port-forward svc/{{ include "papers.fullname" . }} 8080:{{ .Values.service.port }}
+  then open http://127.0.0.1:8080
+{{- end }}
+
+Sign-in: "Sign in with SQA" via {{ .Values.oidc.issuer }} (client {{ .Values.oidc.clientId | quote }}).
+  Keycloak client redirect URI: {{ include "papers.oidcRedirectUri" . }}
+{{- if .Values.oidc.adminGroup }}
+  Admins: members of the Keycloak group {{ .Values.oidc.adminGroup | quote }} (re-synced on every sign-in).
+{{- else }}
+  oidc.adminGroup is empty: the first account to sign in becomes admin, roles are set in the app
+  (repair: `sqa-papers set-role <username> admin` in the app pod).
+{{- end }}
+Agent tokens are created inside a project (project settings → Agent tokens).
+{{- if .Values.auth.emergencyLocalAdmin }}
+
+!! auth.emergencyLocalAdmin=true: local admin accounts can sign in with a password (user
+!! {{ .Values.config.adminUsername | quote }}, secret ADMIN_PASSWORD, or `sqa-papers create-admin` in the app pod).
+!! Switch it off again once Keycloak sign-in works.
+{{- end }}
+{{- if .Values.allowInsecureHttp }}
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!! INSECURE: allowInsecureHttp=true runs the backend with APP_ENV=development and plain HTTP.
+!! Sign-in codes and session cookies cross the network UNENCRYPTED; anyone on the path can take
+!! over a session. Browsers also disable the offline cache (service worker) and the clipboard
+!! API on http://<ip>. Use only on a trusted network and move to a host name with TLS
+!! (ingress.host + ingress.tls, allowInsecureHttp=false) as soon as possible.
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+{{- end }}
+
+Worker mode: {{ .Values.worker.mode }}. GROBID: {{ ternary "bundled" "disabled (set GROBID_URL via config.extraEnv)" .Values.grobid.enabled }}.
+Database: {{ ternary "bundled pgvector StatefulSet" "external (DATABASE_URL from the secret)" .Values.postgres.enabled }}.

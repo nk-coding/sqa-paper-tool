@@ -1,0 +1,241 @@
+"""Claims: passages of the project linked to evidence items in the project's papers.
+
+``citation`` claims sit on a sentence with ``\\cite`` (``cite_keys`` set); ``free`` claims on any
+passage. ``scan`` lists every cite site of the .tex files and the claim that covers it, if any.
+"""
+
+from __future__ import annotations
+
+from ..access.common import AccessError, jsonable
+from . import _ext, anchored, evidence, latex, review
+from . import project as P
+from .project import Who
+
+STATUSES = ("unchecked", "supported", "partial", "unsupported", "contradicted", "error")
+KINDS = ("citation", "free")
+
+
+def _rows(conn, project_id: str, claim_id: str | None = None, ids: list[str] | None = None) -> list[dict]:
+    sql = "SELECT * FROM claims WHERE project_id = %s"
+    params: list = [str(project_id)]
+    if claim_id is not None:
+        sql += " AND id = %s"
+        params.append(str(claim_id))
+    if ids is not None:
+        sql += " AND id = ANY(%s::uuid[])"
+        params.append([i for i in map(str, ids) if P._is_uuid(i)])
+    return conn.execute(sql + " ORDER BY created_at, id", params).fetchall()
+
+
+def views(who: Who) -> dict:
+    """The claim view of an actor: ``external`` (agent tokens, guests) and ``guest`` (hides
+    confidential papers: share-link guests only, decision 2026-12-11)."""
+    return {"external": who.is_external, "guest": who.hides_confidential}
+
+
+def list_claims(conn, project_id: str, *, file_id: str | None = None, with_text: bool = True,
+                hide_confidential: bool = False, external: bool = False,
+                guest: bool | None = None, ids: list[str] | None = None) -> list[dict]:
+    """Claims with evidence (all of the project, or only ``ids``; anchors, evidence and review state
+    are read in bulk), in three views:
+
+    - members (not ``external``): everything;
+    - agent tokens (``external``, ``guest=False``): all evidence, confidential papers included, item text
+      only for non-confidential papers (``evidence.for_claims(open_text_only)``), no evidence notes
+      (free text by members and the project agent; it may quote any paper);
+    - share-link guests (``external``, ``guest`` true or left out — the safe side): no confidential
+      evidence, no item text, no evidence notes.
+    The legacy ``verdict`` (quotes of the uncapped verify) never goes to external callers; the link
+    checker's result follows ``review.decorate``."""
+    guest = external if guest is None else (external and guest)
+    if guest:
+        with_text, hide_confidential = False, True
+    rows = _rows(conn, project_id, ids=ids)
+    anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
+    ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=with_text,
+                             hide_confidential=hide_confidential, with_notes=not external,
+                             open_text_only=external and not guest)
+    out, kept = [], []
+    for r in rows:
+        anchor = anchors.get(str(r["anchor_id"]))
+        if file_id and str((anchor or {}).get("file_id")) != str(file_id):
+            continue
+        kept.append(r)
+        out.append(jsonable({
+            "id": r["id"], "anchor": anchor, "kind": r["kind"], "cite_keys": list(r["cite_keys"] or []),
+            "status": r["status"], "verdict": None if external else r["verdict"], "note": r["note"],
+            "evidence": ev.get(str(r["id"]), []), "updated_at": r["updated_at"],
+            "verified_at": r["verified_at"]}))
+    review.decorate(conn, kept, out, external=external, guest=guest)  # review state + checker verdict
+    return out
+
+
+def covering(conn, project_id: str, file_id: str, start: int, end: int) -> str | None:
+    """Id of a placed (not orphaned) claim of the file whose passage contains ``[start, end)``."""
+    for c in list_claims(conn, project_id, file_id=str(file_id), with_text=False):
+        a = c.get("anchor") or {}
+        if a.get("state") != "orphaned" and (a.get("start") or 0) <= start and end <= (a.get("end") or 0):
+            return str(c["id"])
+    return None
+
+
+def get_claim(conn, project_id: str, claim_id: str, *, external: bool = False,
+              guest: bool | None = None) -> dict:
+    hit = [c for c in list_claims(conn, project_id, external=external, guest=guest, ids=[str(claim_id)])
+           if str(c["id"]) == str(claim_id)]
+    if not hit:
+        raise AccessError("Claim not found", "not_found", 404)
+    return hit[0]
+
+
+def claim_row(conn, project_id: str, claim_id: str) -> dict:
+    rows = _rows(conn, project_id, claim_id) if P._is_uuid(str(claim_id)) else []
+    if not rows:
+        raise AccessError("Claim not found", "not_found", 404)
+    return rows[0]
+
+
+def _clean_keys(keys) -> list[str]:
+    return list(dict.fromkeys(str(k).strip() for k in keys if str(k).strip()))
+
+
+def _kind_and_keys(text: str, kind: str | None, given: list[str] | None = None) -> tuple[str, list[str]]:
+    """Kind and cite keys of a claim on ``text``; ``given`` keys (the form's) win over the scanned ones."""
+    keys = _clean_keys(given) if given else _clean_keys(k for c in latex.find_cites(text) for k in c["keys"])
+    if kind is None:
+        kind = "citation" if keys else "free"
+    if kind not in KINDS:
+        raise AccessError(f"kind must be one of {', '.join(KINDS)}", "invalid", 422)
+    return kind, keys if kind == "citation" else []
+
+
+def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int | None = None,
+           rel_start: str | None = None, rel_end: str | None = None, kind: str | None = None,
+           evidence_refs: list[dict] | None = None, note: str = "", claim_id: str | None = None,
+           external: bool = False, cite_keys: list[str] | None = None) -> dict:
+    """A claim on a range; cite keys come from the anchored text (or the caller's ``cite_keys``),
+    evidence is validated. ``external``: also hide confidential papers (as for ``who.hides_confidential``)."""
+    who.require("commenter")
+    external = external or who.hides_confidential
+    anchor_id = anchored.create(conn, who.project_id, file_id, start, end, rel_start, rel_end)
+    quote = anchored.resolve(conn, anchor_id).get("quote") or ""
+    kind, keys = _kind_and_keys(quote, kind, cite_keys)
+    row = conn.execute(
+        "INSERT INTO claims (id, project_id, anchor_id, kind, cite_keys, note, created_by, created_via) "
+        "VALUES (coalesce(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (claim_id, who.project_id, anchor_id, kind, keys, (note or "")[:5000], who.user_id,
+         evidence.via_of(who))).fetchone()
+    for ref in evidence_refs or []:
+        evidence.attach(conn, row["id"], ref.get("paper") or "", ref.get("item_key"),
+                        note=ref.get("note") or "", user_id=who.user_id, external=external,
+                        via=evidence.via_of(who))
+    changed(conn, who.project_id, row["id"])
+    return get_claim(conn, who.project_id, row["id"], **views(who))
+
+
+def update(conn, who: Who, claim_id: str, fields: dict) -> dict:
+    who.require("commenter")
+    claim_row(conn, who.project_id, claim_id)
+    sets, params = [], []
+    if fields.get("kind") is not None:
+        if fields["kind"] not in KINDS:
+            raise AccessError(f"kind must be one of {', '.join(KINDS)}", "invalid", 422)
+        sets.append("kind = %s")
+        params.append(fields["kind"])
+    if fields.get("cite_keys") is not None:
+        sets.append("cite_keys = %s")
+        params.append([str(k).strip() for k in fields["cite_keys"] if str(k).strip()])
+    if fields.get("note") is not None:
+        sets.append("note = %s")
+        params.append(str(fields["note"])[:5000])
+    if fields.get("status") is not None:  # a human may override the verdict
+        if fields["status"] not in STATUSES:
+            raise AccessError(f"status must be one of {', '.join(STATUSES)}", "invalid", 422)
+        sets.append("status = %s")
+        params.append(fields["status"])
+    if sets:
+        conn.execute(f"UPDATE claims SET {', '.join(sets)}, updated_at = now() WHERE id = %s",
+                     [*params, str(claim_id)])
+        changed(conn, who.project_id, claim_id)
+    return get_claim(conn, who.project_id, claim_id, **views(who))
+
+
+def delete(conn, who: Who, claim_id: str) -> None:
+    who.require("commenter")
+    row = claim_row(conn, who.project_id, claim_id)
+    conn.execute("DELETE FROM anchors WHERE id = %s", (row["anchor_id"],))  # cascades to the claim
+    changed(conn, who.project_id, claim_id)
+
+
+def reattach(conn, who: Who, claim_id: str, *, file_id: str, start: int | None = None,
+             end: int | None = None, rel_start: str | None = None, rel_end: str | None = None) -> dict:
+    """Re-attach the claim to a passage a person picked (or confirm its fuzzy position): state ``ok``.
+
+    A citation claim takes the cite keys of the new passage (if it has any). When the anchored text
+    changed, the last verdict was about other words: the status returns to ``unchecked``."""
+    who.require("editor")
+    row = claim_row(conn, who.project_id, claim_id)
+    before = conn.execute("SELECT quote FROM anchors WHERE id = %s", (row["anchor_id"],)).fetchone()
+    res = anchored.reattach(conn, who.project_id, str(row["anchor_id"]), file_id, start, end,
+                            rel_start, rel_end)
+    quote = res.get("quote") or ""
+    _, keys = _kind_and_keys(quote, "citation")
+    if row["kind"] == "citation" and keys:
+        conn.execute("UPDATE claims SET cite_keys = %s WHERE id = %s", (keys, row["id"]))
+    if before is None or before["quote"] != quote:
+        conn.execute("UPDATE claims SET status = 'unchecked', verdict = NULL, verified_at = NULL "
+                     "WHERE id = %s", (row["id"],))
+    conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (row["id"],))
+    changed(conn, who.project_id, claim_id)
+    return get_claim(conn, who.project_id, claim_id, **views(who))
+
+
+def context(conn, project_id: str, file_id: str, start: int, end: int) -> dict:
+    """``latex.claim_context`` for a range of a project text file (what the claim form defaults to)."""
+    row = P.text_file(conn, project_id, file_id)
+    text = P.read_text(conn, row["id"])
+    if not 0 <= start <= end <= len(text):
+        raise AccessError(f"range {start}..{end} is outside the text (0..{len(text)})", "invalid", 422)
+    return {"file_id": str(row["id"]), "path": row["path"], **latex.claim_context(text, start, end)}
+
+
+def add_evidence(conn, who: Who, claim_id: str, paper: str, item_key: str | None, note: str = "",
+                 *, external: bool = False) -> dict:
+    """Link one item; ``external`` (or a guest ``who``) cannot reach confidential papers."""
+    who.require("commenter")
+    claim_row(conn, who.project_id, claim_id)
+    added = evidence.attach(conn, claim_id, paper, item_key, note=note, user_id=who.user_id,
+                            external=external or who.hides_confidential, via=evidence.via_of(who))
+    changed(conn, who.project_id, claim_id)
+    return added
+
+
+def remove_evidence(conn, who: Who, claim_id: str, paper_id: str, item_key: str) -> None:
+    who.require("commenter")
+    claim_row(conn, who.project_id, claim_id)
+    if not evidence.detach(conn, claim_id, paper_id, item_key, external=who.hides_confidential):
+        raise AccessError("Evidence not found", "not_found", 404)
+    changed(conn, who.project_id, claim_id)
+
+
+def changed(conn, project_id: str, claim_id) -> None:
+    """Announce the change and make the project's claims due for the debounced link check."""
+    conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (str(project_id),))
+    _ext.publish(conn, project_id, "claims", {"claim_id": str(claim_id)})
+
+
+def scan(conn, project_id: str) -> list[dict]:
+    """Every ``\\cite`` site of the .tex files with its sentence and the covering claim (if any)."""
+    claims = [c for c in list_claims(conn, project_id, with_text=False) if c.get("anchor")]
+    out = []
+    for row in P.tex_files(conn, project_id):
+        text = P.read_text(conn, row["id"])
+        mine = [c for c in claims if str(c["anchor"].get("file_id")) == str(row["id"])
+                and c["anchor"].get("state") != "orphaned"]
+        for site in latex.cite_sites(text):
+            hit = next((c for c in mine if (c["anchor"].get("start") or 0) <= site["cite_start"]
+                        and site["cite_end"] <= (c["anchor"].get("end") or 0)), None)
+            out.append({"file_id": str(row["id"]), "path": row["path"], "start": site["start"],
+                        "end": site["end"], "line": site["line"], "sentence": site["sentence"],
+                        "keys": site["keys"], "claim_id": hit["id"] if hit else None})
+    return out

@@ -1,0 +1,108 @@
+/*
+ * Monaco in the app: the editor fills its pane (no inner frame), widgets (find/replace, hover,
+ * suggestions) look like the app's popovers, other people's carets carry their colour and show
+ * their name on hover, and the forward-search button sits in the glyph margin.
+ */
+
+.sqa-monaco .monaco-editor,
+.sqa-monaco .monaco-editor .overflow-guard {
+    outline: none;
+}
+
+/* ---- Find / replace: a popover hanging from the editor's top edge -------------------------- */
+.monaco-editor .find-widget {
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 0.5rem 0.5rem;
+    box-shadow: 0 6px 16px -8px rgb(15 23 42 / 0.18) !important;
+}
+.monaco-editor .find-widget .monaco-inputbox {
+    border-radius: 0.375rem;
+}
+.monaco-editor .find-widget .monaco-inputbox.synthetic-focus {
+    outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent) !important;
+    outline-offset: 0 !important;
+}
+.monaco-editor .find-widget .matchesCount {
+    font-size: 11px;
+    color: var(--muted-foreground);
+}
+.monaco-editor .find-widget .button,
+.monaco-editor .find-widget .monaco-custom-toggle {
+    border-radius: 0.375rem;
+}
+.monaco-editor .find-widget > .button.codicon-widget-close,
+.monaco-editor .find-widget .codicon-find-selection {
+    border-radius: 0.375rem;
+}
+
+/* ---- Hovers, suggestions, context menu: the popover look ------------------------------------ */
+.monaco-editor .monaco-hover,
+.monaco-editor .suggest-widget,
+.monaco-editor .suggest-details,
+.monaco-editor .parameter-hints-widget,
+.monaco-menu-container .monaco-menu,
+.quick-input-widget {
+    border-radius: 0.5rem !important;
+    overflow: hidden;
+}
+.monaco-editor .monaco-hover {
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-size: 12px;
+}
+
+/* ---- Forward search: the button on the cursor's line ---------------------------------------- */
+.monaco-editor .sqa-pdf-glyph {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-blue);
+    opacity: 0.55;
+}
+.monaco-editor .sqa-pdf-glyph::before {
+    content: "›";
+    font: 600 14px/1 var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+.monaco-editor .sqa-pdf-glyph:hover {
+    opacity: 1;
+}
+
+/* ---- Other people's cursors (y-monaco decorations; colours from remoteCursors.ts) ------------ */
+.monaco-editor .yRemoteSelectionHead {
+    position: absolute;
+    height: 100%;
+    box-sizing: border-box;
+    margin-left: -1px;
+    border-left: 2px solid var(--remote-color, #64748b);
+    z-index: 2;
+}
+/* A small flag on top of the caret: the hover target for the name. */
+.monaco-editor .yRemoteSelectionHead::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: -4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--remote-color, #64748b);
+}
+.monaco-editor .yRemoteSelectionHead::after {
+    position: absolute;
+    bottom: calc(100% + 1px);
+    left: -2px;
+    padding: 0 5px;
+    border-radius: 4px 4px 4px 0;
+    background: var(--remote-color, #64748b);
+    color: #fff;
+    font: 500 11px/16px var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 10;
+}
+.monaco-editor .yRemoteSelectionHead:hover::after {
+    opacity: 1;
+}

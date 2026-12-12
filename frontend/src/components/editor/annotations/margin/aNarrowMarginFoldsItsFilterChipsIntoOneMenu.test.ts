@@ -1,0 +1,28 @@
+// Guard: a narrow review margin never cuts off a filter chip. Below the same container width the
+// chips hide and one filter menu (all, comments, claims, suggestions with their counts) takes
+// their place, so previous / next, resolved and close keep theirs.
+import { describe, expect, it } from "vitest";
+import source from "./MarginFilterBar.vue?raw";
+
+/** The static `class` of the tag that carries `marker`. */
+const classOf = (marker: string) => {
+    const tag = source.split("<").find((t) => t.includes(marker)) ?? "";
+    return tag.match(/(?:^|\s)class="([^"]*)"/)?.[1] ?? "";
+};
+
+describe("MarginFilterBar", () => {
+    it("hides the chips and shows the menu at the same breakpoint", () => {
+        const chips = classOf("data-margin-chips");
+        const menu = classOf("data-margin-filter-menu");
+        const bp = /@max-\[(\d+(?:\.\d+)?rem)\]\/marginbar:(hidden|inline-flex)/;
+        expect(chips.match(bp)?.[2]).toBe("hidden");
+        expect(menu.match(bp)?.[2]).toBe("inline-flex");
+        expect(menu.match(bp)?.[1]).toBe(chips.match(bp)?.[1]);
+        expect(chips).not.toContain("overflow-hidden");
+    });
+
+    it("offers every filter in the menu", () => {
+        expect(source).toMatch(/filter: "all", kind: null/);
+        expect(source).toMatch(/\.\.\.CHIPS\.map/);
+    });
+});

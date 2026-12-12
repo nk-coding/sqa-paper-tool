@@ -1,0 +1,56 @@
+{{- if .Values.grobid.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "papers.fullname" . }}-grobid
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: grobid
+spec:
+  selector:
+    {{- include "papers.selectorLabels" (dict "root" . "component" "grobid") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8070
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "papers.fullname" . }}-grobid
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: grobid
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "papers.selectorLabels" (dict "root" . "component" "grobid") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "papers.selectorLabels" (dict "root" . "component" "grobid") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: grobid
+          image: {{ .Values.grobid.image | quote }}
+          ports:
+            - name: http
+              containerPort: 8070
+          # Loading the models takes a while; reference "consolidation" (Crossref) is switched off
+          # per request by the backend, so GROBID needs no egress.
+          startupProbe:
+            httpGet:
+              path: /api/isalive
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/isalive
+              port: http
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.grobid.resources | nindent 12 }}
+{{- end }}

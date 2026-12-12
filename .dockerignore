@@ -1,0 +1,10 @@
+# Only the frontend image is built from the repo root (infra/Dockerfile.frontend); the backend's
+# context is backend/ with its own .dockerignore. A root file rather than a per-Dockerfile one,
+# because some builders (kaniko) read only <context>/.dockerignore.
+**
+!frontend/**
+!infra/nginx/**
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report

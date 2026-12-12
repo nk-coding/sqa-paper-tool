@@ -1,0 +1,235 @@
+# SQA Paper Tool Helm chart.
+#
+# Topology (all in this release):
+#   app pod     backend (FastAPI :8050, 127.0.0.1 only) + frontend (nginx :8080, proxies /api and /mcp)
+#               [+ worker sidecar when worker.mode=sidecar]; init container runs `sqa-papers migrate`
+#   worker      separate Deployment when worker.mode=deployment (needs a ReadWriteMany data volume)
+#   grobid      GROBID Deployment + Service (CPU image)
+#   compiler    LaTeX compile service (TeX Live) Deployment + Service + NetworkPolicy (no egress)
+#   postgres    bundled pgvector StatefulSet (postgres.enabled) or an external DSN
+#
+# Install:
+#   helm upgrade --install papers oci://ghcr.io/<owner>/sqa-paper-tool/charts/sqa-paper-tool \
+#     --set image.repository=ghcr.io/<owner>/sqa-paper-tool \
+#     --set secret.secretPepper=$(openssl rand -base64 48) --set secret.llmApiKey=... \
+#     --set secret.postgresPassword=... --set ingress.host=papers.example.org \
+#     --set oidc.issuer=https://<keycloak>/realms/<realm> --set secret.oidcClientSecret=...
+#   optional: --set oidc.adminGroup=<keycloak group>   (without it the first sign-in is admin)
+
+image:
+  # Required: the registry path that holds `backend`, `frontend` and `compiler`, e.g.
+  # ghcr.io/<owner>/sqa-paper-tool (where .github/workflows/ci.yml pushes them on release tags).
+  repository: ""
+  # Defaults to v<appVersion>, the tag the release pipeline pushes.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Transport security (docs/develop/auth.md, as llm-proxy ADR-0025). false (default) runs the backend
+# with APP_ENV=production: the public URL, the OIDC issuer and the redirect URI must be https and the
+# session cookie is always Secure; the chart refuses to render otherwise. true runs it with
+# APP_ENV=development + ALLOW_INSECURE_HTTP=true so everything may be plain HTTP (e.g. an install
+# reachable only by IP, without a certificate): passwords, codes and session cookies then cross the
+# network unencrypted, and browsers disable service workers (offline cache) and the clipboard API.
+# A stop-gap, loudly flagged in the install notes; switch it off once there is a host name with TLS.
+allowInsecureHttp: false
+
+# Path prefix the app is served under, e.g. /paper behind a gateway that routes
+# http(s)://<host>/paper/… to this chart's Service *unchanged* (no prefix rewrite). Empty = the root
+# of its host. The public URL becomes <config.publicBaseUrl or ingress host><basePath>; the
+# frontend's nginx and the backend (redirects, cookies, URLs for agents) follow it, and the Ingress
+# (if enabled) routes only this prefix. Keycloak's redirect URI then is
+# <origin>/paper/api/auth/oidc/callback.
+basePath: ""
+
+# Sign-in is "Sign in with SQA" via the institute Keycloak only (AUTH_MODE=oidc): accounts are
+# created on first sign-in. Admins are the members of oidc.adminGroup (re-synced on every sign-in);
+# without that group the first account to sign in is admin and roles are set in the app.
+auth:
+  # Emergency door for when Keycloak is down or misconfigured: local *admin* accounts (the
+  # bootstrap admin from config.adminUsername/secret.adminPassword, or `sqa-papers create-admin` in
+  # the app pod) may sign in with a password. Leave false; switch on only for the repair.
+  emergencyLocalAdmin: false
+
+# The Keycloak client (confidential, standard flow; see docs/develop/auth.md for the client setup).
+oidc:
+  issuer: ""                   # required: https://<keycloak>/realms/<realm>
+  clientId: sqa-paper-tool
+  # The client secret is secret.oidcClientSecret (or OIDC_CLIENT_SECRET in secret.existingSecret).
+  redirectUri: ""              # defaults to <public URL>/api/auth/oidc/callback
+  scopes: openid profile email
+  groupsClaim: groups          # claim with the user's groups (dotted path allowed: realm_access.roles)
+  adminGroup: ""               # optional: members are admins, everybody else members; empty = the first
+                               # account is admin, roles set in the app (`sqa-papers set-role` repairs)
+  userinfo: false              # also read claims from the userinfo endpoint
+  logoutAtProvider: false      # signing out also ends the Keycloak session (post-logout URI <public URL>/login)
+nameOverride: ""
+fullnameOverride: ""
+
+# Non-secret settings, rendered into a ConfigMap (see .env.example for meaning and defaults).
+config:
+  publicBaseUrl: ""            # origin only (no path; see basePath): defaults to http(s)://<ingress.host>;
+                               # required without a host (http://<ip>)
+  llmProvider: openai          # openai | mock
+  llmBaseUrl: https://llm-proxy.sqa.iste.uni-stuttgart.de
+  llmModel: qwen4-35b-a3b
+  llmFastModel: qwen4-35b-a3b
+  llmVisionModel: ""           # empty = no figure descriptions
+  embedModel: ""               # empty = keyword-only search
+  rerankModel: ""              # empty = no reranking
+  llmTimeout: "300"
+  metadataLookups: "true"      # only identifiers/titles leave the house, never PDFs
+  metadataMailto: ""
+  sessionDays: "14"
+  sessionCookie: sqa_session
+  externalMaxSentences: "10"
+  externalMaxChars: "4000"
+  externalBudgetCharsPerPaper: "20000"
+  verifyWaitSeconds: "60"
+  adminUsername: admin
+  # Writing projects: seconds per build, largest compilable project, idle seconds before a git snapshot.
+  compileTimeout: "90"
+  compileMaxProjectMb: "200"
+  # Position builds for exact PDF marks (a second, low-priority compile per build); "false" = off.
+  pdfPositions: "true"
+  pdfPositionsMaxMarkers: "20000"
+  gitSnapshotIdle: "120"
+  # Additional plain env vars for backend and worker.
+  extraEnv: {}
+
+secret:
+  # create=true renders a Secret from the values below; otherwise name an existing Secret with the
+  # keys SECRET_PEPPER, LLM_API_KEY, ADMIN_PASSWORD, OPENALEX_API_KEY, OIDC_CLIENT_SECRET,
+  # POSTGRES_PASSWORD and, for an external database, DATABASE_URL.
+  create: true
+  existingSecret: ""
+  secretPepper: ""             # required; changing it invalidates all passwords and agent tokens
+  llmApiKey: ""
+  adminPassword: ""            # local emergency admin, created when no user exists yet (optional)
+  oidcClientSecret: ""         # required: the Keycloak client's secret (Credentials tab)
+  openalexApiKey: ""
+  postgresPassword: ""         # bundled postgres
+  databaseUrl: ""              # external postgres (postgres.enabled=false)
+
+postgres:
+  # Bundled single-instance Postgres with pgvector. Disable and set secret.databaseUrl (or the
+  # DATABASE_URL key of secret.existingSecret) to use a managed database; it needs `vector`.
+  enabled: true
+  image: pgvector/pgvector:0.8.7-pg18
+  user: papers
+  database: papers
+  storage:
+    size: 10Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+grobid:
+  enabled: true
+  # -crf is the CPU image; -full adds deep-learning models (better references, slow on CPU).
+  image: grobid/grobid:0.9.1-crf
+  resources:
+    requests: { cpu: 500m, memory: 2Gi }
+    limits: { memory: 4Gi }
+
+compiler:
+  # LaTeX compile service (image `<image.repository>/compiler`, infra/Dockerfile.compiler). Only the
+  # app/worker pods may reach it and it may reach nothing (NetworkPolicy). Warm project directories
+  # live in an emptyDir (a cache).
+  enabled: true
+  replicas: 1                  # >1 works, but each replica keeps its own warm directories
+  # COMPILER_SANDBOX: bwrap | none.
+  #   bwrap (default) REQUIRES the AppArmor profile infra/apparmor/sqa-compiler loaded on every node
+  #         (Ubuntu >= 23.10) and the seccomp setting below. It fails closed: if bubblewrap cannot
+  #         create user namespaces the pod never becomes ready (GET /health 503) and compiles are
+  #         refused with an explanation; it never falls back to running TeX unsandboxed.
+  #   none  NO sandbox (prlimit + timeout + paranoid kpathsea + -no-shell-escape only; lualatex off
+  #         unless allowLualatexUnsandboxed). Any project can read the container's files and other
+  #         projects' warm directories: SINGLE-TENANT ONLY (one trusted user/group), never for a
+  #         shared instance with view/edit links or external tokens.
+  sandbox: bwrap
+  allowLualatexUnsandboxed: false  # COMPILER_ALLOW_LUALATEX_UNSANDBOXED, only with sandbox: none
+  maxParallel: "2"             # concurrent builds per replica
+  # Every TeX run is wrapped in bubblewrap (own user/pid/net namespaces, read-only system, only the
+  # project directory writable); GET /health reports "bwrap" or "bwrap-proc". bwrap needs all of:
+  #   seccompProfile   Unconfined, or a Localhost profile that allows unshare/clone(CLONE_NEWUSER),
+  #                    mount, pivot_root (RuntimeDefault blocks them without CAP_SYS_ADMIN)
+  #   appArmorProfile  on Ubuntu >= 23.10 nodes (kernel.apparmor_restrict_unprivileged_userns=1):
+  #                    {type: Localhost, localhostProfile: sqa-compiler} with infra/apparmor/
+  #                    sqa-compiler loaded on every node; Unconfined is not enough there
+  #   procMount        Unmasked (needs hostUsers: false, i.e. Kubernetes user namespaces) for a
+  #                    fresh /proc; with the default masked /proc bwrap still works in the weaker
+  #                    "bwrap-proc" mode (sibling builds' processes visible read-only)
+  # Unconfined seccomp and Unmasked procMount are not allowed under the "baseline" Pod Security
+  # Standard (label the namespace "privileged" or use a Localhost seccomp profile). Trade-off: a
+  # wider syscall surface for this one non-root, capability-less, egress-less pod versus per-build
+  # namespaces. The defaults below are what bwrap needs on Ubuntu nodes; on nodes without AppArmor
+  # set appArmorProfile: {}. Leaving RuntimeDefault seccomp makes the compiler unready (fail closed).
+  seccompProfile:
+    type: Unconfined
+  appArmorProfile:
+    type: Localhost
+    localhostProfile: sqa-compiler
+  hostUsers: true
+  procMount: Default
+  workDirSizeLimit: 10Gi
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 4Gi }
+
+worker:
+  # sidecar: the worker runs in the app pod and shares its ReadWriteOnce data volume (default).
+  # deployment: a separate Deployment with `replicas`; requires persistence.accessMode=ReadWriteMany.
+  mode: sidecar
+  replicas: 1
+  resources:
+    requests: { cpu: "1", memory: 2Gi }
+    limits: { memory: 6Gi }
+
+persistence:
+  # PDF blobs, figure/table crops, build outputs and the project git repositories (DATA_DIR=/data,
+  # repositories under /data/git): back this volume up.
+  existingClaim: ""
+  size: 20Gi
+  storageClass: ""
+  accessMode: ReadWriteOnce
+
+resources:
+  backend:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 2Gi }
+  frontend:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: ""
+  # Empty = a catch-all rule (any host name or the bare IP); then set config.publicBaseUrl and
+  # ingress.tls.enabled=false.
+  host: ""
+  annotations:
+    # Long-running requests: SSE chat/project streams, MCP, verify_claim (VERIFY_WAIT_SECONDS), git,
+    # compiles (COMPILE_TIMEOUT); project websockets are upgraded by the controller automatically.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    # git pushes (/git/) stream large packs; the pod's nginx enforces 210m elsewhere.
+    nginx.ingress.kubernetes.io/proxy-body-size: 512m
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    # Share tokens travel in URLs (/s/<token>, /git/s/<token>/…, ?share=); the controller would log
+    # them verbatim. The pod's nginx keeps a redacted access log instead.
+    nginx.ingress.kubernetes.io/enable-access-log: "false"
+  tls:
+    enabled: true
+    secretName: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

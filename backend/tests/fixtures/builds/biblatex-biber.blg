@@ -1,0 +1,11 @@
+[0] Config.pm:344> INFO - This is Biber 2.24
+[0] Config.pm:347> INFO - Logfile is 'sqa-out/output.blg'
+[51] biber:357> INFO - === Fri Dec 11, 2026, 14:38:36
+[62] Biber.pm:434> INFO - Reading 'sqa-out/output.bcf'
+[112] Biber.pm:1017> INFO - Found 2 citekeys in bib section 0
+[122] Biber.pm:4507> INFO - Processing section 0
+[132] Biber.pm:4700> INFO - Looking for bibtex file 'refs.bib' for section 0
+[132] bibtex.pm:1752> INFO - LaTeX decoding ...
+[134] bibtex.pm:1558> INFO - Found BibTeX data source 'refs.bib'
+[157] Utils.pm:494> ERROR - BibTeX subsystem: refs.bib, line 3, syntax error: at end of input, expected end of entry ("}" or ")") (skipping to next "@")
+[157] Biber.pm:138> INFO - ERRORS: 1

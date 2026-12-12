@@ -1,0 +1,10 @@
+# Build context of infra/Dockerfile.backend.
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+data
+samples
+tests
+.env

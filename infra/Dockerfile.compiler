@@ -1,0 +1,75 @@
+# LaTeX compile service: TeX Live 2026 full (pinned by digest, pulled 2026-12-11 = latest-full of
+# 2026-12-06; Debian sid with python3, bubblewrap, latexmk, synctex, texcount, biber) plus the
+# stdlib-only Python service in compiler/sqa_compiler. Build context: compiler/.
+#
+# The service runs as uid 10002 and needs nothing writable but /var/lib/compiler (warm project
+# directories; an emptyDir/volume is fine, everything in it can be rebuilt). Each run is sandboxed
+# with bwrap (see compiler/sqa_compiler/sandbox.py and the compose/Helm comments on seccomp/AppArmor/
+# procMount). The sandbox fails closed: if bwrap cannot create user namespaces, GET /health answers
+# 503 and every compile is refused. Only an explicit COMPILER_SANDBOX=none (single-tenant dev) runs
+# TeX with prlimit + paranoid kpathsea + -no-shell-escape alone (and without lualatex).
+# No BuildKit syntax, so kaniko can build it as well as buildx.
+FROM texlive/texlive@sha256:eab4fd9417b9cbbdf2bc4e74cba339b8430c74efe35232ec95eb648119ca5064
+
+# Nothing under the AGPL (docs/develop/licensing.md). The base image brings Ghostscript with its
+# library, jbig2dec, the URW base35 fonts and poppler-data (all AGPL-3), and a few CTAN packages list
+# the AGPL in their catalogue licence: all removed. DejaVu first takes over the fontconfig dependency
+# the URW fonts satisfied (else apt removes fontconfig, cairo, gnuplot and Java with them). Without
+# Ghostscript, EPS/PostScript graphics are not converted (epstopdf, dvipdfmx); PDF, PNG and JPEG are
+# unaffected. The build fails if a Debian package or a TeX Live package under the AGPL is left.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-dejavu-core \
+ && apt-get purge -y ghostscript libgs10 libgs10-common libgs-common libjbig2dec0 fonts-urw-base35 \
+      poppler-data \
+ && rm -rf /var/lib/apt/lists/* \
+ && fc-cache -f \
+ && tlpdb="$(kpsewhich -var-value SELFAUTOPARENT)/tlpkg/texlive.tlpdb" \
+ && agpl_tex() { awk '/^name /{n=$2} /^catalogue-license /{if (tolower($0) ~ /agpl/) print n}' "$tlpdb"; } \
+ && tlmgr remove --force $(agpl_tex) \
+ && test -z "$(agpl_tex)" \
+ && ! grep -lE '^License: *AGPL' /usr/share/doc/*/copyright \
+ && ! command -v gs
+
+RUN groupadd --gid 10002 compiler \
+ && useradd --uid 10002 --gid 10002 --home-dir /var/lib/compiler --no-create-home \
+      --shell /usr/sbin/nologin compiler \
+ && mkdir -p /var/lib/compiler /opt/compiler \
+ && chown 10002:10002 /var/lib/compiler
+
+# Seed for each project's TEXMFVAR: the luaotfload names database and font caches a first
+# lualatex run builds (~10 s). The service copies it into new warm directories (~1 MB).
+RUN mkdir -p /tmp/seed /opt/texmf-var-seed \
+ && cd /tmp/seed \
+ && printf '\\documentclass{article}\\usepackage{fontspec}\\begin{document}Seed\\end{document}\n' > seed.tex \
+ && HOME=/tmp/seed TEXMFVAR=/opt/texmf-var-seed TEXMFCACHE=/opt/texmf-var-seed lualatex -interaction=nonstopmode seed.tex >/dev/null \
+ && cd / && rm -rf /tmp/seed && chmod -R a+rX /opt/texmf-var-seed
+
+# texcount reads files with Perl's two-argument open: an \input{/usr/bin/touch x|} in a document
+# ran a command. The service uses this patched copy (three-argument, read-only open); the build
+# fails if the upstream line changes so the patch can never silently stop applying.
+RUN mkdir -p /usr/local/share/sqa-compiler \
+ && src="$(kpsewhich -format=texmfscripts texcount.pl)" \
+ && sed "s/open(FH,\$filename) || return undef;/open(FH,'<',\$filename) || return undef;/" "$src" \
+      > /usr/local/share/sqa-compiler/texcount.pl \
+ && grep -q "open(FH,'<',\$filename) || return undef;" /usr/local/share/sqa-compiler/texcount.pl \
+ && ! grep -nE 'open\(FH, *\$filename\)' /usr/local/share/sqa-compiler/texcount.pl \
+ && chmod 644 /usr/local/share/sqa-compiler/texcount.pl
+
+COPY sqa_compiler /opt/compiler/sqa_compiler
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/opt/compiler \
+    HOME=/var/lib/compiler \
+    COMPILER_WORK_ROOT=/var/lib/compiler \
+    COMPILER_PORT=8060
+
+USER 10002:10002
+WORKDIR /var/lib/compiler
+VOLUME ["/var/lib/compiler"]
+EXPOSE 8060
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8060/health', timeout=4).status == 200 else 1)"
+
+ENTRYPOINT ["python3", "-m", "sqa_compiler"]

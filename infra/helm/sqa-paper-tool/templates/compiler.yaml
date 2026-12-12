@@ -1,0 +1,137 @@
+{{- if .Values.compiler.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+spec:
+  selector:
+    {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8060
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+spec:
+  replicas: {{ .Values.compiler.replicas }}
+  selector:
+    matchLabels:
+      {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if not .Values.compiler.hostUsers }}
+      # Kubernetes user namespaces (1.33+): needed for procMount Unmasked (see values.yaml).
+      hostUsers: false
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        runAsGroup: 10002
+        fsGroup: 10002
+        seccompProfile:
+          {{- toYaml .Values.compiler.seccompProfile | nindent 10 }}
+        {{- with .Values.compiler.appArmorProfile }}
+        appArmorProfile:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      containers:
+        - name: compiler
+          image: {{ include "papers.image" (dict "root" . "component" "compiler") | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: COMPILER_SANDBOX
+              value: {{ .Values.compiler.sandbox | quote }}
+            - name: COMPILER_ALLOW_LUALATEX_UNSANDBOXED
+              value: {{ ternary "1" "" .Values.compiler.allowLualatexUnsandboxed | quote }}
+            - name: COMPILER_MAX_PARALLEL
+              value: {{ .Values.compiler.maxParallel | quote }}
+            - name: COMPILER_MAX_TIMEOUT
+              value: {{ add (int .Values.config.compileTimeout) 30 | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            {{- if ne .Values.compiler.procMount "Default" }}
+            procMount: {{ .Values.compiler.procMount }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8060
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+          volumeMounts:
+            - name: work
+              mountPath: /var/lib/compiler
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.compiler.resources | nindent 12 }}
+      volumes:
+        # Warm project directories: a cache, rebuilt on demand.
+        - name: work
+          emptyDir:
+            sizeLimit: {{ .Values.compiler.workDirSizeLimit }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+# The compiler takes requests from the app (and worker) pods only and may open no connection at
+# all: user documents never reach the network (biber remote data sources, \directlua sockets).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "papers.selectorLabels" (dict "root" . "component" "app") | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "papers.selectorLabels" (dict "root" . "component" "worker") | nindent 14 }}
+      ports:
+        - port: http
+  egress: []
+{{- end }}

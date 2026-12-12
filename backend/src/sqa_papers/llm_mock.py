@@ -1,0 +1,104 @@
+"""Deterministic offline LLM for tests and for running without the llm-proxy.
+
+* :func:`complete` answers blocking calls. A system prompt containing ``VERIFY_JUDGE``
+  gets a claim-verification verdict computed from word overlap between the claim and the
+  candidate sentences listed in the user message; anything else gets a short echo.
+* :func:`embed` returns tiny hashed bag-of-words vectors (stable across runs).
+* :func:`mock_chat_model` is a LangChain chat model for the agent loop (M4 extends it).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+
+_WORD = re.compile(r"[^\W_]{3,}", re.UNICODE)
+_CANDIDATE = re.compile(r"^\[(?P<key>[^\]]+)\]\s*(?:\(p\.\s*\d+\)\s*)?(?P<text>.+)$", re.MULTILINE)
+_CLAIM = re.compile(r"^CLAIM:\s*(?P<claim>.+)$", re.MULTILINE)
+
+EMBED_DIM = 64
+
+
+def words(text: str) -> set[str]:
+    return {w.lower() for w in _WORD.findall(text or "")}
+
+
+def overlap(claim: str, text: str) -> float:
+    """Share of the claim's words that occur in ``text`` (0..1)."""
+    cw = words(claim)
+    return len(cw & words(text)) / len(cw) if cw else 0.0
+
+
+def judge(claim: str, candidates: list[tuple[str, str]]) -> dict:
+    """A verdict dict in the shape the real judge must return."""
+    scored = sorted(((overlap(claim, text), key) for key, text in candidates), reverse=True)
+    if not scored or scored[0][0] < 0.3:
+        return {"label": "not_found", "evidence": [], "rationale": "No candidate sentence matches."}
+    best, key = scored[0]
+    label = "supported" if best >= 0.6 else "partially"
+    return {"label": label, "evidence": [key], "rationale": f"Word overlap {best:.2f} with {key}."}
+
+
+def complete(messages: list[dict]) -> str:
+    system = " ".join(str(m.get("content") or "") for m in messages if m.get("role") == "system")
+    user = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
+    if "VERIFY_JUDGE" in system:
+        claim_m = _CLAIM.search(user)
+        claim = claim_m.group("claim").strip() if claim_m else ""
+        cands = [(m.group("key"), m.group("text")) for m in _CANDIDATE.finditer(user)]
+        return json.dumps(judge(claim, cands))
+    return f"(mock) {user[:200]}"
+
+
+def embed(texts: list[str]) -> list[list[float]]:
+    out = []
+    for text in texts:
+        vec = [0.0] * EMBED_DIM
+        for w in words(text):
+            vec[int(hashlib.sha1(w.encode()).hexdigest(), 16) % EMBED_DIM] += 1.0
+        norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+        out.append([v / norm for v in vec])
+    return out
+
+
+def mock_chat_model(model_name: str = "mock"):
+    """Deterministic offline chat model for dev and tests.
+
+    Turn script: if tools are bound and no tool result is in the conversation yet, call
+    ``search`` with the last user message; otherwise answer from the latest tool output and
+    cite ``[Source 1]`` when the output carries a source number.
+    """
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+
+    class MockChat(BaseChatModel):
+        name_: str = model_name
+        tool_names: list[str] = []
+
+        @property
+        def _llm_type(self) -> str:
+            return "sqa-mock"
+
+        def bind_tools(self, tools, **kwargs):  # noqa: ANN001 - LangChain signature
+            names = [t["function"]["name"] if "function" in t else t.get("name", "") for t in tools]
+            return self.model_copy(update={"tool_names": names})
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):  # noqa: ANN001
+            question = next((m.content for m in reversed(messages) if isinstance(m, HumanMessage)), "")
+            tool_out = [m for m in messages if isinstance(m, ToolMessage)]
+            after_question = bool(tool_out) and messages.index(tool_out[-1]) > max(
+                i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+            if "search" in self.tool_names and not after_question:
+                msg = AIMessage(content="", tool_calls=[{
+                    "name": "search", "args": {"query": str(question)[:200]},
+                    "id": f"mock-{len(messages)}", "type": "tool_call"}])
+            else:
+                last = str(tool_out[-1].content) if tool_out else ""
+                cite = " [Source 1]" if "Source 1" in last or "[1]" in last else ""
+                msg = AIMessage(content=f"(mock {self.name_}) Answer based on the search results.{cite}")
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    return MockChat()

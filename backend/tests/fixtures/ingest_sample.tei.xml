@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title level="a" type="main">A Tiny Study of Citable Sentences</title></titleStmt>
+      <publicationStmt><date type="published" when="2024-05-01">2024</date></publicationStmt>
+      <sourceDesc><biblStruct>
+        <analytic>
+          <author><persName><forename type="first">Ada</forename><surname>Lovelace</surname></persName>
+            <idno type="ORCID">0000-0000-0000-0001</idno></author>
+          <author><persName><forename type="first">Alan</forename><surname>Turing</surname></persName></author>
+        </analytic>
+        <monogr><title level="j">Journal of Tests</title><imprint><date type="published" when="2024"/></imprint></monogr>
+        <idno type="DOI">10.1234/TINY.2024</idno>
+        <idno type="arXiv">arXiv:2405.01234v2</idno>
+      </biblStruct></sourceDesc>
+    </fileDesc>
+    <profileDesc><abstract><div><p><s coords="1,72,300,400,10">We test sentences.</s></p></div></abstract></profileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <div><head n="1" coords="1,72,350,100,12">Introduction</head>
+        <p coords="1,72,370,450,30"><s coords="1,72,370,450,10;1,72,382,200,10">Prior work <ref type="bibr" target="#b0">[1]</ref> reports 42% accuracy.</s><s coords="1,280,382,240,10">Figure <ref type="figure" target="#fig_0">1</ref> shows the pipeline.</s></p>
+        <formula xml:id="formula_0" coords="1,200,420,200,20">E = mc^2<label>(1)</label></formula>
+        <div><head n="1.1" coords="2,72,80,120,12">Scope</head>
+          <p><s coords="2,72,100,400,10">Table <ref type="table" target="#tab_0">1</ref> lists results.</s></p>
+        </div>
+      </div>
+      <figure xml:id="fig_0" coords="1,100,500,300,200"><head>Figure 1</head><label>1</label><figDesc>Overview of the pipeline.</figDesc></figure>
+      <figure type="table" xml:id="tab_0" coords="2,90,150,400,120"><head>Table 1</head><label>1</label><figDesc>Results on the test set.</figDesc>
+        <table><row><cell>Model</cell><cell>Acc</cell></row><row><cell>Ours</cell><cell>42</cell></row></table></figure>
+    </body>
+    <back>
+      <div type="references"><listBibl>
+        <biblStruct xml:id="b0" coords="3,72,100,450,20">
+          <analytic><title level="a" type="main">An Earlier Result</title>
+            <author><persName><forename>Grace</forename><surname>Hopper</surname></persName></author></analytic>
+          <monogr><title level="m">Proc. of Testing</title><imprint><date type="published" when="2020"/></imprint></monogr>
+          <idno type="DOI">10.5555/EARLIER</idno>
+          <note type="raw_reference">G. Hopper. An Earlier Result. Proc. of Testing, 2020.</note>
+        </biblStruct>
+      </listBibl></div>
+    </back>
+  </text>
+</TEI>

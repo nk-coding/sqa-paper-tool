@@ -1,0 +1,325 @@
+# Testing, building and publishing SQA Paper Tool (docs/develop/deployment.md, "CI").
+#
+# Three images come out of infra/: `backend` (infra/Dockerfile.backend, context backend/; runs as
+# serve, worker and migrate), `frontend` (infra/Dockerfile.frontend, context repo root) and
+# `compiler` (infra/Dockerfile.compiler, context compiler/; TeX Live full, ~9 GB base), plus the
+# Helm chart infra/helm/sqa-paper-tool. All go to the GitHub Container Registry:
+#
+#   ghcr.io/<owner>/<repo>/backend:vX.Y.Z    + :latest
+#   ghcr.io/<owner>/<repo>/frontend:vX.Y.Z   + :latest
+#   ghcr.io/<owner>/<repo>/compiler:vX.Y.Z   + :latest
+#   oci://ghcr.io/<owner>/<repo>/charts/sqa-paper-tool, version X.Y.Z
+#
+# **Images and the chart are published on release tags only** (`v<major>.<minor>.<patch>`). Pushes
+# and pull requests run the tests and the chart checks and stop there. On a tag the chart job
+# refuses unless every version in the repo names that tag. Packages pushed from Actions start
+# private: make them public once (package settings) or give the cluster a pull secret.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # -------------------------------------------------------------------------------------------
+  # test — every run. Docling (the `ingest` extra) is not installed: tests that need it skip
+  # themselves; GROBID responses come from fixtures. The E2E suite (Playwright) stays a local gate
+  # before the tag.
+  # -------------------------------------------------------------------------------------------
+  backend:
+    runs-on: ubuntu-24.04
+    container: python:3.14-slim
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18
+        env:
+          POSTGRES_USER: papers
+          POSTGRES_PASSWORD: papers
+          POSTGRES_DB: papers
+        options: >-
+          --health-cmd "pg_isready -U papers" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://papers:papers@postgres:5432/papers
+      LLM_PROVIDER: mock
+      SECRET_PEPPER: ci-only-pepper
+      UV_PYTHON_DOWNLOADS: never
+      UV_CACHE_DIR: .uv-cache
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # git (project repositories, smart HTTP) and the Hunspell dictionaries, as in Dockerfile.backend.
+      - name: System packages
+        working-directory: /
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git hunspell-en-us hunspell-de-de-frami > /dev/null
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: backend/.uv-cache
+          key: uv-${{ hashFiles('backend/uv.lock') }}
+      - run: pip install --quiet uv==0.13.7
+      - run: uv sync --frozen
+      - run: uv run ruff check
+      # The compile service (stdlib only) is linted here; its guards are tests/test_builds_*.py.
+      - run: uv run ruff check ../compiler
+      - run: uv run pytest -q
+
+  frontend:
+    runs-on: ubuntu-24.04
+    container: node:26-trixie-slim
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.npm
+          key: npm-${{ hashFiles('frontend/package-lock.json') }}
+      - run: npm ci --cache .npm --prefer-offline
+      - run: npm test
+      # vue-tsc + vite build: the same command the image runs.
+      - run: npm run build
+
+  # The chart has to render and its fail-closed guards have to hold; on a tag, every version in the
+  # repo must name that tag.
+  chart:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.1
+      - run: scripts/check-chart.sh "ghcr.io/${GITHUB_REPOSITORY,,}"
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: scripts/check-release-versions.sh "$GITHUB_REF_NAME"
+
+  # -------------------------------------------------------------------------------------------
+  # build — all images in parallel, pushed under the release tag (what the chart deploys) and latest.
+  # -------------------------------------------------------------------------------------------
+  image-name:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    outputs:
+      prefix: ${{ steps.name.outputs.prefix }}
+    steps:
+      # GHCR wants lower case; container images of later jobs cannot use shell expansions.
+      - id: name
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [backend, frontend, chart, image-name]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: backend
+            context: backend
+          - component: frontend
+            context: .
+          # FROM a 9 GB TeX Live image pinned by digest; the runner needs the disk space below.
+          - component: compiler
+            context: compiler
+    steps:
+      # A hosted runner has ~14 GB free; the backend (torch, Docling models) and the compiler base
+      # need more. These preinstalled toolchains are not used here.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: infra/Dockerfile.${{ matrix.component }}
+          push: true
+          tags: |
+            ${{ needs.image-name.outputs.prefix }}/${{ matrix.component }}:${{ github.ref_name }}
+            ${{ needs.image-name.outputs.prefix }}/${{ matrix.component }}:latest
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,scope=${{ matrix.component }},mode=max
+
+  # -------------------------------------------------------------------------------------------
+  # verify — the pushed images actually start: the backend migrates a fresh database, answers
+  # /api/health, loads Docling and its baked models offline and holds no AGPL distribution; nginx
+  # accepts the rendered config at / and under a prefix; the compiler turns a document into a PDF.
+  # -------------------------------------------------------------------------------------------
+  verify-backend:
+    needs: [build, image-name]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: read
+    container:
+      image: ${{ needs.image-name.outputs.prefix }}/backend:${{ github.ref_name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18
+        env:
+          POSTGRES_USER: papers
+          POSTGRES_PASSWORD: papers
+          POSTGRES_DB: papers
+        options: >-
+          --health-cmd "pg_isready -U papers" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://papers:papers@postgres:5432/papers
+      DATA_DIR: /tmp/data
+      HOST: 127.0.0.1
+      LLM_PROVIDER: mock
+      SECRET_PEPPER: ci-only-pepper
+    defaults:
+      run:
+        shell: sh
+    steps:
+      - run: |
+          set -eu
+          sqa-papers migrate
+          sqa-papers migrate   # idempotent
+          sqa-papers serve > /tmp/serve.log 2>&1 &
+          python - <<'PY'
+          import sys, time, urllib.request
+          for _ in range(60):
+              try:
+                  print(urllib.request.urlopen("http://127.0.0.1:8050/api/health", timeout=2).read().decode())
+                  sys.exit(0)
+              except Exception:
+                  time.sleep(1)
+          print(open("/tmp/serve.log").read())
+          sys.exit(1)
+          PY
+          python -c "import docling, pypdfium2, fastmcp; print('docling ok, PDFium', pypdfium2.PDFIUM_INFO)"
+          python -m sqa_papers.licenses
+          test -n "$(ls -A "$DOCLING_ARTIFACTS_PATH")"
+
+  verify-frontend:
+    needs: [build, image-name]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: read
+    container:
+      image: ${{ needs.image-name.outputs.prefix }}/frontend:${{ github.ref_name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      BACKEND_UPSTREAM: 127.0.0.1:8050
+    defaults:
+      run:
+        shell: sh
+    steps:
+      - run: |
+          set -eu
+          test -s /usr/share/nginx/html/index.html
+          test -n "$(ls /usr/share/nginx/html/assets/*.js)"
+          /docker-entrypoint.d/20-envsubst-on-templates.sh
+          /docker-entrypoint.d/30-base-path.sh
+          grep -q "proxy_pass http://127.0.0.1:8050;" /etc/nginx/conf.d/default.conf
+          nginx -t
+          # The same image under a path prefix (BASE_PATH): index.html's <base> and the prefix rewrite.
+          grep -q '<base href="/" />' /usr/share/nginx/html/index.html
+          BASE_PATH=/paper /docker-entrypoint.d/20-envsubst-on-templates.sh
+          BASE_PATH=/paper /docker-entrypoint.d/30-base-path.sh
+          grep -q '<base href="/paper/" />' /etc/nginx/conf.d/default.conf
+          grep -q 'location ^~ /paper/' /etc/nginx/conf.d/base-path.locations
+          nginx -t
+          if BASE_PATH=/paper/ /docker-entrypoint.d/30-base-path.sh 2>/dev/null; then
+            echo "accepts a trailing slash" >&2; exit 1
+          fi
+
+  # The compiler turns a small LaTeX document into a PDF through its HTTP API. A CI container cannot
+  # create user namespaces, and the default sandbox (bwrap) fails closed without them, so this run
+  # sets COMPILER_SANDBOX=none: it checks the image and the service, not the sandbox.
+  verify-compiler:
+    needs: [build, image-name]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: read
+    container:
+      image: ${{ needs.image-name.outputs.prefix }}/compiler:${{ github.ref_name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      COMPILER_WORK_ROOT: /tmp/compiler
+      COMPILER_SANDBOX: none
+    defaults:
+      run:
+        shell: sh
+    steps:
+      - run: |
+          set -eu
+          python3 -m sqa_compiler > /tmp/compiler.log 2>&1 &
+          python3 - <<'PY'
+          import hashlib, io, json, sys, tarfile, time, urllib.request
+          base = "http://127.0.0.1:8060"
+          for _ in range(60):
+              try:
+                  print(urllib.request.urlopen(base + "/health", timeout=2).read().decode()); break
+              except OSError:
+                  time.sleep(1)
+          tex = b"\\documentclass{article}\\begin{document}Hello \\LaTeX.\\end{document}\n"
+          req = {"engine": "pdflatex", "main": "main.tex", "manifest": {"main.tex": hashlib.sha256(tex).hexdigest()}}
+          buf = io.BytesIO()
+          with tarfile.open(fileobj=buf, mode="w") as tar:
+              for name, data in ((".sqa-request.json", json.dumps(req).encode()), ("main.tex", tex)):
+                  info = tarfile.TarInfo(name); info.size = len(data); tar.addfile(info, io.BytesIO(data))
+          body = urllib.request.urlopen(urllib.request.Request(base + "/projects/ci/compile", data=buf.getvalue()),
+                                        timeout=300).read()
+          out = {m.name: m for m in tarfile.open(fileobj=io.BytesIO(body))}
+          result = json.loads(tarfile.open(fileobj=io.BytesIO(body)).extractfile("result.json").read())
+          print(result["status"], result["sandbox"], sorted(out))
+          sys.exit(0 if result["status"] == "success" and "output.pdf" in out else 1)
+          PY
+
+  # -------------------------------------------------------------------------------------------
+  # release — the chart, once all images are known to start.
+  # -------------------------------------------------------------------------------------------
+  release-chart:
+    needs: [verify-backend, verify-frontend, verify-compiler, image-name]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.1
+      - env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFIX: ${{ needs.image-name.outputs.prefix }}
+        run: |
+          set -eu
+          echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm package infra/helm/sqa-paper-tool --destination /tmp/chart
+          helm push "/tmp/chart/sqa-paper-tool-${GITHUB_REF_NAME#v}.tgz" "oci://$PREFIX/charts"

@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { computed, toRef } from "vue";
+import { useI18n } from "vue-i18n";
+import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import { highlightLines } from "@/lib/annotations/review";
+import type { VerifyItem } from "@/lib/annotations/types";
+import { useSentenceMark, type SentenceView } from "./useSentenceMark";
+
+/**
+ * The sentence in its source: a few lines around it, the sentence marked, file and line on top. In
+ * the "pdf" view the compiled manuscript instead, at the sentence, its words marked (claim tone);
+ * without a PDF or SyncTeX for it, the source with a short hint.
+ */
+const props = defineProps<{ item: VerifyItem; view: SentenceView; projectId: string }>();
+const { t } = useI18n();
+const lines = computed(() => (props.item.context ? highlightLines(props.item.context, props.item.anchor.quote) : []));
+const { pdfUrl, mark, state } = useSentenceMark(toRef(props, "item"), toRef(props, "view"));
+const showPdf = computed(() => props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none");
+</script>
+
+<template>
+    <section class="space-y-1.5" data-verify-sentence :data-verify-view="showPdf ? 'pdf' : 'latex'">
+        <p class="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span class="font-medium uppercase tracking-wide">{{ t("annotations.verify.inContext") }}</span>
+            <span class="font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
+        </p>
+        <div v-if="showPdf" class="flex h-[min(62vh,36rem)] min-h-64 flex-col overflow-hidden rounded-md" data-verify-sentence-pdf>
+            <PdfViewer :kind="`project:${projectId}:verify`" :url="pdfUrl" :active="true" :mark="mark" keep-view />
+        </div>
+        <template v-else>
+            <p v-if="view === 'pdf' && state === 'none'" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t("annotations.verify.view.noPdf") }}</p>
+            <div v-if="lines.length" class="overflow-x-auto rounded-md bg-muted/50 py-1.5 font-mono text-xs leading-5">
+                <div v-for="l in lines" :key="l.no" class="flex">
+                    <span class="w-10 shrink-0 pr-2 text-right text-muted-foreground select-none">{{ l.no }}</span>
+                    <span class="min-w-0 pr-3 whitespace-pre-wrap break-words"><template v-for="(p, n) in l.parts" :key="n"><mark v-if="p.hit" class="rounded-sm bg-accent-blue/20 text-foreground" data-verify-hit>{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
+                </div>
+            </div>
+            <p v-else class="rounded-md bg-muted/50 px-3 py-2 text-xs">
+                <span class="block">{{ item.anchor.quote }}</span>
+                <span class="mt-1 block text-muted-foreground">{{ t("annotations.verify.orphaned") }}</span>
+            </p>
+        </template>
+    </section>
+</template>

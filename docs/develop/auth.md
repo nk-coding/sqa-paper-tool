@@ -1,0 +1,125 @@
+# Accounts and sign-in
+
+Two ways to sign in, chosen by `AUTH_MODE`: `local` (username + password; the default for
+development and tests), `oidc` ("Sign in with SQA" via the institute Keycloak; the only mode of
+the Helm chart) or `both`. Either way the result is the same server-side session; share-link
+guests and agent tokens do not sign in and are unaffected by the mode.
+
+- **Local accounts**: passwords hashed with argon2id plus a server pepper
+  (`SECRET_PEPPER`). The first account is created with `sqa-papers create-admin` or from
+  `ADMIN_USERNAME`/`ADMIN_PASSWORD`; administrators create further users. With
+  `AUTH_MODE=oidc` the password form answers 403 (`local_login_disabled`) unless
+  `EMERGENCY_LOCAL_ADMIN=true`, which reopens it for local **admin** accounts only (anyone else
+  gets the wrong-password answer) — the door for when Keycloak is down; the backend logs a warning
+  while it is on.
+- **Sessions** are server-side: the browser holds an opaque cookie (`SESSION_COOKIE`), the
+  database only its sha256. Lifetime `SESSION_DAYS`. The cookie is `Secure` whenever
+  `PUBLIC_BASE_URL` is https and always with `APP_ENV=production` (see *Transport security*).
+- **Roles**: `admin` (users, all tokens' logs, jobs) and `member`.
+- **Agent tokens** (`sqa_pat_<prefix>_<secret>`) are created inside a project
+  (`/api/projects/{id}/tokens`, role ≥ editor) and belong to a user and that project
+  (`api_tokens.project_id`). They act as their user, only in that project, with the user's current
+  role there (leaving the project ends them). The secret is shown once and stored hashed; tokens
+  have scopes (`read`, `register`, `verify`, `projects:read`, `projects:write`, `git`), optional
+  expiry, `last_used_at` and can be revoked by their user or the project owner. `GET /api/tokens`
+  lists a user's tokens across projects read-only. User-wide tokens from before the
+  reorganisation were revoked by migration 009 and are rejected.
+- **Closed by default**: route modules import their gate from `sqa_papers.api.deps`:
+  `current_user`, `require_admin`, `agent_principal` + `require_scope("read"|"register"|"verify")`,
+  or `public` (only `/api/health`, `/api/auth/{login,logout,config}` and
+  `/api/auth/oidc/{login,callback}`). A guard test walks all
+  routes and fails on an unguarded one. FastAPI 0.167 wraps included routers, so
+  `app.routes` holds no `APIRoute`s — walk them with `sqa_papers.api.app.api_routes(app)`.
+- The caller is also available as a context variable (`auth.models.current_user_var`,
+  `current_principal_var`) for audit columns such as `created_by`.
+- **Visibility** (`access.visibility`, docs/REORG.md §3): the project
+  owns everything. A user sees a paper iff they are a member of a project that holds it (any
+  role); share-link guests only the non-confidential papers of their project, tokens all papers of
+  their project (confidential ones only as capped excerpts, decision 2026-12-11). Members
+  with role ≥ editor add and remove project papers and flip *confidential*. Chats and reports
+  belong to a project and are private to their owner unless shared with the project's members.
+  There is no global library and no paper visible to everybody.
+
+## Sign in with SQA (OIDC)
+
+`auth/oidc.py`, `auth/provisioning.py`, `api/routes/auth_oidc.py`; guards `tests/test_oidc_*.py`
+against a fake provider (`tests/oidc_fake_provider.py`: discovery, JWKS with a generated RSA key,
+token and userinfo endpoints behind `httpx.MockTransport`).
+
+- **Flow**: Authorization Code with PKCE (`S256`) as a **confidential** client.
+  `GET /api/auth/oidc/login?next=/p/…` reads the discovery document of `OIDC_ISSUER` (cached 1 h;
+  its `issuer` must match), and redirects to Keycloak with `state`, `nonce` and the PKCE
+  challenge. Those three values and `next` travel in a 10-minute cookie `sqa_oidc` (HttpOnly,
+  SameSite=Lax, path `/api/auth/oidc`) signed with an HMAC key derived from `SECRET_PEPPER`.
+  `GET /api/auth/oidc/callback` checks `state` against the cookie, exchanges the code at the
+  token endpoint (HTTP Basic client secret + verifier, httpx), and validates the **ID token**:
+  signature against the issuer's JWKS (asymmetric algorithms only, cached, an unknown `kid`
+  refetches at most every 30 s), `iss`, `aud` contains `OIDC_CLIENT_ID` (`azp` must be the
+  client when present or when there are several audiences), `exp`/`iat` (30 s leeway) and
+  `nonce`. With `OIDC_USERINFO=true` the userinfo claims (same `sub`) are merged in. Unlike
+  llm-proxy (ADR-0011, claims only via userinfo over TLS) we always verify the ID token: the
+  chart may run over plain HTTP, where only the signature vouches for the claims.
+- Failures redirect to `/login?error=oidc_<code>` (`state`, `exchange`, `token`, `provider`,
+  `denied`, `disabled`, `account`); the reason is logged, the page shows a generic message.
+  `next` is only followed when it is a same-site path.
+- **Accounts (JIT)**: found by `sub` (`users.oidc_subject`, migration 011; `auth_source` is
+  `local` or `oidc`, OIDC accounts have no password, `email` is optional). Never linked to a
+  local account by name or email: a taken `preferred_username` gets a `-2`, `-3` … suffix.
+  Username, display name (`name`, else given + family name) and email follow Keycloak on every
+  sign-in. Disabled accounts are refused. OIDC accounts cannot use the password form or change a
+  password.
+- **Admins** (as llm-proxy ADR-0003): with `OIDC_ADMIN_GROUP` set, members of that group in the
+  claim `OIDC_GROUPS_CLAIM` (default `groups`; a dotted path such as `realm_access.roles` works,
+  `/name` from "Full group path" matches `name`) become `admin`, everyone else `member`, on every
+  sign-in: leaving the group demotes at the next sign-in. If the claim is **missing** altogether
+  the role is left as it is, so a broken mapper cannot demote everybody. With it, a role set in the
+  app lasts until the user's next sign-in.
+- **Without an admin group** (`OIDC_ADMIN_GROUP` is optional): roles are managed in the app (Users
+  page). The instance's **first OIDC account becomes admin**, so somebody can hand roles out there;
+  every later account starts as `member`. A local bootstrap admin (`ADMIN_USERNAME`) does not
+  count, because in OIDC mode it cannot sign in. Concurrent first sign-ins are serialised, so only
+  one becomes admin. If the wrong person signed in first, or the last admin is gone, fix it on the
+  server: `sqa-papers set-role <username> admin|member` (in the app pod).
+- **Logout** ends the session. With `OIDC_LOGOUT=true`, `POST /api/auth/logout` also returns a
+  `logout_url` (the provider's `end_session_endpoint` with `client_id` and
+  `post_logout_redirect_uri=<PUBLIC_BASE_URL>/login`) and the browser goes there, ending the
+  Keycloak session too; otherwise "Sign in with SQA" signs straight back in while Keycloak still
+  knows the browser.
+- `GET /api/auth/config` (public) tells the login page what to show: `{oidc, local, emergency}`.
+
+### Keycloak client
+
+In the realm (e.g. `sqa`) create a client:
+
+| Setting | Value |
+|---|---|
+| Client ID | `sqa-paper-tool` (`oidc.clientId`) |
+| Client authentication | **On** (confidential); copy the secret from *Credentials* into `secret.oidcClientSecret` |
+| Authentication flow | Standard flow only (no implicit, no direct access grants) |
+| PKCE method (*Advanced*) | `S256` |
+| Valid redirect URIs | `<public URL>/api/auth/oidc/callback`, e.g. `http://<ip>/api/auth/oidc/callback` |
+| Valid post logout redirect URIs | `<public URL>/login` (only with `oidc.logoutAtProvider`) |
+| Web origins | `<public URL>` (or `+`) |
+| Client scopes → dedicated scope → mapper | *Group Membership*, token claim name `groups`, Full group path **off**, add to ID token **on** (userinfo on, access token optional) |
+
+Optionally create an admin group (e.g. `paper-admins`) and set `oidc.adminGroup` to its name.
+Without one, the first person to sign in is admin (see above).
+
+### Transport security
+
+As llm-proxy ADR-0025: `APP_ENV` (`production` by default, `development`, `test`) plus
+`ALLOW_INSECURE_HTTP` (default false). Plain-HTTP `PUBLIC_BASE_URL`, `OIDC_ISSUER`,
+`OIDC_REDIRECT_URI` (and HTTP endpoints in the discovery document) are accepted only with
+`APP_ENV=development|test` **and** `ALLOW_INSECURE_HTTP=true`; there is no implicit localhost
+exception. Production refuses `ALLOW_INSECURE_HTTP=true` and `COOKIE_SECURE=false` and always
+sets `Secure` cookies. `create_app()` (and `sqa-papers serve`) refuse to start on any violation
+or on an incomplete OIDC setup (`config.transport_problems`). `scripts/dev.sh` exports
+`APP_ENV=development ALLOW_INSECURE_HTTP=true`, the tests and e2e use `APP_ENV=test`.
+
+The Helm chart has no `APP_ENV` value: `allowInsecureHttp: true` renders `APP_ENV=development`
+and `ALLOW_INSECURE_HTTP=true` and prints a loud warning in the install notes; without it the
+chart refuses to render HTTP URLs. That is the stop-gap for an install reachable only by IP.
+Over plain HTTP on an IP, browsers treat the page as an insecure context: the **service worker**
+(offline cache, see Deployment) is not registered and the **clipboard API** (copy buttons) is
+unavailable; everything else works. Codes and cookies travel unencrypted, so use it only on a
+trusted network and switch to a host name with TLS as soon as there is one.

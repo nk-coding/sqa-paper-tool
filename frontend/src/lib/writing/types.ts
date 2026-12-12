@@ -1,0 +1,170 @@
+/**
+ * Shapes of the writing-project routes of streams A (projects, files, share links),
+ * C (builds) and D (git history), see docs/CONTRACTS-WRITING.md. The editor-wide
+ * shapes (EditorFile, Build, Diagnostic) live in components/editor/context.ts.
+ */
+import type { EditorFile, ProjectRole } from "@/components/editor/context";
+import type { TokenScope } from "@/types";
+
+export type { Build, Diagnostic, EditorFile, ProjectEvent, ProjectRole } from "@/components/editor/context";
+
+export type Engine = "pdflatex" | "xelatex" | "lualatex";
+export const ENGINES: Engine[] = ["pdflatex", "xelatex", "lualatex"];
+
+export interface ProjectSummary {
+    id: string;
+    slug: string;
+    title: string;
+    role: ProjectRole;
+    owner: { id: string; display_name: string };
+    updated_at: string;
+    archived: boolean;
+    main_path?: string;
+    dirty?: boolean;
+    /** false = a "related work only" project: no files, compile or PDF until a manuscript is added. */
+    manuscript?: boolean;
+}
+
+export type SpellLang = "off" | "en" | "de";
+export const SPELL_LANGS: SpellLang[] = ["off", "en", "de"];
+
+/** `projects.settings`: shared by everyone in the project; PATCH merges key by key (null removes). */
+export interface ProjectSettings {
+    /** Compile a little after local edits stop (in every member's browser). */
+    auto_compile?: boolean;
+    /** Spell check language of the editor (LaTeX stream); absent = off. */
+    spell_lang?: SpellLang;
+    [key: string]: unknown;
+}
+
+/** Templates of POST /api/projects (backend projects/templates.py). */
+export type ProjectTemplate = "article" | "ieee" | "acm" | "lncs" | "beamer" | "thesis" | "empty";
+export const PROJECT_TEMPLATES: ProjectTemplate[] = ["article", "ieee", "acm", "lncs", "beamer", "thesis", "empty"];
+/** What a new project starts from: a template, or "related" = related work only (no manuscript). */
+export type ProjectStart = ProjectTemplate | "related";
+
+export interface Project extends ProjectSummary {
+    main_path: string;
+    engine: Engine;
+    settings: ProjectSettings;
+    created_at?: string;
+}
+
+export type ProjectPatch = Partial<Pick<Project, "title" | "main_path" | "engine" | "archived">> & {
+    settings?: { [K in keyof ProjectSettings]?: ProjectSettings[K] | null };
+    /** `{manuscript: true, template}` adds a manuscript to a related-work-only project. */
+    manuscript?: boolean;
+    template?: ProjectTemplate;
+};
+
+/** A project's agent token (GET /api/projects/{id}/tokens; GET /api/tokens adds the project's title). */
+export interface ProjectToken {
+    id: string;
+    project_id: string | null;
+    project_title?: string | null;
+    name: string;
+    prefix: string;
+    scopes: TokenScope[];
+    created_at: string;
+    expires_at: string | null;
+    last_used_at: string | null;
+    revoked_at: string | null;
+}
+
+export interface Member {
+    user_id: string;
+    username?: string;
+    display_name: string;
+    role: ProjectRole;
+}
+
+/** GET /projects/{id}/member-candidates (owners): nothing but names. */
+export interface MemberCandidate {
+    id: string;
+    username: string;
+    display_name: string;
+}
+
+/** One live document connection in the project (`presence` project event). */
+export interface PresenceEntry {
+    key: string;
+    name: string;
+    color: string;
+    file_id: string | null;
+}
+
+export type ShareRole = "viewer" | "editor";
+
+export interface ShareLink {
+    id: string;
+    role: ShareRole;
+    label: string;
+    prefix?: string;
+    created_at: string;
+    expires_at: string | null;
+    revoked_at: string | null;
+    last_used_at: string | null;
+    /** Only in the answer to the POST that created the link (the secret is shown once). */
+    token?: string;
+    url?: string;
+}
+
+export interface ShareResolve {
+    project_id: string;
+    title: string;
+    role: ShareRole;
+}
+
+/** A document the project can compile: its main file or another root document (`\documentclass`). */
+export interface CompileTarget {
+    path: string;
+    main: boolean;
+}
+
+export interface WordCount {
+    words: number;
+    headers: number;
+    captions: number;
+    math_inline: number;
+    math_display: number;
+    per_file?: Record<string, number> | { path: string; words: number }[];
+}
+
+export interface GitInfo {
+    clone_url: string;
+    clone_url_share_hint?: string | null;
+    head: string | null;
+    dirty: boolean;
+    last_snapshot_at: string | null;
+}
+
+/** git name-status letter: A(dded), M(odified), D(eleted), R(enamed), C(opied), T(ype). */
+export type ChangeStatus = "A" | "M" | "D" | "R" | "C" | "T" | string;
+
+export interface Commit {
+    sha: string;
+    message: string;
+    authors: string[];
+    at: string;
+    files: { path: string; status: ChangeStatus }[];
+}
+
+export interface CommitDiff {
+    files: { path: string; status: ChangeStatus; diff: string }[];
+}
+
+export interface ProjectVersion {
+    id: string;
+    n: number;
+    tag: string;
+    label: string;
+    commit_sha: string;
+    created_at: string;
+    created_by: { id: string; display_name: string | null } | null;
+}
+
+export interface UploadResult {
+    files: EditorFile[];
+    /** Zip entries that were not imported (unsafe paths, too large, …). */
+    skipped: unknown[];
+}

@@ -1,0 +1,159 @@
+<script setup lang="ts">
+/**
+ * Verify mode (docs/guide/verifying-claims.md): every link between a sentence of the manuscript and
+ * its evidence, one after the other in reading order. Left the queue (filter, progress), in the middle
+ * the sentence in its source (or, switched to "PDF", in the compiled manuscript, remembered per browser)
+ * with the people's state and the checker's verdict, right the evidence
+ * with its page and the passage highlighted. Keys: V verify, R reject (+ note), S or → skip, ← back,
+ * E open in the editor, A add evidence, D dismiss an unsupported statement.
+ */
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { useEventListener } from "@vueuse/core";
+import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Plus, SkipForward, X } from "@lucide/vue";
+import { Button, TooltipButton } from "@/components/ui/button";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Segmented from "@/components/editor/shell/Segmented.vue";
+import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
+import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
+import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
+import EvidencePane from "@/components/verify/EvidencePane.vue";
+import QueueList from "@/components/verify/QueueList.vue";
+import SentencePane from "@/components/verify/SentencePane.vue";
+import { useSentenceView } from "@/components/verify/useSentenceMark";
+import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
+import { useProjectShell } from "@/components/layout/projectShell";
+import { citeCommand } from "@/lib/annotations/display";
+import { keyAction, type VerifyAction } from "@/lib/annotations/review";
+import { VERIFY_FILTERS, type Evidence } from "@/lib/annotations/types";
+import { splitterSaveId } from "@/lib/writing/prefs";
+import type { Item, Paper } from "@/types";
+
+defineProps<{ projectId?: string }>();
+const { t } = useI18n();
+const router = useRouter();
+const shell = useProjectShell();
+const q = useVerifyQueue();
+const { a } = q;
+const picking = ref(false);
+const controls = ref<InstanceType<typeof ReviewControls> | null>(null);
+const canReview = computed(() => !a.ctx.shareToken && a.rights.value.comment);
+const claim = computed(() => (q.current.value?.type === "claim" ? q.current.value : null));
+const sentenceView = useSentenceView();
+const VIEWS = computed(() => [
+    { value: "latex" as const, label: t("annotations.verify.view.latex") },
+    { value: "pdf" as const, label: t("annotations.verify.view.pdf") },
+]);
+
+function openEditor() {
+    const item = q.current.value;
+    if (!item?.anchor.file_id || !shell) return;
+    void router.push(shell.to("files"));
+    a.ctx.openFile(item.anchor.file_id, item.anchor.state === "orphaned" ? undefined : { from: item.anchor.start, to: item.anchor.end });
+}
+
+function picked(paper: Paper, item: Item) {
+    picking.value = false;
+    void q.addEvidence(paper.ref, item.key);
+}
+
+const ACTIONS: Record<VerifyAction, () => void> = {
+    verify: () => canReview.value && void q.review("verified"),
+    reject: () => canReview.value && claim.value && void controls.value?.startReject(),
+    skip: () => q.go(1),
+    next: () => q.go(1),
+    prev: () => q.go(-1),
+    editor: openEditor,
+    add: () => canReview.value && (picking.value = true),
+    dismiss: () => canReview.value && void q.dismiss(),
+};
+
+useEventListener(window, "keydown", (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")) return;
+    const action = keyAction(e);
+    if (!action || q.busy.value) return;
+    e.preventDefault();
+    ACTIONS[action]();
+});
+
+const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.item_key);
+</script>
+
+<template>
+    <div class="flex h-full min-h-0 w-full flex-col" data-verify-view>
+        <WorkbenchBar>
+            <span class="shrink-0 text-sm font-medium">{{ t("annotations.verify.title") }}</span>
+            <Tabs v-model="q.filter.value" class="min-w-0 shrink">
+                <TabsList class="h-7 max-w-full justify-start overflow-x-auto scrollbar-none">
+                    <TabsTrigger v-for="f in VERIFY_FILTERS" :key="f" :value="f" class="text-xs" :data-verify-filter="f">
+                        {{ t(`annotations.verify.filter.${f}`) }}<span class="ml-1 text-muted-foreground tabular-nums">{{ q.counts.value?.[f] ?? 0 }}</span>
+                    </TabsTrigger>
+                </TabsList>
+            </Tabs>
+            <div class="ml-auto flex shrink-0 items-center gap-2 pl-3" data-verify-progress>
+                <span class="text-xs tabular-nums">{{ t("annotations.verify.progress", { done: q.done.value.done, total: q.done.value.total }) }}</span>
+                <span class="h-1.5 w-24 overflow-hidden rounded-full bg-muted" role="progressbar" :aria-valuenow="q.done.value.pct" aria-valuemin="0" aria-valuemax="100">
+                    <span class="block h-full rounded-full bg-house-in" :style="{ width: `${q.done.value.pct}%` }" />
+                </span>
+            </div>
+        </WorkbenchBar>
+        <div class="sheet flex min-h-0 flex-1 overflow-hidden">
+            <p v-if="q.loading.value" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
+            <div v-else-if="!q.queue.value?.items.length" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                <p class="max-w-md">{{ t("annotations.verify.noClaims") }}</p>
+            </div>
+            <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="splitterSaveId(a.ctx.projectId, 'verify')" class="min-h-0 flex-1">
+                <ResizablePanel :default-size="22" :min-size="14" :max-size="40" class="flex min-h-0 flex-col">
+                    <QueueList :items="q.items.value" :current-id="q.current.value?.id ?? null" @select="(id) => { picking = false; q.go(q.items.value.findIndex((i) => i.id === id) - q.index.value) }" />
+                    <p v-if="!q.items.value.length" class="p-3 text-xs text-muted-foreground">{{ t("annotations.verify.empty") }}</p>
+                </ResizablePanel>
+                <ResizableHandle />
+                <ResizablePanel :default-size="38" :min-size="25" class="flex min-h-0 flex-col">
+                    <div v-if="q.current.value" class="flex min-h-0 flex-1 flex-col" data-verify-current :data-verify-id="q.current.value.id">
+                        <div class="flex h-9 shrink-0 items-center gap-1 bg-panel-header px-2">
+                            <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.prev') + ' (←)'" @click="q.go(-1)"><ChevronLeft /></TooltipButton>
+                            <span class="text-xs tabular-nums" data-verify-position>{{ t("annotations.verify.position", { n: q.index.value + 1, total: q.items.value.length }) }}</span>
+                            <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.next') + ' (→)'" @click="q.go(1)"><ChevronRight /></TooltipButton>
+                            <span class="ml-auto flex items-center gap-0.5">
+                                <Segmented v-model="sentenceView" size="row" class="mr-1" :options="VIEWS" :label="t('annotations.verify.view.label')" data-verify-view-switch />
+                                <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.openEditor') + ' (E)'" @click="openEditor"><FilePen /></TooltipButton>
+                                <TooltipButton v-if="claim && canReview" variant="ghost" size="icon-xs" :disabled="q.busy.value" :tooltip="t('annotations.verification.checkNow')" @click="q.checkNow()"><Bot /></TooltipButton>
+                            </span>
+                        </div>
+                        <div class="min-h-0 flex-1 space-y-3 overflow-auto p-3">
+                            <div v-if="q.current.value.type === 'statement'" class="rounded-md bg-accent-amber/10 px-3 py-2 text-xs" data-verify-statement>
+                                <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
+                                <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
+                            </div>
+                            <SentencePane :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" />
+                            <p v-if="claim?.cite_keys.length" class="font-mono text-[11px] text-muted-foreground">
+                                {{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template>
+                            </p>
+                            <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
+                            <EvidencePicker v-if="picking" @pick="picked" @cancel="picking = false" />
+                            <p v-if="q.error.value" class="text-xs text-destructive">{{ q.error.value }}</p>
+                        </div>
+                        <div v-if="canReview" class="flex shrink-0 flex-wrap items-center gap-1.5 bg-panel-header px-2 py-1.5" data-verify-actions>
+                            <template v-if="claim">
+                                <Button size="xs" :disabled="q.busy.value" data-verify-action="verify" @click="ACTIONS.verify()"><Check />{{ t("annotations.verification.verify") }}<kbd class="ml-1 opacity-70">V</kbd></Button>
+                                <Button size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="reject" @click="ACTIONS.reject()"><X />{{ t("annotations.verification.reject") }}<kbd class="ml-1 opacity-70">R</kbd></Button>
+                            </template>
+                            <Button v-else size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="dismiss" @click="ACTIONS.dismiss()">{{ t("annotations.verify.dismiss") }}<kbd class="ml-1 opacity-70">D</kbd></Button>
+                            <Button size="xs" variant="ghost" data-verify-action="skip" @click="ACTIONS.skip()"><SkipForward />{{ t("annotations.verify.skip") }}<kbd class="ml-1 opacity-70">S</kbd></Button>
+                            <Button size="xs" variant="ghost" data-verify-action="add" @click="ACTIONS.add()"><Plus />{{ t("annotations.verify.addEvidence") }}<kbd class="ml-1 opacity-70">A</kbd></Button>
+                        </div>
+                        <p class="shrink-0 px-3 py-1 text-[11px] text-muted-foreground">{{ t("annotations.verify.keys") }}</p>
+                    </div>
+                    <p v-else class="p-6 text-sm text-muted-foreground">{{ t("annotations.verify.empty") }}</p>
+                </ResizablePanel>
+                <ResizableHandle />
+                <ResizablePanel :default-size="40" :min-size="25" class="flex min-h-0 flex-col">
+                    <EvidencePane v-if="q.current.value" :item="q.current.value" @open="openEvidence" />
+                </ResizablePanel>
+            </ResizablePanelGroup>
+        </div>
+    </div>
+</template>

@@ -1,0 +1,125 @@
+"""Claims: passages linked to evidence items of library papers. Reading, ``scan`` and ``context``
+(what a new claim on a range defaults to): viewer; creating, editing, evidence, verification and
+suggestions of evidence: commenter; re-attaching (``PUT …/{claim_id}/anchor``): editor.
+
+Share-link guests never see or attach evidence of confidential papers and get no library text
+(addresses and locators only). Agent tokens see and attach all of the project's papers, with item text
+only for non-confidential ones (``claims.views``). No external caller gets the legacy verdict or the
+uncapped internal verification."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+
+from ... import db
+from ...api.errors import api_error
+from ...writing import claim_check, claims
+from ...writing.deps import COMMENTER, EDITOR, VIEWER, Range, access_errors
+from ...writing.project import Who
+
+router = APIRouter(prefix="/projects/{project_id}/claims", tags=["writing"])
+
+
+class EvidenceRef(BaseModel):
+    paper: str = Field(min_length=1, max_length=1000)
+    item_key: str | None = Field(default=None, max_length=200)
+    note: str = Field(default="", max_length=2000)
+
+
+class ClaimCreate(Range):
+    kind: str | None = None
+    cite_keys: list[str] | None = Field(default=None, max_length=100)
+    note: str = Field(default="", max_length=5000)
+    evidence: list[EvidenceRef] = Field(default_factory=list, max_length=50)
+
+
+class ClaimPatch(BaseModel):
+    kind: str | None = None
+    cite_keys: list[str] | None = Field(default=None, max_length=100)
+    note: str | None = Field(default=None, max_length=5000)
+    status: str | None = None
+
+
+def _internal_only(who: Who) -> None:
+    """Verification and evidence search run uncapped and may use confidential papers: not for
+    agent tokens or share-link guests (agents have ``verify_claim`` / ``search_paper``, capped and
+    budgeted)."""
+    if who.is_external:
+        raise api_error(403, "not available to agent tokens or guests; use verify_claim / search_paper",
+                        "forbidden")
+
+
+@router.get("")
+def list_claims(file_id: UUID | None = None, who: Who = Depends(VIEWER)) -> list[dict]:
+    with access_errors(), db.connection() as conn:
+        return claims.list_claims(conn, who.project_id, file_id=str(file_id) if file_id else None,
+                                  **claims.views(who))
+
+
+@router.get("/scan")
+def scan(who: Who = Depends(VIEWER)) -> list[dict]:
+    with access_errors(), db.connection() as conn:
+        return claims.scan(conn, who.project_id)
+
+
+@router.get("/context")
+def claim_context(file_id: UUID, start: int = Query(ge=0), end: int = Query(ge=0),
+                  who: Who = Depends(VIEWER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return claims.context(conn, who.project_id, str(file_id), start, end)
+
+
+@router.post("", status_code=201)
+def create_claim(body: ClaimCreate, who: Who = Depends(COMMENTER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return claims.create(conn, who, kind=body.kind, note=body.note, cite_keys=body.cite_keys,
+                             evidence_refs=[e.model_dump() for e in body.evidence], **body.anchor_args())
+
+
+@router.put("/{claim_id}/anchor")
+def reattach_claim(claim_id: UUID, body: Range, who: Who = Depends(EDITOR)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return claims.reattach(conn, who, str(claim_id), **body.anchor_args())
+
+
+@router.patch("/{claim_id}")
+def patch_claim(claim_id: UUID, body: ClaimPatch, who: Who = Depends(COMMENTER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return claims.update(conn, who, str(claim_id), body.model_dump(exclude_none=True))
+
+
+@router.delete("/{claim_id}", status_code=204)
+def delete_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> None:
+    with access_errors(), db.connection() as conn:
+        claims.delete(conn, who, str(claim_id))
+
+
+@router.post("/{claim_id}/evidence", status_code=201)
+def add_evidence(claim_id: UUID, body: EvidenceRef, who: Who = Depends(COMMENTER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        claims.add_evidence(conn, who, str(claim_id), body.paper, body.item_key, body.note)
+        return claims.get_claim(conn, who.project_id, str(claim_id), **claims.views(who))
+
+
+@router.delete("/{claim_id}/evidence/{paper_id}/{item_key}", status_code=204)
+def remove_evidence(claim_id: UUID, paper_id: UUID, item_key: str,
+                    who: Who = Depends(COMMENTER)) -> None:
+    with access_errors(), db.connection() as conn:
+        claims.remove_evidence(conn, who, str(claim_id), str(paper_id), item_key)
+
+
+@router.post("/{claim_id}/verify")
+def verify_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
+    _internal_only(who)
+    with access_errors():
+        return claim_check.run(who.project_id, str(claim_id))
+
+
+@router.post("/{claim_id}/suggest-evidence")
+def suggest_evidence(claim_id: UUID, who: Who = Depends(COMMENTER)) -> list[dict]:
+    _internal_only(who)
+    with access_errors():
+        return claim_check.suggest(who.project_id, str(claim_id))

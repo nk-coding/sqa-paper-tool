@@ -1,0 +1,84 @@
+"""Verifying claims (docs/develop/claim-verification.md): the Verify queue (viewer), a person's
+verdict on a claim (``PUT …/claims/{id}/review``: signed-in members ≥ commenter only — never agent
+tokens, share-link guests or the project chat agent), the link checker on demand (internal: members
+only, it may read confidential papers) and dismissing unsupported statements (people only).
+
+External callers read the queue with their claim view (``claims.views``): share-link guests without
+confidential evidence, item text or checker rationale; agent tokens with all evidence, text only of
+non-confidential papers and the rationale of claims without confidential evidence."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+
+from ... import db
+from ...api.errors import api_error
+from ...writing import claims, link_check, review, statements, verify_queue
+from ...writing.deps import COMMENTER, VIEWER, access_errors
+from ...writing.project import Who
+
+router = APIRouter(prefix="/projects/{project_id}", tags=["writing"])
+
+
+class ReviewBody(BaseModel):
+    state: str = Field(pattern="^(unverified|verified|rejected)$")
+    note: str | None = Field(default=None, max_length=review.MAX_NOTE)
+
+
+def _internal_only(who: Who) -> None:
+    if who.is_external:
+        raise api_error(403, "the checker runs for members only; agents use request_claim_check", "forbidden")
+
+
+_FILTER = "^(" + "|".join(verify_queue.FILTERS) + ")$"
+
+
+@router.get("/verify")
+def verify_queue_route(filter: str = Query(default="all", pattern=_FILTER),
+                       path: str | None = Query(default=None, max_length=1000),
+                       ids: list[UUID] | None = Query(default=None, max_length=verify_queue.MAX_IDS),
+                       who: Who = Depends(VIEWER)) -> dict:
+    """The queue; with ``ids`` only those claims/statements (an update after events), counts exact."""
+    with access_errors(), db.connection() as conn:
+        return verify_queue.queue(conn, who.project_id, **claims.views(who), flt=filter, path=path,
+                                  ids=None if ids is None else [str(i) for i in ids])
+
+
+@router.put("/claims/{claim_id}/review")
+def set_review(claim_id: UUID, body: ReviewBody, who: Who = Depends(COMMENTER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        review.set_review(conn, who, str(claim_id), body.state, body.note)
+        return claims.get_claim(conn, who.project_id, str(claim_id), **claims.views(who))
+
+
+@router.get("/claims/{claim_id}/review/history")
+def review_history(claim_id: UUID, who: Who = Depends(VIEWER)) -> list[dict]:
+    with access_errors(), db.connection() as conn:
+        return review.history(conn, who.project_id, str(claim_id))
+
+
+@router.post("/claims/{claim_id}/check")
+def check_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
+    _internal_only(who)
+    with access_errors():
+        with db.connection() as conn:
+            claims.claim_row(conn, who.project_id, str(claim_id))
+        link_check.check_claim(who.project_id, str(claim_id))
+        with db.connection() as conn:
+            return claims.get_claim(conn, who.project_id, str(claim_id))
+
+
+@router.post("/verify/check", status_code=202)
+def check_project(who: Who = Depends(COMMENTER)) -> dict:
+    """Queue a check of every claim whose sentence or evidence changed since its last check."""
+    with access_errors(), db.connection() as conn:
+        return {"job_id": link_check.enqueue(who.project_id, conn=conn)}
+
+
+@router.post("/statements/{statement_id}/dismiss", status_code=204)
+def dismiss_statement(statement_id: UUID, who: Who = Depends(COMMENTER)) -> None:
+    with access_errors(), db.connection() as conn:
+        statements.dismiss(conn, who, str(statement_id))

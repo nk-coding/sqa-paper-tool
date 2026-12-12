@@ -1,0 +1,55 @@
+/* LaTeX editor widgets on Monaco (math preview, upload status), on the app's tokens (light/dark via CSS variables). */
+
+.lx-tip {
+    background-color: var(--foreground);
+    color: var(--background);
+    border-radius: calc(var(--radius) - 2px);
+    padding: 6px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    max-width: 28rem;
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    animation: motion-hint-in var(--motion-hint-in) var(--motion-arrive) backwards;
+    pointer-events: none;
+    z-index: 50;
+}
+
+.lx-tip-math {
+    font-size: 16px;
+    max-width: 40rem;
+    overflow-x: auto;
+    margin-bottom: 4px;
+}
+
+.lx-math-error {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--destructive);
+}
+
+.lx-upload {
+    max-width: 24em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0 14px 6px 0;
+    padding: 2px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    background-color: var(--popover);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+.lx-upload-error {
+    color: var(--destructive);
+}
+
+/* Drop place of a paper item dragged from the literature (evidenceDrop.ts): a content widget. */
+.lx-drop-caret {
+    width: 2px;
+    height: 1.35em;
+    margin-left: -1px;
+    pointer-events: none;
+    background-color: var(--primary);
+}

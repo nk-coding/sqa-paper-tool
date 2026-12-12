@@ -1,0 +1,67 @@
+# Data model
+
+Migrations are numbered SQL files in `backend/src/sqa_papers/migrations/`.
+
+## Papers
+
+`papers` has a UUID `id` (used in browser URLs) and a canonical `ref`:
+`doi:10.xxx/yyy` (lower case), `arxiv:2401.01234` or `sqa:<ulid>`. `paper_aliases` maps
+every known identifier (DOI, arXiv, Semantic Scholar, OpenAlex, normalised title, BibTeX
+key) to one paper. `paper_files` holds PDF versions (sha256, page count, status).
+State: `registered → pdf_uploaded → processing → ready | failed`.
+
+## Items
+
+Everything citable is a row in `items`, keyed per file:
+
+| Key | Kind |
+|---|---|
+| `page:5` | page |
+| `sec:2.1` | section (numbered, else `sec:<ordinal>`); `sec:abstract`, `sec:references` |
+| `p:37` / `s:412` | paragraph / sentence |
+| `fig:3`, `tab:1`, `eq:4` | figure, table, equation (unnumbered: `eq:u<n>`) |
+| `cap:fig:3` | caption |
+| `ref:12` | bibliography entry |
+
+A key that would repeat within one file gets a `-2` (`-3`, …) suffix. References sit under
+`sec:references`.
+
+`locator` is `{"page": 5, "rects": [[x0, y0, x1, y1], …]}` in PDF points, top-left origin,
+page 1-based. `data` carries table cells, LaTeX, parsed references or figure descriptions.
+`item_links` connects items (`caption_of`, `cites`, `refers_to`, `in_section`).
+`chunks` are section-aware search passages with a stored `tsvector` and an optional
+embedding.
+
+## Addresses
+
+The public address of an item is `<paper ref>#<item key>`, e.g. `arxiv:2401.01234#fig:3`.
+The deep link for people is `/p/<paper uuid>?item=<key>`.
+
+## Projects hold the papers, audit
+
+`009_projects_own_everything.sql`: the paper tables above are a hidden shared store that
+deduplicates by DOI, arXiv id and file sha256. People see papers only through
+`project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `note`, imported
+BibTeX `bibtex_key`/`entry`): a member sees the papers of their projects, agent tokens
+(`api_tokens.project_id`) all papers of their project (confidential ones only as capped excerpts)
+and share-link guests only the non-confidential ones (`sqa_papers.access.visibility`). A project may link an existing store paper only
+when some project holds it non-confidentially (or it is bare metadata nobody holds);
+otherwise it gets its own copy (fresh `sqa:` ref, same DOI/arXiv id in its columns), so a
+confidential PDF never reaches another project and nothing names who holds the original.
+A project paper whose paper has no ready PDF shows as *missing PDF* (the former "wanted").
+`projects.manuscript = false` marks a literature-only project. `audit_log` has one row per agent call (token, tool, paper,
+item, characters returned, project; the paper ref in `detail`).
+
+The migration turned every collection into a literature-only project (owner and editors
+kept), gave writing projects their linked collections' papers, moved chats and reports into
+projects and put papers held by nobody into a "Library (migrated)" project of their
+uploader. `010_drop_pre_project_tables.sql` then dropped `collections`, `collection_editors`,
+`collection_papers`, `paper_requests`, `project_collections`, `chats.collection_id`,
+`reports.collection_id` and `papers.confidential` (confidential lives only on `project_papers`;
+guard `test_reorg_core_no_code_refers_to_dropped_tables.py`).
+
+## Chats and reports
+
+`004_chats.sql`: `chats`, `chat_turns`, `chat_messages` (the full model history — there is
+no LangGraph checkpointer), `chat_sources` (citation registry), `reports` (Markdown with
+sources; private, shared with users or with everyone via `shared_all`).

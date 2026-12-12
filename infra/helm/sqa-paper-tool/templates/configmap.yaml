@@ -1,0 +1,53 @@
+{{- include "papers.validate" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "papers.fullname" . }}-config
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+data:
+  HOST: "127.0.0.1"
+  PORT: "8050"
+  DATA_DIR: /data
+  PUBLIC_BASE_URL: {{ include "papers.publicBaseUrl" . | quote }}
+  SESSION_COOKIE: {{ .Values.config.sessionCookie | quote }}
+  SESSION_DAYS: {{ .Values.config.sessionDays | quote }}
+  ADMIN_USERNAME: {{ .Values.config.adminUsername | quote }}
+  APP_ENV: {{ ternary "development" "production" .Values.allowInsecureHttp | quote }}
+  ALLOW_INSECURE_HTTP: {{ .Values.allowInsecureHttp | toString | quote }}
+  AUTH_MODE: oidc
+  EMERGENCY_LOCAL_ADMIN: {{ .Values.auth.emergencyLocalAdmin | toString | quote }}
+  OIDC_ISSUER: {{ .Values.oidc.issuer | quote }}
+  OIDC_CLIENT_ID: {{ .Values.oidc.clientId | quote }}
+  OIDC_REDIRECT_URI: {{ include "papers.oidcRedirectUri" . | quote }}
+  OIDC_SCOPES: {{ .Values.oidc.scopes | quote }}
+  OIDC_GROUPS_CLAIM: {{ .Values.oidc.groupsClaim | quote }}
+  OIDC_ADMIN_GROUP: {{ .Values.oidc.adminGroup | quote }}
+  OIDC_USERINFO: {{ .Values.oidc.userinfo | toString | quote }}
+  OIDC_LOGOUT: {{ .Values.oidc.logoutAtProvider | toString | quote }}
+  GROBID_URL: {{ printf "http://%s-grobid:8070" (include "papers.fullname" .) | quote }}
+  LLM_PROVIDER: {{ .Values.config.llmProvider | quote }}
+  LLM_BASE_URL: {{ .Values.config.llmBaseUrl | quote }}
+  LLM_MODEL: {{ .Values.config.llmModel | quote }}
+  LLM_FAST_MODEL: {{ .Values.config.llmFastModel | quote }}
+  LLM_VISION_MODEL: {{ .Values.config.llmVisionModel | quote }}
+  EMBED_MODEL: {{ .Values.config.embedModel | quote }}
+  RERANK_MODEL: {{ .Values.config.rerankModel | quote }}
+  LLM_TIMEOUT: {{ .Values.config.llmTimeout | quote }}
+  METADATA_LOOKUPS: {{ .Values.config.metadataLookups | quote }}
+  METADATA_MAILTO: {{ .Values.config.metadataMailto | quote }}
+  EXTERNAL_MAX_SENTENCES: {{ .Values.config.externalMaxSentences | quote }}
+  EXTERNAL_MAX_CHARS: {{ .Values.config.externalMaxChars | quote }}
+  EXTERNAL_BUDGET_CHARS_PER_PAPER: {{ .Values.config.externalBudgetCharsPerPaper | quote }}
+  VERIFY_WAIT_SECONDS: {{ .Values.config.verifyWaitSeconds | quote }}
+  # Empty without the compile service: the backend then skips automatic builds and answers a
+  # compile with "not available on this server" instead of a connection error.
+  COMPILER_URL: {{ ternary (printf "http://%s-compiler:8060" (include "papers.fullname" .)) "" .Values.compiler.enabled | quote }}
+  COMPILE_TIMEOUT: {{ .Values.config.compileTimeout | quote }}
+  COMPILE_MAX_PROJECT_MB: {{ .Values.config.compileMaxProjectMb | quote }}
+  PDF_POSITIONS: {{ .Values.config.pdfPositions | quote }}
+  PDF_POSITIONS_MAX_MARKERS: {{ .Values.config.pdfPositionsMaxMarkers | quote }}
+  GIT_SNAPSHOT_IDLE: {{ .Values.config.gitSnapshotIdle | quote }}
+  {{- range $k, $v := .Values.config.extraEnv }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}

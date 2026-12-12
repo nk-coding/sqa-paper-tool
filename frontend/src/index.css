@@ -1,0 +1,498 @@
+@import "tailwindcss";
+/* How every overlay in the app opens and closes — four roles, one place. Read
+   the file before touching an animation on any surface. */
+@import "./motion.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    /* Shell surfaces (see the token block below) as utilities: bg-desk,
+       bg-panel-header, border-seam. */
+    --color-desk: var(--desk);
+    --color-panel-header: var(--panel-header);
+    --color-tab-band: var(--tab-band);
+    --color-tab-active: var(--tab-active);
+    --color-tab-fg-muted: var(--tab-fg-muted);
+    --color-tab-hover: var(--tab-hover);
+    --color-seam: var(--seam);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    /* The house green as a utility (text-house-in, bg-house-in/10, …). */
+    --color-house-in: var(--house-in);
+    --color-accent-blue: var(--accent-blue);
+    --color-accent-blue-ink: var(--accent-blue-ink);
+    --color-accent-amber: var(--accent-amber);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.13 0.028 261.692);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.13 0.028 261.692);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.13 0.028 261.692);
+    --primary: oklch(0.21 0.034 264.665);
+    --primary-foreground: oklch(0.985 0.002 247.839);
+    --secondary: oklch(0.93 0.003 264.542);
+    --secondary-foreground: oklch(0.21 0.034 264.665);
+    --muted: oklch(0.93 0.003 264.542);
+    /* One step darker than Tailwind's gray-500 (0.551): that one reads 4.8:1
+       on white and 4.4:1 on --desk, and every column head, page subtitle and
+       count sits on the desk — 11 px text there was below AA. */
+    --muted-foreground: oklch(0.52 0.027 264.364);
+    --accent: oklch(0.93 0.003 264.542);
+    --accent-foreground: oklch(0.21 0.034 264.665);
+    --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: oklch(0.577 0.245 27.325);
+    --border: oklch(0.928 0.006 264.531);
+    --input: oklch(0.928 0.006 264.531);
+    --ring: oklch(0.707 0.022 261.325);
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    /* The house green: what holds up — a claim its page supports. */
+    --house-in: oklch(0.596 0.145 163.225);
+    /* The house accent blue (#0078D4) — links and active states, used
+       sparingly. Note that --accent is the shadcn hover grey, NOT this.
+       It belongs to the documented token set but had never been declared, so
+       every rule that asked for it was invalid at computed value time and
+       silently painted nothing: a selected step's edges disappeared instead of
+       lighting up. */
+    --accent-blue: oklch(0.5677 0.1665 251.31);
+    /* The same blue as INK on its own 15 % tint — the "Schreibt:" pills of a
+       pipeline card, a running run's chip, the in-house source number. The
+       accent itself reads 4.5:1 on white and only 3.7:1 on that tint, which at
+       11 px is below AA; this is the hue kept and the lightness taken down
+       until the pill passes. Not the accent: edges, rings and the selected
+       marker stay #0078D4. */
+    --accent-blue-ink: oklch(0.49 0.16 251.31);
+    /* The house amber — work that is WAITING FOR A PERSON, next to the blue
+       that means the machine is moving. One question, two answers, and they
+       must not be the same colour: a review queue that pulses in the same blue
+       as a running step reads as the machine still working on it, which is the
+       one thing it is not. */
+    --accent-amber: oklch(0.705 0.163 70.08);
+    /* Shell surfaces, and the one rule the whole shell is built on: the
+       --desk is the ground EVERYTHING lies on — the routed region, the
+       navigation rail beside it, the header that names a page — and the
+       content lies on it in sheets of --background (.sheet below: rounded, a
+       hairline --sheet-edge, a whisper of --sheet-shadow). What separates two
+       sheets is the groove of desk between them plus each sheet's own edge.
+       Depth, not a drawn border.
+
+       Chrome on the ground, content on a sheet: that is what makes a page and
+       a column read as the same interface. --panel-header is the band a
+       COLUMN's header sits in — one step off its body, so it reads as
+       belonging to ONE column instead of forming a strip across all of them —
+       and a full page needs no such band, because the desk around its sheet
+       already says the same thing. --seam is the divider between shell
+       surfaces, a deliberately stronger line than the --border used inside a
+       column. */
+    /* Twice lightened, and for the same reason each time: the desk carries
+       less and less of the separation. First the sheet edge took half of it
+       (0.922 -> 0.945), then the desk stopped being a groove between columns
+       and became the ground of the whole window — the rail, the frame, the
+       band every page header sits in. A shade that reads as a hairline of
+       grey between two sheets reads as a dark room behind them. */
+    --desk: oklch(0.967 0.003 264.542);
+    --sheet-edge: oklch(0.13 0.028 261.692 / 10%);
+    /* The lift under a sheet. Its own token because the dark desk cannot take
+       it: a black shadow over a near-black ground is not a shadow, it is a
+       smudge, and there the edge carries the separation alone. */
+    --sheet-shadow:
+        0 1px 2px -1px oklch(0.13 0.028 261.692 / 6%),
+        0 4px 12px -6px oklch(0.13 0.028 261.692 / 10%);
+    /* ONE look for every tab strip and header band (editor tabs, PDF and Problems rows, side
+       panel and chat dock headers, Tabs and Segmented switches): the band only slightly darker
+       than the sheet. Tabs are pills FLOATING on the band (ui/tabs/pill.ts), never joined to
+       the sheet below: the active pill in the sheet's own background (1.14:1) held by a
+       hairline --tab-edge, so it reads without a coloured bar; inactive labels muted (4.8:1 on
+       the band), the same pill at 60 % on hover. --panel-header IS the band. */
+    --tab-band: oklch(0.955 0.004 264.5);
+    --tab-active: var(--background);
+    --tab-hover: color-mix(in oklab, var(--tab-active) 60%, transparent);
+    --tab-edge: oklch(0.13 0.028 261.692 / 9%);
+    --tab-fg-muted: var(--muted-foreground);
+    --panel-header: var(--tab-band);
+    --seam: oklch(0.872 0.008 264.531);
+    --radius: 0.625rem;
+    /* The rail is the desk. It is shell, not content: the sheets are what
+       lies on the ground, and a rail one step off the sheet made the chrome
+       read as the raised thing and the page as the hole in it. */
+    --sidebar: var(--desk);
+    --sidebar-foreground: oklch(0.13 0.028 261.692);
+    --sidebar-primary: oklch(0.5677 0.1665 251.31);
+    --sidebar-primary-foreground: oklch(0.985 0.002 247.839);
+    /* A step below the DESK, not below white: the rail is the desk now, and
+       the 0.93 that reads as a hover on a white sheet is a hair off the ground
+       it would sit on — an active rail item you cannot see. */
+    --sidebar-accent: oklch(0.924 0.004 264.542);
+    --sidebar-accent-foreground: oklch(0.21 0.034 264.665);
+    --sidebar-border: oklch(0.928 0.006 264.531);
+    --sidebar-ring: oklch(0.707 0.022 261.325);
+}
+
+.dark {
+    --background: oklch(0.13 0.028 261.692);
+    --foreground: oklch(0.985 0.002 247.839);
+    --card: oklch(0.21 0.034 264.665);
+    --card-foreground: oklch(0.985 0.002 247.839);
+    --popover: oklch(0.21 0.034 264.665);
+    --popover-foreground: oklch(0.985 0.002 247.839);
+    --primary: oklch(0.928 0.006 264.531);
+    --primary-foreground: oklch(0.21 0.034 264.665);
+    --secondary: oklch(0.278 0.033 256.848);
+    --secondary-foreground: oklch(0.985 0.002 247.839);
+    --muted: oklch(0.278 0.033 256.848);
+    --muted-foreground: oklch(0.707 0.022 261.325);
+    --accent: oklch(0.278 0.033 256.848);
+    --accent-foreground: oklch(0.985 0.002 247.839);
+    --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.637 0.237 25.331);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.551 0.027 264.364);
+    --chart-1: oklch(0.488 0.243 264.376);
+    --chart-2: oklch(0.696 0.17 162.48);
+    --chart-3: oklch(0.769 0.188 70.08);
+    --chart-4: oklch(0.627 0.265 303.9);
+    --chart-5: oklch(0.645 0.246 16.439);
+    --house-in: oklch(0.765 0.177 163.223);
+    /* Lifted for the dark ground: #0078D4 itself is barely brighter than the
+       card it would sit on. */
+    --accent-blue: oklch(0.72 0.132 251.31);
+    /* On the dark ground the lifted accent already reads on its own tint. */
+    --accent-blue-ink: var(--accent-blue);
+    /* Lifted the same way. */
+    --accent-amber: oklch(0.79 0.155 70.08);
+    /* Same three surfaces, inverted: the desk recedes BELOW the columns while
+       the header band lifts above the column body. The seam stays opaque (not
+       white/alpha like --border) so it reads the same over desk and column. */
+    --desk: oklch(0.07 0.018 261.692);
+    /* On the dark desk the shadow half of the sheet disappears, so the edge
+       alone separates — brighter than --border for that reason: the edge sits
+       OVER the desk, the border inside a column. */
+    --sheet-edge: oklch(1 0 0 / 14%);
+    --sheet-shadow: none;
+    /* Dark: the band a step lighter than the sheet (1.11:1), the active pill the sheet, its
+       edge a faint white hairline. */
+    --tab-band: oklch(0.2 0.03 262);
+    --tab-active: var(--background);
+    --tab-hover: color-mix(in oklab, var(--tab-active) 60%, transparent);
+    --tab-edge: oklch(1 0 0 / 10%);
+    --tab-fg-muted: var(--muted-foreground);
+    --panel-header: var(--tab-band);
+    --seam: oklch(0.29 0.02 261.5);
+    --sidebar: var(--desk);
+    --sidebar-foreground: oklch(0.985 0.002 247.839);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0.002 247.839);
+    --sidebar-accent: oklch(0.278 0.033 256.848);
+    --sidebar-accent-foreground: oklch(0.985 0.002 247.839);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+
+    button:not([disabled]),
+    [role="button"]:not([disabled]) {
+        cursor: pointer;
+    }
+
+    /* No OS scrollbar anywhere. Every box that scrolls shows the app's own
+       thin bar instead, the mpa-corpus one: a reka ScrollArea draws it itself,
+       a textarea or the PDF reader through its ScrollThumb, and every other
+       `overflow-auto` box (lists, panes, popover lists; Monaco draws its own) gets it
+       from the one ScrollThumbLayer in App.vue. Hiding the bar changes nothing
+       about scrolling: wheel, keys and touch work as before. */
+    *,
+    ::before,
+    ::after {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    ::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Touch targets, and only on touch.
+
+       The interface is measured for a mouse: a 40 px rail button, a 32 px icon
+       button, a 28 px filter chip. Those are comfortable with a pointer and
+       under the 44 px WCAG 2.5.5 asks of a finger — but raising them
+       everywhere would rebuild the desktop layout for a device it is not used
+       on. `pointer: coarse` matches the finger and nothing else, so a phone
+       gets the room and the desk is untouched.
+
+       Height for everything, width only where there is no text to supply it:
+       a 113x28 filter chip was never too narrow, only too flat, and widening
+       it would push the filter bar into extra rows for nothing. An icon button
+       has no text at all, so it needs both. */
+    @media (pointer: coarse) {
+        /* Disabled controls included on purpose: the send button is disabled
+           until something is typed, and a target that changes size the moment
+           it becomes usable moves the row under the user's finger. */
+        button,
+        [role="button"],
+        [role="tab"],
+        [role="switch"],
+        [data-slot="select-trigger"],
+        input:not([type="checkbox"]):not([type="radio"]),
+        select,
+        textarea {
+            min-height: 44px;
+        }
+        /* Icon-only controls: no label to give them width. Matched by the
+           square-ish utilities the house uses for them (size-*, and the
+           explicit h-10 w-10 some of them still carry) rather than by
+           component, so a new icon button is covered the day it is written. */
+        button[class*="size-7"],
+        button[class*="size-8"],
+        button[class*="size-9"],
+        button[class*="w-10"],
+        [role="button"][class*="size-8"] {
+            min-width: 44px;
+        }
+    }
+}
+
+/* Scrolling without ANY bar, not even the app's drawn one: tab strips and the
+   rail, where a bar over the items would cover them, and boxes that draw
+   their own ScrollThumb. The ScrollThumbLayer skips `scrollbar-none` boxes. */
+@utility scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* The focus of a ROW in a list (VS Code's list focus): a 1 px line in --ring just inside the
+   row's edge, over its full width, in the row's own shape. An outline, not a ring: it adds no
+   halo, changes no radius and moves nothing. The 3 px ring stays with real controls (buttons,
+   inputs). A row whose main link sits inside it (`data-row-main`) reads as focused when that
+   link is, and the link itself draws nothing. Keys: lib/rowList.ts. */
+@utility row-focus {
+    &:focus-visible,
+    &:has([data-row-main]:focus-visible) {
+        outline: 1px solid var(--ring);
+        outline-offset: -1px;
+    }
+    & [data-row-main]:focus-visible {
+        outline: none;
+    }
+}
+
+/* The reading measure of the agent conversation: transcript and docked
+   composer both wear it, so the two always share one left and one right edge.
+
+   It follows the COLUMN (container `chat`, set on AgentChat), not the window.
+   The transcript was a fixed 48rem until 2026-09-25, while the composer under
+   it spanned the column: collapse the holdings beside it and the column grew
+   by 450 px, the composer with it, and the conversation stayed where it was —
+   a narrow strip centred in a wide sheet over an input box twice its width.
+   "The chat does not take the freed space" (Gerrit) was exactly that.
+
+   Now it grows with the column at 72 % of its width: never narrower than the
+   old 48rem where the column has room for it, never wider than the column
+   (the width below), and capped at 88rem, where a line of prose stops being
+   readable in one sweep.
+
+   Unless the reader dragged it (2026-09-26): `--chat-measure`, set on the
+   chat by ChatMeasureGrips, replaces the house measure — px, uncapped, and
+   still never wider than the column, because the box is `width: 100%`. The
+   empty "Neue Recherche" state wears the same measure; it was a fixed 42rem. */
+@utility chat-measure {
+    width: 100%;
+    margin-inline: auto;
+    max-width: var(--chat-measure, clamp(48rem, 72cqi, 88rem));
+}
+
+@layer components {
+    /* A surface as a physical thing: a sheet of --background lying on the
+       desk. Every content surface of the shell is one — the workbench
+       columns, the comparison columns, the body of a full page — so that what
+       is chrome (the rail, the header that names a page) and what is content
+       are told apart by the ground they lie on rather than by a border drawn
+       between them.
+
+       The edge is a real 1 px BORDER, not a `0 0 0 1px` box-shadow ring. A
+       spread ring is painted outside the border box, so its arc runs one pixel
+       wider than the background's own rounded corner: over the desk that
+       leaves a fringe of half-covered pixels in each corner — the grey nick in
+       light, the black bite in dark. A border shares the corner it is drawn
+       on, and the child clipped against the padding box lands inside it.
+
+       `overflow: clip` rather than `hidden` to trim the corners: a hidden box
+       can still be scrolled programmatically, which is how a column once
+       swallowed its own toolbar (see WorkbenchColumn.vue). */
+    .sheet {
+        @apply overflow-clip rounded-lg border border-[var(--sheet-edge)] bg-background;
+        box-shadow: var(--sheet-shadow);
+    }
+
+    /* Rendered agent markdown (answers + thinking). No @tailwindcss/typography
+       dependency, so the handful of block elements are styled here. */
+    .agent-md {
+        @apply text-sm leading-relaxed break-words;
+    }
+    .agent-md > :first-child {
+        @apply mt-0;
+    }
+    .agent-md > :last-child {
+        @apply mb-0;
+    }
+    .agent-md p {
+        @apply my-2;
+    }
+    .agent-md h1,
+    .agent-md h2,
+    .agent-md h3,
+    .agent-md h4 {
+        @apply mt-4 mb-2 font-semibold leading-tight;
+    }
+    .agent-md h1 {
+        @apply text-base;
+    }
+    .agent-md h2 {
+        @apply text-sm;
+    }
+    .agent-md h3,
+    .agent-md h4 {
+        @apply text-sm;
+    }
+    .agent-md ul {
+        @apply my-2 ml-5 list-disc;
+    }
+    .agent-md ol {
+        @apply my-2 ml-5 list-decimal;
+    }
+    .agent-md li {
+        @apply my-0.5;
+    }
+    .agent-md a {
+        @apply text-primary underline underline-offset-2;
+    }
+    .agent-md code {
+        @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+    }
+    .agent-md pre {
+        @apply my-2 overflow-x-auto rounded-md bg-muted p-3;
+    }
+    .agent-md pre code {
+        @apply bg-transparent p-0;
+    }
+    .agent-md blockquote {
+        @apply my-2 border-l-2 pl-3 text-muted-foreground italic;
+    }
+    /* Scrolls sideways only. */
+    .agent-md table {
+        @apply my-2 block w-max max-w-full border-collapse overflow-x-auto overflow-y-hidden
+            text-xs;
+    }
+    .agent-md th,
+    .agent-md td {
+        @apply border px-2 py-1 text-left align-top;
+    }
+    .agent-md hr {
+        @apply my-3;
+    }
+
+    /* Inline source marker `[n]` inside a rendered answer. A left margin
+       only: it keeps two markers apart, and the full stop or semicolon after
+       the last one closes up to it instead of standing alone ("[4] ."). */
+    .agent-md .citation {
+        @apply ml-0.5 inline-flex items-center rounded bg-primary/10 px-1 align-baseline text-[0.75em]
+            font-medium text-primary transition-colors hover:bg-primary/20;
+    }
+
+    /* The check's mark on a citation (2026-10-13, "Eine Antwort wird gegen
+       ihre Seiten geprüft"): the page carries the sentence (a thin green
+       underline), carries part of it (amber), or does not (the warning red,
+       and the pill itself turns). An unchecked number stays as it is. */
+    .agent-md .citation[data-verdict="supported"] {
+        box-shadow: inset 0 -2px 0 0 color-mix(in oklab, var(--house-in) 70%, transparent);
+    }
+    .agent-md .citation[data-verdict="partial"] {
+        box-shadow: inset 0 -2px 0 0 var(--accent-amber);
+    }
+    .agent-md .citation[data-verdict="unsupported"] {
+        @apply bg-destructive/10 text-destructive hover:bg-destructive/20;
+        box-shadow: inset 0 -2px 0 0 var(--destructive);
+    }
+
+    /* Inline document reference badge inside a sent prompt bubble (the composer's
+       live `#` pill, made permanent and clickable). Sits on the primary bubble,
+       so it tints with primary-foreground rather than primary. */
+    .reference-badge {
+        @apply mx-0.5 inline-flex max-w-[16rem] cursor-pointer items-center gap-1 rounded-md
+            bg-primary-foreground/15 px-1.5 py-0.5 align-baseline text-xs font-medium
+            text-primary-foreground ring-1 ring-inset ring-primary-foreground/25 transition-colors
+            hover:bg-primary-foreground/25;
+    }
+
+}
+
+/* Dismissing a workbench column: after its farewell (WorkbenchColumn.vue) the
+   store flips the state and the freed width falls to the survivors. Reka
+   drives every panel's width through flex-grow, so for the short window the
+   store marks on the region (data-column-reflow, ~300 ms) that property
+   transitions — the neighbours ease into the space instead of snapping. Only
+   inside the window: a standing transition would put rubber on the splitter
+   handles, which must follow the pointer immediately. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-column-reflow] [data-slot="resizable-panel"],
+    [data-column-reflow] [data-slot="resizable-panel-group"] {
+        transition: flex-grow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+}
+
+
+/* Forward search ("Show this line in the PDF") marks the line along its words like a margin item
+   (.pdf-mark in PdfPage.vue), in a neutral tone so it never reads as a comment, claim or suggestion. */
+.pdf-mark.pdf-mark-cursor {
+    --pdf-mark-tone: var(--muted-foreground);
+}

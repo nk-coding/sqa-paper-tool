@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { Check, RotateCcw, X } from "@lucide/vue";
+import { Button, TooltipButton } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { checkState, markerState } from "@/lib/annotations/review";
+import { personName } from "@/lib/annotations/display";
+import { formatShortDate } from "@/lib/format";
+import type { Claim, ReviewState } from "@/lib/annotations/types";
+import CheckPill from "./CheckPill.vue";
+import ReviewPill from "./ReviewPill.vue";
+
+/**
+ * A claim's verification in a card or row: the people's state (who, when, note), the checker's
+ * verdict and rationale, and — for people who may review — Verify / Reject (with a note agents
+ * read) / back to unverified. `rejecting` can be opened from outside (the R key of the Verify mode).
+ */
+const props = defineProps<{ claim: Claim; canReview: boolean; busy?: boolean; showRationale?: boolean }>();
+const emit = defineEmits<{ review: [state: ReviewState, note?: string] }>();
+const { t, locale } = useI18n();
+const rejecting = ref(false);
+const note = ref("");
+const noteEl = ref<InstanceType<typeof Textarea> | null>(null);
+const state = computed(() => markerState(props.claim));
+const review = computed(() => props.claim.review);
+const who = computed(() => {
+    const r = review.value;
+    if (!r?.at || r.state === "unverified") return "";
+    return t("annotations.verification.by", { name: personName(r.by) || "?", when: formatShortDate(r.at, locale.value) });
+});
+
+async function startReject() {
+    note.value = review.value?.note ?? "";
+    rejecting.value = true;
+    await nextTick();
+    (noteEl.value?.$el as HTMLTextAreaElement | undefined)?.focus?.();
+}
+function confirmReject() {
+    emit("review", "rejected", note.value.trim());
+    rejecting.value = false;
+}
+defineExpose({ startReject, confirmReject, rejecting });
+</script>
+
+<template>
+    <div class="space-y-1.5" data-review-controls>
+        <div class="flex flex-wrap items-center gap-1.5">
+            <ReviewPill :state="state" />
+            <CheckPill :verdict="checkState(claim)" />
+            <span v-if="who" class="text-[11px] text-muted-foreground">{{ who }}</span>
+            <span v-if="canReview" class="ml-auto flex shrink-0 gap-0.5">
+                <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.verify')" data-review="verify" @click="emit('review', 'verified')"><Check /></TooltipButton>
+                <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.reject')" data-review="reject" @click="startReject"><X /></TooltipButton>
+                <TooltipButton v-if="review && review.state !== 'unverified'" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.reset')" @click="emit('review', 'unverified')"><RotateCcw /></TooltipButton>
+            </span>
+        </div>
+        <p v-if="review?.note && !rejecting" class="rounded-md bg-destructive/5 px-2 py-1 text-xs whitespace-pre-wrap" data-review-note>{{ review.note }}</p>
+        <p v-if="showRationale && claim.check?.rationale" class="text-xs text-muted-foreground">{{ claim.check.rationale }}</p>
+        <form v-if="rejecting" class="space-y-1.5" @submit.prevent="confirmReject">
+            <label class="block text-[11px] text-muted-foreground">{{ t("annotations.verification.note") }}</label>
+            <Textarea ref="noteEl" v-model="note" rows="2" class="min-h-0 text-xs" :placeholder="t('annotations.verification.notePlaceholder')" data-review-note-input
+                @keydown.enter.ctrl.prevent="confirmReject" @keydown.esc.stop.prevent="rejecting = false" />
+            <div class="flex justify-end gap-1.5">
+                <Button type="button" variant="ghost" size="xs" @click="rejecting = false">{{ t("annotations.common.cancel") }}</Button>
+                <Button type="submit" variant="destructive" size="xs" :disabled="busy" data-review="confirm-reject">{{ t("annotations.verification.confirmReject") }}</Button>
+            </div>
+        </form>
+    </div>
+</template>

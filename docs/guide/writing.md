@@ -1,0 +1,235 @@
+# Writing projects
+
+A project's manuscript is a LaTeX document you write together in the browser, like Overleaf, but
+tied to the project's literature: references come from the project's papers, and sentences in
+the text can be linked to the sentences, figures and tables of the papers that back them up.
+
+The project list (`/`, *Projects* in the side rail) shows every project you are a member of.
+*New project* asks for a title and what to start from: a template — every template compiles as
+it is and cites from the managed `sqa-refs.bib` — or *Literature only*:
+
+| Template | Class | Files |
+|---|---|---|
+| Article | `article` | `main.tex`, `sections/introduction.tex` |
+| IEEE conference | `IEEEtran` (conference) | `main.tex`, `sections/introduction.tex`, style `IEEEtran` |
+| ACM conference | `acmart` (sigconf) | `main.tex`, `sections/introduction.tex`, style `ACM-Reference-Format` |
+| Springer LNCS | `llncs` | `main.tex`, `sections/introduction.tex`, style `splncs04` |
+| Presentation | `beamer` | `main.tex`, `sections/introduction.tex` (frames), references frame |
+| Thesis (German) | `scrbook` (KOMA-Script, `babel` ngerman) | `main.tex`, `chapters/einleitung.tex`, style `plaindin` |
+| Empty | – | no files |
+| Literature only | – | no manuscript: papers, chat and reports only |
+
+A literature-only project has no files, compile or PDF, and its rail has no Files, Search or
+Git & history. **Project settings → Manuscript → Add a manuscript** adds one later from a template.
+
+The row menu offers *Make a copy* (everyone), *Archive* / *Restore* (editors) and *Delete*
+(owner). Archived projects are hidden unless *Archived* is ticked.
+
+**Make a copy** (row menu, or *Make a copy* in the project settings) creates a new project that
+belongs to you alone: all files with their current text (binaries too), main file, engine and
+settings, the project's papers (with their *confidential* flag) and citation keys, and the claims with their evidence, status
+and last verdict (each claim's passage is found again by its quote in the copied file; claims
+whose passage is orphaned stay behind). Members, share links, comments, suggestions, builds,
+git history, named versions and project chats are not copied. Guests of a share link cannot
+copy.
+
+## Roles
+
+| Role | May |
+|---|---|
+| Viewer | read, compile, download, clone |
+| Commenter | also comment |
+| Editor | also edit text and files, link claims, suggest and accept edits, push |
+| Owner | also manage members and delete the project |
+
+The creator is the owner. **Share & members** in the project rail lists everyone with
+their role. The owner adds people there by typing two or more letters of their name or user
+name (the search shows at most ten matching accounts that are not members yet, with nothing but
+their names), changes roles and removes members; everybody else sees the list read-only.
+Administrators have no implicit access: they see a project only as a member. People without
+an account work through [share links](./writing-sharing).
+
+## The editor
+
+Inside a project the side rail is the project's activity bar (see
+[Getting started](./getting-started#finding-your-way)). **Files** opens the side panel with the
+file tree (headed by the project title) and the **Outline** below it; **Search & replace**,
+**Git & history** and **Share & members** open their panels in the same place. Click the
+highlighted rail icon again to hide or show the panel.
+
+Above the editor sits a slim toolbar: *Compile* with auto-compile, the build status, *First
+error*, presence (initials of everyone else with a file of the project open; the hint names the
+files they are in), word count, the layout switch, the review margin toggle and downloads.
+
+The columns, all resizable and remembered per project:
+
+- the **side panel** of the rail (Files + Outline, Search, Git & history, Share & members),
+- **Source**: tabs of open files with the editor, the **review margin** with comments, claims
+  and suggestions beside it, and the *Problems* panel below,
+- **PDF** of the latest build.
+
+Rename the project, change engine, main file, auto-compile and spell check, manage agent tokens,
+archive or delete in the **project settings** (gear at the foot of the rail). Literature and
+Chat replace editor and PDF in the main area; the open files stay as they are and come back with
+**Files**.
+
+**Layout.** *Source*, *Both* or *PDF* hides or shows the source and PDF columns. Opening a file
+while in *PDF* switches to *Both*; so does a jump to the PDF while in *Source*.
+
+**File tree.** Create files and folders, upload (also by dropping files on a folder or the
+empty area; a `.zip` is unpacked), rename, move by dragging onto a folder, delete (after a
+confirmation). New files and folders are named in place, in a row where they will appear, and a
+rename edits the name in its row: Enter or clicking elsewhere takes it, Escape gives up; a name
+the server would refuse (or one that is taken) turns the field red. A new file may be typed as a
+path (`sections/intro.tex`). Open folders draw a vertical guide beside their contents; the main
+file carries a star. Right-click a row or the empty area for the menu (new file/folder, upload,
+copy path, download, set as main file, rename, delete).
+
+| Key | In the file tree |
+|---|---|
+| ↑ / ↓, Home / End | Previous / next row, first / last row |
+| → / ← | Open a folder, then go into it / close it, then go to its parent |
+| Enter, Space | Open the file, or open/close the folder |
+| F2 | Rename in place |
+| Delete | Delete (asks first) |
+| Letters | Jump to the next row starting with them |
+
+Text files (`.tex`, `.bib`, `.sty`, `.cls`,
+`.txt`, `.md` and similar, UTF-8) become live documents; everything else (images, PDFs, fonts)
+is stored as a binary and shown as a preview where possible. Generated files such as
+`sqa-refs.bib` are marked *Generated, read-only*. Uploads are limited to 100 MB; a zip to 2000
+entries and 200 MB unpacked.
+
+**Tabs.** Several files can be open at once. There is nothing to save: every keystroke is
+shared with everyone else at once, and the cursors of others are shown in their colour.
+Close a tab with its × or a middle click; drag tabs to reorder them.
+
+**Autocompletion** offers commands, environments (with `\end` added), labels inside `\ref`-like
+commands, bibliography keys inside `\cite`-like commands (also after a comma), project files in
+`\input`, `\include` and `\includegraphics`, and package names; a citation key can also be
+found by a word of the paper's title or an author. Resting the mouse on math shows a **KaTeX
+preview** above it. **Hovers** show the project paper behind a citation key (with a link that
+opens it in Literature) and the context of a `\ref` label. The math preview knows the project's own macros: `\newcommand` (also with an
+optional argument and its default, `\newcommand{\vect}[2][x]{…}`), `\renewcommand`,
+`\DeclareMathOperator` and simple `\def\name{…}` or `\def\name#1#2{…}`.
+
+**Math symbols.** The *Σ* button in the tab bar opens a palette of Greek letters, operators,
+relations, arrows and other symbols. A click inserts the command at the cursor, wrapped in
+`$…$` when the cursor is not in math; commands with arguments (`\frac`, `\sqrt`, `\mathbb`, …)
+are inserted with fields you move through with Tab.
+
+**Images.** Paste an image (a screenshot, for example) or drop an image file into a `.tex` file:
+it is uploaded to `figures/` under a free name (`figures/plot.png`, `figures/plot-2.png`, …;
+clipboard images are called `figure`) and a `figure` environment with
+`\includegraphics[width=\linewidth]{…}`, an empty `\caption{}` (the cursor lands there) and
+`\label{fig:…}` is inserted. PNG, JPEG and PDF are kept as they are; GIF, WebP, SVG and other
+formats are converted to PNG. Editors only. Copied text that comes with a picture of itself (from
+Word, for example) is pasted as text.
+
+**Spell checking** is off unless the project turns it on: project setting *Spell checking* =
+English or German. The server checks the words (Hunspell dictionaries `en_US` and
+`de_DE_frami`); unknown words get a wavy blue underline. Only prose is checked: command
+names, math, comments, the arguments of `\cite`, `\ref`, `\label`, `\begin`/`\end`,
+`\usepackage`, `\includegraphics`, URLs and similar, verbatim-like environments, acronyms
+(`BERT`, `GPUs`) and camel case (`iPhone`) are skipped. Put the cursor on an underlined word and
+press **Ctrl+.** (or click the light bulb) for suggestions and *Add “…” to the project
+dictionary*; the project dictionary (editors may add words) is shared by everyone in the project.
+
+**BibTeX files** (`.bib`) are highlighted (entry types, keys, field names, values, `@string`,
+`@comment`), every entry folds, `@` completes entry types (with their required fields) and a
+field name completes at the start of a field. Hovering over an entry key tells whether the
+project matched it to one of its papers (by DOI, arXiv id or title) or not. The generated
+`sqa-refs.bib` stays read-only.
+
+**Outline.** Sections, figures and tables of the whole document in reading order, starting at
+the main file with `\input`/`\include` expanded in place. A click jumps to the source; the
+section under the cursor is highlighted. **Ctrl+Shift+O** lists the sections, figures and
+tables of the open file to jump to.
+
+## Citing by drag & drop
+
+Drag a piece of the literature into a `.tex` file to cite it where it belongs:
+
+- **What can be dragged**: a row of the reader's structure list (a section of the outline, a
+  figure, a table, an equation; not the paper's own references), a hit of the search over the
+  literature, or a text selection in the PDF (its sentence is looked up by the text when you
+  drop it).
+- **Getting to the editor**: the reader replaces the manuscript in the main area, so rest the drag
+  on **Files** (or Search) in the activity bar for a moment: the manuscript opens and the drag
+  goes on. A thin caret in the editor marks where the item will land.
+- **Drop**: the paper gets its citation key (a key from your own `.bib` is kept; otherwise it
+  comes from `sqa-refs.bib`) and `\cite{key}` is inserted at the caret, with a tie after a word
+  (`word~\cite{key}`). Dropped right behind (or inside) an existing `\cite{…}`, the key is added to
+  it instead of a second command. The sentence around it becomes a [claim](./writing-claims) with
+  the dragged item as evidence; if a claim already covers the place, the item joins its evidence.
+  A short note at the bottom of the editor confirms what happened.
+- **Alt+drop** inserts a quotation of the item followed by the cite: `\enquote{…}` when the project
+  loads `csquotes`, else ``` ``…'' ```, with LaTeX special characters escaped and at most 400
+  characters (longer text ends in `\ldots`).
+- **Undo**: one **Ctrl+Z** takes the inserted text back (the claim stays and can be deleted in
+  the review margin).
+- **Claim cards**: dropping an item on a claim card of the review margin adds it to that claim's
+  evidence.
+
+Only people who may edit the manuscript can drag and drop items (viewers and commenters cannot;
+share-link guests do not see the reader). Items of confidential papers can be dragged by members
+like any other; they never reach agent tokens or guests. Agents do the same with the
+[`cite_item` tool](../agents/mcp).
+
+## SyncTeX: between source and PDF
+
+- **Source → PDF**: press **Ctrl+Alt+Enter** (Cmd+Alt+Enter on a Mac) or click the small `›` in
+  the gutter of the cursor's line. The PDF scrolls there and highlights the line.
+- **PDF → source**: **double-click** in the PDF. The file opens at that line; the column is
+  refined from the words around the click.
+
+Both need a build with SyncTeX data (every successful build has it).
+
+## Back and forward
+
+The two arrows at the left of the top bar, next to the project name, go back and forward through
+the places you visited in the project, as in VS Code: papers and items in the literature reader,
+Verify, chats, and in the editor the file and line you were at. A jump records a place: opening a
+cited paper from the editor, the outline, SyncTeX in either direction (the PDF page too), a search result,
+a problem, a comment or claim from the review margin, Verify's *open in the editor*, and a cursor
+move of more than ten lines or into another file. Typing and small moves do not. Keys: **Alt+←** /
+**Alt+→** (on a Mac **Ctrl+-** / **Ctrl+Shift+-**) and the mouse's back/forward buttons. The
+browser's back button still steps through the pages; the history lives in the browser tab and
+starts afresh when the page is reloaded.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+S, Ctrl+Enter | compile (work anywhere in the editor) |
+| Ctrl+Alt+Enter | show the cursor's line in the PDF |
+| Ctrl+B, Ctrl+I | wrap the selection in `\textbf{}` / `\textit{}` |
+| Ctrl+/ | comment lines in/out |
+| Ctrl+Space | open the completion list |
+| Tab, Shift+Tab | indent / outdent; inside an inserted snippet: next / previous field |
+| Ctrl+Shift+[, Ctrl+Shift+] | fold / unfold the section, environment or BibTeX entry at the cursor |
+| Alt+↑, Alt+↓ | move the line(s) up / down |
+| Shift+Alt+↑, Shift+Alt+↓ | copy the line(s) up / down |
+| Ctrl+Shift+K | delete the line(s) |
+| Ctrl+D | add the next occurrence of the selection to the selection |
+| Ctrl+Z, Ctrl+Shift+Z | undo/redo of your own edits (not those of others) |
+| Ctrl+F, Ctrl+H | find / replace in the file ([Search and replace](./writing-search)) |
+| Ctrl+Shift+F | search the whole project |
+| Alt+←, Alt+→ | go back / forward ([Back and forward](#back-and-forward); Mac: Ctrl+-, Ctrl+Shift+-) |
+
+On a Mac, Cmd replaces Ctrl (Cmd+Alt+[ / ] for folding). In `.tex` files Ctrl+I is italic,
+not *trigger suggest* (use Ctrl+Space). Typing the `}` of `\begin{name}` adds the matching
+`\end{name}` below, unless it already follows. `% region` … `% endregion` lines fold like an
+environment. Ctrl+. opens the quick fixes of a spelling mark.
+
+On a Mac, Cmd replaces Ctrl.
+
+## More
+
+- [Search and replace](./writing-search)
+- [Compiling and downloads](./writing-compile)
+- [References](./writing-references) and [claims](./writing-claims)
+- [Comments, suggestions and the project chat](./writing-review)
+- [Sharing, git and history](./writing-sharing)
+- External agents can read and edit projects with a token: [MCP and REST](../agents/mcp#writing-projects).
+- How the project agent and the agent tools work: [Writing: references and agents](../develop/writing-agents).

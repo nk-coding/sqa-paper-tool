@@ -1,0 +1,102 @@
+# Comments, suggestions and the review margin
+
+Select text in the editor and a small menu appears above the selection: *Comment*,
+*Link claim…* ([claims](./writing-claims)) and *Suggest edit*, as far as your role allows.
+Commenters may comment; editors may do all three.
+
+The same three are offered on a text selection in the **compiled PDF**. The comment is still
+placed in the source: the selected words are looked up in the LaTeX around the place the build
+records for them (the build's positions, else SyncTeX). Citations, references and inline math
+between those words are part of the passage, and a group the selection cuts is closed
+(`\emph{multi-agent}`, not `\emph{multi`). The file then opens beside the PDF, and the new card
+opens at that passage. While you write, the passage is marked in the PDF. A selection the source does
+not spell out, such as a formula, a citation label or a page header, gives a notice instead.
+
+## The review margin
+
+Comments, claims and suggestions live in the **review margin**, a column right of the editor
+(as in Overleaf). The speech-bubble button in the editor toolbar shows and hides it; its pill
+counts what waits in the open file (open comments and pending suggestions). Whether the margin
+is open is remembered per project.
+
+The margin shows the open file only. Every comment thread, claim and pending suggestion is a
+card level with the line it belongs to and scrolls with the text; scrolling over the margin
+scrolls the editor. When cards would overlap they stack downward, and a thin line joins each
+moved card to its line.
+
+- **Focus**: click a highlight in the text (or its dot in the gutter) and its card opens; click
+  a card and its passage is highlighted. The focused card shows everything (all replies, the
+  reply box, evidence, the reason of a suggestion) and sits exactly on its line; the other
+  cards make room. Click the empty margin to unfocus.
+- **In the PDF**: the focused comment, claim or suggestion is also marked in the compiled PDF,
+  over the words of its passage like a text selection, and the PDF scrolls there if the passage
+  is off-screen (not while you are scrolling the PDF yourself). Unfocusing clears the mark; in the
+  *Source* layout, or without a build that has SyncTeX data, nothing is marked.
+- **Previous / next**: the arrows in the margin's header (or Alt+F9 / Shift+Alt+F9 in the editor,
+  also in its context menu) step through the items the filter shows, in the order of the text,
+  and wrap at the ends; *n/total* says where you are. Orphaned items are skipped.
+- **Filters** at the top: *All*, comments, claims, suggestions (with their numbers in this
+  file). Resolved comments are hidden; the eye button shows them.
+- **New items**: *Comment*, *Link claim…* and *Suggest edit* in the selection menu open a new
+  card at the selection's line, with the cursor in it (Esc cancels).
+- **Orphaned** items of the file — their text is gone — are pinned at the top as
+  *Orphaned (n)* with their original quote and *Re-attach* (see
+  [Orphaned claims](./writing-claims#orphaned-claims)).
+
+The margin is beside the source editor only, not beside images or the PDF (an item made on the
+PDF opens its source file).
+
+## Comments
+
+*Comment* opens a new thread on the selected passage (Ctrl+Enter saves). The passage is
+highlighted in the editor. In the focused card, write a reply and press Enter (Shift+Enter
+starts a new line); the check mark resolves the thread, *Reopen* brings a resolved one back. You
+can edit and delete your own comments; the owner may delete any.
+
+Comments stay attached to their passage while the text changes around it. When the passage is
+gone they move to *Orphaned* with the quote they were made on (see
+[Orphaned claims](./writing-claims#orphaned-claims) for when that happens). Orphaned threads and
+threads at an *approximate position* (dashed underline) can be re-attached to a passage you
+select, or confirmed in place, as described there; commenters may do that for threads.
+
+## Suggestions
+
+A suggestion is an edit that does not touch the text until someone accepts it. They come from
+two places:
+
+- **You**: select text, *Suggest edit*, write the replacement and optionally why.
+- **The project agent** in the project's [chat](./chat), which can only suggest, never edit.
+
+In the text a suggestion shows as a tracked change: the old words struck through, the new ones
+next to them. Its card shows the word-level diff and who proposed it. Editors *Accept* or
+*Reject* it on the card or right in the text; the focused card also offers *Accept all* for the
+whole group (for example everything one chat answer proposed), which applies them in order and
+stops at the first one that no longer fits.
+
+A suggestion is applied only if the text it was made against is still exactly there. If someone
+changed that passage in the meantime, accepting marks the suggestion **stale** instead of
+applying it; ask the agent again or edit by hand. A pending suggestion whose passage moved or
+vanished shows *Re-attach* (and *Confirm position* at an approximate position): after
+re-attaching, it replaces the text of the passage you selected, and accepting expects exactly
+that text (editors).
+
+The project agent's reason for a suggestion may quote papers, so share-link guests and agent
+tokens see its suggestions without the reason; reasons people write themselves stay visible to
+everyone.
+
+## The project agent
+
+The project's [chat](./chat) (Chat in the project rail) works over the project's papers and its
+files. On top of the paper tools the agent can
+
+- list, read and search the project's files,
+- read the diagnostics of the latest build and compile,
+- list claims and attach evidence to them,
+- propose edits, which arrive as suggestions in the review margin.
+
+Like every chat answer, its statements cite their sources. The chat is available to signed-in
+members only, not to guests of share links.
+
+External agents with a token are different: with `projects:write` they edit files directly, and
+every edit is attributed to the token and ends up in the git history. See [MCP and REST](../agents/mcp#writing-projects);
+the tools of both agents are described in [Writing: references and agents](../develop/writing-agents).

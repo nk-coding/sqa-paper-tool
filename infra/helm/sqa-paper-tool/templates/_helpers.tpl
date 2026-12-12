@@ -1,0 +1,180 @@
+{{- define "papers.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default .Chart.Name .Values.nameOverride -}}
+{{- if contains $name .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "papers.labels" -}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | quote }}
+app.kubernetes.io/name: {{ default .Chart.Name .Values.nameOverride }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{/* selectorLabels with a component: (dict "root" . "component" "app") */}}
+{{- define "papers.selectorLabels" -}}
+app.kubernetes.io/name: {{ default .root.Chart.Name .root.Values.nameOverride }}
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end -}}
+
+{{/* `<repository>/<component>:<tag>`; the tag defaults to the release tag CI pushes. */}}
+{{- define "papers.image" -}}
+{{- $repo := required "image.repository is required (the registry path, e.g. ghcr.io/<owner>/sqa-paper-tool)" .root.Values.image.repository | trimSuffix "/" -}}
+{{- printf "%s/%s:%s" $repo .component (.root.Values.image.tag | default (printf "v%s" .root.Chart.AppVersion)) -}}
+{{- end -}}
+
+{{- define "papers.secretName" -}}
+{{- if .Values.secret.create -}}
+{{- printf "%s-secrets" (include "papers.fullname" .) -}}
+{{- else -}}
+{{- required "secret.existingSecret is required when secret.create=false" .Values.secret.existingSecret -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "papers.claimName" -}}
+{{- .Values.persistence.existingClaim | default (printf "%s-data" (include "papers.fullname" .)) -}}
+{{- end -}}
+
+{{/* The app's public URL: the origin (config.publicBaseUrl, else the ingress host) plus basePath. */}}
+{{- define "papers.publicOrigin" -}}
+{{- if .Values.config.publicBaseUrl -}}
+{{- trimSuffix "/" .Values.config.publicBaseUrl -}}
+{{- else if .Values.ingress.host -}}
+{{- printf "%s://%s" (ternary "https" "http" .Values.ingress.tls.enabled) .Values.ingress.host -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "papers.publicBaseUrl" -}}
+{{- $origin := include "papers.publicOrigin" . -}}
+{{- if $origin -}}{{ $origin }}{{ .Values.basePath }}{{- end -}}
+{{- end -}}
+
+{{/* basePath "/paper" (or empty); config.publicBaseUrl an origin without a path, so the two never add up twice. */}}
+{{- define "papers.validateBasePath" -}}
+{{- if not (regexMatch "^(/[A-Za-z0-9._~-]+)*$" .Values.basePath) -}}
+{{- fail (printf "basePath must be empty or look like /paper (no trailing slash), not %q" .Values.basePath) -}}
+{{- end -}}
+{{- with .Values.config.publicBaseUrl -}}
+{{- if not (regexMatch "^https?://[^/?#]+/?$" .) -}}
+{{- fail (printf "config.publicBaseUrl is the origin only (scheme://host[:port]), not %q: put a path prefix in basePath" .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "papers.oidcRedirectUri" -}}
+{{- .Values.oidc.redirectUri | default (printf "%s/api/auth/oidc/callback" (include "papers.publicBaseUrl" .)) -}}
+{{- end -}}
+
+{{/* Fail closed like the backend (docs/develop/auth.md): Keycloak sign-in, https unless allowInsecureHttp. */}}
+{{- define "papers.validateAuth" -}}
+{{- $base := include "papers.publicBaseUrl" . -}}
+{{- if not $base -}}
+{{- fail "config.publicBaseUrl is required without ingress.host (e.g. http://<ip> with allowInsecureHttp=true)" -}}
+{{- end -}}
+{{- if not .Values.oidc.issuer -}}
+{{- fail "oidc.issuer is required: sign-in is via Keycloak (https://<keycloak>/realms/<realm>)" -}}
+{{- end -}}
+{{- if not .Values.oidc.clientId -}}
+{{- fail "oidc.clientId is required" -}}
+{{- end -}}
+{{- if and .Values.secret.create (not .Values.secret.oidcClientSecret) -}}
+{{- fail "secret.oidcClientSecret is required (the Keycloak client's secret)" -}}
+{{- end -}}
+{{- if not .Values.allowInsecureHttp -}}
+{{- range $name, $url := dict "oidc.issuer" .Values.oidc.issuer "config.publicBaseUrl" $base "oidc.redirectUri" (include "papers.oidcRedirectUri" .) -}}
+{{- if not (hasPrefix "https://" $url) -}}
+{{- fail (printf "%s must be https (%s); plain HTTP only with allowInsecureHttp=true" $name $url) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.ingress.enabled .Values.ingress.tls.enabled (not .Values.ingress.host) -}}
+{{- fail "ingress.tls.enabled needs ingress.host (set ingress.tls.enabled=false for access by IP)" -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Fail closed: no render without the secrets a shared install needs. */}}
+{{- define "papers.validate" -}}
+{{- include "papers.validateBasePath" . -}}
+{{- include "papers.validateAuth" . -}}
+{{- if .Values.secret.create -}}
+{{- if not .Values.secret.secretPepper -}}
+{{- fail "secret.secretPepper is required (long random string; hashes passwords and agent tokens)" -}}
+{{- end -}}
+{{- if and .Values.postgres.enabled (not .Values.secret.postgresPassword) -}}
+{{- fail "secret.postgresPassword is required for the bundled postgres" -}}
+{{- end -}}
+{{- if and (not .Values.postgres.enabled) (not .Values.secret.databaseUrl) -}}
+{{- fail "postgres.enabled=false needs secret.databaseUrl (external Postgres with pgvector)" -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq .Values.worker.mode "deployment") (ne .Values.persistence.accessMode "ReadWriteMany") -}}
+{{- fail "worker.mode=deployment shares /data across pods: set persistence.accessMode=ReadWriteMany (or use worker.mode=sidecar)" -}}
+{{- end -}}
+{{- if not (has .Values.worker.mode (list "sidecar" "deployment")) -}}
+{{- fail (printf "worker.mode must be sidecar or deployment, not %q" .Values.worker.mode) -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Env shared by backend, worker and migrate: ConfigMap + Secret + in-cluster addresses. */}}
+{{- define "papers.envFrom" -}}
+- configMapRef:
+    name: {{ include "papers.fullname" . }}-config
+- secretRef:
+    name: {{ include "papers.secretName" . }}
+{{- end -}}
+
+{{- define "papers.env" -}}
+{{- if .Values.postgres.enabled }}
+- name: POSTGRES_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "papers.secretName" . }}
+      key: POSTGRES_PASSWORD
+- name: DATABASE_URL
+  value: {{ printf "postgresql://%s:$(POSTGRES_PASSWORD)@%s-postgres:5432/%s" .Values.postgres.user (include "papers.fullname" .) .Values.postgres.database | quote }}
+{{- end }}
+{{- end -}}
+
+{{/* Hardened container securityContext for the backend image (uid 10001). */}}
+{{- define "papers.backendSecurityContext" -}}
+runAsUser: 10001
+runAsGroup: 10001
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities:
+  drop: [ALL]
+{{- end -}}
+
+{{- define "papers.healthProbe" -}}
+["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8050/api/health', timeout=8).status == 200 else 1)"]
+{{- end -}}
+
+{{/* The worker container, used as sidecar and in the worker Deployment. */}}
+{{- define "papers.workerContainer" -}}
+- name: worker
+  image: {{ include "papers.image" (dict "root" . "component" "backend") | quote }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  args: ["worker"]
+  envFrom:
+    {{- include "papers.envFrom" . | nindent 4 }}
+  env:
+    {{- include "papers.env" . | nindent 4 }}
+  securityContext:
+    {{- include "papers.backendSecurityContext" . | nindent 4 }}
+  volumeMounts:
+    - name: data
+      mountPath: /data
+    - name: worker-tmp
+      mountPath: /tmp
+  resources:
+    {{- toYaml .Values.worker.resources | nindent 4 }}
+{{- end -}}

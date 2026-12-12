@@ -1,0 +1,121 @@
+"""Job queue on the ``jobs`` table.
+
+Producers call ``enqueue(kind, payload)``. Consumers register with ``@handler("kind")``;
+a handler gets the payload dict and may return a JSON-able result stored on the row.
+The worker (``sqa_papers.worker``) claims rows with ``FOR UPDATE SKIP LOCKED``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from psycopg.types.json import Jsonb
+
+from . import db
+
+log = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 3
+BACKOFF_SECONDS = (10, 60, 300)
+STALE_RUNNING = timedelta(minutes=30)
+
+Handler = Callable[[dict[str, Any]], Any]
+_handlers: dict[str, Handler] = {}
+
+
+def handler(kind: str) -> Callable[[Handler], Handler]:
+    """Register ``fn`` as the handler of jobs of ``kind``."""
+
+    def register(fn: Handler) -> Handler:
+        _handlers[kind] = fn
+        return fn
+
+    return register
+
+
+def handlers() -> dict[str, Handler]:
+    return dict(_handlers)
+
+
+def enqueue(kind: str, payload: dict[str, Any] | None = None, run_after: datetime | None = None,
+            conn=None) -> int:
+    """Queue a job; pass ``conn`` to enqueue inside the caller's transaction."""
+    sql = (
+        "INSERT INTO jobs (kind, payload, run_after) VALUES (%s, %s, coalesce(%s, now())) RETURNING id"
+    )
+    params = (kind, Jsonb(payload or {}), run_after)
+    if conn is not None:
+        return conn.execute(sql, params).fetchone()["id"]
+    with db.connection() as c:
+        return c.execute(sql, params).fetchone()["id"]
+
+
+def get(job_id: int) -> dict | None:
+    with db.connection() as conn:
+        return conn.execute(
+            "SELECT id, kind, payload, status, attempts, error, result, created_at, finished_at"
+            " FROM jobs WHERE id = %s",
+            (job_id,),
+        ).fetchone()
+
+
+def claim(kinds: list[str]) -> dict | None:
+    """Take the next runnable job of one of ``kinds`` and mark it running."""
+    with db.connection() as conn:
+        row = conn.execute(
+            "SELECT id, kind, payload, attempts FROM jobs"
+            " WHERE status = 'queued' AND run_after <= now() AND kind = ANY(%s)"
+            " ORDER BY run_after, id FOR UPDATE SKIP LOCKED LIMIT 1",
+            (kinds,),
+        ).fetchone()
+        if row is None:
+            return None
+        conn.execute(
+            "UPDATE jobs SET status = 'running', locked_at = now(), attempts = attempts + 1 WHERE id = %s",
+            (row["id"],),
+        )
+        row["attempts"] += 1
+        return row
+
+
+def complete(job_id: int, result: Any) -> None:
+    value = None if result is None else Jsonb(json.loads(json.dumps(result, default=str)))
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE jobs SET status = 'done', result = %s, error = NULL, finished_at = now(),"
+            " locked_at = NULL WHERE id = %s",
+            (value, job_id),
+        )
+
+
+def fail(job_id: int, attempts: int, error: str) -> None:
+    """Requeue with backoff, or mark failed after ``MAX_ATTEMPTS``."""
+    with db.connection() as conn:
+        if attempts >= MAX_ATTEMPTS:
+            conn.execute(
+                "UPDATE jobs SET status = 'failed', error = %s, finished_at = now(), locked_at = NULL"
+                " WHERE id = %s",
+                (error[:4000], job_id),
+            )
+            return
+        delay = BACKOFF_SECONDS[min(attempts - 1, len(BACKOFF_SECONDS) - 1)]
+        conn.execute(
+            "UPDATE jobs SET status = 'queued', error = %s, locked_at = NULL,"
+            " run_after = now() + make_interval(secs => %s) WHERE id = %s",
+            (error[:4000], delay, job_id),
+        )
+
+
+def requeue_stale() -> int:
+    """Jobs left 'running' by a crashed worker go back to the queue."""
+    with db.connection() as conn:
+        cur = conn.execute(
+            "UPDATE jobs SET status = 'queued', locked_at = NULL"
+            " WHERE status = 'running' AND locked_at < now() - %s",
+            (STALE_RUNNING,),
+        )
+        return cur.rowcount

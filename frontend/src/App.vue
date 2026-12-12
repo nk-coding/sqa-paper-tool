@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { RouterView, useRoute } from "vue-router";
+import AppRail from "@/components/layout/AppRail.vue";
+import SettingsDialog from "@/components/settings/SettingsDialog.vue";
+import { ScrollThumbLayer } from "@/components/ui/scroll-area";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuthStore } from "@/stores/auth";
+import { useSettingsStore } from "@/stores/settings";
+import { SHELL_PAD } from "@/components/layout/topBar";
+
+// Instantiating the settings store applies the persisted theme and language before anything renders.
+useSettingsStore();
+const route = useRoute();
+const auth = useAuthStore();
+/**
+ * The app rail is for signed-in routes outside a project: not on /login, not on a guest's share
+ * link (both `public`), and not inside a project, whose shell draws its own activity bar.
+ */
+const rail = computed(() => !!auth.me && route.matched.length > 0 && !route.meta.public && !route.meta.shell);
+</script>
+
+<template>
+    <TooltipProvider :delay-duration="300">
+        <div class="flex h-screen w-full bg-desk">
+            <AppRail v-if="rail" />
+            <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell ? '' : rail ? SHELL_PAD : 'p-1.5'">
+                <RouterView />
+            </main>
+        </div>
+        <!-- The global settings, over whatever page is shown (`?settings=<section>`, dialogQuery.ts). -->
+        <SettingsDialog v-if="route.matched.length > 0 && route.name !== 'login'" />
+        <!-- The app's scrollbar for every box that is not a ScrollArea (see the component). -->
+        <ScrollThumbLayer />
+    </TooltipProvider>
+</template>

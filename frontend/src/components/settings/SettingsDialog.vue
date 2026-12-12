@@ -1,0 +1,47 @@
+<script setup lang="ts">
+/**
+ * The global settings (decision 2026-12-11: a dialog, not a page): Account (user, display name,
+ * password), Appearance (theme, language), Agent tokens (the user's tokens in all projects, read
+ * only). Opened by the settings gear of either rail over whatever page is shown, addressed by
+ * `?settings=<section>` (dialogQuery.ts). Mounted once in App.vue; share-link guests (no account)
+ * get Appearance only.
+ */
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { KeyRound, Palette, UserRound } from "@lucide/vue";
+import { useAuthStore } from "@/stores/auth";
+import AccountSettings from "./AccountSettings.vue";
+import AppearanceSettings from "./AppearanceSettings.vue";
+import SettingsFrame from "./SettingsFrame.vue";
+import TokensOverview from "./TokensOverview.vue";
+import { SETTINGS_QUERY, useQueryDialog, type FrameSection, type SettingsSection } from "./dialogQuery";
+
+const { t } = useI18n();
+const auth = useAuthStore();
+
+const sections = computed<FrameSection<SettingsSection>[]>(() => {
+    const appearance: FrameSection<SettingsSection> = { id: "appearance", label: t("settings.sections.appearance"), icon: Palette };
+    if (!auth.me) return [appearance];
+    return [
+        { id: "account", label: t("settings.sections.account"), icon: UserRound },
+        appearance,
+        { id: "tokens", label: t("settings.sections.tokens"), icon: KeyRound },
+    ];
+});
+const { open, section } = useQueryDialog(SETTINGS_QUERY, () => sections.value.map((s) => s.id));
+</script>
+
+<template>
+    <SettingsFrame
+        v-model:open="open"
+        v-model:section="section"
+        :title="t('settings.title')"
+        :description="t('settings.description')"
+        :sections="sections"
+        testid="settings-dialog"
+    >
+        <template #account><AccountSettings /></template>
+        <template #appearance><AppearanceSettings /></template>
+        <template #tokens><TokensOverview /></template>
+    </SettingsFrame>
+</template>

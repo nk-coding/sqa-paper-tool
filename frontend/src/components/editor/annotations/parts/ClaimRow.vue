@@ -1,0 +1,136 @@
+<script setup lang="ts">
+import { computed, inject, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { LocateFixed, Plus, ShieldCheck, Sparkles, Trash2 } from "@lucide/vue";
+import { Button, TooltipButton } from "@/components/ui/button";
+import { citeCommand } from "@/lib/annotations/display";
+import { verdictText } from "@/lib/annotations/status";
+import type { Claim, Evidence, EvidenceCandidate } from "@/lib/annotations/types";
+import type { Item, Paper } from "@/types";
+import { EDITOR_CTX } from "@/components/editor/context";
+import { markerState } from "@/lib/annotations/review";
+import { rightsOf } from "@/lib/annotations/roles";
+import type { ReviewState } from "@/lib/annotations/types";
+import EvidencePicker from "./EvidencePicker.vue";
+import ReviewControls from "./ReviewControls.vue";
+import ReviewPill from "./ReviewPill.vue";
+import EvidenceRow from "./EvidenceRow.vue";
+import AnchorState from "./AnchorState.vue";
+import QuoteText from "./QuoteText.vue";
+import StatusPill from "./StatusPill.vue";
+
+/**
+ * One claim: status, cite keys, the verdict of the last check, its evidence and — after
+ * "suggest evidence" — the candidates to pick from. As a row of the claims overview it also
+ * shows the file and the quoted passage; as a margin card (`card`) it sits beside its line,
+ * so it skips them and shows only a one-line evidence summary until it is `expanded`.
+ */
+const props = defineProps<{
+    claim: Claim;
+    path?: string;
+    active: boolean;
+    canEdit: boolean;
+    /** Paper search needs a session: guests cannot pick evidence by hand. */
+    canPick: boolean;
+    busy: boolean;
+    candidates?: EvidenceCandidate[] | null;
+    card?: boolean;
+    expanded?: boolean;
+}>();
+const emit = defineEmits<{
+    reveal: [];
+    reattach: [];
+    confirm: [];
+    verify: [];
+    suggest: [];
+    remove: [];
+    open: [paperId: string | null, paperRef: string, itemKey: string];
+    addEvidence: [paperRef: string, itemKey: string];
+    removeEvidence: [ev: Evidence];
+    review: [state: ReviewState, note?: string];
+}>();
+const { t } = useI18n();
+const picking = ref(false);
+const ctx = inject(EDITOR_CTX, null);
+/** Only people verify: signed-in members from commenter up (share-link guests read the state). */
+const canReview = computed(() => !!ctx && !ctx.shareToken && rightsOf(ctx.role.value).comment);
+const full = computed(() => !props.card || props.expanded);
+const summary = computed(() => {
+    const ev = props.claim.evidence;
+    if (!ev.length) return t("annotations.claims.noEvidence");
+    const first = ev[0].title || ev[0].paper_ref;
+    return t("annotations.claims.evidenceSummary", { n: ev.length, first }, ev.length);
+});
+
+function picked(paper: Paper, item: Item) {
+    picking.value = false;
+    emit("addEvidence", paper.ref, item.key);
+}
+</script>
+
+<template>
+    <component :is="card ? 'div' : 'li'" :data-annot-row="claim.id" class="space-y-1.5" :class="[!card && 'px-3 py-2', !card && active && 'bg-accent/60', busy && 'opacity-60']">
+        <div class="flex items-center gap-1.5">
+            <StatusPill :status="claim.status" />
+            <ReviewPill v-if="!full && claim.review" :state="markerState(claim)" compact />
+            <span v-if="claim.cite_keys.length" class="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{{ citeCommand(claim.cite_keys) }}</span>
+            <span v-if="full" class="ml-auto flex shrink-0">
+                <TooltipButton v-if="!card" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.jump')" @click="emit('reveal')"><LocateFixed /></TooltipButton>
+                <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.verify')" @click="emit('verify')"><ShieldCheck /></TooltipButton>
+                <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.suggest')" @click="emit('suggest')"><Sparkles /></TooltipButton>
+                <TooltipButton v-if="canEdit && canPick" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.addManually')" @click="picking = !picking"><Plus /></TooltipButton>
+                <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.remove')" @click="emit('remove')"><Trash2 /></TooltipButton>
+            </span>
+        </div>
+        <button v-if="!card" type="button" class="block w-full text-left" @click="emit('reveal')">
+            <p class="truncate font-mono text-[11px] text-muted-foreground">{{ path || claim.anchor.path }}</p>
+            <QuoteText :text="claim.anchor.quote" />
+        </button>
+        <p v-if="!full" class="truncate text-xs text-muted-foreground">{{ summary }}</p>
+        <template v-else>
+            <AnchorState :anchor="claim.anchor" :can-fix="canEdit" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
+            <ReviewControls v-if="claim.review" :claim="claim" :can-review="canReview" :busy="busy" show-rationale @review="(s, n) => emit('review', s, n)" />
+            <p v-if="verdictText(claim.verdict)" class="text-xs"><span class="font-medium">{{ t("annotations.claims.verdict") }}:</span> {{ verdictText(claim.verdict) }}</p>
+            <ul v-if="claim.evidence.length" class="divide-y divide-border">
+                <EvidenceRow
+                    v-for="ev in claim.evidence"
+                    :key="ev.paper_id + ev.item_key"
+                    mode="evidence"
+                    :paper-id="ev.paper_id"
+                    :paper-ref="ev.paper_ref"
+                    :item-key="ev.item_key"
+                    :kind="ev.kind"
+                    :text="ev.text"
+                    :title="ev.title"
+                    :can-edit="canEdit"
+                    @open="emit('open', ev.paper_id, ev.paper_ref, ev.item_key)"
+                    @remove="emit('removeEvidence', ev)"
+                />
+            </ul>
+            <p v-else class="text-xs text-muted-foreground">{{ t("annotations.claims.noEvidence") }}</p>
+            <div v-if="candidates" class="rounded-md bg-panel-header px-2 py-1">
+                <p class="text-[11px] font-medium text-muted-foreground">{{ t("annotations.claims.candidates", { n: candidates.length }) }}</p>
+                <ul class="divide-y divide-border">
+                    <EvidenceRow
+                        v-for="c in candidates"
+                        :key="c.paper_ref + c.item_key"
+                        mode="candidate"
+                        :paper-id="c.paper_id"
+                        :paper-ref="c.paper_ref"
+                        :item-key="c.item_key"
+                        :text="c.text"
+                        :title="c.title"
+                        :score="c.score"
+                        :can-edit="canEdit"
+                        @open="emit('open', c.paper_id ?? null, c.paper_ref, c.item_key)"
+                        @add="emit('addEvidence', c.paper_ref, c.item_key)"
+                    />
+                </ul>
+            </div>
+            <EvidencePicker v-if="picking" @pick="picked" @cancel="picking = false" />
+            <Button v-if="!claim.evidence.length && canEdit && !candidates" variant="outline" size="xs" :disabled="busy" @click="emit('suggest')">
+                <Sparkles />{{ t("annotations.claims.suggest") }}
+            </Button>
+        </template>
+    </component>
+</template>

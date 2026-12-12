@@ -1,0 +1,171 @@
+"""Yjs ``RelativePosition`` bytes for code point offsets of a file's ``Y.Text`` — and back.
+
+The bytes are exactly what Yjs ``encodeRelativePosition`` writes and
+``decodeRelativePosition`` reads, so browser and server share anchors:
+``00 <client> <clock> <assoc>`` (item) or ``01 "content" <assoc>`` (start/end of the text).
+
+pycrdt's own ``sticky_index``/``get_index`` mix UTF-8 byte and UTF-16 offsets inside an
+item (wrong positions after any non-ASCII character; panics at the end of the text), so we
+do not use them. Instead we insert *probe* characters into a throw-away copy of the document:
+
+- encode: insert a probe at the offset and read the item ids it was attached to
+  (``origin`` = character left of the offset, ``rightOrigin`` = character right of it);
+- decode: integrate a hand-written probe item whose ``origin`` is the referenced character
+  and see where it lands (a probe from the smallest client id stays right after its origin).
+
+Assoc follows Yjs: ``AFTER`` (0, default) sticks to the character right of the offset,
+``BEFORE`` (-1) to the character left of it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from pycrdt import Doc
+
+from . import lib0
+from .text import ROOT, byte_offset, load_doc
+
+AFTER = 0
+BEFORE = -1
+_PROBE_BASE = 0xE000  # private use area
+_PROBE_SPAN = 6400
+_CONTENT_STRING = 4
+
+
+@dataclass(frozen=True)
+class Rel:
+    client: int | None  # None: relative to the start/end of the text
+    clock: int
+    assoc: int
+
+
+def type_rel(assoc: int) -> bytes:
+    return lib0.var_uint(1) + lib0.var_string(ROOT) + lib0.var_int(assoc)
+
+
+def item_rel(client: int, clock: int, assoc: int) -> bytes:
+    return lib0.var_uint(0) + lib0.var_uint(client) + lib0.var_uint(clock) + lib0.var_int(assoc)
+
+
+def parse_rel(data: bytes) -> Rel | None:
+    try:
+        r = lib0.Reader(data)
+        kind = r.var_uint()
+        if kind == 0:
+            client, clock = r.var_uint(), r.var_uint()
+            return Rel(client, clock, r.var_int() if not r.done() else AFTER)
+        if kind == 1 and r.var_string() == ROOT:
+            return Rel(None, 0, r.var_int() if not r.done() else AFTER)
+    except (IndexError, UnicodeDecodeError):
+        return None
+    return None
+
+
+def state_vector(doc: Doc) -> dict[int, int]:
+    r = lib0.Reader(doc.get_state())
+    return {r.var_uint(): r.var_uint() for _ in range(r.var_uint())}
+
+
+def delete_set(doc: Doc) -> dict[int, list[tuple[int, int]]]:
+    """Deleted ranges per client: an update relative to the full state carries only the delete set."""
+    r = lib0.Reader(doc.get_update(doc.get_state()))
+    if r.var_uint():  # struct section: empty relative to the full state
+        raise ValueError("unexpected structs in a state-relative update")
+    out: dict[int, list[tuple[int, int]]] = {}
+    for _ in range(r.var_uint()):
+        client = r.var_uint()
+        out[client] = [(r.var_uint(), r.var_uint()) for _ in range(r.var_uint())]
+    return out
+
+
+def _is_deleted(ds: dict[int, list[tuple[int, int]]], client: int, clock: int) -> bool:
+    return any(start <= clock < start + length for start, length in ds.get(client, ()))
+
+
+def _probe_doc(state: bytes | None, own: bool):
+    """A copy of the document plus the smallest unused client id (a probe from it sorts first).
+
+    ``own``: the copy itself writes as the probe client (encode); otherwise probes arrive as
+    remote updates (decode) and the copy keeps a client id of its own.
+    """
+    used = state_vector(load_doc(state)[0]) if state else {}
+    probe = next(c for c in range(len(used) + 1) if c not in used)
+    return probe, *load_doc(state, client_id=probe if own else probe + 1 + max(used, default=0))
+
+
+def _read_probe(update: bytes) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
+    """(origin, rightOrigin) ids of the single item in a probe insert's update."""
+    r = lib0.Reader(update)
+    r.var_uint(), r.var_uint(), r.var_uint(), r.var_uint()  # clients, structs, client, clock
+    info = r.byte()
+    origin = (r.var_uint(), r.var_uint()) if info & 0x80 else None
+    right = (r.var_uint(), r.var_uint()) if info & 0x40 else None
+    return origin, right
+
+
+def encode(state: bytes | None, positions: list[tuple[int, int]]) -> list[bytes]:
+    """RelativePosition bytes for ``(index, assoc)`` pairs (code point offsets of the current text)."""
+    _, doc, text = _probe_doc(state, own=True)
+    current = str(text)
+    attached: dict[int, tuple] = {}
+    for index in sorted({max(0, min(i, len(current))) for i, _ in positions}, reverse=True):
+        before = doc.get_state()
+        text.insert(byte_offset(current, index), chr(_PROBE_BASE))
+        attached[index] = _read_probe(doc.get_update(before))
+    out = []
+    for index, assoc in positions:
+        origin, right = attached[max(0, min(index, len(current)))]
+        target = right if assoc >= 0 else origin
+        out.append(type_rel(assoc) if target is None else item_rel(*target, assoc))
+    return out
+
+
+def _probe_update(probe_client: int, clock: int, origin: tuple[int, int], char: str) -> bytes:
+    return (lib0.var_uint(1) + lib0.var_uint(1) + lib0.var_uint(probe_client) + lib0.var_uint(clock)
+            + bytes([0x80 | _CONTENT_STRING]) + lib0.var_uint(origin[0]) + lib0.var_uint(origin[1])
+            + lib0.var_string(char) + lib0.var_uint(0))
+
+
+def decode(state: bytes | None, rels: list[bytes | None]) -> list[int | None]:
+    """Code point offsets for RelativePosition bytes (None: malformed or unknown to this document)."""
+    out: list[int | None] = []
+    for start in range(0, len(rels), _PROBE_SPAN // 2):
+        out.extend(_decode_chunk(state, rels[start:start + _PROBE_SPAN // 2]))
+    return out
+
+
+def _decode_chunk(state: bytes | None, rels: list[bytes | None]) -> list[int | None]:
+    probe, doc, text = _probe_doc(state, own=False)
+    current = str(text)
+    sv, ds = state_vector(doc), delete_set(doc)
+    free = (chr(c) for c in range(_PROBE_BASE, _PROBE_BASE + _PROBE_SPAN) if chr(c) not in current)
+    parsed = [parse_rel(r) if r else None for r in rels]
+    probes: dict[int, tuple[str, bool]] = {}
+    for i, rel in enumerate(parsed):
+        if rel is None or rel.client is None or rel.clock >= sv.get(rel.client, 0):
+            continue
+        char = next(free)
+        doc.apply_update(_probe_update(probe, len(probes), (rel.client, rel.clock), char))
+        probes[i] = (char, _is_deleted(ds, rel.client, rel.clock))
+    landed = _landing_offsets(str(text), {c for c, _ in probes.values()})
+    out: list[int | None] = []
+    for i, rel in enumerate(parsed):
+        if rel is not None and rel.client is None:
+            out.append(len(current) if rel.assoc >= 0 else 0)
+        elif i not in probes:
+            out.append(None)
+        else:
+            char, deleted = probes[i]
+            at = landed[char]
+            out.append(at - 1 if rel.assoc >= 0 and not deleted else at)
+    return out
+
+
+def _landing_offsets(probed: str, chars: set[str]) -> dict[str, int]:
+    """Offset of each probe in the original text (the other probes removed)."""
+    found: dict[str, int] = {}
+    for at, ch in enumerate(probed):
+        if ch in chars:
+            found[ch] = at - len(found)
+    return found

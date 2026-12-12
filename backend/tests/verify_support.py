@@ -1,0 +1,35 @@
+"""Helpers for the ``test_verify_*`` guards: a project with a manuscript, a member, an agent token and
+analysed papers (sentences ``Attention sentence <n> xxx…``)."""
+
+from __future__ import annotations
+
+from db_fixtures import agent_client, signed_in
+from reorg_agents_support import held_paper
+from writing_fakes import add_file, make_project
+
+from sqa_papers import db
+from sqa_papers.writing import refs
+
+TEXT = ("\\documentclass{article}\n\\begin{document}\n"
+        "Attention sentence 2 is what prior work reported \\cite{k2}.\n"
+        "We build a new tool.\n\\end{document}\n")
+
+
+def setup_project(app, fakes, *, confidential: bool = False, text: str = TEXT) -> dict:
+    member, owner = signed_in(app)
+    pid = make_project(owner)
+    token, created = agent_client(app, member, scopes=("projects:read", "projects:write", "read"),
+                                  project_id=pid)
+    paper, secret = held_paper(pid), held_paper(pid, confidential=True)
+    with db.connection() as conn:
+        refs.add(conn, pid, user_id=str(owner["id"]), paper_id=str(paper["id"]), key="k2")
+    fid = add_file(fakes, pid, "main.tex", text)
+    return {"member": member, "owner": owner, "token": token, "token_id": created["token"]["id"],
+            "pid": pid, "fid": fid, "paper": paper, "secret": secret}
+
+
+def tool(client, name, **args):
+    return client.post(f"/api/v1/agent/tools/{name}", json=args)
+
+
+SENTENCE = "Attention sentence 2 is what prior work reported \\cite{k2}."

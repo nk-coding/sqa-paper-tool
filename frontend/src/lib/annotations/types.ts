@@ -1,0 +1,245 @@
+/**
+ * Shapes of the writing-annotation routes (F, docs/CONTRACTS-WRITING.md): references,
+ * comment threads, claims and suggestions. Owner: R5 (annotations UI).
+ */
+
+/** Where an annotation sits; `rel_*` are Yjs RelativePositions (base64) when known. */
+export interface Anchor {
+    id: string;
+    file_id: string | null;
+    path: string | null;
+    start: number;
+    end: number;
+    quote: string;
+    state: "ok" | "fuzzy" | "orphaned";
+    confidence: number;
+    rel_start: string | null;
+    rel_end: string | null;
+}
+
+export interface Person {
+    id: string;
+    display_name?: string | null;
+    username?: string | null;
+}
+
+export interface Comment {
+    id: string;
+    /** Author as a user object (or a bare id from older payloads); null for guests. */
+    author: Person | string | null;
+    guest_name: string | null;
+    body: string;
+    created_at: string;
+    edited_at: string | null;
+}
+
+export interface Thread {
+    id: string;
+    anchor: Anchor;
+    created_by: Person | string | null;
+    guest_name: string | null;
+    created_at: string;
+    resolved_at: string | null;
+    comments: Comment[];
+}
+
+export const CLAIM_STATUSES = ["unchecked", "supported", "partial", "unsupported", "contradicted", "error"] as const;
+export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
+export type ClaimKind = "citation" | "free";
+
+export interface Evidence {
+    paper_id: string;
+    paper_ref: string;
+    title: string | null;
+    item_key: string;
+    kind: string | null;
+    text: string | null;
+    locator: { page: number; rects?: number[][] } | null;
+    file_id: string | null;
+    note?: string;
+    address?: string;
+    added_via?: LinkVia;
+    /** The project holds the paper confidentially (agent tokens get no text for it, guests never see it). */
+    confidential?: boolean;
+}
+
+/** Who made a link: a person, a guest, an agent token, the project chat agent, the checker, git. */
+export type LinkVia = "user" | "guest" | "token" | "agent" | "checker" | "git";
+
+export const REVIEW_STATES = ["unverified", "verified", "rejected"] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+/** The stored state, or `changed`: reviewed, then the sentence or the evidence changed. */
+export type ReviewStatus = ReviewState | "changed";
+
+/** A person's verdict on a claim (shared by the project; only people set it). */
+export interface ClaimReview {
+    state: ReviewState;
+    status: ReviewStatus;
+    note: string;
+    by: Person | null;
+    at: string | null;
+}
+
+export const CHECK_VERDICTS = ["supports", "partly", "does_not_support", "cannot_judge"] as const;
+export type CheckVerdict = (typeof CHECK_VERDICTS)[number];
+
+/** The internal checker's last judgement of the link (rationale and quote: members only). */
+export interface LinkCheck {
+    verdict: CheckVerdict;
+    contradicted?: boolean;
+    rationale?: string;
+    decisive: {
+        address: string;
+        paper_id: string;
+        paper_ref: string;
+        item_key: string;
+        title?: string | null;
+        page: number | null;
+        rects: number[][];
+        quote?: string | null;
+    } | null;
+    items: { address: string; relevant: boolean }[];
+    /** Evidence the checker linked itself (addresses). */
+    added: string[];
+    /** The verdict before the checker added evidence. */
+    previous?: CheckVerdict;
+    error?: string;
+    checked_at: string | null;
+    /** The sentence or evidence changed since: a new check is due. */
+    stale: boolean;
+}
+
+export interface Claim {
+    id: string;
+    anchor: Anchor;
+    kind: ClaimKind;
+    cite_keys: string[];
+    status: ClaimStatus;
+    verdict: Record<string, unknown> | null;
+    note: string;
+    evidence: Evidence[];
+    updated_at: string;
+    /** Review and check (older payloads may lack them). */
+    review?: ClaimReview;
+    check?: LinkCheck | null;
+    fingerprint?: string | null;
+    created_via?: LinkVia;
+}
+
+/** A literature statement an agent wrote without evidence (Verify queue). */
+export interface UnsupportedStatement {
+    id: string;
+    anchor: Anchor;
+    sentence: string;
+    written_via: "token" | "agent";
+    reason: string;
+    created_at: string;
+}
+
+export interface ContextLines {
+    line: number;
+    end_line: number;
+    lines: { no: number; text: string }[];
+}
+
+export type VerifyItem =
+    | (Claim & { type: "claim"; context: ContextLines | null })
+    | (UnsupportedStatement & { type: "statement"; context: ContextLines | null });
+
+export const VERIFY_FILTERS = ["open", "unverified", "changed", "rejected", "verified", "disagrees", "unsupported", "all"] as const;
+export type VerifyFilter = (typeof VERIFY_FILTERS)[number];
+
+export interface VerifyQueue {
+    items: VerifyItem[];
+    counts: Record<VerifyFilter, number> & { claims: number; statements: number; done: number };
+    filter: VerifyFilter;
+}
+
+export interface ReviewEntry {
+    state: ReviewState;
+    note: string;
+    at: string;
+    user_id: string | null;
+    display_name: string | null;
+    username: string | null;
+}
+
+export interface EvidenceCandidate {
+    paper_ref: string;
+    item_key: string;
+    text: string | null;
+    score: number;
+    locator: Evidence["locator"];
+    title?: string | null;
+    paper_id?: string | null;
+}
+
+/** One `\cite` site of the project (GET /claims/scan). */
+export interface ScanSite {
+    file_id: string;
+    path: string;
+    start: number;
+    end: number;
+    line: number;
+    sentence: string;
+    keys: string[];
+    claim_id: string | null;
+}
+
+export type SuggestionStatus = "pending" | "accepted" | "rejected" | "stale";
+
+export interface Suggestion {
+    id: string;
+    anchor: Anchor;
+    replacement: string;
+    /** Null for agent tokens and guests when the project agent wrote it (it may quote related-work papers). */
+    rationale: string | null;
+    author_kind: "agent" | "user";
+    chat_id: string | null;
+    /** Optional: the chat turn that proposed it (groups "accept all of this turn"). */
+    turn_id?: string | null;
+    created_by: Person | string | null;
+    status: SuggestionStatus;
+    created_at: string;
+}
+
+export interface BibEntry {
+    key: string;
+    paper_id: string | null;
+    paper_ref: string | null;
+    title: string | null;
+    authors: { name: string }[] | string[] | null;
+    year: number | null;
+    venue: string | null;
+    source: "managed" | "user";
+    bib_path: string | null;
+    match: "doi" | "arxiv" | "title" | null;
+}
+
+export interface UnresolvedKey {
+    key: string;
+    sites: { path: string; line: number }[];
+}
+
+/** GET /claims/context: what a new claim on a range defaults to. */
+export interface ClaimContext {
+    file_id: string;
+    path: string;
+    kind: ClaimKind;
+    cite_keys: string[];
+    /** Where the keys came from: cites inside the selection, in the sentence around it, or none. */
+    source: "selection" | "sentence" | null;
+    sentence: string;
+    sentence_start: number;
+    sentence_end: number;
+    line: number;
+}
+
+/** Range in a file plus its Yjs sticky form, as sent when creating a thread/claim/suggestion. */
+export interface RangeBody {
+    file_id: string;
+    start: number;
+    end: number;
+    rel_start?: string;
+    rel_end?: string;
+}

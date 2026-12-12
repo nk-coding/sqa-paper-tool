@@ -1,0 +1,266 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, toRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { countsFor, reviewMargin } from "@/lib/annotations/margin";
+import { filterShows, marginEntries, type MarginEntry, type MarginKind } from "@/lib/annotations/marginEntries";
+import { layoutMargin, marginExtent, type MarginItem, type MarginPlacement } from "@/lib/annotations/marginLayout";
+import { cardsInBand, marginBand, sameItems, samePlacements } from "@/lib/annotations/marginWindow";
+import { inDocumentOrder, navPosition, stepEntry } from "@/lib/annotations/marginNav";
+import { useAuthStore } from "@/stores/auth";
+import { useClaimActions } from "./claimActions";
+import DraftCard from "./margin/DraftCard.vue";
+import { suggestionHandlers, threadHandlers, groupOf } from "./margin/handlers";
+import MarginFilterBar from "./margin/MarginFilterBar.vue";
+import OrphanedSection from "./margin/OrphanedSection.vue";
+import SuggestionCard from "./margin/SuggestionCard.vue";
+import ThreadCard from "./margin/ThreadCard.vue";
+import { heightKey, useCardHeights } from "./margin/useCardHeights";
+import { useEvidenceCardDrop } from "./margin/useEvidenceCardDrop";
+import { useMarginGeometry } from "./margin/useMarginGeometry";
+import ClaimRow from "./parts/ClaimRow.vue";
+import ReattachForm from "./parts/ReattachForm.vue";
+import { useAnnotations } from "./useAnnotations";
+
+/**
+ * The review margin (Overleaf-style): a column beside the editor of `fileId` with one card per
+ * comment thread, claim and pending suggestion, each level with the line of its anchor and
+ * scrolling with the editor. Overlapping cards stack downward with a connector to their line;
+ * the focused card expands and sits on its line while the others make room. Clicking a card
+ * focuses it (and its highlight); clicking a highlight focuses the card. The selection menu's
+ * drafts open as a card at the selection's line. Orphaned items are pinned at the top. A paper item
+ * dragged from the literature onto a claim card joins its evidence.
+ * Every item is laid out, but only the cards within a screen of the view are rendered (plus the
+ * focused one, the draft and the one being re-attached; lib/annotations/marginWindow.ts).
+ * Mounted beside the editor by the shell in a column of ~280–320 px (it fills its parent);
+ * renders nothing while `reviewMargin.open` is false.
+ */
+const props = defineProps<{ fileId: string | null }>();
+const { t } = useI18n();
+const a = useAnnotations();
+const { ctx, store, rights, notice, busy, confirmReattach } = a;
+const claimActions = useClaimActions(a);
+const cardDrop = useEvidenceCardDrop(a, claimActions);
+const auth = useAuthStore();
+reviewMargin.bind(ctx.projectId);
+
+const DRAFT = "draft";
+const body = ref<HTMLElement | null>(null);
+const geo = useMarginGeometry(ctx, toRef(props, "fileId"), body);
+const { heights, track } = useCardHeights();
+const extra = ref(0);
+
+const meId = computed(() => (ctx.shareToken ? null : (auth.me?.id ?? null)));
+const entries = computed(() => marginEntries(store, props.fileId, reviewMargin.filter, reviewMargin.showResolved));
+const byKey = computed(() => new Map(entries.value.placed.map((e) => [e.key, e])));
+const counts = computed(() => countsFor(store, props.fileId));
+const resolved = computed(() => store.threads.filter((th) => th.resolved_at && th.anchor.file_id === props.fileId).length);
+const draft = computed(() => (store.draft && store.draft.range.file_id === props.fileId ? store.draft : null));
+const orphans = computed(() => entries.value.orphaned.map((e) => ({ key: e.key, kind: e.kind, anchor: e.item.anchor })));
+
+const posOf = (e: MarginEntry) => store.liveRange(e.key)?.from ?? e.item.anchor.start;
+/** The listed items in document order, for previous / next. */
+const ordered = computed(() => {
+    void geo.tick.value; // live positions move with edits
+    return inDocumentOrder(entries.value.placed, posOf);
+});
+const position = computed(() => navPosition(ordered.value, store.focus?.id ?? null));
+const focusKey = computed(() => (draft.value ? DRAFT : (store.focus?.id ?? null)));
+
+/** The items with their lines and heights (measured, else guessed). */
+function marginItems(): MarginItem[] {
+    const items: MarginItem[] = [];
+    const add = (id: string, pos: number, guess: number) => {
+        const top = geo.lineTop(pos);
+        const h = heights.get(heightKey(id, id === focusKey.value)) ?? heights.get(id) ?? guess;
+        if (top != null) items.push({ id, anchor: top, height: h });
+    };
+    for (const e of entries.value.placed) add(e.key, posOf(e), 56);
+    if (draft.value) add(DRAFT, draft.value.range.start, 140);
+    return items;
+}
+
+/** Memoised: an edit that moves no card (most keystrokes) returns the same layout, and nothing re-renders. */
+let laidOut: { items: MarginItem[]; focus: string | null; placed: MarginPlacement[] } | null = null;
+const layout = computed(() => {
+    void geo.tick.value;
+    const items = marginItems();
+    const focus = focusKey.value;
+    if (laidOut && laidOut.focus === focus && sameItems(laidOut.items, items)) return laidOut.placed;
+    laidOut = { items, focus, placed: layoutMargin(items, { focus, gap: 8, minTop: 4 }) };
+    return laidOut.placed;
+});
+/** Cards that must be in the DOM wherever they are. */
+const kept = computed(() => new Set([focusKey.value, DRAFT, store.reattaching?.id, cardDrop.over.value].filter((k): k is string => !!k)));
+/** The rendered cards: those near the view (memoised, so scrolling within the band re-renders nothing). */
+let shown: MarginPlacement[] = [];
+const visible = computed(() => {
+    const next = cardsInBand(layout.value, marginBand(geo.offset.value - extra.value, geo.height.value), kept.value);
+    if (!samePlacements(next, shown)) shown = next;
+    return shown;
+});
+const cards = computed(() => visible.value.map((p) => ({ ...p, entry: byKey.value.get(p.id) ?? null })));
+const placedKeys = computed(() => new Set(layout.value.map((p) => p.id)));
+/** Re-attaching something that has no card here (orphaned, or from another view): pinned on top. */
+const reattachPinned = computed(() => !!store.reattaching && !placedKeys.value.has(store.reattaching.id));
+const maxExtra = computed(() => Math.max(0, marginExtent(layout.value) + geo.offset.value - geo.height.value + 16));
+const empty = computed(() => !entries.value.placed.length && !orphans.value.length && !draft.value);
+
+watch(() => geo.atEnd.value, (end) => !end && (extra.value = 0));
+watch(() => props.fileId, () => (extra.value = 0));
+
+/** A highlight was clicked: make sure its card is not filtered away. */
+watch(() => store.focus, (f) => {
+    if (!f || filterShows(reviewMargin.filter, f.kind)) return;
+    reviewMargin.filter = "all";
+});
+
+/** A new draft card: put the cursor into its first field without scrolling anything. */
+watch(draft, async (d) => {
+    if (!d) return;
+    await nextTick();
+    body.value?.querySelector<HTMLElement>(`[data-margin-card="${DRAFT}"] textarea, [data-margin-card="${DRAFT}"] input`)?.focus({ preventScroll: true });
+});
+
+function focusCard(key: string) {
+    const e = byKey.value.get(key);
+    if (!e || store.focus?.id === key) return;
+    store.focusItem(e.kind, key, false);
+    geo.scrollTo(posOf(e));
+}
+
+/** Previous / next item: selected like a click, the editor brought to its text. */
+function step(d: 1 | -1) {
+    const e = stepEntry(ordered.value, store.focus?.id ?? null, d);
+    if (!e) return;
+    store.focusItem(e.kind, e.key, false);
+    geo.scrollTo(posOf(e));
+}
+
+function focusOrphan(key: string) {
+    const e = entries.value.orphaned.find((x) => x.key === key);
+    if (e) store.focusItem(e.kind, key, false);
+}
+
+function reattachOrphan(key: string) {
+    const e = entries.value.orphaned.find((x) => x.key === key);
+    if (e) a.anchorFixes(e.kind, e.key, e.item.anchor).reattach();
+}
+
+/** Wheel over the margin scrolls the editor; past the editor's end it moves the cards themselves. */
+function onWheel(e: WheelEvent) {
+    if (!geo.editor.value || (e.target as Element | null)?.closest("[data-margin-scroll]")) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * geo.pageHeight() : e.deltaY;
+    e.preventDefault();
+    if (dy > 0 && geo.atEnd.value && extra.value < maxExtra.value) extra.value = Math.min(maxExtra.value, extra.value + dy);
+    else if (dy < 0 && extra.value > 0) extra.value = Math.max(0, extra.value + dy);
+    else geo.scrollBy(dy);
+}
+
+const canFix = (kind: MarginKind) => (kind === "thread" ? rights.value.comment : rights.value.edit);
+const BAR: Record<MarginKind | "draft", string> = {
+    thread: "border-l-accent-amber",
+    claim: "border-l-accent-blue",
+    suggestion: "border-l-house-in",
+    draft: "border-l-ring",
+};
+const kindOf = (key: string): MarginKind | "draft" => (key === DRAFT ? "draft" : (byKey.value.get(key)?.kind ?? "thread"));
+/** Connector from the line (left edge) to a card that had to move away from it. */
+const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor + 9} 5,${top + 12} 12,${top + 12}`;
+</script>
+
+<template>
+    <aside v-show="reviewMargin.open" data-review-margin class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden" :aria-label="t('annotations.margin.title')">
+        <MarginFilterBar :counts="counts" :resolved="resolved" :position="position" @step="step" />
+        <p v-if="notice || store.error" class="shrink-0 px-2 py-1 text-xs text-destructive">{{ notice || store.error }}</p>
+        <OrphanedSection :items="orphans" :can-fix="canFix" @focus="focusOrphan" @reattach="reattachOrphan" />
+        <div v-if="reattachPinned && store.reattaching" class="shrink-0 border-b border-border p-2">
+            <ReattachForm :target="store.reattaching" :picked="store.picked" :busy="busy === 'reattach'" @confirm="confirmReattach" @cancel="store.cancelReattach()" />
+        </div>
+        <div ref="body" class="relative min-h-0 flex-1 overflow-hidden" @wheel="onWheel" @scroll="body && (body.scrollTop = 0)" @click.self="store.clearFocus()">
+            <p v-if="!fileId" class="p-4 text-xs text-muted-foreground">{{ t("annotations.margin.noFile") }}</p>
+            <p v-else-if="empty" class="p-4 text-xs text-muted-foreground">{{ rights.comment ? t("annotations.margin.emptyHint") : t("annotations.margin.empty") }}</p>
+            <div class="absolute inset-x-0 top-0" :style="{ transform: `translateY(${geo.offset.value - extra}px)` }">
+                <svg class="pointer-events-none absolute top-0 left-0 h-px w-3 overflow-visible" aria-hidden="true">
+                    <template v-for="p in visible" :key="p.id">
+                        <polyline
+                            v-if="p.displaced"
+                            :points="connector(p.anchor, p.top)"
+                            fill="none"
+                            stroke-width="1"
+                            :class="p.id === focusKey ? 'stroke-ring' : 'stroke-muted-foreground/40'"
+                        />
+                    </template>
+                </svg>
+                <article
+                    v-for="p in cards"
+                    :key="p.id"
+                    :ref="(el) => track(heightKey(p.id, p.id === focusKey), el)"
+                    :data-margin-card="p.id"
+                    :data-focused="p.id === focusKey || undefined"
+                    class="margin-card absolute top-0 right-2 left-3 rounded-md border-l-2 bg-background p-2 text-xs shadow-xs ring-1 [&_:is(input,textarea)]:cursor-text"
+                    :class="[BAR[kindOf(p.id)], p.id === focusKey ? 'z-10 shadow-sm ring-ring/60' : 'cursor-pointer ring-border/70', cardDrop.over.value === p.id && 'ring-2 ring-primary']"
+                    :style="{ translate: `0 ${p.top}px` }"
+                    :data-evidence-drop="cardDrop.over.value === p.id || undefined"
+                    @click="focusCard(p.id)"
+                    @dragover="p.entry?.kind === 'claim' && cardDrop.dragover(p.entry.item, $event)"
+                    @dragleave="p.entry?.kind === 'claim' && cardDrop.dragleave(p.entry.item, $event)"
+                    @drop="p.entry?.kind === 'claim' && cardDrop.drop(p.entry.item, $event)"
+                >
+                    <DraftCard v-if="p.id === DRAFT && draft" :draft="draft" :a="a" />
+                    <template v-else-if="p.entry">
+                        <ThreadCard
+                            v-if="p.entry.kind === 'thread'"
+                            :thread="p.entry.item"
+                            :expanded="p.id === focusKey"
+                            :can-comment="rights.comment"
+                            :me-id="meId"
+                            :busy="busy === p.id"
+                            v-on="threadHandlers(a, p.entry.item)"
+                        />
+                        <ClaimRow
+                            v-else-if="p.entry.kind === 'claim'"
+                            card
+                            :claim="p.entry.item"
+                            :expanded="p.id === focusKey"
+                            :active="p.id === focusKey"
+                            :can-edit="rights.claim"
+                            :can-pick="!ctx.shareToken"
+                            :busy="busy === p.id"
+                            :candidates="claimActions.candidates.get(p.id) ?? null"
+                            v-on="claimActions.handlers(p.entry.item)"
+                        />
+                        <SuggestionCard
+                            v-else
+                            :suggestion="p.entry.item"
+                            :expanded="p.id === focusKey"
+                            :can-decide="rights.decide"
+                            :busy="busy === p.id"
+                            :group="p.id === focusKey ? groupOf(store.pending, p.entry.item).length : 1"
+                            v-on="suggestionHandlers(a, p.entry.item)"
+                        />
+                        <ReattachForm
+                            v-if="store.reattaching?.id === p.id"
+                            class="mt-2"
+                            :target="store.reattaching"
+                            :picked="store.picked"
+                            :busy="busy === 'reattach'"
+                            @confirm="confirmReattach"
+                            @cancel="store.cancelReattach()"
+                        />
+                    </template>
+                </article>
+            </div>
+        </div>
+    </aside>
+</template>
+
+<style scoped>
+.margin-card {
+    transition: translate var(--motion-anchored-in) var(--motion-arrive);
+}
+@media (prefers-reduced-motion: reduce) {
+    .margin-card {
+        transition: none;
+    }
+}
+</style>

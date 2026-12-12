@@ -1,0 +1,267 @@
+"""The link checker (internal agent): judges whether a claim's evidence supports its sentence.
+
+Per claim it reads the anchored sentence (cite commands stripped) and the text of every evidence item
+(sentences, captions; confidential papers included — this is internal, behind the llm-proxy) and
+asks the judge for ``supports | partly | does_not_support | cannot_judge`` with a short rationale and
+the decisive item. When the link does not hold, no person verified it and the claim cites papers of
+the project, it looks for better evidence in them (``access.verify``) and attaches what supports the
+sentence — as its own change (``claim_evidence.added_via = 'checker'``, no user). It never removes
+evidence, and it never touches a link a person verified (it records its doubt there).
+
+The result goes to ``claims.check_result`` with the fingerprint it judged (``review.fingerprint``);
+the claim's ``status`` follows it. Checks run debounced in the worker (``check_worker``: sweeper →
+``claim_check`` job, yielding to interactive chat turns before each model call) and on demand
+(``POST …/claims/{id}/check``, the ``request_claim_check`` agent tool).
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime
+
+from psycopg.types.json import Jsonb
+
+from .. import db, jobs, llm, llm_priority, papers
+from ..access import verify
+from ..access.common import AccessError
+from ..config import settings
+from . import _ext, anchored, claims, evidence, latex, refs, review
+
+log = logging.getLogger(__name__)
+
+JOB = "claim_check"
+MAX_PER_RUN = 40      # claims checked per job; the rest makes the project due again
+MAX_FIX_PAPERS = 3    # cited papers searched for better evidence
+_LABEL = {"supported": "supports", "partially": "partly", "refuted": "does_not_support",
+          "not_found": "does_not_support"}
+_STATUS = {"supports": "supported", "partly": "partial", "does_not_support": "unsupported",
+           "cannot_judge": "unchecked"}
+_RANK = ("supports", "partly", "does_not_support", "cannot_judge")
+
+SYSTEM_PROMPT = """VERIFY_JUDGE
+You check one link in a scientific manuscript: a sentence the author wrote and the evidence items
+(sentences, figure or table captions of the cited papers) linked to it as its support. Use ONLY
+these items, no outside knowledge. Answer with one JSON object and nothing else:
+{"label": "supported" | "partially" | "refuted" | "not_found",
+ "evidence": ["<item key>", ...],
+ "rationale": "<one or two sentences: what the items say and what is missing>"}
+- supported: the items state what the sentence says (paraphrase is fine; numbers must match).
+- partially: some of it is stated, other parts are missing, weaker or narrower.
+- refuted: the items contradict the sentence.
+- not_found: the items do not address the sentence.
+List the decisive item first. Keys exactly as given in brackets, at most 3."""
+
+
+def _prompt(text: str, items: list[dict]) -> list[dict]:
+    lines = [f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['text']}" for i in items]
+    return [{"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"CLAIM: {text}\n\nCANDIDATES:\n" + "\n".join(lines)}]
+
+
+def _decisive(ev: dict, quote: str | None = None) -> dict:
+    loc = ev.get("locator") or {}
+    return {"address": ev["address"], "paper_id": str(ev["paper_id"]), "paper_ref": ev["paper_ref"],
+            "item_key": ev["item_key"], "title": ev.get("title"), "page": loc.get("page"),
+            "rects": loc.get("rects") or [], "quote": quote if quote is not None else ev.get("text")}
+
+
+def judge(text: str, items: list[dict], background: bool = False) -> dict:
+    """``{verdict, contradicted, rationale, decisive, items}`` for a sentence and its evidence."""
+    usable = [{**e, "key": f"E{n}"} for n, e in enumerate(items, 1) if (e.get("text") or "").strip()]
+    listed = [{"address": e["address"], "relevant": False} for e in items]
+    if not text.strip():
+        return {"verdict": "cannot_judge", "rationale": "The sentence is empty.", "decisive": None,
+                "items": listed}
+    if not usable:
+        why = "No evidence is linked." if not items else "The linked evidence has no text to compare."
+        return {"verdict": "cannot_judge", "rationale": why, "decisive": None, "items": listed}
+    if background:
+        llm_priority.yield_to_turns()
+    raw = llm.chat_completion(_prompt(text, usable), model=settings.llm_model, json_object=True,
+                              max_tokens=600)
+    by_key = {e["key"]: e for e in usable}
+    verdict = verify.parse_verdict(raw, set(by_key))
+    chosen = [by_key[k] for k in verdict["evidence"]]
+    verdict = verify.apply_number_check(verdict, text, " ".join(e["text"] for e in chosen))
+    relevant = {e["address"] for e in chosen}
+    return {"verdict": _LABEL.get(verdict["label"], "does_not_support"),
+            "contradicted": verdict["label"] == "refuted", "rationale": verdict.get("rationale") or "",
+            "decisive": _decisive(chosen[0]) if chosen else None,
+            "items": [{"address": e["address"], "relevant": e["address"] in relevant} for e in items]}
+
+
+def _cited_papers(conn, project_id: str, row: dict) -> list[dict]:
+    keyed = refs.keys_to_papers(conn, project_id, list(row["cite_keys"] or []))
+    found = (papers.get(conn, i) for i in dict.fromkeys(keyed.values()))
+    return [p for p in found if p and p["state"] == "ready" and p.get("current_file_id")][:MAX_FIX_PAPERS]
+
+
+def find_better(text: str, cited: list[dict], have: set[str], background: bool) -> tuple[dict, dict] | None:
+    """(paper, verify evidence) of a cited paper that supports the sentence and is not linked yet."""
+    for paper in cited:
+        if background:
+            llm_priority.yield_to_turns()
+        try:
+            res = verify.verify(dict(paper), str(paper["current_file_id"]), text)
+        except Exception:  # noqa: BLE001 - a failed search only means no fix
+            log.warning("evidence search for a claim failed in %s", paper["ref"], exc_info=True)
+            continue
+        hits = [e for e in res.get("evidence") or [] if e["address"] not in have]
+        if res.get("label") == "supported" and hits:
+            return paper, {**hits[0], "rationale": res.get("rationale") or ""}
+    return None
+
+
+def _inputs(project_id: str, claim_id: str) -> dict | None:
+    """What the check judges, read in one short transaction (None: orphaned or gone)."""
+    with db.connection() as conn:
+        try:
+            row = claims.claim_row(conn, project_id, claim_id)
+        except AccessError:
+            return None
+        anchor = anchored.resolve(conn, str(row["anchor_id"]))
+        if anchor.get("state") == "orphaned":
+            return None
+        items = evidence.for_claims(conn, [str(row["id"])]).get(str(row["id"]), [])
+        return {"row": row, "quote": anchor.get("quote") or "", "items": items,
+                "keys": review.evidence_keys(conn, [str(row["id"])]).get(str(row["id"]), []),
+                "cited": _cited_papers(conn, project_id, row)}
+
+
+def _apply_fix(project_id: str, claim_id: str, result: dict, found: tuple[dict, dict]) -> str | None:
+    paper, hit = found
+    with db.connection() as conn:
+        try:
+            added = evidence.attach(conn, claim_id, str(paper["id"]), hit["key"], via="checker")
+        except AccessError:
+            return None
+    item = {"address": added["address"], "paper_id": added["paper_id"], "paper_ref": added["paper_ref"],
+            "item_key": added["item_key"], "title": paper.get("title"),
+            "locator": {"page": hit.get("page"), "rects": hit.get("rects")}, "text": hit.get("quote")}
+    result.update(verdict="supports", contradicted=False, decisive=_decisive(item),
+                  rationale=(hit["rationale"] + " The checker linked this evidence.").strip(),
+                  previous=result.get("verdict"))
+    result["items"] = [*result["items"], {"address": added["address"], "relevant": True}]
+    return f"{added['paper_id']}#{added['item_key']}"
+
+
+def check_claim(project_id: str, claim_id: str, *, background: bool = False) -> dict | None:
+    """Judge the claim now and store the result (model calls run without a pooled connection)."""
+    data = _inputs(project_id, claim_id)
+    if data is None:
+        return None
+    text = latex.strip_cites(data["quote"])
+    try:
+        result = judge(text, data["items"], background)
+    except Exception as exc:  # noqa: BLE001 - recorded on the claim
+        log.warning("link check of claim %s failed", claim_id, exc_info=True)
+        result = {"verdict": "cannot_judge", "rationale": "", "decisive": None, "items": [],
+                  "error": f"{type(exc).__name__}: {exc}"}
+    keys, added = list(data["keys"]), []
+    # A person's "verified" stands: the checker records its doubt but does not change that link.
+    fixable = data["row"].get("review_state") != "verified"
+    if result["verdict"] != "supports" and data["cited"] and fixable and not result.get("error"):
+        found = find_better(text, data["cited"], {e["address"] for e in data["items"]}, background)
+        key = _apply_fix(project_id, claim_id, result, found) if found else None
+        if key:
+            keys.append(key)
+            added.append(result["decisive"]["address"])
+    result.update(added=added, checked_at=datetime.now(UTC).isoformat(), sentence=text)
+    _store(project_id, claim_id, result, review.fingerprint(data["quote"], keys))
+    return result
+
+
+def _store(project_id: str, claim_id: str, result: dict, fp: str) -> None:
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE claims SET check_result = %s, check_fingerprint = %s, checked_at = now(), status = %s, "
+            "verified_at = now() WHERE id = %s",
+            (Jsonb(result), fp, "error" if result.get("error") else _STATUS[result["verdict"]],
+             str(claim_id)))
+        _ext.publish(conn, project_id, "claims", {"claim_id": str(claim_id), "check": result["verdict"]})
+
+
+def due_claims(conn, project_id: str) -> list[str]:
+    """Claims whose sentence or evidence changed since their last check (orphans wait)."""
+    rows = conn.execute("SELECT id, anchor_id, check_fingerprint FROM claims WHERE project_id = %s "
+                        "ORDER BY created_at, id", (str(project_id),)).fetchall()
+    anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
+    keys = review.evidence_keys(conn, [str(r["id"]) for r in rows])
+    out = []
+    for r in rows:
+        a = anchors.get(str(r["anchor_id"])) or {}
+        if a.get("state") == "orphaned":
+            continue
+        if review.fingerprint(a.get("quote") or "", keys.get(str(r["id"]), [])) != r["check_fingerprint"]:
+            out.append(str(r["id"]))
+    return out
+
+
+def check_project(project_id: str, claim_ids: list[str] | None = None, *, background: bool = True) -> dict:
+    """Check the given claims (always) or every due claim of the project, then classify the
+    sentences agents wrote (``statements``)."""
+    from . import statements
+
+    with db.connection() as conn:
+        todo = list(dict.fromkeys(claim_ids)) if claim_ids else due_claims(conn, project_id)
+    done = [c for c in todo[:MAX_PER_RUN] if check_claim(project_id, c, background=background) is not None]
+    if len(todo) > MAX_PER_RUN:
+        with db.connection() as conn:  # the rest: due again at the next sweep
+            conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (str(project_id),))
+    classified = statements.classify_pending(project_id, background=background)
+    return {"checked": len(done), "remaining": max(0, len(todo) - MAX_PER_RUN), "classified": classified}
+
+
+def enqueue(project_id: str, claim_ids: list[str] | None = None, conn=None) -> int | None:
+    """Queue a check job; a project sweep is not queued twice (an explicit claim list always is)."""
+    payload = {"project_id": str(project_id), "claim_ids": [str(c) for c in claim_ids or []]}
+    if not claim_ids:
+        sql = ("SELECT id FROM jobs WHERE kind = %s AND status = 'queued' AND payload->>'project_id' = %s "
+               "AND coalesce(jsonb_array_length(payload->'claim_ids'), 0) = 0 LIMIT 1")
+        if conn is not None:
+            found = conn.execute(sql, (JOB, str(project_id))).fetchone()
+        else:
+            with db.connection() as c:
+                found = c.execute(sql, (JOB, str(project_id))).fetchone()
+        if found:
+            return None
+    return jobs.enqueue(JOB, payload, conn=conn)
+
+
+# ── debounced sweeps (the worker's ``check_worker`` thread calls ``sweep_once``) ──
+
+DEBOUNCE = 8.0
+MAX_DELAY = 60.0
+
+_CHANGED = "greatest(p.updated_at, coalesce(p.claims_changed_at, p.updated_at))"
+_SWEPT = "coalesce(p.claims_checked_at, '-infinity'::timestamptz)"
+_CLAIM_SQL = f"""
+UPDATE projects SET claims_checked_at = now()
+WHERE id = (
+    SELECT p.id FROM projects p
+    WHERE {_CHANGED} > {_SWEPT}
+      AND ({_CHANGED} <= now() - make_interval(secs => %(debounce)s)
+           OR coalesce(p.claims_checked_at, p.created_at) <= now() - make_interval(secs => %(max)s))
+      AND (EXISTS (SELECT 1 FROM claims c WHERE c.project_id = p.id)
+           OR EXISTS (SELECT 1 FROM written_statements w WHERE w.project_id = p.id AND w.state = 'pending'))
+    ORDER BY {_CHANGED} LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING id
+"""
+
+
+def sweep_once(debounce: float = DEBOUNCE, max_delay: float = MAX_DELAY) -> list[str]:
+    """Queue a check for every due project (see ``check_worker``); returns their ids."""
+    out: list[str] = []
+    while len(out) < 50:
+        with db.connection() as conn:
+            row = conn.execute(_CLAIM_SQL, {"debounce": debounce, "max": max_delay}).fetchone()
+            if row is None:
+                break
+            enqueue(str(row["id"]), conn=conn)
+            out.append(str(row["id"]))
+    return out
+
+
+@jobs.handler(JOB)
+def _handle(payload: dict) -> dict:
+    return check_project(payload["project_id"], payload.get("claim_ids") or None, background=True)

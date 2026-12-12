@@ -1,0 +1,104 @@
+# Git bridge
+
+Every writing project is projected into a bare repository `DATA_DIR/git/<project_id>.git`. Git is
+a projection of the live Yjs documents, not their source: the bridge commits the live state and
+merges pushes back into it. Code: `backend/src/sqa_papers/gitrepo/`, `api/routes/git_http.py`,
+`api/routes/project_history.py`.
+
+**Invariant.** `projects.git_head` is the newest commit whose tree equals the live state as of
+`projects.git_synced_upto` (an `ydoc_updates` id). If `refs/heads/main` differs from it, a push
+has landed that is not applied yet, and snapshots wait.
+
+## Snapshot
+
+`snapshot(conn, project_id)` (`snapshot.py`) builds a tree with git plumbing (`hash-object`,
+a temporary index with `update-index` + `write-tree`, `commit-tree`, `update-ref` with the old
+value as a check), never a working tree:
+
+- content: every text and binary file from `projects.materialize` (generated ones included)
+  plus `.sqa/claims.json` from `writing.sidecar.export_claims`. Clones leave the platform, so the
+  tree is the external view: `sqa-refs.bib` without confidential papers
+  (`writing.refs.external_files`) and the sidecar without their evidence;
+- a commit only when the tree differs from main's;
+- author: the first user with live edits since the last snapshot, the others as
+  `Co-authored-by` trailers (guests have no user and are not named); committer
+  "SQA Paper Tool"; message `Update <path>` / `Update N files` unless given.
+
+When: the worker's sweeper looks at `projects.dirty_at` every 30 s and enqueues one `git_snapshot`
+job per dirty project with `run_after = dirty_at + GIT_SNAPSHOT_IDLE` (120 s); before serving any
+clone or fetch (`info/refs?service=git-upload-pack`); on *Name version* (then tagged `v/<n>`);
+after a push or restore; and `POST /api/projects/{id}/git/snapshot`. A failed snapshot before a
+clone is logged and the last committed state is served.
+
+## Smart HTTP
+
+`/git/<slug>.git/…` and `/git/s/<share token>/<slug>.git/…` run `git http-backend` as a CGI
+subprocess (`smart_http.py`); the request body streams to its stdin, the response streams back.
+Only the smart endpoints (`info/refs`, `git-upload-pack`, `git-receive-pack`) are served.
+
+Access (`access.py`): HTTP Basic with user name + agent token with scope `git` of a project
+member (role = membership), or user `share` + share token, or the share token in the path
+(role = link role). `receive-pack` is enabled per request (`http.receivepack` via
+`GIT_CONFIG_*`) only for editors and owners. Every service call is written to `audit_log`; share
+tokens in paths are scrubbed from the access log. A 401 carries `WWW-Authenticate` (except for
+path tokens) so git prompts.
+
+**Push rules** live in the repository (`repo.ensure` rewrites them on every use):
+`receive.denyNonFastForwards`, `receive.denyDeletes`, `receive.fsckObjects`, and a `pre-receive`
+hook that accepts only `refs/heads/main`, only fast-forward, no blob over 20 MB and no tree over
+200 MB.
+
+`repo.ensure` is safe to call in parallel (the first requests of a new project, API and worker):
+creating and configuring the repository runs under an exclusive `flock` on
+`DATA_DIR/git/.locks/<project_id>.lock`, every step is idempotent (config keys are only written
+when they differ), and the hook — written last, atomically — marks a finished repository, so the
+fast path takes no lock. It is a file lock and not the project's advisory lock because callers
+may already hold that one on another database connection.
+
+## Applying a push
+
+`receive-pack` runs while the request holds the project's git lock. When main moved,
+`apply_push(old, new)` (`apply.py`) runs before the response is sent:
+
+- per changed path (`git diff-tree -M --raw`): text → three-way merge of (old version, pushed
+  version, live text) with `git merge-file`, the result written through
+  `ydocs.service.replace_text` (origin `git`) as a minimal diff, so anchors and concurrent edits
+  survive; added → create (text by name + UTF-8, else binary); deleted → delete; renamed →
+  rename (+ merge if the content changed too);
+- **conflict policy**: hunks both sides changed differently take the pushed side
+  (`merge-file --theirs`); the paths are logged and published as a `git` project event with
+  `warning: "conflicts"` (the editor does not display it yet);
+- generated files, symlinks and submodules are ignored; a change the store refuses is reported
+  as ignored instead of failing the push;
+- `.sqa/claims.json` → `writing.sidecar.import_claims` (upsert by id, deletes only via
+  `"deleted"`, status ignored; the pusher is external, so confidential evidence is neither
+  attached nor removed);
+- then `anchors.reanchor_project` and a snapshot on top of the pushed commit ("Merge live edits
+  into push …"), so main equals the live state again.
+
+The push itself has already succeeded at that point; if applying fails, a `git_apply_push` job
+retries it (skipped if main has moved past it meanwhile).
+
+## Locking
+
+One advisory lock per project (`hashtext('sqa-git:<id>')`, `lock.py`) is shared by snapshots,
+pushes and restores. Snapshots take it transaction-level. Push handling holds it session-level
+on a dedicated connection from before `receive-pack` starts until the push is applied, and does
+its database work on that connection (advisory locks are re-entrant per session), so no
+snapshot can commit between the ref update and the merge.
+
+## History, restore, versions
+
+`history.py`: `git log` with authors from `Co-authored-by`, per-commit diffs, file at a commit.
+**Restore** writes the old content as live edits (origin `system`, minimal diff), deletes files
+that did not exist at that commit when the whole commit is restored (generated files and
+`.sqa/claims.json` excepted), re-anchors and snapshots. **Versions** snapshot and tag
+`refs/tags/v/<n>`, recorded in `project_versions`.
+
+## Why a projection
+
+The live documents must accept edits from browsers, agents and git at the same time. Making git
+the source would need a working tree per project and locks around every keystroke; making Yjs
+the source lets git be rebuilt at any time, and a push becomes just another writer that goes
+through the same minimal-diff path as an agent. Fast-forward-only keeps the merge in one place:
+the server merges live edits, the client merges with `git pull`.

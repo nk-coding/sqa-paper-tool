@@ -1,0 +1,142 @@
+/**
+ * Typed client for the writing-project routes of streams A (projects, files, share
+ * links, events), C (compile, builds, word count) and D (git info, history, versions),
+ * see docs/CONTRACTS-WRITING.md. Guests of a shared project pass their {@link ShareAuth}:
+ * requests carry X-Share-Token, direct URLs (PDF, downloads, EventSource) `?share=`.
+ */
+import { apiUrl } from "@/lib/api";
+import { shareQuery, writingRequest, type ShareAuth } from "./http";
+import type {
+    Build, Commit, CommitDiff, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate, Project, ProjectPatch, ProjectRole,
+    ProjectSummary, ProjectTemplate, ProjectToken, ProjectVersion, ShareLink, ShareResolve, ShareRole, UploadResult,
+    WordCount,
+} from "./types";
+import type { AuditRow, TokenScope } from "@/types";
+
+export { shareHeaders, shareQuery, writingRequest, type ShareAuth } from "./http";
+
+const enc = encodeURIComponent;
+
+/** Encode a project-relative path segment by segment (keeps the slashes). */
+export function encodePath(path: string): string {
+    return path.split("/").map(enc).join("/");
+}
+
+/** `/api<path>` plus `?share=` for guests — for URLs the browser loads itself. */
+export function directUrl(path: string, auth?: ShareAuth | null, query: Record<string, string> = {}): string {
+    const url = apiUrl(path, query);
+    const share = shareQuery(auth);
+    if (!share) return url;
+    return url + (url.includes("?") ? "&" : "?") + share;
+}
+
+/** Routes that are not bound to one project. */
+export const projectsApi = {
+    list: () => writingRequest<ProjectSummary[]>("/projects"),
+    /** `manuscript: false` = "related work only": no files until a manuscript is added. */
+    create: (title: string, template: ProjectTemplate = "article", manuscript = true) =>
+        writingRequest<Project>("/projects", { body: manuscript ? { title, template } : { title, manuscript: false } }),
+    /** The caller's agent tokens across all projects, read-only (global settings). */
+    allTokens: () => writingRequest<ProjectToken[]>("/tokens"),
+    /** A copy owned by the caller: files, references and claims; no members, links or comments. */
+    copy: (id: string, title: string) => writingRequest<Project>(`/projects/${enc(id)}/copy`, { body: { title } }),
+    update: (id: string, patch: ProjectPatch) =>
+        writingRequest<Project>(`/projects/${enc(id)}`, { method: "PATCH", body: patch }),
+    remove: (id: string) => writingRequest<void>(`/projects/${enc(id)}`, { method: "DELETE" }),
+    /** Public, token-gated: what a share link opens. */
+    resolveShare: (token: string) =>
+        writingRequest<ShareResolve>(`/share/${enc(token)}`, { quiet401: true }),
+};
+
+/** Project, members, files, share links and events (stream A). */
+function projectRoutes(base: string, auth: ShareAuth | null) {
+    const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
+    return {
+        get: () => req<Project>(""),
+        update: (patch: ProjectPatch) => req<Project>("", { method: "PATCH", body: patch }),
+        members: () => req<Member[]>("/members"),
+        setMember: (userId: string, role: ProjectRole) =>
+            req<Member[]>(`/members/${enc(userId)}`, { method: "PUT", body: { role } }),
+        removeMember: (userId: string) => req<void>(`/members/${enc(userId)}`, { method: "DELETE" }),
+        memberCandidates: (q: string) => req<MemberCandidate[]>("/member-candidates", { query: { q } }),
+        files: () => req<EditorFile[]>("/files"),
+        createFile: (path: string, kind: "text" | "folder", content?: string) =>
+            req<EditorFile>("/files", { body: { path, kind, content } }),
+        upload: (file: File, path: string) => {
+            const form = new FormData();
+            form.append("file", file);
+            form.append("path", path);
+            return req<UploadResult>("/files/upload", { body: form });
+        },
+        moveFile: (fileId: string, path: string) =>
+            req<EditorFile>(`/files/${enc(fileId)}`, { method: "PATCH", body: { path } }),
+        deleteFile: (fileId: string) => req<void>(`/files/${enc(fileId)}`, { method: "DELETE" }),
+        rawUrl: (fileId: string, version?: string) =>
+            directUrl(`${base}/files/${enc(fileId)}/raw`, auth, version ? { v: version } : {}),
+        zipUrl: () => directUrl(`${base}/download.zip`, auth),
+        eventsUrl: () => directUrl(`${base}/events`, auth),
+        shareLinks: () => req<ShareLink[]>("/share-links"),
+        createShareLink: (role: ShareRole, label: string, expiresDays?: number | null) =>
+            req<ShareLink>("/share-links", { body: { role, label, expires_days: expiresDays ?? undefined } }),
+        revokeShareLink: (linkId: string) => req<void>(`/share-links/${enc(linkId)}`, { method: "DELETE" }),
+    };
+}
+
+/** Agent tokens of the project: they see only this project (docs/REORG.md §1). */
+function tokenRoutes(base: string, auth: ShareAuth | null) {
+    const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
+    return {
+        tokens: () => req<ProjectToken[]>("/tokens"),
+        createToken: (body: { name: string; scopes: TokenScope[]; expires_days?: number | null }) =>
+            req<{ token: ProjectToken; secret: string }>("/tokens", { body }),
+        revokeToken: (tokenId: string) => req<void>(`/tokens/${enc(tokenId)}`, { method: "DELETE" }),
+        tokenCalls: (tokenId: string) => req<AuditRow[]>(`/tokens/${enc(tokenId)}/calls`),
+    };
+}
+
+/** Compile, builds, artifacts and word count (stream C). */
+function buildRoutes(base: string, auth: ShareAuth | null) {
+    const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
+    const artifact = (n: number | "latest", name: string) => directUrl(`${base}/builds/${n}/${name}`, auth);
+    return {
+        /** `main`: a compile target (root document); default the project's main file. */
+        compile: (main?: string) => req<Build>("/compile", { body: main ? { main_path: main } : {} }),
+        builds: (limit = 20, main?: string) => req<Build[]>("/builds", { query: { limit, main } }),
+        compileTargets: () => req<CompileTarget[]>("/compile-targets"),
+        build: (n: number | "latest") => req<Build>(`/builds/${n}`),
+        pdfUrl: (n: number | "latest") => artifact(n, "output.pdf"),
+        synctexUrl: (n: number | "latest") => artifact(n, "output.synctex.gz"),
+        /** Exact PDF positions from the build's position build (lib/positions). */
+        positionsUrl: (n: number) => artifact(n, "positions"),
+        logUrl: (n: number | "latest") => artifact(n, "log"),
+        log: async (n: number | "latest") => {
+            const res = await fetch(artifact(n, "log"), { credentials: "include" });
+            if (!res.ok) throw new Error(res.statusText || `HTTP ${res.status}`);
+            return res.text();
+        },
+        wordcount: (main?: string) => req<WordCount>("/wordcount", { query: { main } }),
+    };
+}
+
+/** Git info, history, diffs, restore and named versions (stream D). */
+function historyRoutes(base: string, auth: ShareAuth | null) {
+    const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
+    return {
+        git: () => req<GitInfo>("/git"),
+        history: (limit = 50, path?: string) => req<Commit[]>("/history", { query: { limit, path } }),
+        diff: (sha: string, path?: string) => req<CommitDiff>(`/history/${enc(sha)}/diff`, { query: { path } }),
+        fileAtUrl: (sha: string, path: string) => directUrl(`${base}/history/${enc(sha)}/files/${encodePath(path)}`, auth),
+        restore: (sha: string, paths?: string[]) =>
+            req<unknown>(`/history/${enc(sha)}/restore`, { body: paths?.length ? { paths } : {} }),
+        versions: () => req<ProjectVersion[]>("/versions"),
+        createVersion: (label: string) => req<ProjectVersion>("/versions", { body: { label } }),
+    };
+}
+
+/** Every per-project route, bound to one project and (for guests) one share token. */
+export function projectApi(projectId: string, auth: ShareAuth | null = null) {
+    const base = `/projects/${enc(projectId)}`;
+    return { ...projectRoutes(base, auth), ...buildRoutes(base, auth), ...historyRoutes(base, auth), ...tokenRoutes(base, auth) };
+}
+
+export type ProjectApi = ReturnType<typeof projectApi>;

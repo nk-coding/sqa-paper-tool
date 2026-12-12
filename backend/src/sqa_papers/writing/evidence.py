@@ -1,0 +1,132 @@
+"""Claim evidence: items of the project's papers (``<paper ref>#<item key>``), validated on attach.
+
+Evidence always names an existing item of the paper's *current* analysed file and stores that
+file (``claim_evidence.file_id``) so the citation carries its PDF version. Only papers of the claim's
+project qualify; for callers that hide confidential papers (share-link guests, the git sidecar:
+``external=True`` here) only its non-confidential ones. Agent tokens may link confidential papers
+(decision 2026-12-11); their views get the text of those items withheld (``open_text_only``).
+
+Evidence notes are internal: members and the project agent write them freely (they may quote
+confidential or uncapped paper text), so external views (agent tokens, share-link guests, the git
+sidecar ``.sqa/claims.json``) never get them.
+"""
+
+from __future__ import annotations
+
+from ..access import items
+from ..access.common import AccessError, address, jsonable
+from ..access.resolve import require_ready
+from . import related
+
+
+def split_address(paper: str, item_key: str | None) -> tuple[str, str]:
+    """``("arxiv:1#s:3", None)`` or ``("arxiv:1", "s:3")`` → ``("arxiv:1", "s:3")``."""
+    paper = str(paper or "").strip()
+    key = str(item_key or "").strip()
+    if "#" in key:
+        paper, key = key.split("#", 1) if not paper else (paper, key.split("#", 1)[1])
+    elif not key and "#" in paper:
+        paper, key = paper.split("#", 1)
+    if not paper or not key:
+        raise AccessError("evidence needs a paper and an item key (or an address ref#key)", "invalid", 422)
+    return paper, key
+
+
+def resolve_item(conn, project_id: str, paper_ident: str, item_key: str | None, *,
+                 external: bool = False) -> tuple[dict, dict]:
+    """(paper, item) for an evidence reference to a paper of the project; other papers (and, for
+    external callers, the project's confidential ones) look unknown."""
+    ident, key = split_address(paper_ident, item_key)
+    paper = related.held(conn, project_id, ident, external=external)
+    if not paper:
+        raise AccessError(f"Paper {ident!r} not found", "not_found", 404)
+    file_id = require_ready(paper)
+    item = items.get_item(conn, file_id, key)
+    return paper, {**item, "file_id": file_id}
+
+
+def _claim_project(conn, claim_id: str) -> str:
+    row = conn.execute("SELECT project_id FROM claims WHERE id = %s", (str(claim_id),)).fetchone()
+    if row is None:
+        raise AccessError("Claim not found", "not_found", 404)
+    return str(row["project_id"])
+
+
+VIA = ("user", "guest", "token", "agent", "checker", "git")
+
+
+def via_of(who) -> str:
+    """``claims.created_via`` / ``claim_evidence.added_via`` of an actor (``Who.origin``)."""
+    origin = getattr(who, "origin", "user")
+    return origin if origin in VIA else "user"
+
+
+def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note: str = "",
+           user_id: str | None = None, external: bool = False, keep_note: bool = False,
+           via: str = "user") -> dict:
+    """Attach (or refresh) one evidence item. ``keep_note``: an empty ``note`` keeps the stored one
+    (git imports: the exported sidecar never carries notes). ``via``: who linked it (an existing
+    item keeps its first attribution)."""
+    project_id = _claim_project(conn, claim_id)
+    paper, item = resolve_item(conn, project_id, paper_ident, item_key, external=external)
+    note_sql = "CASE WHEN EXCLUDED.note = '' THEN claim_evidence.note ELSE EXCLUDED.note END" if keep_note \
+        else "EXCLUDED.note"
+    conn.execute(
+        "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by, added_via) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (claim_id, paper_id, item_key) DO UPDATE "
+        f"SET file_id = EXCLUDED.file_id, note = {note_sql}",
+        (str(claim_id), paper["id"], item["key"], item["file_id"], (note or "")[:2000], user_id,
+         via if via in VIA else "user"))
+    conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (str(claim_id),))
+    return {"paper_id": str(paper["id"]), "paper_ref": paper["ref"], "item_key": item["key"],
+            "address": address(paper["ref"], item["key"])}
+
+
+def detach(conn, claim_id: str, paper_id: str, item_key: str, *, external: bool = False) -> bool:
+    """Remove one evidence item; callers that hide confidential papers (``external``: guests, the git
+    sidecar) cannot touch (or probe) them."""
+    hidden = (" AND EXISTS (SELECT 1 FROM project_papers pp JOIN claims c ON c.project_id = pp.project_id "
+              "WHERE c.id = claim_evidence.claim_id AND pp.paper_id = claim_evidence.paper_id "
+              "AND NOT pp.confidential)") if external else ""
+    cur = conn.execute("DELETE FROM claim_evidence WHERE claim_id = %s AND paper_id = %s AND item_key = %s"
+                       + hidden, (str(claim_id), str(paper_id), item_key))
+    conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (str(claim_id),))
+    return cur.rowcount > 0
+
+
+def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confidential: bool = False,
+               with_notes: bool = True, open_text_only: bool = False) -> dict[str, list[dict]]:
+    """claim id → evidence ``{paper_id, paper_ref, title, item_key, kind, text, locator, file_id, note}``.
+
+    ``with_text=False`` leaves out the item text (external callers get addresses and locators only);
+    ``hide_confidential`` leaves out evidence of papers the claim's project holds confidentially (or no
+    longer holds); ``with_notes=False`` blanks the internal notes (external views); ``open_text_only``
+    (agent tokens) gives text (and notes, if asked) only for non-confidential papers — confidential
+    evidence stays as address and locator (its text reaches tokens only through the capped paper
+    tools). Every item says whether its paper is ``confidential`` in the project."""
+    if not claim_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT e.claim_id, e.paper_id, e.item_key, e.file_id, e.note, e.added_via, p.ref, p.title, "
+        "coalesce(pp.confidential, true) AS confidential, "
+        "i.kind, i.text, i.locator, f.version AS file_version FROM claim_evidence e "
+        "JOIN claims c ON c.id = e.claim_id JOIN papers p ON p.id = e.paper_id "
+        "LEFT JOIN project_papers pp ON pp.project_id = c.project_id AND pp.paper_id = e.paper_id "
+        "LEFT JOIN paper_files f ON f.id = e.file_id "
+        "LEFT JOIN items i ON i.file_id = e.file_id AND i.key = e.item_key "
+        "WHERE e.claim_id = ANY(%s::uuid[]) ORDER BY e.added_at, e.item_key", (list(claim_ids),)).fetchall()
+    out: dict[str, list[dict]] = {}
+    for r in rows:
+        if hide_confidential and r["confidential"]:
+            continue
+        withheld = open_text_only and r["confidential"]
+        ev = {"paper_id": r["paper_id"], "paper_ref": r["ref"], "title": r["title"],
+              "item_key": r["item_key"],
+              "address": address(r["ref"], r["item_key"]), "kind": r["kind"], "file_id": r["file_id"],
+              "file_version": r["file_version"], "note": r["note"] if with_notes and not withheld else "",
+              "added_via": r["added_via"], "confidential": bool(r["confidential"]),
+              "locator": r["locator"]}
+        if with_text and not withheld:
+            ev["text"] = r["text"]
+        out.setdefault(str(r["claim_id"]), []).append(jsonable(ev))
+    return out

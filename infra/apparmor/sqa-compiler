@@ -1,0 +1,23 @@
+# AppArmor profile for the `compiler` container (infra/docker-compose*.yaml, Helm compiler.appArmor).
+#
+# Why: the compile service sandboxes every TeX run with bubblewrap, which needs unprivileged user
+# namespaces. Ubuntu >= 23.10 sets kernel.apparmor_restrict_unprivileged_userns=1, so an
+# unconfined process (docker `apparmor=unconfined`) gets a user namespace without capabilities and
+# bwrap fails ("setting up uid map: Permission denied"); docker's default profile denies mount.
+# This profile allows exactly the missing `userns` permission and is otherwise unconfined (the
+# container still has no capabilities, no-new-privileges and its own seccomp setting).
+#
+# Load on every docker host / Kubernetes node (root):
+#   sudo install -m 644 infra/apparmor/sqa-compiler /etc/apparmor.d/sqa-compiler
+#   sudo apparmor_parser -r /etc/apparmor.d/sqa-compiler
+# then start compose with COMPILER_APPARMOR_PROFILE=sqa-compiler (or set compiler.appArmor in Helm).
+# Without it (and COMPILER_SANDBOX=bwrap, the default) the service refuses to compile and GET /health
+# answers 503 "sandbox unavailable"; it never falls back to running TeX unsandboxed.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile sqa-compiler flags=(unconfined) {
+  userns,
+
+  include if exists <local/sqa-compiler>
+}
