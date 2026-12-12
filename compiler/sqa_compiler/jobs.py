@@ -36,13 +36,13 @@ def _main_arg(main: str) -> str:
 
 def latexmk_cmd(engine: str, main: str, force: bool = False) -> list[str]:
     """latexmk without project or user rc files (a latexmkrc is Perl code), only the service's own
-    fixed rules (``LATEXMKRC``), and without shell escape."""
+    fixed rules (``LATEXMKRC``), and with restricted shell escape (``sandbox.SHELL_ESCAPE_COMMANDS``)."""
     if engine not in ENGINE_FLAGS:
         raise SyncError(f"unknown engine {engine!r}")
     return [
         "latexmk", "-norc", "-r", LATEXMKRC, ENGINE_FLAGS[engine], "-f", *(["-g"] if force else []),
-        "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-no-shell-escape", f"-outdir={OUTDIR}",
-        f"-jobname={JOBNAME}", _main_arg(main),
+        "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-shell-restricted",
+        f"-outdir={OUTDIR}", f"-jobname={JOBNAME}", _main_arg(main),
     ]
 
 

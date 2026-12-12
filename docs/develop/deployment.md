@@ -197,7 +197,7 @@ fail-closed guards). On a `vX.Y.Z` tag additionally:
    as `vX.Y.Z` and `latest` (the runner frees disk space first: the backend with torch and the
    Docling models and the ~3 GB TeX Live image would not fit otherwise);
 3. each pushed image is run: the backend migrates twice, answers `/api/health`, imports Docling,
-   PDFium and FastMCP and holds no AGPL distribution (`python -m sqa_papers.licenses`); the
+   PDFium and FastMCP and holds no GPL or AGPL distribution (`python -m sqa_papers.licenses`); the
    frontend renders its nginx config at `/` and under `BASE_PATH=/paper` and refuses a trailing
    slash; the compiler turns a document into a PDF (with `COMPILER_SANDBOX=none`, since a CI
    container cannot create user namespaces: this checks the image, not the sandbox);

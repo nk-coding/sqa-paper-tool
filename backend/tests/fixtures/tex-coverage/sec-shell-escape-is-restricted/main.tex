@@ -1,0 +1,9 @@
+% engines: pdflatex xelatex
+% expect-log: runsystem(touch pwned)...disabled (restricted)
+% expect-text: the command was refused
+% Restricted shell escape: a document cannot start anything but latexminted.
+\documentclass{article}
+\begin{document}
+\immediate\write18{touch pwned}
+\section{the command was refused}
+\end{document}

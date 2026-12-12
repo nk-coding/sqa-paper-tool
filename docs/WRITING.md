@@ -57,7 +57,7 @@ parallel build: `docs/CONTRACTS-WRITING.md`. Schema: `migrations/005_writing.sql
   live text) and re-anchors annotations.
 - **Compile** runs in a separate `compiler` container (TeX Live full + a tiny Python HTTP
   service): per-project warm directory, changed files only, `latexmk -synctex=1
-  -interaction=nonstopmode -file-line-error`, `-no-shell-escape`, `openin_any=p`,
+  -interaction=nonstopmode -file-line-error`, `-shell-restricted` (only `latexminted`, for minted; changed 2026-12-12), `openin_any=p`,
   `openout_any=p`, under `bwrap` (no network, only the project dir writable) + `prlimit` +
   timeout. Artifacts (PDF, synctex.gz with project-relative paths, log) are stored as blobs
   on a `project_builds` row; the log is parsed (port of LaTeX Workshop's latexlog/bibtexlog/

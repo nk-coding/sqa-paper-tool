@@ -112,9 +112,11 @@ def test_the_sandbox_is_offline_read_only_and_paranoid(tmp_path):
     joined = " ".join(argv)
     assert argv[0] == "prlimit" and "--unshare-all" in argv and "--die-with-parent" in argv
     assert f"--bind {work} /work" in joined and "--ro-bind-try /usr /usr" in joined
-    assert "--setenv openout_any p" in joined and "--setenv shell_escape f" in joined
+    assert "--setenv openout_any p" in joined and "--setenv shell_escape p" in joined
+    assert "--setenv shell_escape_commands latexminted" in joined, "restricted: minted's helper only"
     assert str(tmp_path) not in joined.replace(str(work), "").replace(str(tmp_path / "p" / "home"), "")
     from sqa_compiler import jobs
 
     cmd = jobs.latexmk_cmd("lualatex", "main.tex")
-    assert {"-norc", "-no-shell-escape", "-lualatex", "-synctex=1"} <= set(cmd)
+    assert {"-norc", "-shell-restricted", "-lualatex", "-synctex=1"} <= set(cmd)
+    assert "-shell-escape" not in cmd and "-no-shell-escape" not in cmd

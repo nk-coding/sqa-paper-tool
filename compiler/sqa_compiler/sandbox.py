@@ -1,5 +1,6 @@
 """Run TeX tools sandboxed: bwrap (no network, read-only system, only the project writable) +
-prlimit (as/cpu/fsize/nproc) + wall-clock timeout; kpathsea paranoid open modes and no shell escape.
+prlimit (as/cpu/fsize/nproc) + wall-clock timeout; kpathsea paranoid open modes and restricted shell
+escape (``latexminted`` only).
 
 bwrap needs unprivileged user namespaces. Inside Docker that means a seccomp profile that allows
 ``unshare``/``clone(CLONE_NEWUSER)``, an AppArmor profile that allows ``userns`` (Ubuntu ≥ 23.10
@@ -11,7 +12,7 @@ hosts restrict unconfined user namespaces), and an unmasked /proc for a fresh pr
     unavailable  COMPILER_SANDBOX=bwrap but neither works: /health is not ok, every job is refused
                  with ``BWRAP_REQUIRED`` (never a silent fallback)
     none         only when COMPILER_SANDBOX=none is set explicitly: no namespaces (prlimit, timeout,
-                 paranoid kpathsea, no shell escape); single-tenant development only
+                 paranoid kpathsea, restricted shell escape); single-tenant development only
     k8s          only when COMPILER_SANDBOX=k8s is set: every run in a build pod of its own (``k8s.py``);
                  ``unavailable`` with the reason when the pod cannot create pods (never a fallback)
 """
@@ -38,6 +39,8 @@ SANDBOX_HOME = "/tmp/home"
 TEXMFVAR_SEED = Path(os.environ.get("COMPILER_TEXMFVAR_SEED", "/opt/texmf-var-seed"))
 _SYSTEM_RO = ("/usr", "/etc", "/var/cache/fontconfig")
 UNAVAILABLE = "unavailable"
+# The one program a document may start (restricted shell escape): minted 3's latexminted.
+SHELL_ESCAPE_COMMANDS = "latexminted"
 BWRAP_REQUIRED = (
     "The LaTeX sandbox (bubblewrap) cannot create user namespaces in the compiler container, so "
     "compiling is disabled. Run the container with a seccomp profile that allows unshare/clone/mount "
@@ -47,7 +50,7 @@ BWRAP_REQUIRED = (
 )
 NO_SANDBOX_WARNING = (
     "COMPILER_SANDBOX=none: TeX runs WITHOUT a namespace sandbox (only prlimit, timeout, paranoid "
-    "kpathsea, -no-shell-escape); documents can read files of the container and other projects. "
+    "kpathsea, restricted shell escape); documents can read files of the container and other projects. "
     "Single-tenant development only."
 )
 _USRMERGE = (("usr/bin", "/bin"), ("usr/sbin", "/sbin"), ("usr/lib", "/lib"), ("usr/lib64", "/lib64"))
@@ -72,7 +75,9 @@ class RunResult:
 
 
 def tex_env(home: str) -> dict[str, str]:
-    """Environment for every TeX tool run: paranoid file access, no shell escape, long log lines."""
+    """Environment for every TeX tool run: paranoid file access, restricted shell escape that allows
+    ``latexminted`` only (minted's Pygments helper, built for restricted mode; nothing else runs),
+    long log lines."""
     return {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
         "HOME": home,
@@ -82,7 +87,8 @@ def tex_env(home: str) -> dict[str, str]:
         "TEXMFCONFIG": f"{home}/texmf-config",
         "openin_any": "p",
         "openout_any": "p",
-        "shell_escape": "f",
+        "shell_escape": "p",
+        "shell_escape_commands": SHELL_ESCAPE_COMMANDS,
         "max_print_line": "10000",
         "error_line": "254",
         "half_error_line": "238",

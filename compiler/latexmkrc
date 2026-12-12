@@ -24,7 +24,7 @@ sub sqa_nomenclature { return sqa_makeindex($_[0], 'nomencl.ist', 'nlg', 'nls', 
 
 # EPS and PostScript figures. XeLaTeX's driver converts them itself; pdfLaTeX and LuaLaTeX ask the
 # epstopdf package for <name>-eps-converted-to.pdf, which it would only create through shell escape
-# (never allowed here). So every .eps of the project is converted before TeX runs, with repstopdf
+# (restricted to latexminted here). So every .eps of the project is converted before TeX runs, with repstopdf
 # (epstopdf's restricted mode, Ghostscript with -dSAFER), into the output directory, and TeX finds
 # the result there (TEXINPUTS); a figure is converted again only when it changed. File names come
 # from the project tree, never from the document, and reach repstopdf as list arguments (no shell).

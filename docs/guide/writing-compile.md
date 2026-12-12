@@ -43,11 +43,11 @@ With automatic compilation on, the server builds the main file and every other r
 someone compiled or viewed in the last 24 hours after each change. Each version compiles in its
 own work directory, so their auxiliary files never mix.
 
-Builds run `latexmk` on TeX Live 2026 (full), so BibTeX or Biber, makeindex and reruns happen as
+Builds run `latexmk` on TeX Live 2026 (medium plus the publisher classes and the usual packages), so BibTeX or Biber, makeindex and reruns happen as
 needed. Every build starts in the same per-project work directory, so auxiliary files survive
 and later builds are faster. Some things are switched off for safety:
 
-- no shell escape (`minted`, `\write18` and similar do not work),
+- no shell escape except for `minted`, which works: `\write18` and similar cannot start programs,
 - a `latexmkrc` in the project is ignored,
 - TeX may only read and write files inside the project, and has no network,
 - the folder `sqa-out/` and names starting with `.sqa` are reserved and not compiled; no file

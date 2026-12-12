@@ -2,9 +2,10 @@
 every document under ``fixtures/tex-coverage/`` (the publisher classes and popular packages computer
 scientists use) compiles without errors with each engine its first line names
 (``% engines: pdflatex xelatex``). A document whose second line reads ``% expect-error: <text>``
-must fail, with ``<text>`` in its log (minted: shell escape is never allowed). Each further
-``% expect-text: <text>`` line names text the PDF must contain (a glossary or nomenclature that only
-appears when latexmk ran makeindex through the service's own rules, compiler/latexmkrc).
+must fail, with ``<text>`` in its log. Each further ``% expect-text: <text>`` line names text the
+PDF must contain (a glossary or nomenclature that only appears when latexmk ran makeindex through
+the service's own rules, compiler/latexmkrc; minted's highlighted code), each ``% expect-log: <text>``
+text the log must contain (a shell command refused: shell escape is restricted to latexminted).
 ``refs.bib`` is added to every document.
 
 Runs against ``SQA_TEST_COMPILER_URL`` (a sandboxed service, so lualatex runs) or starts the
@@ -31,11 +32,11 @@ FIXTURES = Path(__file__).parent / "fixtures" / "tex-coverage"
 BIB = (FIXTURES / "refs.bib").read_bytes()
 
 
-def _header(doc: Path) -> tuple[list[str], str | None, list[str]]:
-    """Engines, the expected error (or None) and the texts the PDF must contain."""
+def _header(doc: Path) -> tuple[list[str], str | None, list[str], list[str]]:
+    """Engines, the expected error (or None), the texts the PDF and the log must contain."""
     lines = (doc / "main.tex").read_text().splitlines()
     engines = lines[0].removeprefix("% engines:").split()
-    marks: dict[str, list[str]] = {"% expect-error:": [], "% expect-text:": []}
+    marks: dict[str, list[str]] = {"% expect-error:": [], "% expect-text:": [], "% expect-log:": []}
     for line in lines[1:]:
         if not line.startswith("%"):
             break
@@ -43,7 +44,7 @@ def _header(doc: Path) -> tuple[list[str], str | None, list[str]]:
             if line.startswith(marker):
                 found.append(line.removeprefix(marker).strip())
     errors = marks["% expect-error:"]
-    return engines, (errors[0] if errors else None), marks["% expect-text:"]
+    return engines, (errors[0] if errors else None), marks["% expect-text:"], marks["% expect-log:"]
 
 
 CASES = [(doc.name, engine) for doc in sorted(p for p in FIXTURES.iterdir() if p.is_dir())
@@ -87,7 +88,7 @@ def compiler_url():
 
 @pytest.mark.parametrize(("doc", "engine"), CASES)
 def test_the_coverage_document_compiles(doc, engine, compiler_url):
-    _, expect, texts = _header(FIXTURES / doc)
+    _, expect, texts, logs = _header(FIXTURES / doc)
     with override(compiler_url=compiler_url):
         result, out = client.compile(f"cov-{doc}-{uuid.uuid4().hex[:6]}", engine, "main.tex",
                                      _files(FIXTURES / doc), 300)
@@ -99,6 +100,8 @@ def test_the_coverage_document_compiles(doc, engine, compiler_url):
         return
     assert result["status"] == "success" and not errors, (result.get("latexmk_output", "")[-1500:], errors)
     assert out["output.pdf"].startswith(b"%PDF")
+    missing_log = [text for text in logs if text not in log.replace("\n", "")]
+    assert not missing_log, f"{doc}: the log lacks {missing_log}"
     if texts:
         with pdf.open_pdf(out["output.pdf"]) as document:
             shown = " ".join(page.text() for page in document.pages())

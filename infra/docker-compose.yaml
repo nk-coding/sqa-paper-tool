@@ -77,7 +77,7 @@ services:
   # no-new-privileges, no egress) in exchange for per-run namespaces. The sandbox fails closed:
   # with COMPILER_SANDBOX=bwrap (default) and no working bwrap the container is unhealthy
   # (GET /health 503) and every compile is refused with this explanation. COMPILER_SANDBOX=none
-  # turns the sandbox off (prlimit + timeout + paranoid kpathsea + -no-shell-escape only, no
+  # turns the sandbox off (prlimit + timeout + paranoid kpathsea + restricted shell escape only, no
   # lualatex): single-tenant use only — documents can then read the container's files.
   compiler:
     build:

@@ -247,7 +247,7 @@ directories are evicted beyond `COMPILER_MAX_WARM` (50).
 
 ```
 latexmk -norc -r /usr/local/share/sqa-compiler/latexmkrc -pdf|-xelatex|-lualatex -f -synctex=1
-        -interaction=nonstopmode -file-line-error -no-shell-escape -outdir=sqa-out -jobname=output ./<main>
+        -interaction=nonstopmode -file-line-error -shell-restricted -outdir=sqa-out -jobname=output ./<main>
 ```
 
 `-norc` because a project `latexmkrc` would be Perl code; `-r` then loads only the service's own
@@ -292,7 +292,11 @@ profile). `lualatex` is allowed in `bwrap` and `k8s`.
 
 Always: `prlimit` (address space, CPU seconds, file size, process count), a wall-clock timeout
 that kills the process group, kpathsea `openin_any=p` / `openout_any=p` (no reading or writing
-outside the project), `shell_escape=f`. texcount runs from a patched copy
+outside the project), and **restricted shell escape** (`shell_escape=p` with
+`shell_escape_commands=latexminted`, `sqa_compiler.sandbox.SHELL_ESCAPE_COMMANDS`): the one program a
+document may start is minted 3's `latexminted`, Pygments behind a helper written for restricted mode,
+so `minted` works; `\write18{…}` and LuaTeX's `os.execute` refuse everything else (guards:
+`fixtures/tex-coverage/sec-*`). It runs inside the same sandbox as TeX. texcount runs from a patched copy
 (`/usr/local/share/sqa-compiler/texcount.pl`, built in `infra/Dockerfile.compiler`): upstream
 reads files with Perl's two-argument `open`, so an `\input{… |}` in a document ran a command; the
 copy uses the read-only three-argument form, and the image build fails if the upstream line
@@ -338,9 +342,9 @@ mathptmx and Latin Modern. The switch from full was validated with these documen
 project template: all compiled with both images and gave the same PDF text.
 
 **Not available:** classes outside TeX Live (Springer `svjour3`/`sn-jnl`, LIPIcs, EasyChair, the
-robotics conferences' `ieeeconf.cls`; upload the `.cls`/`.bst` into the project), `minted` (needs
-shell escape, never allowed; it fails with "minted executable is unavailable or disabled", use
-`listings`), and glossaries built with `xindy` (`\makeglossaries` with the default `makeindex` works
+robotics conferences' `ieeeconf.cls`; upload the `.cls`/`.bst` into the project), programs other
+than `latexminted` started through shell escape (e.g. `\write18`-based packages such as `gnuplottex`
+or `svg`'s Inkscape conversion; convert such figures beforehand), and glossaries built with `xindy` (`\makeglossaries` with the default `makeindex` works
 through the service's rules, as does nomencl).
 
 **Adding a package:** put it (or its collection) on the list with the reason, extend or add a

@@ -153,7 +153,7 @@ compiler:
   #   bwrap every run is wrapped in bubblewrap inside the compiler pod. REQUIRES the AppArmor profile
   #         infra/apparmor/sqa-compiler loaded on every node (Ubuntu >= 23.10) and Unconfined seccomp
   #         (the bwrap-only settings below); the pod is then "privileged" under Pod Security.
-  #   none  NO sandbox (prlimit + timeout + paranoid kpathsea + -no-shell-escape only; lualatex off
+  #   none  NO sandbox (prlimit + timeout + paranoid kpathsea + restricted shell escape; lualatex off
   #         unless allowLualatexUnsandboxed). Any project can read the container's files and other
   #         projects' warm directories: SINGLE-TENANT ONLY (one trusted user/group), never for a
   #         shared instance with view/edit links or external tokens.

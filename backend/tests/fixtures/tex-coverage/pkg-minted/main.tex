@@ -1,10 +1,13 @@
-% engines: pdflatex
-% expect-error: minted executable is unavailable or disabled
-% minted runs Pygments through shell escape, which the compile service never allows.
+% engines: pdflatex xelatex lualatex
+% expect-text: minted highlights code
+% minted 3 runs latexminted (Pygments) through restricted shell escape; latexminted is the one
+% command the compile service allows (sqa_compiler.sandbox.SHELL_ESCAPE_COMMANDS).
 \documentclass{article}
 \usepackage{minted}
 \begin{document}
+\section{minted highlights code}
 \begin{minted}{python}
-print("minted needs shell escape")
+def greet(name: str) -> str:
+    return f"hello {name}"
 \end{minted}
 \end{document}

@@ -21,9 +21,9 @@ ports from LaTeX Workshop and synctex-js) are under [Compile service → Licence
 
 | Where | Guard |
 |---|---|
-| Python dependencies | `sqa_papers/licenses.py` reads every installed distribution's licence metadata (`License-Expression`, the first line of `License`, `License ::` classifiers, licence file names). `test_no_installed_python_dependency_is_agpl.py` runs it in CI; the release job runs `python -m sqa_papers.licenses` in the built backend image, Docling extra included |
+| Python dependencies | `sqa_papers/licenses.py` flags every installed distribution whose licence metadata (`License-Expression`, the first line of `License`, `License ::` classifiers, licence file names) declares the GPL or AGPL; LGPL passes. `test_nothing_gpl_or_agpl_is_linked_into_the_backend_or_the_browser_bundle.py` runs it in CI; the release job runs `python -m sqa_papers.licenses` in the built backend image, Docling extra included (checked against PyPI for all 188 locked packages on 2026-12-12: only psycopg is copyleft, LGPL-3.0) |
 | Compiler image | `compiler/third-party-notice.sh` writes `/usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md` from what is installed: every Debian package whose copyright file declares the AGPL and every TeX Live package whose catalogue licence lists it, each with version and source address; the build fails if an entry lacks its address |
-| Frontend | `package-lock.json` has no GPL-family licence (checked 2026-12-12); the browser bundle stays MIT/BSD/Apache/ISC |
+| Frontend | the same test fails if a non-dev package in `frontend/package-lock.json` (what ends up in the browser bundle) has a GPL-family licence, LGPL included |
 
 ## PDF engine
 

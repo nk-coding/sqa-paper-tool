@@ -8,7 +8,7 @@
 # with bwrap (see compiler/sqa_compiler/sandbox.py and the compose/Helm comments on seccomp/AppArmor/
 # procMount). The sandbox fails closed: if bwrap cannot create user namespaces, GET /health answers
 # 503 and every compile is refused. Only an explicit COMPILER_SANDBOX=none (single-tenant dev) runs
-# TeX with prlimit + paranoid kpathsea + -no-shell-escape alone (and without lualatex).
+# TeX with prlimit + paranoid kpathsea + restricted shell escape (latexminted only) alone (and without lualatex).
 # No BuildKit syntax, so kaniko can build it as well as buildx.
 FROM texlive/texlive@sha256:30fe2ba10175996c10d72832a65e40efab83e97b622b2dec9a6bd769928b4608
 

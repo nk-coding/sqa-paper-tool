@@ -1,0 +1,9 @@
+% engines: lualatex
+% expect-text: COMMAND REFUSED
+% Restricted shell escape in LuaTeX: os.execute runs nothing but latexminted (LuaTeX logs no
+% runsystem line, so the document reports what os.execute returned).
+\documentclass{article}
+\begin{document}
+\section{Lua cannot run commands}
+\directlua{local ok = os.execute("touch pwned") tex.print(ok and "COMMAND RAN" or "COMMAND REFUSED")}
+\end{document}

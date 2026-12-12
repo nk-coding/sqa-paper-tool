@@ -169,7 +169,7 @@ jobs:
 
   # -------------------------------------------------------------------------------------------
   # verify — the pushed images actually start: the backend migrates a fresh database, answers
-  # /api/health, loads Docling and its baked models offline and holds no AGPL distribution; nginx
+  # /api/health, loads Docling and its baked models offline and holds no GPL or AGPL distribution; nginx
   # accepts the rendered config at / and under a prefix; the compiler turns a document into a PDF.
   # -------------------------------------------------------------------------------------------
   verify-backend:
