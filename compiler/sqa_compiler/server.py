@@ -1,8 +1,9 @@
 """HTTP API of the compile service (internal network only; no auth — the backend is the only client).
 
-    GET    /health                      200 {"ok": true, "sandbox": "bwrap|bwrap-proc|none", "engines": [...],
-                                        "warning"?: set in sandbox none}; 503 {"ok": false, "sandbox":
-                                        "unavailable", "detail"} when bwrap is required but cannot run
+    GET    /health                      200 {"ok": true, "sandbox": "bwrap|bwrap-proc|k8s|none", "engines":
+                                        [...], "warning"?: set in sandbox none, "pool"?: {wanted, idle,
+                                        starting} in sandbox k8s}; 503 {"ok": false, "sandbox":
+                                        "unavailable", "detail"} when the sandbox is required but cannot run
     GET    /projects/<pid>/manifest     {"files": {path: sha256}} the warm directory holds unchanged
     POST   /projects/<pid>/compile      body application/x-tar: ".sqa-request.json"
                                         {"engine", "main", "manifest": {path: sha256}, "timeout"?,
@@ -13,13 +14,14 @@
                                records of a shadow build; each only if produced)
         409 {"code": "missing", "missing": [paths]}  resend these files (nothing was compiled)
         422 {"code": "engine_disabled"}    lualatex without a sandbox (COMPILER_ALLOW_LUALATEX_UNSANDBOXED)
-        503 {"code": "sandbox_unavailable", "detail"}  bwrap required but unavailable (fails closed)
+        503 {"code": "sandbox_unavailable", "detail"}  sandbox required but unavailable (fails closed)
     POST   /projects/<pid>/wordcount    same request tar ({"main", "manifest"}) → texcount JSON
                                         {words, headers, captions, math_inline, math_display, per_file}
     DELETE /projects/<pid>              drop the warm directory
 
 Files not in the manifest are deleted before a run; one run per project at a time; at most
-COMPILER_MAX_PARALLEL runs overall; least recently used warm directories are evicted.
+COMPILER_MAX_PARALLEL runs overall; least recently used warm directories are evicted. In sandbox
+k8s the build pods talk to a second, internal server on COMPILER_INTERNAL_PORT (``internal.py``).
 
 ``"background": true`` (the backend's position builds) is low priority: it never waits. It runs only
 when it leaves a slot free for ordinary builds (with one slot: when the service is idle), at most one
@@ -38,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__, jobs
 from .config import Config, load
-from .sandbox import BWRAP_REQUIRED, NO_SANDBOX_WARNING, Limits, Sandbox, probe
+from .sandbox import NO_SANDBOX_WARNING, Limits, Sandbox, probe
 from .workspace import (
     Project,
     Registry,
@@ -118,9 +120,9 @@ class Service:
 
     def health(self) -> tuple[int, dict]:
         info = {"ok": self.sandbox.available, "sandbox": self.sandbox.mode, "engines": self.engines(),
-                "version": __version__}
+                "version": __version__, **self.sandbox.health_info()}
         if not self.sandbox.available:
-            return 503, {**info, "detail": BWRAP_REQUIRED}
+            return 503, {**info, "detail": self.sandbox.reason}
         if self.sandbox.mode == "none":
             info["warning"] = NO_SANDBOX_WARNING
         return 200, info
@@ -128,7 +130,7 @@ class Service:
     def check_request(self, action: str, request: dict, manifest: dict[str, str]) -> tuple[str, str]:
         """(engine, main) of an acceptable request, else SyncError/Refused."""
         if not self.sandbox.available:
-            raise Refused(503, "sandbox_unavailable", BWRAP_REQUIRED)
+            raise Refused(503, "sandbox_unavailable", self.sandbox.reason)
         main = safe_main(str(request.get("main") or ""))
         if main not in manifest:
             raise SyncError(f"main file {main!r} is not in the manifest")
@@ -255,14 +257,15 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     cfg = load()
     cfg.work_root.mkdir(parents=True, exist_ok=True)
-    sandbox = probe(cfg.sandbox, cfg.work_root / ".probe")
+    sandbox = probe(cfg.sandbox, cfg.work_root / ".probe", cfg)
+    sandbox.start()
     Handler.service = Service(cfg, sandbox)
     server = ThreadingHTTPServer((cfg.host, cfg.port), Handler)
     server.daemon_threads = True
     log.info("sqa-compiler %s on %s:%d (sandbox %s, work %s)", __version__, cfg.host, cfg.port,
              sandbox.mode, cfg.work_root)
     if not sandbox.available:
-        log.error("NOT READY: every compile is refused until the sandbox works. %s", BWRAP_REQUIRED)
+        log.error("NOT READY: every compile is refused until the sandbox works. %s", sandbox.reason)
     elif sandbox.mode == "none":
         log.warning("!!! %s Engines: %s", NO_SANDBOX_WARNING, ", ".join(Handler.service.engines()))
     server.serve_forever()

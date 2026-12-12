@@ -1,4 +1,7 @@
 {{- if .Values.compiler.enabled }}
+{{- $k8s := eq .Values.compiler.sandbox "k8s" }}
+{{- /* Unconfined seccomp, the AppArmor profile, hostUsers and procMount exist only for bubblewrap. */}}
+{{- $bwrap := eq .Values.compiler.sandbox "bwrap" }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -9,6 +12,8 @@ metadata:
 spec:
   selector:
     {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 4 }}
+  # Only the backend's port: the internal port 8061 (mode k8s) is for build pods, which call
+  # their own compiler pod by IP.
   ports:
     - name: http
       port: 8060
@@ -31,13 +36,19 @@ spec:
       labels:
         {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 8 }}
     spec:
+      {{- if $k8s }}
+      # Mode k8s: the service creates and deletes its build pods with this account (compiler-k8s.yaml).
+      serviceAccountName: {{ include "papers.fullname" . }}-compiler
+      automountServiceAccountToken: true
+      {{- else }}
       automountServiceAccountToken: false
+      {{- end }}
       enableServiceLinks: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if not .Values.compiler.hostUsers }}
+      {{- if and $bwrap (not .Values.compiler.hostUsers) }}
       # Kubernetes user namespaces (1.33+): needed for procMount Unmasked (see values.yaml).
       hostUsers: false
       {{- end }}
@@ -47,8 +58,12 @@ spec:
         runAsGroup: 10002
         fsGroup: 10002
         seccompProfile:
+          {{- if $bwrap }}
           {{- toYaml .Values.compiler.seccompProfile | nindent 10 }}
-        {{- with .Values.compiler.appArmorProfile }}
+          {{- else }}
+          type: RuntimeDefault
+          {{- end }}
+        {{- with and $bwrap .Values.compiler.appArmorProfile }}
         appArmorProfile:
           {{- toYaml . | nindent 10 }}
         {{- end }}
@@ -65,17 +80,24 @@ spec:
               value: {{ .Values.compiler.maxParallel | quote }}
             - name: COMPILER_MAX_TIMEOUT
               value: {{ add (int .Values.config.compileTimeout) 30 | quote }}
+            {{- if $k8s }}
+            {{- include "papers.compilerK8sEnv" . | nindent 12 }}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
-            {{- if ne .Values.compiler.procMount "Default" }}
+            {{- if and $bwrap (ne .Values.compiler.procMount "Default") }}
             procMount: {{ .Values.compiler.procMount }}
             {{- end }}
           ports:
             - name: http
               containerPort: 8060
+            {{- if $k8s }}
+            - name: internal
+              containerPort: 8061
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /health
@@ -109,8 +131,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 ---
-# The compiler takes requests from the app (and worker) pods only and may open no connection at
-# all: user documents never reach the network (biber remote data sources, \directlua sockets).
+# The compiler takes requests from the app (and worker) pods only. In modes bwrap and none it may
+# open no connection at all: user documents never reach the network (biber remote data sources,
+# \directlua sockets). In mode k8s TeX runs in build pods (their policy: compiler-k8s.yaml), which
+# may call back on 8061, and the service itself may reach the Kubernetes API server and nothing else.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -133,5 +157,34 @@ spec:
               {{- include "papers.selectorLabels" (dict "root" . "component" "worker") | nindent 14 }}
       ports:
         - port: http
+  {{- if $k8s }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "papers.buildSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8061
+  egress:
+    # The API server (pods create/get/list/watch/delete). The service takes its address from
+    # KUBERNETES_SERVICE_HOST, so it needs no DNS.
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+      {{- with .Values.compiler.k8s.apiServerCIDRs }}
+      to:
+        {{- range . }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      {{- else }}
+      # No compiler.k8s.apiServerCIDRs: any address on these ports. Operators should narrow it to
+      # the API server's endpoint IPs; most CNIs match NetworkPolicies after the `kubernetes`
+      # Service's ClusterIP has been translated to them, so the ClusterIP alone would not match.
+      {{- end }}
+  {{- else }}
   egress: []
+  {{- end }}
 {{- end }}

@@ -27,6 +27,160 @@ if grep -q 'name: papers-sqa-paper-tool-compiler$' "$out"; then
   echo "renders compiler objects with compiler.enabled=false" >&2; exit 1
 fi
 
+# Compiler sandboxes (docs/develop/deployment.md, ADR 0001).
+fail() { echo "$*" >&2; exit 1; }
+# obj <kind> <name>: one rendered object of $out, comment lines dropped.
+obj() {
+  awk -v kind="kind: $1" -v name="  name: $2" '
+    /^---/ { if (k && n) printf "%s", buf; buf = ""; k = 0; n = 0; next }
+    /^ *#/ { next }
+    { buf = buf $0 "\n" }
+    $0 == kind { k = 1 }
+    $0 == name { n = 1 }
+    END { if (k && n) printf "%s", buf }' "$out"
+}
+# envof <name>: the literal value of that env var in $dep (empty if absent or from valueFrom).
+envof() { echo "$dep" | awk -v n="- name: $1" '{ t = $0; sub(/^ +/, "", t) } hit { sub(/^ +value: /, ""); print; exit } t == n { hit = 1 }'; }
+# downward <name> <field>: that env var comes from the downward API field.
+downward() { echo "$dep" | grep -A3 -- "- name: $1\$" | grep -q "fieldPath: $2\$" || fail "$1 is not the downward $2"; }
+# same <what> <rendered>: the rendered text equals stdin exactly.
+same() {
+  want="$(cat)"
+  [ "$2" = "$want" ] || { printf '%s differs.\n--- expected\n%s\n--- rendered\n%s\n' "$1" "$want" "$2" >&2; exit 1; }
+}
+c=papers-sqa-paper-tool-compiler
+compiler="$(printf '              app.kubernetes.io/name: sqa-paper-tool\n              app.kubernetes.io/instance: papers\n              app.kubernetes.io/component: compiler')"
+build="$(echo "$compiler" | sed 's/component: compiler$/component: compiler-build/')"
+
+# Default: sandbox k8s. A ServiceAccount with a Role that manages pods and nothing else.
+helm template papers "$chart" $ok > "$out"
+dep="$(obj Deployment $c)"
+[ "$(envof COMPILER_SANDBOX)" = '"k8s"' ] || fail "the default compiler sandbox is not k8s"
+[ -n "$(obj ServiceAccount $c)" ] || fail "no compiler ServiceAccount"
+if grep -q '^kind: ClusterRole' "$out"; then fail "renders a ClusterRole"; fi
+same "the compiler Role's rules" "$(obj Role $c | sed -n '/^rules:/,$p')" <<'EOF'
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+EOF
+same "the compiler RoleBinding" "$(obj RoleBinding $c | sed -n '/^roleRef:/,$p')" <<EOF
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: $c
+subjects:
+  - kind: ServiceAccount
+    name: $c
+    namespace: default
+EOF
+# The compiler pod: its account, RuntimeDefault, none of the bwrap-only settings, the internal port.
+echo "$dep" | grep -q "serviceAccountName: $c\$" || fail "the compiler pod has no serviceAccountName"
+echo "$dep" | grep -q 'automountServiceAccountToken: true$' || fail "the compiler pod mounts no token"
+echo "$dep" | grep -q 'type: RuntimeDefault$' || fail "the compiler pod is not RuntimeDefault"
+if echo "$dep" | grep -Eq 'appArmorProfile|Unconfined|procMount|hostUsers'; then
+  fail "the compiler pod carries bwrap-only settings in mode k8s"
+fi
+echo "$dep" | grep -A1 -- '- name: internal$' | grep -q 'containerPort: 8061$' || fail "no internal port 8061"
+if obj Service $c | grep -Eq '8061|internal'; then fail "the compiler Service exposes 8061"; fi
+# The environment contract with the compile service.
+downward COMPILER_POD_NAME metadata.name
+downward COMPILER_POD_NAMESPACE metadata.namespace
+downward COMPILER_POD_IP status.podIP
+downward COMPILER_POD_UID metadata.uid
+image="$(echo "$dep" | sed -n 's/^ *image: //p')"
+for kv in COMPILER_INTERNAL_PORT='"8061"' COMPILER_K8S_IMAGE="$image" \
+  COMPILER_K8S_IMAGE_PULL_POLICY='"IfNotPresent"' COMPILER_K8S_IMAGE_PULL_SECRETS='"[]"' \
+  COMPILER_K8S_BUILD_LABELS='"{\"app.kubernetes.io/component\":\"compiler-build\",\"app.kubernetes.io/instance\":\"papers\",\"app.kubernetes.io/name\":\"sqa-paper-tool\"}"' \
+  COMPILER_K8S_POOL='"1"' COMPILER_K8S_POOL_MAX_IDLE='"3600"' \
+  COMPILER_K8S_BUILD_RESOURCES='"{\"requests\":{\"cpu\":\"500m\",\"memory\":\"512Mi\"}}"' \
+  COMPILER_K8S_WORK_SIZE_LIMIT='"2Gi"' COMPILER_K8S_NODE_SELECTOR='"{}"' COMPILER_K8S_TOLERATIONS='"[]"'; do
+  [ "$(envof "${kv%%=*}")" = "${kv#*=}" ] || fail "${kv%%=*} is $(envof "${kv%%=*}"), not ${kv#*=}"
+done
+# The policies: the compiler reaches only the API server; build pods only the compiler's 8061.
+same "the compiler NetworkPolicy" "$(obj NetworkPolicy $c | sed -n '/^spec:/,$p')" <<EOF
+spec:
+  podSelector:
+    matchLabels:
+$(echo "$compiler" | sed 's/^        //')
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+$(echo "$compiler" | sed 's/component: compiler$/component: app/')
+        - podSelector:
+            matchLabels:
+$(echo "$compiler" | sed 's/component: compiler$/component: worker/')
+      ports:
+        - port: http
+    - from:
+        - podSelector:
+            matchLabels:
+$build
+      ports:
+        - protocol: TCP
+          port: 8061
+  egress:
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+EOF
+same "the build-pod NetworkPolicy (no DNS, nothing but the callback)" "$(obj NetworkPolicy $c-build | sed -n '/^spec:/,$p')" <<EOF
+spec:
+  podSelector:
+    matchLabels:
+$(echo "$build" | sed 's/^        //')
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+$compiler
+      ports:
+        - protocol: TCP
+          port: 8061
+EOF
+# Values reach the contract; apiServerCIDRs narrow the compiler's egress; bwrap-only values stay out.
+helm template papers "$chart" $ok --set 'imagePullSecrets[0].name=regcred' --set compiler.k8s.pool=0 \
+  --set compiler.k8s.nodeSelector.tex=yes --set 'compiler.k8s.apiServerCIDRs={192.0.2.1/32}' \
+  --set compiler.hostUsers=false --set compiler.procMount=Unmasked > "$out"
+dep="$(obj Deployment $c)"
+[ "$(envof COMPILER_K8S_IMAGE_PULL_SECRETS)" = '"[\"regcred\"]"' ] || fail "COMPILER_K8S_IMAGE_PULL_SECRETS"
+[ "$(envof COMPILER_K8S_NODE_SELECTOR)" = '"{\"tex\":\"yes\"}"' ] || fail "COMPILER_K8S_NODE_SELECTOR"
+[ "$(envof COMPILER_K8S_POOL)" = '"0"' ] || fail "COMPILER_K8S_POOL"
+obj NetworkPolicy $c | grep -A1 -- '- ipBlock:' | grep -q 'cidr: 192.0.2.1/32$' || fail "apiServerCIDRs not applied"
+if echo "$dep" | grep -Eq 'procMount|hostUsers'; then fail "mode k8s renders procMount/hostUsers"; fi
+
+# bwrap: today's settings, no API access.
+helm template papers "$chart" $ok --set compiler.sandbox=bwrap --set compiler.hostUsers=false \
+  --set compiler.procMount=Unmasked > "$out"
+dep="$(obj Deployment $c)"
+for want in 'automountServiceAccountToken: false' 'type: Unconfined' 'localhostProfile: sqa-compiler' \
+  'hostUsers: false' 'procMount: Unmasked' 'value: "bwrap"'; do
+  echo "$dep" | grep -q "$want\$" || fail "bwrap: the compiler pod lacks '$want'"
+done
+if echo "$dep" | grep -Eq 'serviceAccountName|8061|COMPILER_K8S_|COMPILER_POD_'; then fail "bwrap renders k8s settings"; fi
+if grep -Eq '^kind: (Role|RoleBinding|ServiceAccount)$' "$out" || [ -n "$(obj NetworkPolicy $c-build)" ]; then
+  fail "bwrap renders the k8s RBAC or build-pod policy"
+fi
+obj NetworkPolicy $c | grep -q '^  egress: \[\]$' || fail "bwrap: the compiler may open connections"
+# none: still renders, without API access.
+helm template papers "$chart" $ok --set compiler.sandbox=none > "$out"
+dep="$(obj Deployment $c)"
+[ "$(envof COMPILER_SANDBOX)" = '"none"' ] || fail "none: COMPILER_SANDBOX"
+if grep -Eq '^kind: (Role|RoleBinding|ServiceAccount)$' "$out"; then fail "none renders the k8s RBAC"; fi
+echo "$dep" | grep -q 'type: RuntimeDefault' || fail "none: seccomp is not RuntimeDefault"
+if echo "$dep" | grep -Eq 'Unconfined|appArmorProfile|procMount|hostUsers'; then
+  fail "none renders bwrap-only settings"
+fi
+
 # Fail closed (`if`, not `! cmd`: set -e ignores a negated command).
 refuses() {  # refuses <what> <helm args…>
   what="$1"; shift
@@ -40,4 +194,5 @@ refuses "without oidc.issuer" $ok --set oidc.issuer=
 refuses "plain-HTTP URLs without allowInsecureHttp" $ok $ip
 refuses "a basePath with a trailing slash" $ok --set basePath=/paper/
 refuses "a path in config.publicBaseUrl (it belongs in basePath)" $ok --set config.publicBaseUrl=https://h.example/paper
-echo "chart renders; fail-closed guards hold"
+refuses "an unknown compiler.sandbox" $ok --set compiler.sandbox=gvisor
+echo "chart renders; compiler sandboxes k8s, bwrap and none render as specified; fail-closed guards hold"

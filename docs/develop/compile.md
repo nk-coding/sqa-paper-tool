@@ -228,7 +228,7 @@ Internal HTTP API, no auth (only the backend reaches it): `GET /health` (200 wit
 and engines, plus a `warning` in mode `none`; 503 when the sandbox is unavailable),
 `GET /projects/<id>/manifest`, `POST /projects/<id>/compile|wordcount` (body: tar with
 `.sqa-request.json` + changed files), `DELETE /projects/<id>`. A compile is refused with 503
-`sandbox_unavailable` when bwrap is required but cannot run, and with 422 `engine_disabled` for
+`sandbox_unavailable` when the sandbox (bwrap or k8s) is required but cannot run, and with 422 `engine_disabled` for
 `lualatex` without a sandbox; the backend passes the service's explanation on to the build.
 
 **Background compiles.** A request with `"background": true` (the position builds) never waits: it
@@ -260,23 +260,27 @@ unchanged since a run with the same errors) and there is no log, one forced pass
 An old PDF is handed out only if the engine did not run at all; if it ran and wrote no PDF the
 build has none.
 
-**Sandbox** (`sandbox.py`). `COMPILER_SANDBOX` is `bwrap` (default) or `none`, and the sandbox
-**fails closed**: there is no silent fallback to running TeX without namespaces. A third mode for
-Kubernetes clusters whose nodes cannot be changed, one pod per run, is decided in
-[ADR 1](./decisions/0001-one-pod-per-compile) and being built.
+**Sandbox** (`sandbox.py`). `COMPILER_SANDBOX` is `bwrap` (the image's default), `k8s` or `none`,
+and the sandbox **fails closed**: there is no silent fallback to running TeX without namespaces or in
+the service's own pod. Mode `k8s`, one pod per run for Kubernetes clusters whose nodes cannot be
+changed, was decided in [ADR 1](./decisions/0001-one-pod-per-compile) and is described
+[below](#mode-k8s).
 
 | Mode | What |
 |---|---|
 | `bwrap` | new user/pid/net/ipc/uts namespaces, fresh `/proc`, read-only `/usr` and `/etc`, only the project directory and a private home writable, no network |
 | `bwrap-proc` | the same with the container's `/proc` bind-mounted read-only (when `/proc` is masked) |
-| `unavailable` | `COMPILER_SANDBOX=bwrap` (or any unknown value) but neither mode works: `GET /health` answers 503, the container never becomes ready, every compile and word count is refused with an explanation of what the host needs |
+| `k8s` | only when `COMPILER_SANDBOX=k8s` is set (the Helm default): every run in a build pod of its own that holds only this project's directory and home, `restricted` Pod Security, no network but the callback to the service pod |
+| `unavailable` | `COMPILER_SANDBOX=bwrap` (or any unknown value) but neither bwrap mode works, or `k8s` but the service cannot run build pods: `GET /health` answers 503, the container never becomes ready, every compile and word count is refused with an explanation of what is missing |
 | `none` | only when `COMPILER_SANDBOX=none` is set explicitly: no namespaces, logged as a warning at start and carried in `/health`. **Single-tenant development only**: a document can read the container's files and other projects' warm directories; never for an instance with share links or external tokens |
 
 `lualatex` is off in mode `none` (LuaTeX's `io.open` reads absolute paths despite
 `openin_any=p`): `/health` leaves it out of the engines and a compile answers 422.
 `COMPILER_ALLOW_LUALATEX_UNSANDBOXED=1` (Helm `compiler.allowLualatexUnsandboxed`) turns it back
 on for a single-user setup. The development compose file defaults to `none` (most dev hosts
-cannot run bwrap without the AppArmor profile); production compose and Helm default to `bwrap`.
+cannot run bwrap without the AppArmor profile), production compose to `bwrap`, and the Helm chart
+to `k8s` (`compiler.sandbox`; `bwrap` stays available for clusters whose nodes carry the AppArmor
+profile). `lualatex` is allowed in `bwrap` and `k8s`.
 
 Always: `prlimit` (address space, CPU seconds, file size, process count), a wall-clock timeout
 that kills the process group, kpathsea `openin_any=p` / `openout_any=p` (no reading or writing
@@ -290,9 +294,9 @@ bwrap needs unprivileged user namespaces: the compose file runs the container wi
 `seccomp=unconfined`, the AppArmor profile `infra/apparmor/sqa-compiler` (allows exactly `userns`;
 needed on Ubuntu ≥ 23.10, where `kernel.apparmor_restrict_unprivileged_userns=1`; load it on every
 host or node and set `COMPILER_APPARMOR_PROFILE=sqa-compiler` or Helm `compiler.appArmorProfile`)
-and `systempaths=unconfined`, drops all capabilities and sets `no-new-privileges`. Helm defaults to
-`seccompProfile: Unconfined` and the `sqa-compiler` AppArmor profile; leaving `RuntimeDefault`
-seccomp makes the compiler unready. **The seccomp trade-off:** a wider syscall surface for this
+and `systempaths=unconfined`, drops all capabilities and sets `no-new-privileges`. With
+`compiler.sandbox: bwrap`, Helm sets `seccompProfile: Unconfined` and the `sqa-compiler` AppArmor
+profile; leaving `RuntimeDefault` seccomp makes the compiler unready (mode `k8s` needs neither). **The seccomp trade-off:** a wider syscall surface for this
 one non-root, capability-less, egress-less container in exchange for per-build namespaces.
 Unconfined seccomp is not admissible under the "baseline" Pod Security Standard (label the
 namespace `privileged` or use a Localhost seccomp profile that allows `unshare`/`clone`, `mount`
@@ -303,6 +307,103 @@ The image is TeX Live 2026 full pinned by digest, without Ghostscript and the ot
 the base image, so EPS/PostScript graphics are not converted ([Licensing](./licensing#compiler-image)).
 A luaotfload/font cache built at image build
 time seeds each project's `TEXMFVAR`, so the first `lualatex` run does not spend ~10 s on it.
+
+### Mode `k8s`
+
+Code: `k8s.py` (the sandbox and its probe), `kube.py` (a stdlib Kubernetes API client), `build_pod.py`
+(the manifest), `broker.py` (builds and their tokens), `internal.py` (the internal port), `pool.py`,
+`transfer.py` (the tar format both ways) and `runner.py` (the build pod's side). `jobs.py`,
+`workspace.py`, `outputs.py` and the backend protocol do not know the mode: `K8sSandbox.run()` keeps
+the `Sandbox.run()` contract and returns once the run's results are in the warm directory.
+
+**A run.**
+
+1. `run()` packs the project directory (`work/`, `sqa-out/` included) and the project's home
+   (`TEXMFVAR`) into an input tar together with `build.json`: the command, the limits and a fresh
+   output token. It mints a build id and an input token.
+2. It hands the build to a connected idle pool pod, or else creates a pod `sqa-build-<id>` with the
+   callback URL, the build id and the input token in its environment.
+3. The runner (`python3 -m sqa_compiler.runner`, uid 10002) marks itself non-dumpable, fetches the
+   input (a pool pod receives it as the answer to its claim), unpacks it into `/work` and
+   `/tmp/home` with the original mtimes, and runs the command with the same `nice`/`prlimit` prefix
+   and only the `tex_env` variables as the local modes.
+4. It posts back the regular files the run created or changed (size or mtime differ), the paths
+   it deleted, the exit code, the duration and the output tail, then exits.
+5. The service writes those files into the warm directory and **stamps each with its own clock**
+   (`_collect` decides what is fresh by mtime against the service's clock, never the node's), removes
+   the deleted paths, deletes the pod and returns the `RunResult`.
+
+The service waits for the build timeout plus 30 s (pod start, transfer) and looks at the pod every
+2 s. A pod that ends without a result (evicted, for example its emptyDir over the limit; OOM-killed;
+its runner refused) is an error run with the pod's reason in the output. A pod that does not post in
+time (unscheduled, with the scheduler's message; image not pulled) or that hit its
+`activeDeadlineSeconds` is `timed_out`. Every pod is deleted when its run ends. A posted result with
+unsafe member names (absolute, `..`) is refused with 400, nothing is written and the run is an error.
+
+**The internal port** (`COMPILER_INTERNAL_PORT`, 8061, a second server beside the public 8060; no
+Service exposes it). Build pods call back to `http://<COMPILER_POD_IP>:8061`, the compiler pod's own
+IP and never a Service name: with several replicas a Service could route a build to a replica that
+does not hold its warm directory, and the pod IP needs no DNS.
+
+| Route | Token | Answer |
+|---|---|---|
+| `GET /internal/builds/<id>/input` | input token (the pod's environment) | 200 the input tar, once |
+| `POST /internal/builds/<id>/output` | output token (inside the input) | 200 once; 400 unusable; 413 over `COMPILER_MAX_BODY_MB` |
+| `GET /internal/pool/<pod>/claim` | the pool pod's claim token (its environment) | long-poll of at most 55 s: 200 a build's input tar, or 204 poll again |
+
+Tokens are 256-bit random values sent as `Authorization: Bearer`, compared in constant time and
+looked up only in their own build or pool pod; each works once (a claim token until a build is handed
+out). Everything else is 403. The input token is used up before TeX starts. The output token never
+appears in a pod spec or environment: it lives only in the runner, which is non-dumpable
+(`prctl(PR_SET_DUMPABLE, 0)`), so its `/proc` entries belong to root and TeX, the same uid, cannot read
+its environment or memory or attach to it.
+
+**The build pod** (`build_pod.py`) is the ADR's manifest: `restartPolicy: Never`, no ServiceAccount
+token, no Service links, `activeDeadlineSeconds` = `COMPILER_MAX_TIMEOUT` + 30 (a pool pod's adds
+`COMPILER_K8S_POOL_MAX_IDLE`), `terminationGracePeriodSeconds: 5` (the runner, PID 1, exits on
+SIGTERM); uid/gid/fsGroup 10002, `runAsNonRoot`, `RuntimeDefault` seccomp, no privilege escalation,
+all capabilities dropped, read-only root filesystem with emptyDir `/work` and `/tmp` (each with
+`sizeLimit`); requests 500m CPU, 512 MiB, 1 GiB ephemeral storage (`COMPILER_K8S_BUILD_RESOURCES`
+overrides them and may add limits), limits memory `COMPILER_MEM_MB` MiB and ephemeral storage the work
+size limit. Labels: `COMPILER_K8S_BUILD_LABELS` (the chart's NetworkPolicies select build pods by
+them; `app.kubernetes.io/component: compiler-build` when absent) plus `sqa-paper-tool/build-role`
+(`build` or `pool`), `sqa-paper-tool/owner-uid` (the compiler pod's uid) and
+`sqa-paper-tool/build-id`. An ownerReference to the compiler pod (without `blockOwnerDeletion`, which
+would need extra RBAC) lets Kubernetes delete the build pods when the compiler pod goes; at start-up
+the service deletes the pods with its own owner uid (left over from a container restart), never
+another replica's.
+
+**The pool** (`pool.py`). `COMPILER_K8S_POOL` (default 1) pool pods per replica are created in
+advance, each with a claim token, and long-poll their claim. A build goes to the oldest pool pod whose
+claim is waiting right now; without one it gets a pod of its own. A pool pod serves exactly one build
+and is then deleted like any build pod. A check every 10 s, and at once after each hand-over, forgets
+pool pods that failed or vanished, deletes those older than `COMPILER_K8S_POOL_MAX_IDLE` (default
+3600 s; image updates and node drains reach them) and stray ones, and creates pods until `pool` are
+unclaimed, never more. `GET /health` reports `"sandbox": "k8s"` and `"pool": {"wanted", "idle",
+"starting"}` (idle: has polled; starting: created, not yet polling).
+
+**Fail closed.** At start the probe checks that the settings parse, that `COMPILER_POD_NAME`,
+`COMPILER_POD_NAMESPACE`, `COMPILER_POD_IP`, `COMPILER_POD_UID` and `COMPILER_K8S_IMAGE` are set, that
+the API answers at `KUBERNETES_SERVICE_HOST`/`KUBERNETES_SERVICE_PORT` with the mounted ServiceAccount
+token and CA (the compiler pod has no DNS), and that the ServiceAccount may create, get, list and
+delete pods (`SelfSubjectAccessReview`). Otherwise the mode is `unavailable` with the reason.
+
+| Variable | Meaning |
+|---|---|
+| `COMPILER_SANDBOX=k8s` | the mode |
+| `COMPILER_INTERNAL_PORT` | the internal port (8061) |
+| `COMPILER_POD_NAME`, `COMPILER_POD_NAMESPACE`, `COMPILER_POD_IP`, `COMPILER_POD_UID` | downward API: `metadata.name`, `metadata.namespace`, `status.podIP`, `metadata.uid` |
+| `COMPILER_K8S_IMAGE`, `COMPILER_K8S_IMAGE_PULL_POLICY` | the build pods' image (the compiler image) and pull policy (`IfNotPresent`) |
+| `COMPILER_K8S_IMAGE_PULL_SECRETS` | JSON array of secret names |
+| `COMPILER_K8S_BUILD_LABELS` | JSON object of labels every build pod carries |
+| `COMPILER_K8S_POOL`, `COMPILER_K8S_POOL_MAX_IDLE` | pool size per replica (1) and the idle age in seconds (3600, at least 60) |
+| `COMPILER_K8S_BUILD_RESOURCES` | JSON `{"requests": {…}, "limits": {…}}` over the defaults |
+| `COMPILER_K8S_WORK_SIZE_LIMIT` | `sizeLimit` of `/work` and `/tmp` and the ephemeral-storage limit (`2Gi`) |
+| `COMPILER_K8S_NODE_SELECTOR`, `COMPILER_K8S_TOLERATIONS` | JSON object and array for the build pods |
+
+The guards run the whole round trip against a fake Kubernetes API, with the runner as a local
+process (`backend/tests/k8s_fake_cluster.py`, `test_builds_k8s_*`, `test_builds_build_pod_*`). The
+pod start-up time, the NetworkPolicies, RBAC and TLS to the real API server are checked on a cluster.
 
 ## SyncTeX
 

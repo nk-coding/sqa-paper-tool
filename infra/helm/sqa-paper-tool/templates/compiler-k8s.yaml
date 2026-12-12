@@ -1,0 +1,71 @@
+{{- if and .Values.compiler.enabled (eq .Values.compiler.sandbox "k8s") }}
+# Sandbox k8s (ADR 0001): the compile service runs every TeX run in a build pod of its own, which it
+# creates through the Kubernetes API. Its account may manage pods in this namespace and nothing else:
+# no secrets, no configmaps, no exec, never cluster-wide.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+# Mounted only where the compiler pod asks for it.
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+# pods/log: diagnostics when a build pod never posts its result back.
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "papers.fullname" . }}-compiler
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "papers.fullname" . }}-compiler
+    namespace: {{ .Release.Namespace }}
+---
+# Build pods run user documents: no ingress, and egress only to the compiler pods' internal port to
+# fetch their input and post their result. No DNS (they call back by pod IP), no API server, no app,
+# no internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "papers.fullname" . }}-compiler-build
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler-build
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "papers.buildSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8061
+{{- end }}

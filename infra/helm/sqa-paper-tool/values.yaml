@@ -5,7 +5,8 @@
 #               [+ worker sidecar when worker.mode=sidecar]; init container runs `sqa-papers migrate`
 #   worker      separate Deployment when worker.mode=deployment (needs a ReadWriteMany data volume)
 #   grobid      GROBID Deployment + Service (CPU image)
-#   compiler    LaTeX compile service (TeX Live) Deployment + Service + NetworkPolicy (no egress)
+#   compiler    LaTeX compile service (TeX Live) Deployment + Service + NetworkPolicy; in the default
+#               sandbox k8s also a ServiceAccount + Role and a NetworkPolicy for its build pods
 #   postgres    bundled pgvector StatefulSet (postgres.enabled) or an external DSN
 #
 # Install:
@@ -136,24 +137,53 @@ grobid:
 
 compiler:
   # LaTeX compile service (image `<image.repository>/compiler`, infra/Dockerfile.compiler). Only the
-  # app/worker pods may reach it and it may reach nothing (NetworkPolicy). Warm project directories
-  # live in an emptyDir (a cache).
+  # app/worker pods may reach it (NetworkPolicy); what it may reach depends on the sandbox below.
+  # Warm project directories live in an emptyDir (a cache).
   enabled: true
   replicas: 1                  # >1 works, but each replica keeps its own warm directories
-  # COMPILER_SANDBOX: bwrap | none.
-  #   bwrap (default) REQUIRES the AppArmor profile infra/apparmor/sqa-compiler loaded on every node
-  #         (Ubuntu >= 23.10) and the seccomp setting below. It fails closed: if bubblewrap cannot
-  #         create user namespaces the pod never becomes ready (GET /health 503) and compiles are
-  #         refused with an explanation; it never falls back to running TeX unsandboxed.
+  # COMPILER_SANDBOX: k8s | bwrap | none (docs/develop/deployment.md, ADR 0001). All three fail
+  # closed: if the sandbox cannot work the pod never becomes ready (GET /health 503) and compiles are
+  # refused with an explanation; the service never falls back to running TeX unsandboxed.
+  #   k8s   (default) every TeX run gets a short-lived build pod of its own, created by the service
+  #         through the Kubernetes API; only that one project's files go into it. NO NODE CHANGES:
+  #         the chart adds a ServiceAccount with a namespaced Role (pods, pods/log), RuntimeDefault
+  #         seccomp, and two NetworkPolicies (compiler: API server only; build pods: nothing but the
+  #         callback to the compiler on 8061). Settings under `k8s:` below. Every node that may run
+  #         build pods pulls the compiler image.
+  #   bwrap every run is wrapped in bubblewrap inside the compiler pod. REQUIRES the AppArmor profile
+  #         infra/apparmor/sqa-compiler loaded on every node (Ubuntu >= 23.10) and Unconfined seccomp
+  #         (the bwrap-only settings below); the pod is then "privileged" under Pod Security.
   #   none  NO sandbox (prlimit + timeout + paranoid kpathsea + -no-shell-escape only; lualatex off
   #         unless allowLualatexUnsandboxed). Any project can read the container's files and other
   #         projects' warm directories: SINGLE-TENANT ONLY (one trusted user/group), never for a
   #         shared instance with view/edit links or external tokens.
-  sandbox: bwrap
+  sandbox: k8s
   allowLualatexUnsandboxed: false  # COMPILER_ALLOW_LUALATEX_UNSANDBOXED, only with sandbox: none
-  maxParallel: "2"             # concurrent builds per replica
-  # Every TeX run is wrapped in bubblewrap (own user/pid/net namespaces, read-only system, only the
-  # project directory writable); GET /health reports "bwrap" or "bwrap-proc". bwrap needs all of:
+  maxParallel: "2"             # concurrent builds per replica (in mode k8s: at most this many build pods)
+  # Mode k8s only (ignored otherwise). Build pods run the compiler image as uid/gid 10002 and meet
+  # the "restricted" Pod Security Standard; they are created and deleted by the service, not the chart.
+  k8s:
+    # Idle build pods kept ready per replica (COMPILER_K8S_POOL), so a compile does not wait for a
+    # pod to be created and scheduled. Each serves exactly one build. Every idle pod holds its
+    # buildResources requests on its node; 0 = create a pod per run on demand.
+    pool: 1
+    poolMaxIdle: 3600          # seconds before an idle pool pod is replaced (image updates, drains)
+    # Requests of a build pod; its memory limit comes from the service (COMPILER_MEM_MB).
+    buildResources:
+      requests: { cpu: 500m, memory: 512Mi }
+    workSizeLimit: 2Gi         # sizeLimit of a build pod's /work emptyDir (over it: evicted, error)
+    nodeSelector: {}           # where build pods may run (they need the compiler image)
+    tolerations: []
+    # The API server's endpoint addresses, e.g. [10.0.0.10/32]: the compiler's only egress (TCP 443
+    # and 6443). Empty = any address on those ports. Narrow it: most CNIs match NetworkPolicies
+    # against the endpoint IPs after the `kubernetes` Service's ClusterIP is translated, so list the
+    # control-plane addresses (`kubectl get endpointslices -n default -l
+    # kubernetes.io/service-name=kubernetes`), not the ClusterIP.
+    apiServerCIDRs: []
+  # bwrap-only settings (rendered in mode bwrap only; modes k8s and none ignore them and use
+  # RuntimeDefault seccomp, no AppArmor profile, no procMount/hostUsers). Every TeX run is
+  # wrapped in bubblewrap (own user/pid/net namespaces, read-only system, only the project directory
+  # writable); GET /health reports "bwrap" or "bwrap-proc". bwrap needs all of:
   #   seccompProfile   Unconfined, or a Localhost profile that allows unshare/clone(CLONE_NEWUSER),
   #                    mount, pivot_root (RuntimeDefault blocks them without CAP_SYS_ADMIN)
   #   appArmorProfile  on Ubuntu >= 23.10 nodes (kernel.apparmor_restrict_unprivileged_userns=1):

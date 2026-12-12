@@ -93,7 +93,8 @@ containers:
     volumeMounts: [/work, /tmp]          # emptyDir, with sizeLimit
 ```
 
-Labels `app.kubernetes.io/component: compiler-build`, the release name and the build id. The
+Labels `app.kubernetes.io/component: compiler-build`, the release name, the build id, the role
+(`build` or `pool`) and the compiler pod's uid. The
 existing limits map onto the pod rather than new knobs: `mem_mb` → the memory limit,
 `max_timeout` → `activeDeadlineSeconds` (the service's own wall-clock timeout stays), `cpu_seconds`,
 `fsize_mb` and `nproc` → the unchanged `prlimit` prefix, `max_parallel` → the service's semaphore, so
@@ -118,9 +119,11 @@ the cluster never sees more than that many build pods per replica.
   garbage as that build's own result.
 - **lualatex** is allowed in mode `k8s`. It is off in mode `none` only because LuaTeX can read
   absolute paths there; in a fresh pod there is nothing to read.
-- **Garbage collection.** The service deletes each pod when it is done. On start-up it deletes every
-  pod with its release's `compiler-build` label. `activeDeadlineSeconds` ends a pod whose service
-  died.
+- **Garbage collection.** The service deletes each pod when it is done. Every build pod carries an
+  ownerReference to its compiler pod, so Kubernetes deletes it when the compiler pod goes. On
+  start-up (a container restart in the same pod) the service deletes the build pods labelled with its
+  own pod uid, not every pod with the release's `compiler-build` label: with `replicas > 1` that
+  would kill the other replicas' builds. `activeDeadlineSeconds` ends a pod whose service died.
 
 ### Fail closed
 

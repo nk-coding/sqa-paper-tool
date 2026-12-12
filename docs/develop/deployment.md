@@ -22,6 +22,87 @@ the secret pepper, the Keycloak issuer and client secret (`oidc.*`,
 `ingress.host` it needs `config.publicBaseUrl` and serves a catch-all rule (access by IP). In Helm, `DATABASE_URL` is built from the Postgres
 password, which must therefore be URL-safe.
 
+## The compile service on Kubernetes
+
+The chart deploys the compile service ([Compile service](./compile#the-service-compiler)) as its own
+Deployment and Service (`compiler.enabled`, default on; off, compiles answer "not available on this
+server"). How it isolates TeX runs is `compiler.sandbox` (`COMPILER_SANDBOX`); the decision and its
+reasoning are [ADR 1](./decisions/0001-one-pod-per-compile).
+
+| `compiler.sandbox` | What isolates a run | Needs on the nodes | Pod Security |
+|---|---|---|---|
+| `k8s` (default) | a short-lived build pod per run, holding only that project's files | nothing; every node that runs builds pulls the compiler image | build pods `restricted`; compiler pod `baseline` at least |
+| `bwrap` | bubblewrap inside the compiler pod | the AppArmor profile `infra/apparmor/sqa-compiler` loaded on every node (Ubuntu ≥ 23.10) | `privileged` (`Unconfined` seccomp) |
+| `none` | nothing but `prlimit`, timeouts and TeX's own restrictions | nothing (the chart renders `RuntimeDefault` seccomp and no AppArmor profile) | `baseline` |
+
+All three fail closed: a sandbox that cannot work leaves the compiler unready (`GET /health` 503)
+and every compile refused with the reason. `none` is for a **single-tenant** instance only: a
+document can read the container's files and every other project's warm directory, so never with
+share links or external agent tokens. `bwrap` needs `Unconfined` seccomp and, on Ubuntu ≥ 23.10
+nodes, the AppArmor profile (the `compiler.seccompProfile`, `appArmorProfile`, `hostUsers` and
+`procMount` values, documented in `values.yaml`); these bwrap-only settings render in mode `bwrap`
+only, modes `k8s` and `none` get `RuntimeDefault` seccomp. Docker Compose keeps `bwrap` (production) and `none`
+(development).
+
+### Mode `k8s`
+
+The service creates every build pod itself through the Kubernetes API, hands it one project's
+directory over the compiler pod's internal port `8061` and deletes it when the run is done; the chart
+renders no build pods. In this mode the chart adds:
+
+- **RBAC**: a ServiceAccount `<release>-compiler`, a namespaced **Role** (`pods`: create, get,
+  list, watch, delete; `pods/log`: get; nothing else, never a ClusterRole) and its RoleBinding. The
+  compiler pod uses that account with `automountServiceAccountToken: true` (false in the other
+  modes). The start-up check (`SelfSubjectAccessReview`) needs no rule: every authenticated account
+  may ask about itself (`system:basic-user`).
+- **The compiler pod** runs with `RuntimeDefault` seccomp, no AppArmor profile, no `procMount` or
+  `hostUsers`, as uid 10002 without capabilities. It gets a second container port, `8061`
+  (`internal`), which the compiler Service does **not** expose: build pods call back their own
+  compiler pod by its pod IP, so with `replicas > 1` a build always reaches the replica that holds
+  its warm directory.
+- **Two NetworkPolicies.** The compiler's: ingress on `8060` from the app and worker pods (as in
+  the other modes) and on `8061` from build pods; egress only to the API server on TCP 443 and 6443.
+  The build pods' (`<release>-compiler-build`, selecting `app.kubernetes.io/component:
+  compiler-build` of this release): no ingress, egress only to the compiler pods on TCP `8061`. No
+  DNS, no API server, no app, no internet for anything a document does.
+- **The environment contract** with the service: `COMPILER_SANDBOX=k8s`, `COMPILER_INTERNAL_PORT`,
+  the pod's own `COMPILER_POD_NAME`, `_NAMESPACE`, `_IP` and `_UID` (downward API), and the build pod
+  template `COMPILER_K8S_IMAGE` (the compiler image of the compiler pod),
+  `COMPILER_K8S_IMAGE_PULL_POLICY`, `COMPILER_K8S_IMAGE_PULL_SECRETS` (JSON list of names),
+  `COMPILER_K8S_BUILD_LABELS` (JSON), `COMPILER_K8S_POOL`, `COMPILER_K8S_POOL_MAX_IDLE`,
+  `COMPILER_K8S_BUILD_RESOURCES`, `COMPILER_K8S_WORK_SIZE_LIMIT`, `COMPILER_K8S_NODE_SELECTOR` and
+  `COMPILER_K8S_TOLERATIONS` (JSON), all from `compiler.k8s.*`, `image.*` and `imagePullSecrets`.
+
+**`compiler.k8s.apiServerCIDRs`.** The API server's addresses are cluster-specific, so the chart
+takes them as a value. Empty (the default), the compiler may reach **any** address on TCP 443/6443:
+it works everywhere but is wider than needed, and the install notes say so. Narrow it to the API
+server's endpoint addresses, e.g. `[10.0.0.10/32, 10.0.0.11/32]` from
+`kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes`. List those, not the
+`kubernetes` Service's ClusterIP: most CNIs apply NetworkPolicies after the ClusterIP has been
+translated to an endpoint, which usually listens on 6443. The service finds the API server through
+`KUBERNETES_SERVICE_HOST`, which the kubelet sets even with `enableServiceLinks: false`, so the
+compiler needs no DNS either.
+
+**The pod pool.** Creating and scheduling a pod per run costs time, so the service keeps
+`compiler.k8s.pool` (default 1) idle build pods per compiler replica, each serving exactly one build
+and replaced afterwards; an idle pod older than `poolMaxIdle` (default 3600 s) is recycled so image
+updates and node drains reach it. Every idle pod **holds its requests** (`buildResources`, default
+500m CPU and 512 MiB) on its node, so the pool costs `pool × replicas` of them around the clock.
+Size it by concurrent compiles: more than `compiler.maxParallel` per replica never helps, since the
+service runs at most that many builds at once; `0` creates every build pod on demand. Build pods
+take `buildResources` as requests, a memory limit from the service's own limit, and an emptyDir of
+`workSizeLimit` (default 2 Gi) for the project; a run that outgrows it is evicted and reported as
+an error. `nodeSelector` and `tolerations` place them; every such node pulls the compiler image.
+
+**Private registries.** Build pods pull the same image as the compiler pod with the same
+`image.pullPolicy`; the service puts the names from the chart's `imagePullSecrets` on each build
+pod, so a pull secret in the release namespace covers both.
+
+**Pod Security.** Build pods meet `restricted` (non-root uid/gid 10002, `RuntimeDefault` seccomp,
+all capabilities dropped, no privilege escalation, read-only root filesystem, no service account
+token). The compiler pod in mode `k8s` meets `baseline` at least; it sets the same fields, so a
+namespace enforced at `restricted` admits it too. Mode `bwrap` needs `privileged`.
+
 ## Serving under a path
 
 The app can live under a path prefix instead of the root of its host, e.g. `http://<ip>/paper`

@@ -122,6 +122,9 @@ app.kubernetes.io/component: {{ .component }}
 {{- if not (has .Values.worker.mode (list "sidecar" "deployment")) -}}
 {{- fail (printf "worker.mode must be sidecar or deployment, not %q" .Values.worker.mode) -}}
 {{- end -}}
+{{- if and .Values.compiler.enabled (not (has .Values.compiler.sandbox (list "k8s" "bwrap" "none"))) -}}
+{{- fail (printf "compiler.sandbox must be k8s, bwrap or none, not %q" .Values.compiler.sandbox) -}}
+{{- end -}}
 {{- end -}}
 
 {{/* Env shared by backend, worker and migrate: ConfigMap + Secret + in-cluster addresses. */}}
@@ -177,4 +180,47 @@ capabilities:
       mountPath: /tmp
   resources:
     {{- toYaml .Values.worker.resources | nindent 4 }}
+{{- end -}}
+
+{{/* Labels the compile service puts on its build pods (sandbox k8s); it adds a build id. */}}
+{{- define "papers.buildSelectorLabels" -}}
+{{- include "papers.selectorLabels" (dict "root" . "component" "compiler-build") -}}
+{{- end -}}
+
+{{/* The compile service's environment contract for sandbox k8s (ADR 0001): its own pod from the
+     downward API, the internal port build pods call back on, and the build pod's template. */}}
+{{- define "papers.compilerK8sEnv" -}}
+{{- $k8s := .Values.compiler.k8s -}}
+{{- $pullSecrets := list -}}
+{{- range .Values.imagePullSecrets -}}
+{{- $pullSecrets = append $pullSecrets .name -}}
+{{- end -}}
+- name: COMPILER_INTERNAL_PORT
+  value: "8061"
+{{- range $name, $field := dict "NAME" "metadata.name" "NAMESPACE" "metadata.namespace" "IP" "status.podIP" "UID" "metadata.uid" }}
+- name: COMPILER_POD_{{ $name }}
+  valueFrom:
+    fieldRef:
+      fieldPath: {{ $field }}
+{{- end }}
+- name: COMPILER_K8S_IMAGE
+  value: {{ include "papers.image" (dict "root" . "component" "compiler") | quote }}
+- name: COMPILER_K8S_IMAGE_PULL_POLICY
+  value: {{ .Values.image.pullPolicy | quote }}
+- name: COMPILER_K8S_IMAGE_PULL_SECRETS
+  value: {{ toJson $pullSecrets | quote }}
+- name: COMPILER_K8S_BUILD_LABELS
+  value: {{ include "papers.buildSelectorLabels" . | fromYaml | toJson | quote }}
+- name: COMPILER_K8S_POOL
+  value: {{ int $k8s.pool | quote }}
+- name: COMPILER_K8S_POOL_MAX_IDLE
+  value: {{ int $k8s.poolMaxIdle | quote }}
+- name: COMPILER_K8S_BUILD_RESOURCES
+  value: {{ $k8s.buildResources | default dict | toJson | quote }}
+- name: COMPILER_K8S_WORK_SIZE_LIMIT
+  value: {{ $k8s.workSizeLimit | quote }}
+- name: COMPILER_K8S_NODE_SELECTOR
+  value: {{ $k8s.nodeSelector | default dict | toJson | quote }}
+- name: COMPILER_K8S_TOLERATIONS
+  value: {{ $k8s.tolerations | default list | toJson | quote }}
 {{- end -}}

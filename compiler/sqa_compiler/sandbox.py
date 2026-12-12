@@ -4,7 +4,7 @@ prlimit (as/cpu/fsize/nproc) + wall-clock timeout; kpathsea paranoid open modes 
 bwrap needs unprivileged user namespaces. Inside Docker that means a seccomp profile that allows
 ``unshare``/``clone(CLONE_NEWUSER)``, an AppArmor profile that allows ``userns`` (Ubuntu ≥ 23.10
 hosts restrict unconfined user namespaces), and an unmasked /proc for a fresh procfs.
-``COMPILER_SANDBOX`` is ``bwrap`` (default) or ``none``; the sandbox fails closed:
+``COMPILER_SANDBOX`` is ``bwrap`` (default), ``k8s`` or ``none``; the sandbox fails closed:
 
     bwrap        new user/pid/net/ipc/uts namespaces, fresh /proc
     bwrap-proc   same, but the container's /proc is bind-mounted read-only (masked /proc)
@@ -12,6 +12,8 @@ hosts restrict unconfined user namespaces), and an unmasked /proc for a fresh pr
                  with ``BWRAP_REQUIRED`` (never a silent fallback)
     none         only when COMPILER_SANDBOX=none is set explicitly: no namespaces (prlimit, timeout,
                  paranoid kpathsea, no shell escape); single-tenant development only
+    k8s          only when COMPILER_SANDBOX=k8s is set: every run in a build pod of its own (``k8s.py``);
+                 ``unavailable`` with the reason when the pod cannot create pods (never a fallback)
 """
 
 from __future__ import annotations
@@ -24,6 +26,8 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from .config import Config, load
 
 log = logging.getLogger("sqa_compiler.sandbox")
 
@@ -125,13 +129,45 @@ def prlimit_prefix(limits: Limits) -> list[str]:
     ]
 
 
+def local_prefix(limits: Limits) -> list[str]:
+    """``nice`` (background runs) and ``prlimit`` before the command, in every mode."""
+    return (["nice", "-n", str(limits.nice)] if limits.nice > 0 else []) + prlimit_prefix(limits)
+
+
+def execute(argv: list[str], env: dict, cwd: str, timeout: int, max_output: int) -> RunResult:
+    """Run ``argv`` in its own session; kill the whole group after ``timeout`` seconds."""
+    started = time.monotonic()
+    proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            start_new_session=True)
+    timed_out = False
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _kill_group(proc.pid)
+        out, _ = proc.communicate()
+    duration = int((time.monotonic() - started) * 1000)
+    text = out.decode("utf-8", "replace")[-max_output:]
+    return RunResult(None if timed_out else proc.returncode, duration, text, timed_out)
+
+
 class Sandbox:
-    def __init__(self, mode: str):
-        self.mode = mode  # bwrap | bwrap-proc | none | unavailable
+    def __init__(self, mode: str, reason: str = ""):
+        self.mode = mode  # bwrap | bwrap-proc | none | k8s | unavailable
+        # Why the sandbox is unavailable (sent with every refusal and by /health).
+        self.reason = reason or (BWRAP_REQUIRED if mode == UNAVAILABLE else "")
 
     @property
     def available(self) -> bool:
         return self.mode != UNAVAILABLE
+
+    def start(self) -> None:
+        """Background parts of the mode (k8s: internal port, pod pool); nothing for local modes."""
+
+    def health_info(self) -> dict:
+        """Extra fields for ``GET /health``."""
+        return {}
 
     @property
     def cwd_in_sandbox(self) -> str | None:
@@ -140,9 +176,9 @@ class Sandbox:
     def argv(self, workdir: Path, cmd: list[str], limits: Limits) -> tuple[list[str], dict, str]:
         """Full argv, the environment for Popen, and the cwd for Popen."""
         if not self.available:
-            raise RuntimeError(BWRAP_REQUIRED)
+            raise RuntimeError(self.reason)
         home = project_home(workdir)
-        prefix = (["nice", "-n", str(limits.nice)] if limits.nice > 0 else []) + prlimit_prefix(limits)
+        prefix = local_prefix(limits)
         if self.mode == "none":
             return prefix + cmd, tex_env(str(home)), str(workdir)
         env_args: list[str] = []
@@ -154,20 +190,7 @@ class Sandbox:
 
     def run(self, workdir: Path, cmd: list[str], limits: Limits, max_output: int) -> RunResult:
         argv, env, cwd = self.argv(workdir, cmd, limits)
-        started = time.monotonic()
-        proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                start_new_session=True)
-        timed_out = False
-        try:
-            out, _ = proc.communicate(timeout=limits.timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            _kill_group(proc.pid)
-            out, _ = proc.communicate()
-        duration = int((time.monotonic() - started) * 1000)
-        text = out.decode("utf-8", "replace")[-max_output:]
-        return RunResult(None if timed_out else proc.returncode, duration, text, timed_out)
+        return execute(argv, env, cwd, limits.timeout, max_output)
 
 
 def _kill_group(pid: int) -> None:
@@ -191,14 +214,19 @@ def _try_mode(mode: str, scratch: Path) -> bool:
     return res.returncode == 0
 
 
-def probe(wanted: str, scratch: Path) -> Sandbox:
-    """Pick the sandbox mode. ``none`` only when asked for explicitly; ``bwrap`` (also any unknown
-    value) tries bwrap, then bwrap-proc, and otherwise fails closed (mode ``unavailable``)."""
+def probe(wanted: str, scratch: Path, cfg: Config | None = None) -> Sandbox:
+    """Pick the sandbox mode. ``none`` only when asked for explicitly; ``k8s`` checks the Kubernetes
+    API (``k8s.probe``); ``bwrap`` (also any unknown value) tries bwrap, then bwrap-proc. Each fails
+    closed (mode ``unavailable``)."""
     if wanted == "none":
         log.warning(NO_SANDBOX_WARNING)
         return Sandbox("none")
+    if wanted == "k8s":
+        from . import k8s
+
+        return k8s.probe(cfg or load())
     if wanted != "bwrap":
-        log.error("COMPILER_SANDBOX=%r is neither bwrap nor none; treating it as bwrap", wanted)
+        log.error("COMPILER_SANDBOX=%r is not bwrap, k8s or none; treating it as bwrap", wanted)
     for mode in ("bwrap", "bwrap-proc"):
         if _try_mode(mode, scratch / "probe"):
             log.info("sandbox: %s", mode)
