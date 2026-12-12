@@ -195,6 +195,8 @@ jobs:
       DATABASE_URL: postgresql://papers:papers@postgres:5432/papers
       DATA_DIR: /tmp/data
       HOST: 127.0.0.1
+      # The image runs as production, which refuses plain HTTP; nothing here is reached through it.
+      PUBLIC_BASE_URL: https://papers.example.invalid
       LLM_PROVIDER: mock
       SECRET_PEPPER: ci-only-pepper
     defaults:
