@@ -1,6 +1,7 @@
 # ADR 1: One pod per compile on Kubernetes
 
-Status: proposed (2026-12-12). Code starts once the [open questions](#open-questions) are settled.
+Status: accepted (2026-12-12), with the [decisions](#settled-questions) on the Helm default, the image
+and a pod pool.
 
 On Kubernetes the compile service can run each TeX run in a short-lived pod of its own, and that pod
 is the sandbox. This lands as a third sandbox mode, `COMPILER_SANDBOX=k8s`, beside `bwrap` and
@@ -141,10 +142,33 @@ list is validated before the switch: every sample and demo project, plus the usu
 `cleveref`, `microtype`), must compile and give the same PDF text as with the full image. A missing
 package is a failed build with a clear log, not a silent difference.
 
+### The pod pool
+
+Each run would otherwise pay for creating and scheduling a pod. The service therefore keeps a small
+pool of build pods created in advance (`COMPILER_K8S_POOL`, Helm `compiler.k8s.pool`, default 1 per
+replica). A pool pod is the same pod as above and serves **exactly one** build, so the isolation does
+not change; only the start-up is paid in advance.
+
+- A pool pod is created with its own claim token in its environment. Its runner long-polls
+  `GET /internal/pool/<pod name>/claim` on the service pod's `8061`; the service answers after at
+  most 55 s with 204 (poll again) or with a build: the input tar and that build's output token. The
+  claim token is good for polling until a build is handed out, then never again.
+- `run()` hands its build to a connected idle pool pod if there is one, and otherwise creates a pod
+  for it on demand (with an input token as above). Either way the service creates a replacement so
+  the pool is full again, and never holds more than `pool` idle pods per replica.
+- Idle pool pods are recycled after `COMPILER_K8S_POOL_MAX_IDLE` (default 1 h), so image updates
+  and node drains reach them. Their `activeDeadlineSeconds` is that idle time plus the build timeout,
+  so a pod whose service died ends on its own; the start-up sweep removes the rest.
+- Idle pods hold their resource requests (500m CPU, 512 MiB) on their node. That is the price, and
+  why the default pool is one pod.
+- `GET /health` reports the pool: wanted, idle, starting.
+
 ### The chart
 
-- `compiler.sandbox: k8s`.
-- `compiler.k8s.{buildResources, workSizeLimit, nodeSelector, tolerations, apiServerCIDRs}`.
+- `compiler.sandbox: k8s` is the chart's **default** (it works on any cluster without node
+  changes); `bwrap` stays available for clusters whose nodes have the AppArmor profile.
+- `compiler.k8s.{pool, poolMaxIdle, buildResources, workSizeLimit, nodeSelector, tolerations,
+  apiServerCIDRs}`.
 - The ServiceAccount, Role and RoleBinding, and the two NetworkPolicies, rendered only in that mode.
 - In mode `k8s` the service pod drops the bwrap-only settings (`Unconfined` seccomp, AppArmor
   profile, `procMount`, `hostUsers`) and gets `RuntimeDefault`. It then meets `baseline` at least.
@@ -157,7 +181,7 @@ package is a failed build with a clear log, not a silent difference.
 | A document reads another project | prevented | **possible** | prevented |
 | A document reads the container's files | prevented | possible | nothing there to read |
 | Pod Security level | privileged (`Unconfined` seccomp) | baseline | **restricted** (build pods), baseline (service) |
-| Start-up per run | ~0 | ~0 | an extra pod create and schedule per run (estimated 1–3 s with the image cached, to be measured) |
+| Start-up per run | ~0 | ~0 | ~0 while the pool has an idle pod; otherwise a pod create and schedule (estimated 1–3 s with the image cached, to be measured) |
 | Nodes that hold the TeX image | one | one | **every node that builds** (hence the slim image) |
 | New moving parts | — | — | API access, RBAC, pod lifecycle, a second port |
 
@@ -167,6 +191,8 @@ package is a failed build with a clear log, not a silent difference.
 - The input travels each run: the project (up to `COMPILE_MAX_PROJECT_MB`, 200 MB) plus aux files
   and the home, inside the cluster network.
 - `bwrap` stays the mode for Docker Compose and for clusters whose nodes have the profile.
+- One image, TeX Live medium, for every mode, Compose and development included. Documents that need
+  a package outside the reviewed list fail with a clear log until it is added.
 
 ## Alternatives
 
@@ -191,33 +217,31 @@ package is a failed build with a clear log, not a silent difference.
   deletes its pods itself anyway, and a Job adds a controller between the service and the pod's
   status.
 
-## Open questions
+## Settled questions
 
-1. **Helm default:** stay with `bwrap` and make `k8s` an opt-in, or make `k8s` the chart default,
-   since it works on any cluster without node changes?
-2. **One image or two:** the medium image for every mode (Compose and dev too, one thing to test), or
-   full for `bwrap` and medium for `k8s` (two images to build and keep in step)?
-3. **Latency:** if the measured start-up per run is too slow for automatic builds, keep a small pool
-   of pre-created pods that each wait for exactly one build. That is the same isolation with the
-   start-up paid in advance. Build it now, or only if the measurement asks for it?
+1. **Helm default:** `k8s`. It works on any cluster without node changes; `bwrap` is the choice for
+   clusters whose nodes carry the profile, Compose keeps `bwrap` (production) and `none`
+   (development).
+2. **Image:** one TeX Live medium image for every mode, not full for `bwrap` and medium for `k8s`.
+   One thing to build, verify and keep in step.
+3. **Latency:** the pod pool is built now, with mode `k8s` itself, rather than after a measurement.
 
 ## Order of work and guards
 
-1. **Spike:** time pod create → runner start → result on cluster6 with the medium image. This
-   decides question 3.
-2. **The slim image**, validated as above. It ships on its own and makes `compiler.enabled: true`
+1. **The slim image**, validated as above. It ships on its own and makes `compiler.enabled: true`
    possible on any cluster with room.
-3. **Mode `k8s`:** `sandbox.py`, the internal port and its routes, `sqa_compiler/runner.py`. Guards,
-   named as the repo names them:
+2. **Mode `k8s` with the pool:** `sandbox.py`, the internal port and its routes,
+   `sqa_compiler/runner.py`, the pool. Guards, named as the repo names them:
    - the service refuses to compile when it may not create pods;
    - a build pod's manifest carries every security field above;
    - a token works once and only for its build, and the output token never appears in the pod spec;
    - output files are stamped with the service's clock;
    - a pod that does not post back becomes `timed_out` and is deleted;
-   - the callback goes to the pod IP, not the Service.
-4. **The chart**, with `scripts/check-chart.sh` checking that the Role, the policies and the
+   - the callback goes to the pod IP, not the Service;
+   - a pool pod serves one build only, an idle pool is refilled to its size and never beyond, and
+     an idle pod past its age is replaced.
+3. **The chart**, with `scripts/check-chart.sh` checking that the Role, the policies and the
    restricted build-pod fields render, and that the bwrap-only settings are gone in this mode.
-5. **Docs** in both languages ([Compile service](../compile), [Deployment](../deployment)); this ADR
-   becomes *accepted*.
-6. **On cluster6** (deployment side): `compiler.enabled: true`, `sandbox: k8s`, then check the node
-   disk again.
+4. **Docs** ([Compile service](../compile), [Deployment](../deployment)) describe the built mode.
+5. **On cluster6** (deployment side): `compiler.enabled: true`, measure the start-up with and without
+   an idle pool pod, then check the node disk again.

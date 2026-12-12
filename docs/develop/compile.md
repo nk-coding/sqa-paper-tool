@@ -262,8 +262,8 @@ build has none.
 
 **Sandbox** (`sandbox.py`). `COMPILER_SANDBOX` is `bwrap` (default) or `none`, and the sandbox
 **fails closed**: there is no silent fallback to running TeX without namespaces. A third mode for
-Kubernetes clusters whose nodes cannot be changed, one pod per run, is proposed in
-[ADR 1](./decisions/0001-one-pod-per-compile).
+Kubernetes clusters whose nodes cannot be changed, one pod per run, is decided in
+[ADR 1](./decisions/0001-one-pod-per-compile) and being built.
 
 | Mode | What |
 |---|---|
