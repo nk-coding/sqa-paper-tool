@@ -2,8 +2,9 @@
 /**
  * "Connect an agent (MCP)" in project settings → Agent tokens: one pill per client (Claude Code,
  * Codex, Cursor, OpenCode, Pi, Other), each with its config for this server's `/mcp`, the file it
- * goes into, the one-line CLI command where the client has one, and its setup guide. The snippets
- * come from `lib/agentClients.ts` and read the token from `SQA_PAPERS_TOKEN`, never a secret.
+ * goes into, the one-line CLI command where the client has one, the in-app guide for agents
+ * (AgentGuideLink) and, when a docs site is configured (VITE_DOCS_URL), the client's setup page. The
+ * snippets come from `lib/agentClients.ts` and read the token from `SQA_PAPERS_TOKEN`, never a secret.
  * The last chosen client is remembered in this browser.
  */
 import { computed } from "vue";
@@ -16,6 +17,7 @@ import { AGENT_CLIENTS, DEFAULT_AGENT_CLIENT, agentClient, agentClientDocsUrl, i
 import { copyText } from "@/lib/paper";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { appRoot } from "@/lib/basePath";
+import AgentGuideLink from "./AgentGuideLink.vue";
 
 const { t } = useI18n();
 const stored = useStorage<string>(STORAGE_KEYS.agentClient, DEFAULT_AGENT_CLIENT);
@@ -71,9 +73,9 @@ function onTab(v: string | number) {
                 <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('shell.common.copy')" @click="copyText(command)"><Copy class="size-3.5" /></TooltipButton>
             </div>
         </template>
-        <p class="text-xs text-muted-foreground">
-            <a v-if="docsUrl" :href="docsUrl" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-foreground">{{ t("settings.tokens.connect.docs") }}</a>
-            <template v-else>{{ t("settings.tokens.connect.docsPath", { client: label(client.id) }) }}</template>
+        <AgentGuideLink />
+        <p v-if="docsUrl" class="text-xs text-muted-foreground">
+            <a :href="docsUrl" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-foreground">{{ t("settings.tokens.connect.docs", { client: label(client.id) }) }}</a>
         </p>
     </div>
 </template>

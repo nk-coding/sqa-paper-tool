@@ -7,6 +7,10 @@ runs one with a JSON object of arguments. Images come back base64 in ``image_png
 ``GET /v1/agent/figure`` returns a figure as ``image/png`` directly, ``GET /v1/agent/paper.pdf`` the PDF of
 a non-confidential project paper. Same caps, budget and
 audit as MCP (all of it lives in :mod:`sqa_papers.access.tools`).
+
+``GET /v1/agent/guide`` serves the guide for agents (:mod:`sqa_papers.agent_guide`, Markdown as
+``text/plain`` so a browser shows it too) to any agent token or signed-in user; the tool listing
+names its URL.
 """
 
 from __future__ import annotations
@@ -16,11 +20,12 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import PlainTextResponse, Response
 
+from ... import agent_guide
 from ...access import tools as agent_tools
 from ...access.common import AccessError, Viewer
-from ..deps import Principal, agent_principal, require_scope
+from ..deps import Principal, agent_or_user, agent_principal, require_scope
 from ..errors import api_error
 
 router = APIRouter(prefix="/v1/agent", tags=["agent"])
@@ -38,10 +43,17 @@ def _run(principal: Principal, name: str, args: dict[str, Any]) -> agent_tools.R
 
 @router.get("/tools")
 def list_tools(principal: Principal = Depends(agent_principal)) -> dict:
-    return {"tools": [
-        {"name": t.name, "scope": t.scope, "description": t.description, "allowed": principal.has(t.scope)}
+    return {"guide": agent_guide.url(), "tools": [
+        {"name": t.name, "scope": t.scope, "description": t.description,
+         "allowed": agent_tools.scope_allows(principal.scopes, t.scope)}
         for t in agent_tools.TOOLS.values()
     ]}
+
+
+@router.get("/guide", response_class=PlainTextResponse)
+def guide(_who=Depends(agent_or_user)) -> PlainTextResponse:
+    """The guide for agents (static Markdown, no paper data): any agent token or a signed-in user."""
+    return PlainTextResponse(agent_guide.text(), headers={"Cache-Control": "no-cache"})
 
 
 @router.post("/tools/{name}")
@@ -70,4 +82,4 @@ async def paper_pdf(paper: str, principal: Principal = Depends(_read_scope)) -> 
 @router.get("/ping")
 def ping(principal: Principal = Depends(agent_principal)) -> dict:
     return {"ok": True, "user": principal.user.username, "scopes": list(principal.scopes),
-            "project_id": principal.project_id}
+            "project_id": principal.project_id, "guide": agent_guide.url()}

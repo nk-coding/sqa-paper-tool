@@ -53,4 +53,5 @@ Prompt Pi along these lines: *"Use sqa-papers. For each claim in my related-work
 find the paper among the project's papers, verify the claim with verify_claim and list the
 verdicts with their links."* One token per project: for another project, create a token there.
 The server's MCP instructions already describe the workflow (overview → lists → pieces →
-verify) and the caps. Check `Project settings → Agent tokens → calls` to see exactly what Pi read.
+verify) and the caps, and point to the full guide (`get_agent_guide`, see
+[how the agent finds it](connect#guide)). Check `Project settings → Agent tokens → calls` to see exactly what Pi read.

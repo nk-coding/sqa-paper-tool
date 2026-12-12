@@ -58,6 +58,8 @@ export default defineConfig(({ mode }) => {
         server: {
             port: 5173,
             proxy: { "/api": { ...proxy, ws: true }, "/mcp": proxy, "/git": proxy },
+            // Tests read the docs pages they keep in step (`../docs/agents/*.md?raw`).
+            fs: { allow: [".", "../docs"] },
         },
         // Monaco's editor worker is bundled as an ES module worker (`?worker` in monaco/setup.ts).
         worker: { format: "es" as const },

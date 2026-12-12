@@ -1,15 +1,17 @@
 """Guard: every tool of the registry (``access.tools.TOOLS``, served over MCP and REST) is documented
-with its scope in the agent guide, and the guide names no tool that is gone."""
+with its scope in the agent guide, and the guide names no tool that is gone. The guide is the file
+shipped in the package (``sqa_papers/agent_guide/guide.md``), which agents get from the server and
+docs/agents/mcp.md includes (test_the_agent_guide_has_one_source.py)."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
+from sqa_papers import agent_guide
 from sqa_papers.access.tools import TOOLS
 
-DOCS = Path(__file__).resolve().parents[2] / "docs"
-GUIDE = DOCS / "agents" / "mcp.md"
+GUIDE = Path(agent_guide.__file__).with_name(agent_guide.GUIDE_FILE)
 HEADERS = ("| Tool | Scope |",)
 
 

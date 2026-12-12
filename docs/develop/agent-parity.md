@@ -82,6 +82,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 <!-- parity:begin (generated from access/agent_parity.py) -->
 | Area | Capability (UI) | Agent | Scope | Tools | Why |
 |---|---|---|---|---|---|
+| Project | Read the guide for agents (Agent tokens → Connect an agent) | tool | any | `get_agent_guide` | Static text, no paper data: any token may read it (also the MCP resource sqa://agent-guide and GET /api/v1/agent/guide). |
 | Project | Open the project (title, role, manuscript, git URL) | tool | projects:read | `get_project` | Starting point of every session. |
 | Project | Project settings → General: title, description, spell language | tool | projects:write | `update_project_settings` | Editor-level settings of the text. |
 | Project | Add a manuscript (template) to a literature-only project | REST only | projects:write | – | One-time setup a person does when creating the project; PATCH {manuscript: true, template} with projects:write works for agents that need it. |
@@ -152,5 +153,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-69 → tool: 53, REST only: 6, git: 1, excluded: 9, in progress: 0
+70 → tool: 54, REST only: 6, git: 1, excluded: 9, in progress: 0
 <!-- parity:end -->

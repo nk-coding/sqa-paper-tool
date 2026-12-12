@@ -2,7 +2,8 @@
 /**
  * Agent tokens of one project (project settings): create (name, scopes, expiry), the secret
  * shown exactly once, revoke, and the call log (audit rows) per token. A token sees only this
- * project (docs/REORG.md §1). Ends with "Connect an agent" (AgentConnect: one snippet per client).
+ * project (docs/REORG.md §1). Next to the fresh secret: the in-app guide for agents (AgentGuideLink).
+ * Ends with "Connect an agent" (AgentConnect: one snippet per client).
  */
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -19,6 +20,7 @@ import type { ProjectToken } from "@/lib/writing/types";
 import type { AuditRow, TokenScope } from "@/types";
 import { TOKEN_ENV } from "@/lib/agentClients";
 import AgentConnect from "./AgentConnect.vue";
+import AgentGuideLink from "./AgentGuideLink.vue";
 
 const props = defineProps<{ projectId: string; canCreate: boolean }>();
 const { t, locale } = useI18n();
@@ -119,6 +121,7 @@ onMounted(load);
                 <code class="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 font-mono text-xs">export {{ TOKEN_ENV }}={{ secret }}</code>
                 <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('shell.common.copy')" @click="copyText(`export ${TOKEN_ENV}=${secret}`)"><Copy class="size-3.5" /></TooltipButton>
             </div>
+            <AgentGuideLink class="pt-1" />
         </div>
         <p v-if="error" class="text-xs text-destructive">{{ error }}</p>
 

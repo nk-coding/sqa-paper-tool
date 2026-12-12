@@ -17,13 +17,14 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .. import db, papers
+from .. import agent_guide, db, papers
 from ..config import settings
 from . import audit, budget, items, search, verify, visibility
 from .common import AccessError, Viewer, address, deep_link, jsonable
 from .resolve import find_papers, get_paper, require_ready, state_hint
 
 MCP_IMAGE_PX = 1024
+ANY_SCOPE = "any"  # a tool every token may call whatever its scopes: only the static agent guide
 
 
 @dataclass
@@ -48,6 +49,11 @@ class Tool:
 TOOLS: dict[str, Tool] = {}
 
 
+def scope_allows(scopes, scope: str) -> bool:
+    """Whether a token holding ``scopes`` may call a tool that needs ``scope``."""
+    return scope == ANY_SCOPE or scope in scopes
+
+
 def tool(name: str, scope: str, description: str):
     def wrap(fn: Callable[..., Result]) -> Callable[..., Result]:
         TOOLS[name] = Tool(name, scope, description, fn)
@@ -61,7 +67,7 @@ def call(name: str, viewer: Viewer, **args) -> Result:
     spec = TOOLS.get(name)
     if spec is None:
         raise AccessError(f"Unknown tool {name!r}", "unknown_tool", 404)
-    if viewer.external and spec.scope not in viewer.scopes:
+    if viewer.external and not scope_allows(viewer.scopes, spec.scope):
         raise AccessError(f"Token lacks scope {spec.scope!r}", "forbidden", 403)
     refusal: AccessError | None = None
     with db.connection() as conn:
@@ -152,6 +158,16 @@ def _capped(conn, viewer: Viewer, paper: dict, rows: list[dict], extra: dict) ->
     if truncated and viewer.external:
         data["note"] = "Excerpt capped for external agents; narrow the request or open the link."
     return Result(jsonable(data), charges=[(str(paper["id"]), chars)])
+
+
+# ── the guide (static text, no paper data; sqa_papers.agent_guide) ──────────────────────
+
+
+@tool(agent_guide.TOOL_NAME, ANY_SCOPE,
+      "This platform's guide for agents (Markdown): token scopes, the rules for confidential papers, "
+      "every tool with its arguments and the usual workflows. Read it first; every token may call it.")
+def get_agent_guide(conn, viewer: Viewer) -> Result:
+    return Result({"format": "markdown", "url": agent_guide.url(), "guide": agent_guide.text()})
 
 
 # ── the project's papers ───────────────────────────────────────────────────────────────

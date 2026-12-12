@@ -44,7 +44,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 - **The extracted text layer is the truth.** VLM output (figure descriptions, OCR
   fallback) is stored as separate data and never overwrites it.
 - **Closed by default.** Every route depends on a gate from `sqa_papers.api.deps`:
-  `current_user`, `require_admin`, `agent_principal` + `require_scope`, or `public` (only
+  `current_user`, `require_admin`, `agent_principal` + `require_scope`, `agent_or_user` (only the
+  static agent guide, `GET /api/v1/agent/guide`), or `public` (only
   health, login/logout, `/api/auth/config` and the OIDC login/callback). A test walks all
   routes via `sqa_papers.api.app.api_routes(app)` (FastAPI 0.167 hides `APIRoute`s inside
   included routers).

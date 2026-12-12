@@ -6,6 +6,10 @@ token's project. The MCP tools are generated
 from :data:`sqa_papers.access.tools.TOOLS`, so REST and MCP never drift apart; each tool
 needs its scope on the token. ``get_figure`` (and ``get_table`` with ``include_image``)
 return the PNG as MCP image content next to the JSON.
+
+The ``instructions`` sent at initialize are a short summary that points to the full guide for agents
+(:mod:`sqa_papers.agent_guide`): the tool ``get_agent_guide`` (any scope), the resource
+``sqa://agent-guide`` and ``GET /api/v1/agent/guide``.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from fastmcp.utilities.types import Image
 from mcp.types import TextContent
 from starlette.concurrency import run_in_threadpool
 
+from . import agent_guide
 from .access import tools as agent_tools
 from .access.common import AccessError, Viewer
 from .auth import tokens
@@ -34,6 +39,9 @@ except ImportError:  # pragma: no cover - fastmcp 2.x
 
 INSTRUCTIONS = """SQA Paper Tool: the papers and the manuscript of ONE project (the project this
 token was created in; no tool takes a project argument).
+Read the full guide first (token scopes, rules for confidential papers, every tool with its arguments,
+workflows): tool get_agent_guide (every token may call it), resource {resource}, or GET {url} with
+this token as Bearer.
 Papers: find_paper / list_project_papers (search_papers across them) → paper_overview → lists →
 get_figure / get_table / search_paper / get_passage. A paper the project holds openly can be read
 whole (get_paper_text, get_paper_pdf); a paper marked confidential only in capped excerpts that count
@@ -48,6 +56,11 @@ find_source_for_pdf / find_pdf_for_source; list_comments / reply_comment; propos
 person should approve. For bulk file work the git URL from get_project works with this token.
 Claims: link_evidence / list_claim_reviews / request_claim_check; only people verify claims.
 Projects without a manuscript have no files."""
+
+
+def instructions() -> str:
+    """The summary sent at initialize, with this server's address of the full guide."""
+    return INSTRUCTIONS.replace("{resource}", agent_guide.RESOURCE_URI).replace("{url}", agent_guide.url())
 
 
 class PaperTokenVerifier(TokenVerifier):
@@ -105,9 +118,17 @@ def _mcp_function(spec: agent_tools.Tool):
     return run
 
 
+def guide() -> str:
+    """The full guide for agents (static text; the HTTP layer already demands a valid token)."""
+    return agent_guide.text()
+
+
 def create_server() -> FastMCP:
     auth = PaperTokenVerifier(base_url=f"{settings.public_base_url}/mcp")
-    server = FastMCP("SQA Paper Tool", instructions=INSTRUCTIONS, auth=auth)
+    server = FastMCP("SQA Paper Tool", instructions=instructions(), auth=auth)
+    server.resource(agent_guide.RESOURCE_URI, name="agent-guide", title="Guide for agents",
+                    mime_type="text/markdown",
+                    description="How to use this platform: scopes, rules, every tool, workflows.")(guide)
     for spec in agent_tools.TOOLS.values():
         server.tool(_mcp_function(spec), name=spec.name, description=spec.description,
                     annotations={"readOnlyHint": spec.scope not in ("register", "projects:write")})

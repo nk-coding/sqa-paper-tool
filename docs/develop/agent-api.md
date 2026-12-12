@@ -11,16 +11,11 @@ ones only as capped excerpts), project tools take no `project` argument. The tok
 the user's current role in the project, so leaving the project ends it. Legacy user-wide tokens
 (no `project_id`) were revoked by migration 009 and are rejected.
 
-| Tool | Scope |
-|---|---|
-| `find_paper`, `paper_status`, `paper_overview` | read |
-| `list_figures`, `list_tables`, `list_equations`, `list_references`, `get_reference` | read |
-| `get_figure` (PNG image), `get_table` (cells + optional image) | read |
-| `search_paper`, `search_papers` (across the project), `get_passage`, `find_statement` | read |
-| `register_paper` (adds a project paper; without PDF until one is uploaded) | register |
-| `verify_claim`, `verify_status` | verify |
-| `get_project`, `list_project_files`, `read_project_file`, `compile_project`, `get_project_build`, `get_project_diagnostics`, `get_project_build_log`, `get_project_pdf`, `list_compile_targets`, `get_project_word_count`, `list_project_claims`, `get_paper_bibtex` | projects:read |
-| `write_project_file`, `edit_project_file`, `set_project_main_file`, `add_claim_evidence`, `cite_item`, `set_paper_bibtex`, `reset_paper_bibtex` | projects:write |
+Each tool needs one scope on the token (`read`, `register`, `verify`, `projects:read`,
+`projects:write`); `get_agent_guide` is the one tool with scope `any` (`access.tools.ANY_SCOPE`,
+`scope_allows`), because a token of any scope must be able to learn how to use the platform. The
+complete list with scopes and arguments is the agent guide ([MCP and REST](../agents/mcp)), kept
+complete by `test_every_agent_tool_is_documented_in_the_agent_guide.py`.
 
 Every result carries item addresses and a deep link for a person to check.
 
@@ -57,5 +52,36 @@ strict JSON (`supported | partially | refuted | not_found`, evidence sentence id
 rationale) → code checks that the evidence ids exist and that every number in the claim
 appears in the evidence. The call waits up to `VERIFY_WAIT_SECONDS` (60) and otherwise
 returns a `job_id` for `verify_status`.
+
+## The guide for agents
+
+An agent that has nothing but a token and the app's address must find out how to use the platform
+from the app itself: usually no docs site is deployed. So the guide ships with the backend and the
+server hands it out:
+
+- **One source**: `backend/src/sqa_papers/agent_guide/guide.md`, package data of `sqa_papers` (hatch
+  ships every file below `src/sqa_papers`, and the image's build context is `backend/`), read by
+  `sqa_papers.agent_guide`. [MCP and REST](../agents/mcp) includes it with VitePress'
+  `@include` instead of copying it. Guard `test_the_agent_guide_has_one_source.py`: the page
+  includes the packaged file, no docs page carries its own tool table, `<base>` placeholders stay in
+  code. The text is static (no paper data); `<base>` is replaced by `PUBLIC_BASE_URL` when served, so
+  agents get this server's URLs.
+- **MCP**: the server's `instructions` (sent at initialize; most clients put them into the model's
+  context) are a short summary that names the guide. The full text comes from the tool
+  `get_agent_guide` (scope `any`, audited like every tool; tools work in every MCP client) and the
+  resource `sqa://agent-guide` (for clients that surface resources). Both sit behind the token check
+  of `/mcp`.
+- **REST**: `GET /api/v1/agent/guide` returns it as `text/plain` (a browser shows it instead of
+  downloading `text/markdown`). Gate `api.deps.agent_or_user`: an agent token with any scope, else a
+  signed-in session; anonymous callers get 401. Not `public`: the public list stays the sign-in
+  routes, and every caller with a reason to read the guide already holds a token or a session.
+  `GET /api/v1/agent/tools` and `/ping` name its URL in `guide`.
+- **UI**: Project settings → Agent tokens links it next to the freshly shown secret and under
+  "Connect an agent" (`agentGuideUrl(appRoot())`, path prefix included); the "Other" snippet fetches
+  it with curl. A docs link (`VITE_DOCS_URL`) stays an optional extra.
+
+Guard `test_an_agent_with_only_a_token_finds_the_guide.py`: initialize instructions name the tool,
+resource and URL; the resource returns the guide; the route serves tokens of any scope and signed-in
+users and refuses anonymous or invalid callers; the tool needs no particular scope.
 
 Client setup: [Connect your agent](../agents/connect), [MCP tools](../agents/mcp).

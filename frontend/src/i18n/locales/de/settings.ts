@@ -35,9 +35,9 @@ export default {
             fileProject: "Gehört in {project} im Arbeitsverzeichnis.",
             command: "Oder mit einem Befehl:",
             other: "Jeder MCP-Client mit Streamable HTTP braucht nur diese URL und diesen Header. Clients, die nur lokale (stdio-)Server starten, verbinden sich über mcp-remote; Skripte nutzen den REST-Spiegel.",
-            docs: "Anleitung",
-            docsPath: "Anleitung: Doku, Agenten anbinden → {client}.",
+            docs: "Einrichtung für {client} (Doku)",
         },
+        guide: { hint: "Die Anleitung für Agenten (Berechtigungen, Regeln, alle Werkzeuge) liefert diese Anwendung selbst: Ein Agent liest sie hier mit seinem Token oder mit dem MCP-Werkzeug get_agent_guide. Gib ihm die Adresse:" },
         columns: { at: "Zeit", tool: "Werkzeug", paper: "Paper", item: "Element", chars: "Zeichen", status: "Status" },
     },
     admin: {

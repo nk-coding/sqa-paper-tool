@@ -168,6 +168,9 @@ Any client with Streamable HTTP and custom headers needs only:
 URL:    https://<host>/mcp
 Header: Authorization: Bearer <value of $SQA_PAPERS_TOKEN>
 
+# The guide for agents (Markdown): scopes, rules, every tool
+curl -s -H "Authorization: Bearer $SQA_PAPERS_TOKEN" https://<host>/api/v1/agent/guide
+
 # REST mirror: the same tools, JSON in and out
 curl -s -H "Authorization: Bearer $SQA_PAPERS_TOKEN" https://<host>/api/v1/agent/tools
 curl -s -H "Authorization: Bearer $SQA_PAPERS_TOKEN" -H 'Content-Type: application/json' -d '{}' \
@@ -192,6 +195,26 @@ A client that starts only local (stdio) servers can reach it through the
 (No spaces around `:` in the argument: some clients pass arguments with spaces to `npx` mangled.
 Whether `${SQA_PAPERS_TOKEN}` is expanded in `env` depends on the client; where it is not, start the
 client with `AUTH_HEADER` exported.) Tool list and arguments: [MCP and REST](mcp).
+
+## 3. How the agent finds the guide {#guide}
+
+The app serves its own guide for agents — token scopes, the rules for confidential papers, every
+tool with its arguments, the usual workflows — so an agent with nothing but the token and the
+app's address can learn the platform without a docs site. It is the text of
+[MCP and REST](mcp), shipped with the server:
+
+- **Over MCP** the server's instructions, which the client receives when it connects, summarise the
+  guide and point to it; the full text is the tool `get_agent_guide` (any token may call it) and the
+  resource `sqa://agent-guide`.
+- **Over REST** `GET https://<host>/api/v1/agent/guide` with the token returns it as Markdown;
+  `GET …/api/v1/agent/tools` and `…/ping` name that address in `guide`. A signed-in person can open
+  the same address in the browser.
+- **In the app** Project settings → Agent tokens shows the address (with the app's path prefix)
+  next to a freshly created token and under **Connect an agent**; copy it into the agent's prompt
+  if the client ignores server instructions.
+
+A first prompt that works with any client: *"Read the guide of the sqa-papers server
+(`get_agent_guide`) before you start."*
 
 ## Sources
 

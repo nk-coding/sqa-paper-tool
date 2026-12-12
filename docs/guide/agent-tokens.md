@@ -1,9 +1,9 @@
 # Agent tokens and MCP
 
 External agents authenticate with an **agent token**. A token belongs to **one project**: it
-acts as you, but only inside that project. It sees the project's papers (never the ones marked
-confidential there), its files and claims, and nothing else — not your other projects, not
-papers other projects hold.
+acts as you, but only inside that project. It sees the project's papers (the ones marked
+confidential there only as capped excerpts), its files and claims, and nothing else — not your
+other projects, not papers other projects hold.
 
 **Create a token** in the project: **Project settings → Agent tokens** (role editor or owner):
 name, scopes and expiry.
@@ -37,3 +37,10 @@ server speaks MCP over Streamable HTTP at `/mcp` with `Authorization: Bearer <to
 token list, **Connect an agent** shows the config for your client with this server's address and
 the token read from `SQA_PAPERS_TOKEN`. Step-by-step: [Connect your agent](../agents/connect) and
 [MCP tools](../agents/mcp).
+
+**The guide for agents comes from the app.** The agent needs no docs site: the server tells it at
+connect where its guide is (scopes, rules, every tool), and serves it as the MCP tool
+`get_agent_guide` and at `/api/v1/agent/guide` (below the app's address) to any of the project's
+tokens. The token settings show that address next to a new token and under **Connect an agent**;
+hand it to your agent if its client ignores what the server says at connect
+([how the agent finds it](../agents/connect#guide)).

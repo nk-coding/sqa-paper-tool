@@ -54,6 +54,9 @@ def _r(key, area, status, ui, why, **kw) -> Row:
 
 ROWS: tuple[Row, ...] = (
     # ── project ────────────────────────────────────────────────────────────────────────
+    _r("project.guide", "Project", TOOL, "Read the guide for agents (Agent tokens → Connect an agent)",
+       "Static text, no paper data: any token may read it (also the MCP resource sqa://agent-guide and "
+       "GET /api/v1/agent/guide).", tools=["get_agent_guide"]),
     _r("project.info", "Project", TOOL, "Open the project (title, role, manuscript, git URL)",
        "Starting point of every session.", tools=["get_project"], routes=["GET /"]),
     _r("project.settings", "Project", TOOL, "Project settings → General: title, description, spell language",

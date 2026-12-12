@@ -44,6 +44,8 @@ variable, Claude Code expands it from the environment, the secret stays out of t
 ```
 
 Check with `/mcp` in Claude Code: the server lists its tools; `get_project` names the project.
+Claude Code passes the server's instructions to the model; they point to the full guide for agents
+(`get_agent_guide`, also `$SQA_PAPERS_URL/api/v1/agent/guide`), the text of [MCP and REST](mcp).
 The same setup works with Codex, Cursor, OpenCode or Pi; only this step differs, see
 [Connect your agent](connect).
 Without MCP every tool is also `POST $SQA_PAPERS_URL/api/v1/agent/tools/<name>` with a JSON body.
@@ -82,7 +84,7 @@ or fetch snapshots the live state first, so git always shows what people see.
 A short instruction for the code project's `CLAUDE.md`:
 
 ```markdown
-The paper lives in the sqa-papers MCP server (one project). Bulk edits go through the git clone in
+The paper lives in the sqa-papers MCP server (one project); read its guide (get_agent_guide) first. Bulk edits go through the git clone in
 ./paper (pull before, push after); quick edits through edit_project_file with a unique find. Every
 factual sentence about related work cites an item found with search_papers (cite_item). Compile
 after changes and fix every error get_project_diagnostics reports. Never mark claims verified.

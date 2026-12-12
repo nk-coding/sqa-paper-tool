@@ -35,9 +35,9 @@ export default {
             fileProject: "Goes into {project} in your working directory.",
             command: "Or with one command:",
             other: "Any MCP client with Streamable HTTP needs only this URL and header. Clients that start only local (stdio) servers can bridge with mcp-remote; scripts use the REST mirror.",
-            docs: "Setup guide",
-            docsPath: "Setup guide: docs, Connecting agents → {client}.",
+            docs: "Setup guide for {client} (docs)",
         },
+        guide: { hint: "The guide for agents (scopes, rules, every tool) is served by this app: an agent reads it here with its token, or with the MCP tool get_agent_guide. Hand it the address:" },
         columns: { at: "Time", tool: "Tool", paper: "Paper", item: "Item", chars: "Chars", status: "Status" },
     },
     admin: {
