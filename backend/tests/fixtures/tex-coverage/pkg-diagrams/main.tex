@@ -1,0 +1,38 @@
+% engines: pdflatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{circuitikz}
+\usepackage{pgf-umlsd}
+\usepackage{bytefield}
+\usepackage{chronology}
+\usepackage{dirtree}
+\usepackage{qrcode}
+\begin{document}
+\section{Diagrams}
+\begin{circuitikz}\draw (0,0) to[R=$R_1$] (2,0) to[C=$C_1$] (2,-2) -- (0,-2) to[battery1] (0,0);\end{circuitikz}
+
+\begin{sequencediagram}
+\newinst{c}{Client}
+\newinst[2]{s}{Server}
+\begin{call}{c}{request()}{s}{response}\end{call}
+\end{sequencediagram}
+
+\begin{bytefield}[bitwidth=1.1em]{16}
+\bitheader{0-15}\\
+\bitbox{4}{Version}\bitbox{4}{IHL}\bitbox{8}{Type of service}
+\end{bytefield}
+
+\begin{chronology}[5]{2000}{2020}{0.8\textwidth}
+\event{2007}{iPhone}
+\event{2017}{Transformer}
+\end{chronology}
+
+\dirtree{%
+.1 /.
+.2 src.
+.3 main.py.
+.2 README.md.
+}
+
+\qrcode{https://example.org}
+\end{document}

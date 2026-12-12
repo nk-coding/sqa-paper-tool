@@ -1,0 +1,15 @@
+% engines: pdflatex
+% expect-text: a unit of text
+% expect-text: Acronyms
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[acronym]{glossaries}
+% \makeglossaries: latexmk runs makeindex through the service's rules (compiler/latexmkrc).
+\makeglossaries
+\newacronym{llm}{LLM}{large language model}
+\newglossaryentry{token}{name=token,description={a unit of text}}
+\begin{document}
+\section{Glossaries}
+An \gls{llm} reads each \gls{token}; again \gls{llm}.
+\printglossaries
+\end{document}

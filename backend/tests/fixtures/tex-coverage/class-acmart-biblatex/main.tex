@@ -1,0 +1,14 @@
+% engines: pdflatex
+\documentclass[sigconf,natbib=false]{acmart}
+\RequirePackage[datamodel=acmdatamodel,style=acmnumeric]{biblatex}
+\addbibresource{refs.bib}
+\begin{document}
+\title{Acmart with biblatex}
+\author{Ada Lovelace}
+\affiliation{\institution{Analytical Engines Ltd}\city{London}\country{United Kingdom}}
+\begin{abstract}acmart with the ACM biblatex style and biber.\end{abstract}
+\maketitle
+\section{Introduction}
+Transformers~\cite{vaswani2017} and BERT~\cite{devlin2019,knuth1984}.
+\printbibliography
+\end{document}

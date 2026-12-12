@@ -1,0 +1,21 @@
+% engines: pdflatex lualatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,calc,fit,backgrounds,decorations.pathreplacing,patterns,matrix,automata,trees,mindmap,shadows}
+\usepackage{tikz-cd}
+\usepackage{forest}
+\begin{document}
+\section{TikZ}
+\begin{tikzpicture}[node distance=15mm, every node/.style={draw}]
+\node[rectangle] (a) {Source};
+\node[ellipse, right=of a] (b) {Sink};
+\node[diamond, below=of a, aspect=2] (c) {Decide};
+\draw[-Stealth] (a) -- node[draw=none, above] {flow} (b);
+\draw[decorate, decoration={brace, amplitude=4pt}] (c.west) -- (c.north);
+\node[state, initial, right=of c] (q) {$q_0$};
+\begin{scope}[on background layer]\node[fit=(a)(b), fill=gray!10] {};\end{scope}
+\end{tikzpicture}
+\[\begin{tikzcd} A \arrow[r, "f"] \arrow[d] & B \arrow[d, "g"] \\ C \arrow[r] & D \end{tikzcd}\]
+\begin{forest}[S [NP [Det] [N]] [VP [V] [NP]]]\end{forest}
+\end{document}

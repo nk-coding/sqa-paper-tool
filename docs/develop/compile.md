@@ -7,8 +7,8 @@ LaTeX runs in a separate container, never in the API process. Code: `compiler/sq
 
 ```
  POST /api/projects/{id}/compile ─▶ builds.service ── tar of changed files ──▶ compiler :8060
-   materialise live sources            ◀── tar: result.json, output.pdf,        (TeX Live full,
-   project_builds row, blobs                output.synctex.gz, .log, .blg,         bwrap sandbox)
+   materialise live sources            ◀── tar: result.json, output.pdf,        (TeX Live medium,
+   project_builds row, blobs                output.synctex.gz, .log, .blg,         sandboxed)
                                             output.sqapos of a position build)
 ```
 
@@ -246,11 +246,16 @@ directories are evicted beyond `COMPILER_MAX_WARM` (50).
 **The run.**
 
 ```
-latexmk -norc -pdf|-xelatex|-lualatex -f -synctex=1 -interaction=nonstopmode -file-line-error
-        -no-shell-escape -outdir=sqa-out -jobname=output ./<main>
+latexmk -norc -r /usr/local/share/sqa-compiler/latexmkrc -pdf|-xelatex|-lualatex -f -synctex=1
+        -interaction=nonstopmode -file-line-error -no-shell-escape -outdir=sqa-out -jobname=output ./<main>
 ```
 
-`-norc` because a project `latexmkrc` would be Perl code. User input reaches exactly one argv
+`-norc` because a project `latexmkrc` would be Perl code; `-r` then loads only the service's own
+fixed rules (`compiler/latexmkrc`, copied into the image under `/usr` so every sandbox can read it):
+glossaries (`\makeglossaries`: `.glo`/`.acn`/`.slo`) and nomenclature (nomencl: `.nlo`) run
+`makeindex` with fixed argument lists on the job's own files, without a shell. The glossaries
+package's `makeglossaries` script is deliberately not used: it takes a style file name from the
+document's `.aux` and passes it to a shell. User input reaches exactly one argv
 position, the main file, validated by `safe_main` and always passed as `./<main>` so it can never
 read as an option (latexmk has no `--` and turns `--x` into `-x`). The engine is a whitelisted
 flag; jobname and outdir are constants, so bibtex/biber/makeindex see no user input. The service
@@ -303,10 +308,44 @@ namespace `privileged` or use a Localhost seccomp profile that allows `unshare`/
 and `pivot_root`). The `compile` network is `internal` (no route outside); only the backend and
 worker share it.
 
-The image is TeX Live 2026 full pinned by digest, without Ghostscript and the other AGPL parts of
-the base image, so EPS/PostScript graphics are not converted ([Licensing](./licensing#compiler-image)).
-A luaotfload/font cache built at image build
-time seeds each project's `TEXMFVAR`, so the first `lualatex` run does not spend ~10 s on it.
+The image is TeX Live 2026 **medium** pinned by digest, plus a reviewed `tlmgr install` list in
+`infra/Dockerfile.compiler` (one image for dev, Compose and Kubernetes; ~2.9 GB unpacked, ~1.3 GB
+compressed, against 9 GB / 2.6 GB for TeX Live full): the collections `latexextra`, `pictures`,
+`bibtexextra` and `publishers` (every member but `yb-book`, the one package that pulls in the 2.2 GB
+`fontsextra`), and single font packages from `fontsextra` (Libertine, Libertinus, Inconsolata,
+newtx, newpx, Fira, Source Serif/Sans/Code, STIX 2, bbm, dsfont, ccicons). They come from the dated
+TeX Live snapshot the base image was built from, so a rebuild installs the same versions. Without
+Ghostscript and the other AGPL parts (also the AGPL packages the collections bring), so
+EPS/PostScript graphics are not converted ([Licensing](./licensing#compiler-image)).
+
+**Guaranteed** is what the documents in `backend/tests/fixtures/tex-coverage/` use, each with the
+engines its first line names; the guard
+`test_builds_every_coverage_document_compiles_in_the_tex_image.py` compiles them in the image (it
+skips without docker or the image): the classes IEEEtran (conference, journal, IEEEtrantools),
+acmart (sigconf, acmsmall, manuscript, sigplan; BibTeX and biblatex), llncs with splncs04,
+elsarticle, revtex4-2, KOMA-Script, memoir, beamer (with metropolis, also xelatex/lualatex),
+standalone; amsmath/amsthm/mathtools/thmtools, algorithm2e, algorithmicx, listings, TikZ with common
+libraries, tikz-cd, forest, pgfplots, pgfgantt, circuitikz, pgf-umlsd, bytefield, chronology,
+dirtree, qrcode, booktabs, multirow, makecell, tabularx, longtable, threeparttable, colortbl,
+siunitx, cleveref, hyperref, subcaption, wrapfig, enumitem, pdfpages, microtype, babel (English,
+German) and polyglossia, csquotes, fontspec with unicode-math (xelatex, lualatex), natbib with
+bibtex, biblatex with biber (numeric, authoryear, ieee, ACM), todonotes, acronym, glossaries,
+imakeidx, tcolorbox, mdframed, tocloft/etoc/minitoc, and the fonts above plus Times/Helvetica,
+mathptmx and Latin Modern. The switch from full was validated with these documents and every
+project template: all compiled with both images and gave the same PDF text.
+
+**Not available:** classes outside TeX Live (Springer `svjour3`/`sn-jnl`, LIPIcs, EasyChair, the
+robotics conferences' `ieeeconf.cls`; upload the `.cls`/`.bst` into the project), `minted` (needs
+shell escape, never allowed; it fails with "minted executable is unavailable or disabled", use
+`listings`), and glossaries built with `xindy` (`\makeglossaries` with the default `makeindex` works
+through the service's rules, as does nomencl).
+
+**Adding a package:** put it (or its collection) on the list with the reason, extend or add a
+coverage document that uses it, rebuild, and run the guard; the build fails if the package is under
+the AGPL.
+
+A luaotfload/font cache built at image build time seeds each project's `TEXMFVAR`, so the first
+`lualatex` run does not spend ~10 s on it.
 
 ### Mode `k8s`
 

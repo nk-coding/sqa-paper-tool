@@ -195,7 +195,7 @@ fail-closed guards). On a `vX.Y.Z` tag additionally:
    compiler packages and the frontend name the tag;
 2. the three images, built with buildx and pushed to `ghcr.io/<owner>/<repo>/{backend,frontend,compiler}`
    as `vX.Y.Z` and `latest` (the runner frees disk space first: the backend with torch and the
-   Docling models and the 9 GB TeX Live base would not fit otherwise);
+   Docling models and the ~3 GB TeX Live image would not fit otherwise);
 3. each pushed image is run: the backend migrates twice, answers `/api/health`, imports Docling,
    PDFium and FastMCP and holds no AGPL distribution (`python -m sqa_papers.licenses`); the
    frontend renders its nginx config at `/` and under `BASE_PATH=/paper` and refuses a trailing

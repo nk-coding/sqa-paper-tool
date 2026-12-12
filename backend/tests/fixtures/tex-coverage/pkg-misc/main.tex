@@ -1,0 +1,17 @@
+% engines: pdflatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{fancyhdr,setspace,titlesec,adjustbox,paralist,pdflscape,appendix,lineno,changes}
+\pagestyle{fancy}
+\fancyhead[L]{Coverage}
+\onehalfspacing
+\titleformat{\section}{\Large\bfseries}{\thesection}{1em}{}
+\begin{document}
+\linenumbers
+\section{Miscellaneous}
+\added{new} \deleted{old}.
+\begin{compactitem}\item a\item b\end{compactitem}
+\adjustbox{max width=\linewidth}{A box that fits.}
+\begin{landscape}A landscape page.\end{landscape}
+\begin{appendices}\section{Extra}More.\end{appendices}
+\end{document}

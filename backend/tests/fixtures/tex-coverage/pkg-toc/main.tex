@@ -1,0 +1,17 @@
+% engines: pdflatex
+\documentclass{report}
+\usepackage[T1]{fontenc}
+\usepackage{tocloft}
+\usepackage{etoc}
+\usepackage{minitoc}
+\begin{document}
+\dominitoc
+\tableofcontents
+\chapter{First}
+\minitoc
+\section{Alpha}
+Text.
+\section{Beta}
+\localtableofcontents
+Text.
+\end{document}

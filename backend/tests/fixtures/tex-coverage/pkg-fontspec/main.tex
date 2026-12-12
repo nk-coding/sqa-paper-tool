@@ -1,0 +1,17 @@
+% engines: xelatex lualatex
+\documentclass{article}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{Latin Modern Mono}
+\setmathfont{TeX Gyre Termes Math}
+\usepackage[ngerman,english]{babel}
+\usepackage{microtype}
+\usepackage{hyperref}
+\begin{document}
+\section{Unicode}
+Größe, café, naïve — “quotes”, \textsf{sans}, \texttt{mono}, math $\alpha+\beta\le\infty$, $∑_{i=1}^n x_i$.
+\setmainfont{Libertinus Serif}Libertinus text. \setmainfont{Fira Sans}Fira text. \setmainfont{Source Serif 4}Source Serif text.
+\selectlanguage{ngerman}Straße.
+\end{document}

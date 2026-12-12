@@ -1,0 +1,22 @@
+% engines: pdflatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools,thmtools}
+\usepackage{IEEEtrantools}
+\usepackage{bm,mathrsfs,dsfont,bbm,stmaryrd,nicefrac,xfrac}
+\declaretheorem[name=Theorem,numberwithin=section]{theorem}
+\declaretheorem[name=Lemma]{lemma}
+\begin{document}
+\section{Mathematics}
+\begin{theorem}[Coverage]\label{thm:c}For all $x\in\mathbb{R}$, $\lvert x\rvert\geq 0$.\end{theorem}
+\begin{proof}Obvious.\end{proof}
+\begin{lemma}Also $\bm{v}\in\mathscr{L}$, $\mathds{1}$, $\mathbbm{1}$, $\llbracket a\rrbracket$, $\nicefrac{1}{2}$, $\sfrac{3}{4}$.\end{lemma}
+\begin{align}
+f(x) &= \sum_{i=1}^{n} x_i^2 \label{eq:f}\\
+\coloneqq g(x) &= \int_0^1 \frac{\partial f}{\partial x}\,dx
+\end{align}
+\begin{equation*}\begin{pmatrix}1&0\\0&1\end{pmatrix}\end{equation*}
+\begin{IEEEeqnarray}{rCl}a & = & b + c
+\end{IEEEeqnarray}
+\listoftheorems
+\end{document}

@@ -1,0 +1,17 @@
+% engines: pdflatex xelatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{listings}
+\usepackage{xcolor}
+\lstset{basicstyle=\ttfamily\small,keywordstyle=\color{blue},numbers=left,frame=single}
+\begin{document}
+\section{Listings}
+\begin{lstlisting}[language=Python,caption={A function}]
+def increment(x):
+    return x + 1
+\end{lstlisting}
+\begin{lstlisting}[language=Java]
+public class Main { public static void main(String[] a) {} }
+\end{lstlisting}
+Inline \lstinline|int x = 1;|.
+\end{document}

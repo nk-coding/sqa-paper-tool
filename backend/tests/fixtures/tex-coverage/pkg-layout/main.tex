@@ -1,0 +1,29 @@
+% engines: pdflatex xelatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{wrapfig}
+\usepackage{enumitem}
+\usepackage{pdfpages}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\begin{document}
+\section{Layout}\label{sec:layout}
+See \cref{fig:panels,sec:layout} and \Cref{fig:wrap}; \url{https://example.org/a_b}, \href{https://example.org}{a link}.
+\begin{figure}[H]\centering
+\begin{subfigure}{.3\linewidth}\includegraphics[width=\linewidth]{example-image-a.pdf}\caption{PDF}\end{subfigure}
+\begin{subfigure}{.3\linewidth}\includegraphics[width=\linewidth]{example-image-b.png}\caption{PNG}\end{subfigure}
+\begin{subfigure}{.3\linewidth}\includegraphics[width=\linewidth]{example-image-c.jpg}\caption{JPEG}\end{subfigure}
+\caption{Three formats.}\label{fig:panels}
+\end{figure}
+\begin{wrapfigure}{r}{.3\linewidth}\includegraphics[width=\linewidth]{example-image}\caption{Wrapped}\label{fig:wrap}\end{wrapfigure}
+Text flowing around a wrapped figure. Text flowing around a wrapped figure. Text flowing around a wrapped figure.
+\begin{enumerate}[label=(\alph*), noitemsep]\item first\item second\end{enumerate}
+\includepdf[pages=1]{example-image-a4.pdf}
+\end{document}

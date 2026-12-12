@@ -1,0 +1,23 @@
+# Fixed latexmk rules of the compile service (infra/Dockerfile.compiler copies this file to
+# /usr/local/share/sqa-compiler/latexmkrc; jobs.latexmk_cmd passes it with -r after -norc, so no
+# project or user rc file is ever read). Perl, but ours: documents cannot change it.
+#
+# Glossaries (\makeglossaries) and nomenclature (nomencl) need makeindex between TeX runs. The
+# glossaries package's own makeglossaries script is not used: it takes the style file name from
+# the document's .aux and hands it to a shell. These rules call makeindex with fixed argument
+# lists (no shell) on the job's own files: <job>.ist is the style file glossaries writes.
+
+add_cus_dep('glo', 'gls', 0, 'sqa_glossary');
+add_cus_dep('acn', 'acr', 0, 'sqa_acronyms');
+add_cus_dep('slo', 'sls', 0, 'sqa_symbols');
+add_cus_dep('nlo', 'nls', 0, 'sqa_nomenclature');
+push @generated_exts, qw(ist glo gls glg acn acr alg slo sls slg nlo nls nlg);
+
+sub sqa_makeindex {
+    my ($base, $style, $log, $out, $in) = @_;
+    return system('makeindex', '-s', $style, '-t', "$base.$log", '-o', "$base.$out", "$base.$in");
+}
+sub sqa_glossary     { return sqa_makeindex($_[0], "$_[0].ist", 'glg', 'gls', 'glo'); }
+sub sqa_acronyms     { return sqa_makeindex($_[0], "$_[0].ist", 'alg', 'acr', 'acn'); }
+sub sqa_symbols      { return sqa_makeindex($_[0], "$_[0].ist", 'slg', 'sls', 'slo'); }
+sub sqa_nomenclature { return sqa_makeindex($_[0], 'nomencl.ist', 'nlg', 'nls', 'nlo'); }

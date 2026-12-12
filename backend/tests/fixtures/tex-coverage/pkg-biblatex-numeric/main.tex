@@ -1,0 +1,12 @@
+% engines: pdflatex lualatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric]{biblatex}
+\addbibresource{refs.bib}
+\begin{document}
+\section{Biblatex numeric}
+\textcite{vaswani2017} and \parencite{devlin2019}; also \autocite{knuth1984}.
+\printbibliography
+\end{document}

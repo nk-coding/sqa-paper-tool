@@ -1,0 +1,20 @@
+% engines: pdflatex
+\documentclass[twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[colorinlistoftodos]{todonotes}
+\usepackage{xspace,comment,balance,lipsum,blindtext,soul,ulem}
+\usepackage{acronym}
+\newcommand{\tool}{SQA\xspace}
+\begin{document}
+\section{Writing aids}
+The \tool tool. \todo{Fix this.} \hl{highlight} \sout{strike}.
+The \ac{api} and again \ac{api}.
+\begin{comment}
+Hidden.
+\end{comment}
+\lipsum[1-2]
+\blindtext
+\begin{acronym}\acro{api}[API]{application programming interface}\end{acronym}
+\listoftodos
+\balance
+\end{document}

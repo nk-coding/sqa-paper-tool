@@ -1,0 +1,19 @@
+% engines: pdflatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\begin{document}
+\section{Algorithmicx}
+\begin{algorithm}
+\caption{Euclid}
+\begin{algorithmic}[1]
+\Procedure{Euclid}{$a,b$}
+\While{$b\neq 0$}
+\State $r \gets a \bmod b$; $a \gets b$; $b \gets r$
+\EndWhile
+\State \Return $a$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+\end{document}

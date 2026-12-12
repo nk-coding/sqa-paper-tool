@@ -151,3 +151,13 @@ def test_the_attacks_are_blocked_in_the_real_compiler_image():
     assert out["pwned"] == [], out
     assert (out["opt"], out["mainpipe"], out["engine"]) == ("SyncError",) * 3, out
     assert out["pipe"] == 200 and out["bypass_texcount"] == 0, out
+
+
+def test_latexmk_reads_no_project_rc_only_the_services_fixed_rules():
+    cmd = jobs.latexmk_cmd("pdflatex", "main.tex")
+    assert cmd[:4] == ["latexmk", "-norc", "-r", jobs.LATEXMKRC]
+    root = Path(__file__).resolve().parents[2]
+    dockerfile = (root / "infra" / "Dockerfile.compiler").read_text()
+    assert f"COPY latexmkrc {jobs.LATEXMKRC}" in dockerfile
+    rules = (root / "compiler" / "latexmkrc").read_text()
+    assert "makeglossaries'" not in rules and "system('makeindex'" in rules, "makeindex, list form, no shell"

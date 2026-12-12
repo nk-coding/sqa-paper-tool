@@ -1,0 +1,28 @@
+% engines: pdflatex
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,makecell,tabularx,longtable,threeparttable,array}
+\usepackage[table]{xcolor}
+\usepackage{colortbl}
+\usepackage{siunitx}
+\begin{document}
+\section{Tables}
+\begin{table}[h]\centering
+\begin{threeparttable}
+\caption{Results}
+\begin{tabular}{l S[table-format=2.2] c}
+\toprule
+Method & {Score} & \makecell{Two\\lines}\\
+\midrule
+\multirow{2}{*}{Group} & 12.34 & a\tnote{a}\\
+ & 5.6 & b\\
+\rowcolor{gray!20} Total & 17.94 & c\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\item[a] A note.\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\begin{tabularx}{\linewidth}{X>{\columncolor{blue!10}}l}Wide column & narrow\\\end{tabularx}
+\begin{longtable}{ll}\caption{Long}\\\toprule Key & Value\\\midrule\endhead x & y\\\bottomrule\end{longtable}
+Units: \SI{3.5}{\milli\second}, \qty{4}{\giga\byte}, \num{12345.678}, \ang{30}.
+\end{document}

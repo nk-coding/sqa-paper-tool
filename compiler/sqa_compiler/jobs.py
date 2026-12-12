@@ -26,6 +26,8 @@ JOBNAME = "output"
 MAX_POSITIONS = 8 * 1024 * 1024  # bytes of output.sqapos returned at most
 # Patched texcount (see the module docstring); under /usr so bwrap's read-only /usr bind has it.
 TEXCOUNT = os.environ.get("COMPILER_TEXCOUNT", "/usr/local/share/sqa-compiler/texcount.pl")
+# The service's own latexmk rules (glossaries, nomenclature; compiler/latexmkrc), read after -norc.
+LATEXMKRC = os.environ.get("COMPILER_LATEXMKRC", "/usr/local/share/sqa-compiler/latexmkrc")
 
 
 def _main_arg(main: str) -> str:
@@ -33,12 +35,13 @@ def _main_arg(main: str) -> str:
 
 
 def latexmk_cmd(engine: str, main: str, force: bool = False) -> list[str]:
-    """latexmk without rc files (a project latexmkrc would be Perl code) and without shell escape."""
+    """latexmk without project or user rc files (a latexmkrc is Perl code), only the service's own
+    fixed rules (``LATEXMKRC``), and without shell escape."""
     if engine not in ENGINE_FLAGS:
         raise SyncError(f"unknown engine {engine!r}")
     return [
-        "latexmk", "-norc", ENGINE_FLAGS[engine], "-f", *(["-g"] if force else []), "-synctex=1",
-        "-interaction=nonstopmode", "-file-line-error", "-no-shell-escape", f"-outdir={OUTDIR}",
+        "latexmk", "-norc", "-r", LATEXMKRC, ENGINE_FLAGS[engine], "-f", *(["-g"] if force else []),
+        "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-no-shell-escape", f"-outdir={OUTDIR}",
         f"-jobname={JOBNAME}", _main_arg(main),
     ]
 

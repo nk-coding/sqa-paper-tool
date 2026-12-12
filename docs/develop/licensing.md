@@ -30,11 +30,13 @@ no rendering), Poppler (GPL, separate programs, no gain), a commercial MuPDF lic
 
 ## Compiler image
 
-The TeX Live base image brings Ghostscript with `libgs`, jbig2dec, the URW base35 fonts and
-poppler-data, all AGPL-3, and 21 CTAN packages list the AGPL in their catalogue licence (niche
-packages such as `codehighlight` and `tikz-umld`; only collections depend on them). The image
-removes all of them; DejaVu takes over the fontconfig dependency the URW fonts satisfied. TeX
-Live's own URW fonts (Times, Helvetica, … under `fonts/type1/urw`) are not AGPL and stay.
+The TeX Live medium base image brings Ghostscript with `libgs`, jbig2dec, the URW base35 fonts and
+poppler-data, all AGPL-3. The collections the image adds (`latexextra`, `pictures`, `publishers`)
+bring 21 CTAN packages that list the AGPL in their catalogue licence (niche packages such as
+`codehighlight` and `tikz-umld`; only those collections depend on them). The image removes all of
+them in the same build step that installs them, so they never land in a layer; DejaVu takes over
+the fontconfig dependency the URW fonts satisfied. TeX Live's own URW fonts (Times, Helvetica, …
+under `fonts/type1/urw`) are not AGPL and stay.
 
 The price: **EPS and PostScript graphics are not converted** (`epstopdf`, `dvipdfmx` call
 Ghostscript), so a document that includes an `.eps` figure fails to build. Convert such figures to
