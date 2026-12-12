@@ -102,7 +102,6 @@ export function agentClient(id: AgentClientId): AgentClient {
 }
 
 /** The setup guide section of a client; `docsBase` is the docs site root (empty: no hosted docs). */
-export function agentClientDocsUrl(docsBase: string, id: AgentClientId, lang: string): string {
-    const prefix = lang === "de" ? "/de" : "";
-    return `${docsBase.replace(/\/+$/, "")}${prefix}/agents/connect#${id}`;
+export function agentClientDocsUrl(docsBase: string, id: AgentClientId): string {
+    return `${docsBase.replace(/\/+$/, "")}/agents/connect#${id}`;
 }

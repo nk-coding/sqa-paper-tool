@@ -1,123 +1,97 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
 
-// One page tree, two languages: English at the root, German under /de/.
-// Both sidebars come from the same list, so a page cannot exist in one language's
-// navigation and be missing from the other's.
+// The docs site: English only (the app's UI stays bilingual; its docs do not).
 
-type Page = { path: string; en: string; de: string }
-type Section = { dir: string; en: string; de: string; pages: Page[] }
+type Page = { path: string; title: string }
+type Section = { dir: string; title: string; pages: Page[] }
 
 const SECTIONS: Section[] = [
   {
     dir: 'guide',
-    en: 'User guide',
-    de: 'Benutzerhandbuch',
+    title: 'User guide',
     pages: [
-      { path: '', en: 'Introduction', de: 'Einführung' },
-      { path: 'getting-started', en: 'Getting started', de: 'Erste Schritte' },
-      { path: 'sign-in', en: 'Signing in', de: 'Anmelden' },
-      { path: 'related-work', en: 'Literature', de: 'Literatur' },
-      { path: 'chat', en: 'Chat and reports', de: 'Chat und Berichte' },
-      { path: 'agent-tokens', en: 'Agent tokens and MCP', de: 'Agent-Tokens und MCP' },
-      { path: 'verifying-citations', en: 'Verifying citations', de: 'Belege prüfen' },
-      { path: 'writing', en: 'Writing projects', de: 'Schreibprojekte' },
-      { path: 'writing-search', en: 'Search and replace', de: 'Suchen und Ersetzen' },
-      { path: 'writing-compile', en: 'Compiling and downloads', de: 'Kompilieren und Downloads' },
-      { path: 'writing-references', en: 'References', de: 'Literaturverzeichnis' },
-      { path: 'writing-claims', en: 'Claims', de: 'Aussagen' },
-      { path: 'verifying-claims', en: 'Verifying claims', de: 'Aussagen prüfen' },
-      { path: 'writing-review', en: 'Comments, suggestions, project chat', de: 'Kommentare, Vorschläge, Projekt-Chat' },
-      { path: 'writing-sharing', en: 'Sharing, git and history', de: 'Teilen, Git und Verlauf' },
+      { path: '', title: 'Introduction' },
+      { path: 'getting-started', title: 'Getting started' },
+      { path: 'sign-in', title: 'Signing in' },
+      { path: 'related-work', title: 'Literature' },
+      { path: 'chat', title: 'Chat and reports' },
+      { path: 'agent-tokens', title: 'Agent tokens and MCP' },
+      { path: 'verifying-citations', title: 'Verifying citations' },
+      { path: 'writing', title: 'Writing projects' },
+      { path: 'writing-search', title: 'Search and replace' },
+      { path: 'writing-compile', title: 'Compiling and downloads' },
+      { path: 'writing-references', title: 'References' },
+      { path: 'writing-claims', title: 'Claims' },
+      { path: 'verifying-claims', title: 'Verifying claims' },
+      { path: 'writing-review', title: 'Comments, suggestions, project chat' },
+      { path: 'writing-sharing', title: 'Sharing, git and history' },
     ],
   },
   {
     dir: 'develop',
-    en: 'Development',
-    de: 'Entwicklung',
+    title: 'Development',
     pages: [
-      { path: '', en: 'Overview', de: 'Überblick' },
-      { path: 'architecture', en: 'Architecture', de: 'Architektur' },
-      { path: 'data-model', en: 'Data model', de: 'Datenmodell' },
-      { path: 'ingest', en: 'Ingest pipeline', de: 'Ingest-Pipeline' },
-      { path: 'agent-api', en: 'Agent API and exposure limits', de: 'Agent-API und Freigabegrenzen' },
-      { path: 'live-editing', en: 'Live editing', de: 'Gemeinsames Bearbeiten' },
-      { path: 'navigation-history', en: 'Navigation history', de: 'Navigationsverlauf' },
-      { path: 'anchors', en: 'Anchors', de: 'Anker' },
-      { path: 'claim-verification', en: 'Claim verification', de: 'Prüfung von Aussagen' },
-      { path: 'compile', en: 'Compile service', de: 'Kompilierdienst' },
-      { path: 'git-bridge', en: 'Git bridge', de: 'Git-Anbindung' },
-      { path: 'writing-agents', en: 'Writing: references and agents', de: 'Schreiben: Literatur und Agenten' },
-      { path: 'agent-parity', en: 'Agent parity', de: 'Agenten-Parität' },
-      { path: 'auth', en: 'Accounts and sign-in', de: 'Konten und Anmeldung' },
-      { path: 'deployment', en: 'Deployment', de: 'Bereitstellung' },
-      { path: 'licensing', en: 'Licensing', de: 'Lizenzen' },
-      { path: 'decisions/0001-one-pod-per-compile', en: 'ADR 1: One pod per compile', de: 'ADR 1: Ein Pod pro Kompilierlauf' },
-      { path: 'testing', en: 'Testing', de: 'Tests' },
+      { path: '', title: 'Overview' },
+      { path: 'architecture', title: 'Architecture' },
+      { path: 'data-model', title: 'Data model' },
+      { path: 'ingest', title: 'Ingest pipeline' },
+      { path: 'agent-api', title: 'Agent API and exposure limits' },
+      { path: 'live-editing', title: 'Live editing' },
+      { path: 'navigation-history', title: 'Navigation history' },
+      { path: 'anchors', title: 'Anchors' },
+      { path: 'claim-verification', title: 'Claim verification' },
+      { path: 'compile', title: 'Compile service' },
+      { path: 'git-bridge', title: 'Git bridge' },
+      { path: 'writing-agents', title: 'Writing: references and agents' },
+      { path: 'agent-parity', title: 'Agent parity' },
+      { path: 'auth', title: 'Accounts and sign-in' },
+      { path: 'deployment', title: 'Deployment' },
+      { path: 'licensing', title: 'Licensing' },
+      { path: 'decisions/0001-one-pod-per-compile', title: 'ADR 1: One pod per compile' },
+      { path: 'testing', title: 'Testing' },
     ],
   },
   {
     dir: 'agents',
-    en: 'Connecting agents',
-    de: 'Agenten anbinden',
+    title: 'Connecting agents',
     pages: [
-      { path: 'connect', en: 'Connect your agent', de: 'Agenten verbinden' },
-      { path: 'mcp', en: 'MCP and REST', de: 'MCP und REST' },
-      { path: 'claude-code', en: 'Claude Code in a VM', de: 'Claude Code in einer VM' },
-      { path: 'pi', en: 'Pi', de: 'Pi' },
+      { path: 'connect', title: 'Connect your agent' },
+      { path: 'mcp', title: 'MCP and REST' },
+      { path: 'claude-code', title: 'Claude Code in a VM' },
+      { path: 'pi', title: 'Pi' },
     ],
   },
 ]
 
-function sidebar(lang: 'en' | 'de'): DefaultTheme.SidebarMulti {
-  const prefix = lang === 'en' ? '/' : '/de/'
+function sidebar(): DefaultTheme.SidebarMulti {
   const out: DefaultTheme.SidebarMulti = {}
   for (const section of SECTIONS) {
-    out[`${prefix}${section.dir}/`] = [
+    out[`/${section.dir}/`] = [
       {
-        text: section[lang],
-        items: section.pages.map((p) => ({ text: p[lang], link: `${prefix}${section.dir}/${p.path}` })),
+        text: section.title,
+        items: section.pages.map((p) => ({ text: p.title, link: `/${section.dir}/${p.path}` })),
       },
     ]
   }
   return out
 }
 
-function nav(lang: 'en' | 'de'): DefaultTheme.NavItem[] {
-  const prefix = lang === 'en' ? '/' : '/de/'
-  return SECTIONS.map((s) => ({ text: s[lang], link: `${prefix}${s.dir}/${s.pages[0].path}`, activeMatch: `^${prefix}${s.dir}/` }))
+function nav(): DefaultTheme.NavItem[] {
+  return SECTIONS.map((s) => ({ text: s.title, link: `/${s.dir}/${s.pages[0].path}`, activeMatch: `^/${s.dir}/` }))
 }
 
 export default defineConfig({
   title: 'SQA Paper Tool',
+  lang: 'en',
+  description: 'Related-work analysis with citable papers, for people and agents.',
   cleanUrls: true,
   lastUpdated: false,
   // Planning notes are kept in the repo but are not part of the site.
   srcExclude: ['**/README.md', 'PLAN.md', 'CONTRACTS.md', 'WRITING.md', 'CONTRACTS-WRITING.md'],
   themeConfig: {
     search: { provider: 'local' },
-  },
-  locales: {
-    root: {
-      label: 'English',
-      lang: 'en',
-      description: 'Related-work analysis with citable papers, for people and agents.',
-      themeConfig: { nav: nav('en'), sidebar: sidebar('en'), outline: { level: [2, 3] } },
-    },
-    de: {
-      label: 'Deutsch',
-      lang: 'de',
-      link: '/de/',
-      description: 'Related-Work-Analyse mit belegbaren Papern, für Menschen und Agenten.',
-      themeConfig: {
-        nav: nav('de'),
-        sidebar: sidebar('de'),
-        outline: { level: [2, 3], label: 'Auf dieser Seite' },
-        docFooter: { prev: 'Vorherige Seite', next: 'Nächste Seite' },
-        darkModeSwitchLabel: 'Darstellung',
-        sidebarMenuLabel: 'Menü',
-        returnToTopLabel: 'Nach oben',
-        langMenuLabel: 'Sprache wechseln',
-      },
-    },
+    nav: nav(),
+    sidebar: sidebar(),
+    outline: { level: [2, 3] },
   },
 })

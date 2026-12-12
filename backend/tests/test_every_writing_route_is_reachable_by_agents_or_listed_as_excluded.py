@@ -69,7 +69,7 @@ def test_rows_are_complete_and_keys_unique():
     assert len(keys) == len(set(keys))
     for row in AP.ROWS:
         assert row.status in STATUSES, row.key
-        assert row.ui and row.ui_de and row.why and row.why_de, f"{row.key}: text in both languages"
+        assert row.ui and row.why, f"{row.key}: capability and reason"
         if row.status == AP.WIP:
             assert row.owner, f"{row.key}: in_progress rows name the stream building it"
         if row.status in (AP.API, AP.GIT):
@@ -111,9 +111,8 @@ def test_excluded_routes_are_closed_to_tokens_or_name_their_guard(project_routes
             assert _guard_exists(row.guard), f"{row.key}: guard {row.guard} not found"
 
 
-@pytest.mark.parametrize("lang", sorted(AP.DOCS))
-def test_the_docs_show_the_generated_matrix(lang):
-    doc = (ROOT / AP.DOCS[lang]).read_text()
-    assert AP.BEGIN in doc and AP.END in doc, f"{AP.DOCS[lang]} lacks the parity markers"
-    assert AP.splice(doc, AP.render(lang)) == doc, (
-        f"{AP.DOCS[lang]} is out of date: run `uv run python -m sqa_papers.access.agent_parity`")
+def test_the_docs_show_the_generated_matrix():
+    doc = (ROOT / AP.DOC).read_text()
+    assert AP.BEGIN in doc and AP.END in doc, f"{AP.DOC} lacks the parity markers"
+    assert AP.splice(doc, AP.render()) == doc, (
+        f"{AP.DOC} is out of date: run `uv run python -m sqa_papers.access.agent_parity`")

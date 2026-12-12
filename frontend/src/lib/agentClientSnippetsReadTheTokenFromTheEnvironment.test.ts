@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import connectDe from "../../../docs/de/agents/connect.md?raw";
 import connectEn from "../../../docs/agents/connect.md?raw";
 import { AGENT_CLIENTS, DEFAULT_AGENT_CLIENT, TOKEN_ENV, agentClientDocsUrl, mcpUrl } from "./agentClients";
 
@@ -38,15 +37,13 @@ describe("agent client snippets read the token from the environment", () => {
         }
     });
 
-    it("keeps the docs page in both languages in step: a section per client with the same snippets", () => {
-        for (const page of [connectEn, connectDe]) {
-            for (const c of AGENT_CLIENTS) expect(page).toContain(`{#${c.id}}`);
-            for (const [id, text] of snippets(DOCS_HOST)) expect(page, id).toContain(text);
-        }
+    it("keeps the docs page in step: a section per client with the same snippets", () => {
+        for (const c of AGENT_CLIENTS) expect(connectEn).toContain(`{#${c.id}}`);
+        for (const [id, text] of snippets(DOCS_HOST)) expect(connectEn, id).toContain(text);
     });
 
-    it("links each client to its section of the guide in the user's language", () => {
-        expect(agentClientDocsUrl("https://docs.example.org/", "codex", "en")).toBe("https://docs.example.org/agents/connect#codex");
-        expect(agentClientDocsUrl("https://docs.example.org", "pi", "de")).toBe("https://docs.example.org/de/agents/connect#pi");
+    it("links each client to its section of the guide", () => {
+        expect(agentClientDocsUrl("https://docs.example.org/", "codex")).toBe("https://docs.example.org/agents/connect#codex");
+        expect(agentClientDocsUrl("https://docs.example.org", "pi")).toBe("https://docs.example.org/agents/connect#pi");
     });
 });

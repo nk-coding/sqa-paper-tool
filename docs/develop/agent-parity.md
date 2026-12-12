@@ -19,8 +19,8 @@ the browser and the internal project chat. Rule (CLAUDE.md, Invariants):
   names a route or tool that does not exist, a registered tool has no row, a "REST only" row's route
   is closed to tokens, an excluded row's route is open to tokens without a named guard test proving
   the refusal, or this page differs from the generated table.
-- **Guard** `test_every_agent_tool_is_documented_in_both_languages.py`: every tool of the registry
-  appears with its scope in [MCP and REST](../agents/mcp) and its German twin.
+- **Guard** `test_every_agent_tool_is_documented_in_the_agent_guide.py`: every tool of the registry
+  appears with its scope in [MCP and REST](../agents/mcp).
 - **Proof** `test_a_claude_code_agent_writes_a_paper_with_only_a_project_token.py`: with nothing but
   a token, an agent writes `main.tex` and a section, uploads a figure, adds a paper by arXiv id and
   uploads its PDF, finds evidence within the caps, cites it (`\cite` + claim with evidence),

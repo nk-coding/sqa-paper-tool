@@ -17,7 +17,7 @@ import { copyText } from "@/lib/paper";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { appRoot } from "@/lib/basePath";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const stored = useStorage<string>(STORAGE_KEYS.agentClient, DEFAULT_AGENT_CLIENT);
 const choice = computed<AgentClientId>({
     get: () => (isAgentClientId(stored.value) ? stored.value : DEFAULT_AGENT_CLIENT),
@@ -28,7 +28,7 @@ const base = appRoot(); // origin + path prefix: the MCP and REST endpoints live
 const config = computed(() => client.value.config(base));
 const command = computed(() => client.value.command?.(base) ?? null);
 const docsBase = (import.meta.env.VITE_DOCS_URL as string | undefined) ?? "";
-const docsUrl = computed(() => (docsBase ? agentClientDocsUrl(docsBase, choice.value, locale.value) : null));
+const docsUrl = computed(() => (docsBase ? agentClientDocsUrl(docsBase, choice.value) : null));
 
 const fileHint = computed(() => {
     const { project, user } = client.value.files;

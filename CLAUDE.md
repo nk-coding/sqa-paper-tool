@@ -23,7 +23,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 | `backend/src/sqa_papers/chat/` | Built-in agent: LangGraph loop without checkpointer (history in `chat_messages`), citation registry, verification pass, SSE, report export (md/bib/LaTeX zip) |
 | `frontend/` | Vue 3 + Vite + TS + Tailwind 4 + shadcn-vue/reka, pinia, vue-i18n (de/en), pdf.js |
 | `infra/` | Dockerfiles, docker-compose, Helm chart `infra/helm/sqa-paper-tool` |
-| `docs/` | VitePress, English at the root, German under `docs/de/`; `docs/agents/` = agent connection guides |
+| `docs/` | VitePress, English only; `docs/agents/` = agent connection guides |
 
 ## Invariants
 
@@ -67,9 +67,9 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 ## Conventions
 
 - English for everything code-related (identifiers, comments, commits, SQL, Markdown).
-  German only as content: i18n catalogues, prompts, `docs/de/`.
+  German only as content: i18n catalogues, prompts.
 - UI strings only via vue-i18n; every key exists in `de` and `en` (parity test).
-  Docs pages exist in both languages (same tree under `docs/de/`).
+  Docs are English only (`docs/`); the UI stays bilingual.
 - Tests are guards named as sentences (`test_a_confidential_paper_is_invisible_to_guests.py`,
   `tooltipAroundTrigger.test.ts`). Test file names are unique across the repo. When a rule
   changes, its guard and its docs change in the same commit.
@@ -80,8 +80,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 - Item keys beyond the contract: `sec:abstract`, `sec:references`, unnumbered formulas
   `eq:u<n>`, repeated keys get a `-2` suffix.
 - Design rationale goes on the matching `docs/develop/*` page, not into a dated log. A decision that
-  needs sign-off before code is an ADR, `docs/develop/decisions/NNNN-*.md` (both languages, status
-  proposed → accepted); once built, its outcome is described on the matching page.
+  needs sign-off before code is an ADR, `docs/develop/decisions/NNNN-*.md` (status proposed →
+  accepted); once built, its outcome is described on the matching page.
 - Secrets: never read, print or copy key files (`../key*`, `*-donotuse`, `litellm-access.md`)
   or `.env`. `.env.example` documents every key without values.
 
