@@ -134,7 +134,7 @@ server {
     gzip_min_length 1024;
     gzip_vary on;
     gzip_types text/css text/javascript application/javascript application/json
-               application/manifest+json image/svg+xml font/ttf;
+               application/manifest+json image/svg+xml font/ttf text/plain text/xml application/xml;
 
     # Caching (docs/develop/deployment.md, "Caching and the service worker"): names with a content
     # hash never change, so browsers keep them for a year without asking. Everything else is
@@ -143,6 +143,15 @@ server {
     location /assets/ {
         try_files $uri =404;
         add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # The self-hosted draw.io web app (docs/develop/drawio.md), framed by the editor for `.drawio`
+    # files. No hashed names: revalidated like index.html. The CSP repeats the one in its
+    # index.html (this origin only) and adds what only a header can say: framed by us alone.
+    location /drawio/ {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache";
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
     }
 
     location = /sw.js {

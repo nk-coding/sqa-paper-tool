@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The source column: tab strip, one editor (or preview, or the HyLiMo hybrid editor for a `.hyl`
- * diagram, loaded on demand) per open file — kept mounted
+ * The source column: tab strip, one editor (or preview, the HyLiMo hybrid editor for a `.hyl`
+ * diagram or the draw.io editor for a `.drawio` one, both loaded on demand) per open file — kept mounted
  * so switching tabs keeps the live document — the review margin beside the editor
  * (toggled from the editor toolbar) and the collapsible Problems panel.
  */
@@ -11,6 +11,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { reviewMargin } from "@/lib/annotations/margin";
 import { diagnosticsFor } from "@/lib/writing/diagnostics";
 import { splitterSaveId } from "@/lib/writing/prefs";
+import { isDrawioPath } from "@/lib/diagrams/drawio";
 import { isHylimoPath } from "@/lib/hylimo/diagrams";
 import { previewKind } from "@/lib/writing/tree";
 import type { Diagnostic, EditorFile } from "@/lib/writing/types";
@@ -25,6 +26,8 @@ import { trackMode } from "@/lib/trackChanges/mode";
 
 /** HyLiMo, sprotty and their worker are chunks of their own, fetched when a diagram opens. */
 const HylimoEditor = defineAsyncComponent(() => import("../hylimo/HylimoEditor.vue"));
+/** The draw.io pane (the web app itself is served from drawio/, loaded by its frame). */
+const DrawioEditor = defineAsyncComponent(() => import("../drawio/DrawioEditor.vue"));
 
 const { t } = useI18n();
 const session = useSession();
@@ -72,6 +75,13 @@ function readOnly(f: EditorFile): boolean {
                                 <FilePreview v-if="f.kind === 'binary' || previewKind(f) !== 'none'" :file="f" :active="f.id === tabs.activeFileId.value" />
                                 <HylimoEditor
                                     v-else-if="isHylimoPath(f.path)"
+                                    :file="f"
+                                    :read-only="readOnly(f)"
+                                    :diagnostics="diagnosticsByFile.get(f.id) ?? NONE"
+                                    :active="f.id === tabs.activeFileId.value"
+                                />
+                                <DrawioEditor
+                                    v-else-if="isDrawioPath(f.path)"
                                     :file="f"
                                     :read-only="readOnly(f)"
                                     :diagnostics="diagnosticsByFile.get(f.id) ?? NONE"

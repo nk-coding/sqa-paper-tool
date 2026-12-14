@@ -7,3 +7,5 @@ dist/
 *.log
 test-results/
 playwright-report/
+# draw.io web app, fetched by infra/drawio/fetch.sh (docs/develop/drawio.md)
+/public/drawio/

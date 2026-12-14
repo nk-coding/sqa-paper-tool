@@ -10,6 +10,7 @@
 #   NO_DOCKER=1 scripts/dev.sh Postgres/GROBID already running elsewhere (DATABASE_URL/GROBID_URL in .env)
 #   NO_COMPILER=1 scripts/dev.sh without the compiler container (its first start builds it on top
 #                            of the ~6.5 GB TeX Live image); compiles then end as "error" builds
+#   (first run: fetches the draw.io web app into frontend/public/drawio, infra/drawio/fetch.sh)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,6 +46,11 @@ if [ ! -d "$ROOT/frontend/node_modules" ]; then
   echo "[dev] installing frontend dependencies ..."
   (cd "$ROOT/frontend" && npm install)
 fi
+# The draw.io web app for `.drawio` files (docs/develop/drawio.md): fetched once into
+# frontend/public/drawio (git-ignored), which Vite serves at /drawio/. A failed fetch (offline)
+# leaves everything else working; .drawio files then open, but their editor does not load.
+"$ROOT/infra/drawio/fetch.sh" "$ROOT/frontend/public/drawio" \
+  || echo "[dev] draw.io web app not fetched (offline?); .drawio files will not open in the diagram editor" >&2
 
 echo "[dev] applying migrations ..."
 (cd "$ROOT/backend" && uv run sqa-papers migrate)

@@ -9,13 +9,14 @@
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { BookMarked, File, FileCode, FileImage, FileText, Lock, ScanSearch, Shapes, X } from "@lucide/vue";
+import { BookMarked, File, FileCode, FileImage, FileText, Lock, ScanSearch, Shapes, Workflow, X } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { TAB_PILL, TAB_STRIP, tabKeyTarget } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import SymbolPalette from "@/components/editor/latex/SymbolPalette.vue";
 import { ReviewToggle } from "@/components/editor/annotations";
+import { isDrawioPath } from "@/lib/diagrams/drawio";
 import { isHylimoPath } from "@/lib/hylimo/diagrams";
 import { baseName, extension, isLatexFile, previewKind } from "@/lib/writing/tree";
 import type { EditorFile } from "@/lib/writing/types";
@@ -40,6 +41,7 @@ function iconOf(f: EditorFile): { icon: unknown; tint: string } {
     if (extension(f.path) === "bib") return { icon: BookMarked, tint: "text-accent-amber" };
     if (isLatexFile(f.path)) return { icon: FileCode, tint: "text-accent-blue" };
     if (isHylimoPath(f.path)) return { icon: Shapes, tint: "text-house-in" };
+    if (isDrawioPath(f.path)) return { icon: Workflow, tint: "text-house-in" };
     return { icon: f.kind === "text" ? FileText : File, tint: "text-muted-foreground" };
 }
 

@@ -6,6 +6,11 @@
 `backend`, `worker` and `frontend` (nginx serving the SPA, proxying `/api` and `/mcp`,
 bound to `127.0.0.1:8080`). Configuration comes from `.env`; `.env.example` lists every key.
 
+The frontend image also serves the self-hosted draw.io editor at `/drawio/` (about 72 MB, a stage
+of `infra/Dockerfile.frontend` that fetches the pinned `draw.war` and checks its SHA-256): the build
+needs github.com, or `--build-arg DRAWIO_URL=<mirror>`. No extra service or Helm value; nginx sends
+it with a Content-Security-Policy that allows this origin only ([draw.io diagrams](./drawio#hosting)).
+
 For local development `infra/docker-compose.dev.yaml` starts only Postgres and GROBID;
 `scripts/dev.sh` runs migrations, the API on `:8050`, the worker and Vite on `:5173`.
 
@@ -171,6 +176,8 @@ shell even opens offline.
 - **Not the diagram editor.** HyLiMo's editor chunk and its language-server worker (≈ 7 MB
   together, [HyLiMo diagrams](./hylimo#bundle)) are left out of the precache (`globIgnores`):
   they load when a `.hyl` file is opened, so visitors who never open one never download them.
+  The same holds for draw.io (`/drawio/`, its own static app): neither precached nor routed to
+  `index.html` (`DRAWIO_PATHS`), cached by the browser with `no-cache` revalidation.
 - **Only build output is cached.** There is no runtime caching: `/api`, `/mcp` and `/git`
   are never answered from the cache and never routed to `index.html`, so data, login,
   SSE, websockets, PDFs, compile output and git always go to the server. Every SPA route,

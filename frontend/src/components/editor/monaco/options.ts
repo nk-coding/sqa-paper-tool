@@ -67,6 +67,7 @@ export interface LanguageEntry {
 export function languageOf(path: string, registered: readonly LanguageEntry[] = []): string {
     if (/\.bib$/i.test(path)) return LANGUAGE_IDS.bibtex;
     if (/\.hyl$/i.test(path)) return LANGUAGE_IDS.hylimo;
+    if (/\.drawio$/i.test(path)) return "xml";
     if (/\.(tex|ltx|sty|cls|bbx|cbx|dtx|ins|def|clo)$/i.test(path)) return LANGUAGE_IDS.latex;
     const name = (path.split("/").pop() ?? path).toLowerCase();
     let best: { id: string; length: number } | undefined;

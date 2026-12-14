@@ -1,0 +1,117 @@
+/**
+ * An SVG figure to a one-page PDF of exactly its size, in the browser: svg2pdf.js draws it into
+ * jsPDF (both MIT, yWorks / parallax), vector paths and real text in the PDF's standard fonts
+ * (Helvetica, Times, Courier). Used for draw.io diagrams (docs/develop/drawio.md), whose editor
+ * exports SVG but no PDF without a server; loaded only when a PDF is written.
+ *
+ * `prepareSvg` first makes the SVG plain enough for svg2pdf: CSS variables resolved to their
+ * fallback, `<switch>` resolved to the content a viewer without foreignObject shows (draw.io's text
+ * fallback for labels it could not turn into SVG text), the "cannot display" notice dropped, and
+ * every font named by the standard font that stands in for it (svg2pdf would take Times for any
+ * name it does not know, "Helvetica" included). Then the text is laid out with the PDF fonts'
+ * metrics (`svgText.ts`).
+ */
+
+import type { jsPDF as JsPdf } from "jspdf";
+import type {} from "svg2pdf.js"; // its augmentation of jsPDF (`pdf.svg`); the code loads lazily below
+import { layoutText, type MeasureText } from "./svgText";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+/** `var(--name, fallback)` with a fallback that may hold one level of parentheses (`rgb(…)`). */
+const CSS_VAR = /var\(--[\w-]+\s*,\s*((?:[^()]|\([^()]*\))*)\)/g;
+
+function resolveVariables(svg: Element): void {
+    for (const el of [svg, ...svg.querySelectorAll("[style]")]) {
+        const style = el.getAttribute("style");
+        if (style?.includes("var(")) el.setAttribute("style", style.replace(CSS_VAR, (_, fallback: string) => fallback.trim()));
+    }
+    for (const style of [...svg.querySelectorAll("style")]) {
+        if (style.textContent?.includes("light-dark(")) style.remove();
+    }
+}
+
+/** The PDF standard fonts by the names draw.io and browsers use for them (lower case). */
+const STANDARD_FONTS: Record<string, string> = {
+    helvetica: "helvetica", arial: "helvetica", verdana: "helvetica", tahoma: "helvetica", "sans-serif": "helvetica",
+    times: "times", "times new roman": "times", georgia: "times", garamond: "times", serif: "times",
+    courier: "courier", "courier new": "courier", monospace: "courier", consolas: "courier",
+};
+
+/** The standard font for a CSS font-family list: the first one known, else Helvetica (draw.io's default). */
+export function pdfFontFamily(families: string): string {
+    for (const name of families.split(",")) {
+        const font = STANDARD_FONTS[name.trim().replace(/^["']|["']$/g, "").toLowerCase()];
+        if (font) return font;
+    }
+    return "helvetica";
+}
+
+function resolveFonts(svg: Element): void {
+    for (const el of [svg, ...svg.querySelectorAll("[font-family]")]) {
+        const family = el.getAttribute("font-family");
+        if (family) el.setAttribute("font-family", pdfFontFamily(family));
+    }
+    for (const el of svg.querySelectorAll("[style*='font-family']")) {
+        const style = el.getAttribute("style")!;
+        el.setAttribute("style", style.replace(/font-family\s*:\s*([^;]+)/g, (_, list: string) => `font-family: ${pdfFontFamily(list)}`));
+    }
+}
+
+/** What a renderer without foreignObject support shows of a `<switch>`: its first plain child. */
+function resolveSwitches(svg: Element): void {
+    for (const sw of [...svg.querySelectorAll("switch")].reverse()) {
+        const shown = [...sw.children].find((c) => c.localName !== "foreignObject" && !c.hasAttribute("requiredFeatures"));
+        const notice = shown?.localName === "a" && (shown.getAttribute("xlink:href") ?? shown.getAttribute("href") ?? "").includes("drawio.com");
+        if (shown && !notice) sw.replaceWith(shown);
+        else sw.remove();
+    }
+}
+
+/** The SVG element to draw, cleaned up (see the module comment). Throws on markup that is no SVG. */
+export function prepareSvg(svgText: string): SVGSVGElement {
+    const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+    const svg = doc.documentElement;
+    if (svg.namespaceURI !== SVG_NS || svg.localName !== "svg" || doc.getElementsByTagName("parsererror").length) {
+        throw new Error("not an SVG document");
+    }
+    resolveVariables(svg);
+    resolveSwitches(svg);
+    resolveFonts(svg);
+    return svg as unknown as SVGSVGElement;
+}
+
+/** The figure's size in points (1 SVG px = 1 pt, as LaTeX scales the figure anyway). */
+export function svgSize(svg: Element): { width: number; height: number } {
+    const box = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
+    const width = parseFloat(svg.getAttribute("width") ?? "") || box[2] || 0;
+    const height = parseFloat(svg.getAttribute("height") ?? "") || box[3] || 0;
+    if (!(width > 0 && height > 0)) throw new Error("the SVG has no size");
+    return { width, height };
+}
+
+/** Text widths by the PDF's own font metrics (the standard fonts' AFM widths in jsPDF). */
+function pdfMetrics(pdf: JsPdf): MeasureText {
+    return (text, family, { bold, italic }, size) => {
+        pdf.setFont(family, bold && italic ? "bolditalic" : bold ? "bold" : italic ? "italic" : "normal");
+        return pdf.getStringUnitWidth(text) * size;
+    };
+}
+
+export async function svgToPdf(svgText: string): Promise<Uint8Array> {
+    const svg = prepareSvg(svgText);
+    const { width, height } = svgSize(svg);
+    const [{ jsPDF }] = await Promise.all([import("jspdf"), import("svg2pdf.js")]);
+    const pdf = new jsPDF({ unit: "pt", format: [width, height], orientation: width > height ? "landscape" : "portrait", compress: true });
+    layoutText(svg, pdfMetrics(pdf));
+    // svg2pdf measures and resolves styles on an element in a document: attach it out of sight.
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-100000px;top:0;visibility:hidden";
+    host.appendChild(document.importNode(svg, true));
+    document.body.appendChild(host);
+    try {
+        await pdf.svg(host.firstElementChild as Element, { x: 0, y: 0, width, height });
+    } finally {
+        host.remove();
+    }
+    return new Uint8Array(pdf.output("arraybuffer"));
+}

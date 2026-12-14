@@ -73,6 +73,8 @@ const status = computed(() => {
             {{ status.text }}
         </p>
         <span class="flex-1" />
+        <!-- A language's own controls (e.g. draw.io's Diagram | XML switch). -->
+        <slot />
         <TooltipButton
             v-if="!readOnly"
             variant="ghost"

@@ -8,7 +8,6 @@ import { extension } from "@/lib/writing/tree";
 
 export const HYLIMO_EXTENSION = "hyl";
 
-export const hylimoFormat: DiagramFormat = { id: "hylimo", extension: HYLIMO_EXTENSION, target: lineCommentTarget("//") };
 
 export function isHylimoPath(path: string): boolean {
     return extension(path) === HYLIMO_EXTENSION;
@@ -35,3 +34,10 @@ export function diagramTemplate(hylPath: string): string {
         "",
     ].join("\n");
 }
+
+export const hylimoFormat: DiagramFormat = {
+    id: "hylimo",
+    extension: HYLIMO_EXTENSION,
+    target: lineCommentTarget("//"),
+    newFile: { name: diagramFileName, template: diagramTemplate },
+};

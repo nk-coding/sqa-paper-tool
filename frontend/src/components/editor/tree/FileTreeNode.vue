@@ -11,9 +11,10 @@
  */
 import { computed, inject, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, ChevronRight, File, FileImage, FileText, Lock, Shapes, Star } from "@lucide/vue";
+import { ChevronDown, ChevronRight, File, FileImage, FileText, Lock, Shapes, Star, Workflow } from "@lucide/vue";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { TooltipHint } from "@/components/ui/tooltip";
+import { isDrawioPath } from "@/lib/diagrams/drawio";
 import { isHylimoPath } from "@/lib/hylimo/diagrams";
 import { isLatexFile, previewKind, type TreeNode } from "@/lib/writing/tree";
 import TreeMenuItems from "./TreeMenuItems.vue";
@@ -34,6 +35,7 @@ const icon = computed(() => {
     if (!f) return File;
     if (previewKind(f) !== "none") return FileImage;
     if (isHylimoPath(f.path)) return Shapes;
+    if (isDrawioPath(f.path)) return Workflow;
     return isLatexFile(f.path) || f.kind === "text" ? FileText : File;
 });
 

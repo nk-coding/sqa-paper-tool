@@ -5,13 +5,18 @@
  */
 import { extension } from "@/lib/writing/tree";
 import { hylimoFormat } from "@/lib/hylimo/diagrams";
+import { drawioFormat } from "./drawio";
 import { resolveExportTarget, type DiagramFormat, type ExportTarget, type TextEdit } from "./exportTarget";
 
-export const DIAGRAM_FORMATS: readonly DiagramFormat[] = [hylimoFormat];
+export const DIAGRAM_FORMATS: readonly DiagramFormat[] = [hylimoFormat, drawioFormat];
 
 export function diagramFormatOf(path: string): DiagramFormat | null {
     const ext = extension(path);
     return DIAGRAM_FORMATS.find((f) => f.extension === ext) ?? null;
+}
+
+export function diagramFormatById(id: string): DiagramFormat | null {
+    return DIAGRAM_FORMATS.find((f) => f.id === id) ?? null;
 }
 
 export function isDiagramPath(path: string): boolean {

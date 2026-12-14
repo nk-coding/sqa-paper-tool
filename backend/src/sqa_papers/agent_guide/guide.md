@@ -232,6 +232,17 @@ rendered in a member's browser, not on the server: one that has the project open
 older than its source by itself. To have it at once, render it yourself
 (`npx @hylimo/cli -f diagram.hyl -o diagram.pdf`) and store it with `upload_project_file`.
 
+A `.drawio` file is a [draw.io](https://www.drawio.com) diagram in draw.io's uncompressed XML
+(`<mxfile>` → `<diagram>` → `<mxGraphModel>` → `<root>` of `<mxCell>`s; the first two cells are
+`<mxCell id="0"/>` and `<mxCell id="1" parent="0"/>`, shapes are `vertex="1"` cells with an
+`<mxGeometry x y width height as="geometry"/>`, connectors `edge="1"` cells with `source` and
+`target`). Members edit it in draw.io and as XML; edit it with the file tools, one element per line
+keeps your edits small. Its PDF target is an XML comment at the top,
+`<!-- export: figures/architecture.pdf -->` (default: the `.pdf` beside it; `none`: no PDF). The PDF
+is rendered in a member's browser like a HyLiMo PDF; to have it at once, export it with draw.io
+desktop (`drawio -x -f pdf --crop -o diagram.pdf diagram.drawio`) and store it with
+`upload_project_file`.
+
 ## The project's literature
 
 Literature tools see all of the project's papers (`confidential` marks the ones readable only as

@@ -4,10 +4,11 @@
  */
 import { ref } from "vue";
 import { errorText } from "@/lib/api";
-import { diagramFileName, diagramTemplate } from "@/lib/hylimo/diagrams";
+import { diagramFormatById } from "@/lib/diagrams/formats";
 import { baseName, dirName, isInside, joinPath, isValidPath, movedPath } from "@/lib/writing/tree";
 import type { EditorFile } from "@/lib/writing/types";
 import type { EditorSession } from "../shell/session";
+import type { Creating } from "./treeContext";
 
 function isZip(f: File): boolean {
     return f.name.toLowerCase().endsWith(".zip");
@@ -40,10 +41,11 @@ export function createTreeActions(session: EditorSession) {
         return Promise.resolve(false);
     }
 
-    /** A new file, folder or HyLiMo diagram (a `.hyl` text file that starts from a template). */
-    async function create(type: "text" | "diagram" | "folder", dir: string, name: string): Promise<boolean> {
-        const path = joinPath(dir, type === "diagram" ? diagramFileName(name) : name.trim());
-        const content = type === "folder" ? undefined : type === "diagram" ? diagramTemplate(path) : "";
+    /** A new file, folder or diagram (`type` a diagram format's id: a text file that starts from its template). */
+    async function create(type: Creating["type"], dir: string, name: string): Promise<boolean> {
+        const format = diagramFormatById(type);
+        const path = joinPath(dir, format ? format.newFile.name(name) : name.trim());
+        const content = type === "folder" ? undefined : format ? format.newFile.template(path) : "";
         let created: EditorFile | null = null;
         const ok = await checked(path, async () => (created = await api.createFile(path, type === "folder" ? "folder" : "text", content)));
         const file = created as EditorFile | null;

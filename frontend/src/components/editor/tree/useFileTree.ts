@@ -198,7 +198,8 @@ function treeContext(p: ContextParts): FileTreeContext {
     const setOpen = (node: TreeNode, open: boolean) => p.setOpenPaths([node.path], open);
     const actions: Record<NodeAction, (node: TreeNode | null) => void> = {
         newFile: (node) => naming.startCreate(node ? dropDirOf(node) : "", "text"),
-        newDiagram: (node) => naming.startCreate(node ? dropDirOf(node) : "", "diagram"),
+        newHylimo: (node) => naming.startCreate(node ? dropDirOf(node) : "", "hylimo"),
+        newDrawio: (node) => naming.startCreate(node ? dropDirOf(node) : "", "drawio"),
         newFolder: (node) => naming.startCreate(node ? dropDirOf(node) : "", "folder"),
         upload: (node) => p.requestUpload(node ? dropDirOf(node) : ""),
         rename: (node) => node && mutable(node) && naming.startRename(node),

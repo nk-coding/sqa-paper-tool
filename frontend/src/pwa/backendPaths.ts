@@ -5,3 +5,9 @@
  * under /paper: /paper/api/…); no app route has a segment named api, mcp or git.
  */
 export const BACKEND_PATHS = /^(?:\/[^/]+)*?\/(api|mcp|git)(\/|$)/;
+
+/**
+ * The self-hosted draw.io web app (`drawio/`, docs/develop/drawio.md): its own static pages, never
+ * the SPA's index.html, and not precached either (about 70 MB, loaded only when a `.drawio` opens).
+ */
+export const DRAWIO_PATHS = /^(?:\/[^/]+)*?\/drawio(\/|$)/;

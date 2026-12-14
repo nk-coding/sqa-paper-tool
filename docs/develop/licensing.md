@@ -63,3 +63,15 @@ Apache-2.0; the modules themselves are used unmodified, in the lazily loaded dia
 their source is public at github.com/hylimo/hylimo (`packages/diagram-ui`) and
 github.com/eclipse-sprotty/sprotty. Should we ever change one of their files, that file's changes
 are EPL-2.0 and must be published. The rest of HyLiMo is MIT; its bundled fonts are OFL-1.1.
+
+## draw.io (Apache-2.0, served beside the bundle)
+
+The draw.io editor ([draw.io diagrams](./drawio#licences)) is jgraph's web app, Apache-2.0, served
+as separate static files at `/drawio/` and talked to by `postMessage` from its own iframe; nothing
+of it is linked into our bundle. Its own third-party parts keep their licences (`libavoid-js`
+LGPL-2.1, JSZip `MIT OR GPL-3.0` under the MIT, templates CC BY 4.0); its icon sets and stencils
+must not be used in Atlassian products. It is served unmodified except for `PreConfig.js`,
+`PostConfig.js` and one CSP line in `index.html` (`infra/drawio/NOTICE.md`, shipped with it). The
+official container jgraph/docker-drawio is GPL-3.0 and not used. "draw.io" is JGraph's trademark:
+named only to say what a file is, never with its logo. The PDF of a draw.io diagram is made in the
+bundle by `svg2pdf.js` and `jspdf` (MIT).

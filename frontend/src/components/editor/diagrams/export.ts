@@ -37,6 +37,7 @@ export type ExportOutcome =
  */
 const HEADLESS: Record<string, () => Promise<RenderPdf>> = {
     hylimo: () => import("../hylimo/exporter").then((m) => m.renderWithoutEditor),
+    drawio: () => import("../drawio/render").then((m) => m.renderWithoutEditor),
 };
 
 /** Renders (unless the export is off or its target invalid) and writes the PDF, unless `shouldWrite` says no. */

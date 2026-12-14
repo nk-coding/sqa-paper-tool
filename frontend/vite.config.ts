@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
-import { BACKEND_PATHS } from "./src/pwa/backendPaths.ts";
+import { BACKEND_PATHS, DRAWIO_PATHS } from "./src/pwa/backendPaths.ts";
 
 /**
  * Service worker (Workbox generateSW, as HyLiMo does): precaches the app shell and every hashed
@@ -22,12 +22,13 @@ const pwaOptions: Partial<VitePWAOptions> = {
         // KaTeX also ships .woff/.ttf fallbacks every current browser skips (woff2 is enough).
         // HyLiMo (diagram editor ~2.5 MB, its language server worker ~4.8 MB) loads with the first
         // `.hyl` opened; precaching it would cost every visitor that download (docs/develop/hylimo.md).
-        globIgnores: ["**/KaTeX_*.{woff,ttf}", "**/HylimoEditor-*.{js,css}", "**/server.worker-*.js"],
+        // drawio/: the self-hosted draw.io web app (public/drawio, docs/develop/drawio.md), ~70 MB.
+        globIgnores: ["**/KaTeX_*.{woff,ttf}", "**/HylimoEditor-*.{js,css}", "**/server.worker-*.js", "drawio/**"],
         maximumFileSizeToCacheInBytes: 10 * 1024 ** 2, // Monaco's chunk is several MB
         // Relative: resolved against the service worker's own URL, i.e. under the app's path prefix.
         navigateFallback: "index.html",
         // Backend paths; the SPA routes (including the guest link /s/:token) do get index.html.
-        navigateFallbackDenylist: [BACKEND_PATHS],
+        navigateFallbackDenylist: [BACKEND_PATHS, DRAWIO_PATHS],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
@@ -69,6 +70,8 @@ export default defineConfig(({ mode }) => {
         test: {
             environment: "jsdom",
             include: ["src/**/*.test.ts"],
+            // svg2pdf.js's main entry is a UMD bundle that misses jsPDF under Node; inlined, Vite takes its ES build.
+            server: { deps: { inline: ["svg2pdf.js"] } },
         },
     };
 });

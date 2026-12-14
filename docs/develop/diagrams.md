@@ -2,7 +2,8 @@
 
 A diagram is a project text file in a diagram language whose picture the project needs as a PDF, so
 LaTeX includes it like any figure. What is the same for every diagram language lives here: where
-the PDF goes, how it is written and when. The languages: [HyLiMo](./hylimo) (`.hyl`). The user
+the PDF goes, how it is written and when. The languages: [HyLiMo](./hylimo) (`.hyl`) and
+[draw.io](./drawio) (`.drawio`). The user
 side: [Diagrams](../guide/writing-diagrams).
 
 ## Pieces
@@ -10,10 +11,11 @@ side: [Diagrams](../guide/writing-diagrams).
 | Where | What |
 |---|---|
 | `lib/diagrams/exportTarget.ts` | pure: the export target (`ExportTarget`), its rules (`pdfBeside`, `isValidExportTarget`, `resolveExportTarget`), the header-line codec for line-comment languages (`lineCommentTarget`), staleness of a PDF (`isExportStale`) |
-| `lib/diagrams/formats.ts` | the registry: `DIAGRAM_FORMATS`, `diagramFormatOf(path)`, `exportTargetOf`, `exportTargetEdit` |
+| `lib/diagrams/formats.ts` | the registry: `DIAGRAM_FORMATS`, `diagramFormatOf(path)`, `diagramFormatById`, `exportTargetOf`, `exportTargetEdit` |
 | `components/editor/diagrams/export.ts` | render → upload to the target (`writeDiagramPdf`), outcomes, and each format's renderer for a diagram that is not open (`HEADLESS`, lazily imported) |
 | `…/diagrams/useDiagramExport.ts` | one open diagram: target from the live Y.Text, export button, export 2 s after this browser's own edits |
-| `…/diagrams/DiagramExportBar.vue` | the bar above a diagram: target field (`Input`), status, "write the PDF now" |
+| `…/diagrams/DiagramExportBar.vue` | the bar above a diagram: target field (`Input`), status, a slot for the editor's own controls, "write the PDF now" |
+| `…/diagrams/editorEdit.ts` | `applyThroughEditor`: an edit applied through the Monaco editor, so it is collaborative and undoable |
 | `…/diagrams/sweep.ts` | the shell's pass that re-renders PDFs older than their source |
 
 ## Where the target is kept
@@ -24,7 +26,7 @@ Decision: **in the diagram's own text**, as a header line, e.g. for HyLiMo
 // export: figures/architecture.pdf
 ```
 
-a comment, so the diagram language ignores it. Only the leading block of blank and comment lines is
+(draw.io: `<!-- export: figures/architecture.pdf -->`), a comment, so the diagram language ignores it. Only the leading block of blank and comment lines is
 read; without the line the PDF goes beside the source (`figures/arch.hyl` → `figures/arch.pdf`);
 `export: none` turns the export off; a target must be a valid project path ending in `.pdf`. Paths
 are project-relative, the way `\includegraphics` in the main file reads them. The field in the
@@ -66,7 +68,10 @@ changed target leaves the old PDF in place (delete it in the tree).
 ## Adding a diagram language
 
 1. A `DiagramFormat` (id, extension, `target` codec; `lineCommentTarget(prefix)` for languages with
-   line comments, an own codec otherwise) in `DIAGRAM_FORMATS`.
+   line comments, an own codec otherwise, like draw.io's `xmlCommentTarget`; `newFile`: the file
+   name for what the person typed and the template) in `DIAGRAM_FORMATS`. The file tree's
+   "New … diagram" row and action (`Creating["type"]`, `NodeAction`, an icon in `FileTreeNode` and
+   `EditorTabs`) name it by id.
 2. Its headless renderer (`(source) => Promise<RenderedPdf>`, lazily imported) in `HEADLESS` of
    `export.ts`; the sweep then covers it.
 3. Its editor hands `useDiagramExport` an `ExportableDiagram` (Y.Text, `applyEdit`, `renderPdf`) and

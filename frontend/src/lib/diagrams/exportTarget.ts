@@ -44,6 +44,13 @@ export interface DiagramFormat {
     /** File extension without the dot, lower case. */
     extension: string;
     target: TargetCodec;
+    /** A new diagram of this language (the file tree's "New … diagram"). */
+    newFile: {
+        /** The file name for what was typed (the extension added unless it is there). */
+        name(typed: string): string;
+        /** What the file starts with: its export line and something to start from. */
+        template(path: string): string;
+    };
 }
 
 /** The PDF beside the source: same folder, same name, `.pdf`. */
@@ -64,7 +71,8 @@ export function resolveExportTarget(declared: string | null, path: string): Expo
     return isValidExportTarget(declared) ? { kind: "file", path: declared, declared: true } : { kind: "invalid", value: declared };
 }
 
-interface Line {
+/** One line of a source, without its line break, with its offsets. */
+export interface Line {
     text: string;
     from: number;
     to: number;
@@ -73,7 +81,7 @@ interface Line {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /** The header: the leading lines that are blank or match `comment`, with their offsets. */
-function headerLines(source: string, comment: RegExp): Line[] {
+export function headerLines(source: string, comment: RegExp): Line[] {
     const out: Line[] = [];
     let from = 0;
     while (from <= source.length) {

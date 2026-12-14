@@ -4,7 +4,10 @@
 **
 !frontend/**
 !infra/nginx/**
+!infra/drawio/**
 frontend/node_modules
 frontend/dist
+# Fetched for development by infra/drawio/fetch.sh; the image fetches its own (drawio stage).
+frontend/public/drawio
 frontend/test-results
 frontend/playwright-report

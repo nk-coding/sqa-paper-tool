@@ -1,10 +1,20 @@
 # Frontend image: Vite build served by an unprivileged nginx (uid 101, port 8080); /api and /mcp
-# are proxied to $BACKEND_UPSTREAM. Build context: repo root (needs frontend/ and infra/nginx/;
-# the root .dockerignore keeps the rest out).
+# are proxied to $BACKEND_UPSTREAM. Build context: repo root (needs frontend/, infra/nginx/ and
+# infra/drawio/; the root .dockerignore keeps the rest out).
+#
+# The draw.io web app (the editor of `.drawio` files, docs/develop/drawio.md) is fetched in a stage
+# of its own: the pinned release, checked by SHA-256, pruned to the static app (~72 MB) and served
+# at /drawio/. DRAWIO_URL may point at a mirror of the same draw.war (the checksum still applies).
 #
 # BACKEND_UPSTREAM is substituted into the config when the container starts (the image's
 # 20-envsubst-on-templates.sh): `backend:8050` for docker compose, `127.0.0.1:8050` in the Helm
 # chart, where nginx runs next to the backend in the same pod.
+FROM alpine:3.23 AS drawio
+ARG DRAWIO_URL=""
+COPY infra/drawio/ /src/
+# busybox brings wget, unzip and sha256sum.
+RUN DRAWIO_URL="$DRAWIO_URL" /src/fetch.sh /drawio
+
 FROM node:26-trixie-slim AS build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
@@ -20,4 +30,5 @@ COPY infra/nginx/default.conf.template /etc/nginx/templates/default.conf.templat
 # Executable in git (mode 755): COPY keeps it, no BuildKit --chmod needed.
 COPY infra/nginx/30-base-path.sh /docker-entrypoint.d/30-base-path.sh
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY --from=drawio /drawio /usr/share/nginx/html/drawio
 EXPOSE 8080

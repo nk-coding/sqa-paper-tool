@@ -6,7 +6,7 @@
  */
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
-import { Copy, Download, FilePlus, FolderPlus, Pencil, Shapes, Star, Trash2, Upload } from "@lucide/vue";
+import { Copy, Download, FilePlus, FolderPlus, Pencil, Shapes, Star, Trash2, Upload, Workflow } from "@lucide/vue";
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut } from "@/components/ui/context-menu";
 import { downloadFile } from "@/lib/download";
 import { copyText } from "@/lib/paper";
@@ -35,7 +35,8 @@ function download(): void {
 <template>
     <template v-if="canEdit">
         <ContextMenuItem @select="tree.act('newFile', node)"><FilePlus />{{ t("editor.tree.newFile") }}</ContextMenuItem>
-        <ContextMenuItem @select="tree.act('newDiagram', node)"><Shapes />{{ t("editor.tree.newDiagram") }}</ContextMenuItem>
+        <ContextMenuItem @select="tree.act('newHylimo', node)"><Shapes />{{ t("editor.tree.newHylimo") }}</ContextMenuItem>
+        <ContextMenuItem @select="tree.act('newDrawio', node)"><Workflow />{{ t("editor.tree.newDrawio") }}</ContextMenuItem>
         <ContextMenuItem @select="tree.act('newFolder', node)"><FolderPlus />{{ t("editor.tree.newFolder") }}</ContextMenuItem>
         <ContextMenuItem @select="tree.act('upload', node)"><Upload />{{ t("editor.tree.upload") }}</ContextMenuItem>
     </template>

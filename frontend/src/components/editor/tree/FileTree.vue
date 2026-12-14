@@ -11,7 +11,7 @@
  */
 import { computed, provide, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { FilePlus, FolderPlus, Shapes, Upload } from "@lucide/vue";
+import { FilePlus, FolderPlus, Shapes, Upload, Workflow } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { useSession } from "../shell/inject";
@@ -63,8 +63,11 @@ function onDragLeave(e: DragEvent): void {
                 <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newFile')" @click="tree.act('newFile', null)">
                     <FilePlus class="size-4" />
                 </TooltipButton>
-                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newDiagram')" @click="tree.act('newDiagram', null)">
+                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newHylimo')" @click="tree.act('newHylimo', null)">
                     <Shapes class="size-4" />
+                </TooltipButton>
+                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newDrawio')" @click="tree.act('newDrawio', null)">
+                    <Workflow class="size-4" />
                 </TooltipButton>
                 <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newFolder')" @click="tree.act('newFolder', null)">
                     <FolderPlus class="size-4" />

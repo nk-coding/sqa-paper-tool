@@ -6,7 +6,7 @@
  */
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
-import { FileText, Folder, Shapes } from "@lucide/vue";
+import { FileText, Folder, Shapes, Workflow } from "@lucide/vue";
 import TreeNameInput from "./TreeNameInput.vue";
 import { fileTreeKey, treeIndent, type Creating } from "./treeContext";
 
@@ -15,7 +15,8 @@ const { t } = useI18n();
 const tree = inject(fileTreeKey)!;
 const look = computed(() => ({
     text: { icon: FileText, label: t("editor.tree.newFile"), placeholder: t("editor.tree.fileName") },
-    diagram: { icon: Shapes, label: t("editor.tree.newDiagram"), placeholder: t("editor.tree.diagramName") },
+    hylimo: { icon: Shapes, label: t("editor.tree.newHylimo"), placeholder: t("editor.tree.diagramName") },
+    drawio: { icon: Workflow, label: t("editor.tree.newDrawio"), placeholder: t("editor.tree.diagramName") },
     folder: { icon: Folder, label: t("editor.tree.newFolder"), placeholder: t("editor.tree.folderName") },
 })[props.type]);
 </script>
