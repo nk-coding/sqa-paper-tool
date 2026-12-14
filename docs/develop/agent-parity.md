@@ -125,8 +125,8 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Search the literature / find evidence for a sentence | tool | read | `search_papers` | Hybrid search over the project's papers; excerpts of confidential ones are capped and budgeted. |
 | Literature | Check a statement against one paper | tool | verify | `verify_claim`, `verify_status` | LLM verdict with evidence quotes (capped); not the human verification of a claim. |
 | Sources | Sources list, versions, citing evidence | tool | projects:read | `list_sources`, `get_source` | Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap). |
-| Sources | Open a source in its viewer (a version, a selection) | tool | projects:read | `read_source` | By selector; open sources whole (raw bytes as base64 too), confidential ones as capped, budgeted excerpts, never raw. |
-| Sources | Upload code (a new source or a new version) | tool | projects:write | `upload_source` | Base64 through the tool; rate-limited like other uploads. |
+| Sources | Open a source in its viewer (a version, a selection) | tool | projects:read | `read_source` | By selector; open sources whole (raw bytes as base64 too, images as the cited region in PNG), confidential ones as capped, budgeted excerpts, never raw, and images never as pixels. |
+| Sources | Upload code or images (a new source or a new version) | tool | projects:write | `upload_source` | Base64 through the tool; rate-limited like other uploads. |
 | Sources | Cite a project file as a source | tool | projects:write | `add_source` | Also implicit through file:<path>#… addresses. |
 | Sources | Write notes | tool | projects:write | `write_source_note` | Project text; the checker never judges notes. |
 | Sources | Remove a source | tool | projects:write | `remove_source` | Key stays reserved; citing evidence becomes lost (claims changed). |

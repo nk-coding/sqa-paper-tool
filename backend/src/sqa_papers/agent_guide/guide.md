@@ -199,20 +199,26 @@ same way: `link_evidence` with `src:<key>#L10-L42` (code, notes) or `file:<path>
 file; it becomes a source when first cited). The checker judges code by what the cited lines do (with
 their line numbers); notes are verified by people only (`cannot_judge` "notes are verified by people").
 When a source gets a new version, its evidence follows: a span that only moved advances silently, a
-changed span makes the claim `changed` (re-review), a span whose lines are gone is `lost` (re-attach it). Verdict labels and evidence addresses
+changed span makes the claim `changed` (re-review), a span whose lines are gone is `lost` (re-attach it).
+Images are cited by a rectangle in pixels, `src:<key>#rect:x0,y0,x1,y1`; the checker judges them only
+when the server has a vision model, otherwise people do (`cannot_judge` "images are verified by
+people"). Verdict labels and evidence addresses
 are always shown; the checker's rationale only for claims whose evidence is all non-confidential.
 
 ## The project's sources
 
 Sources are evidence beyond papers: **code** (an upload, or a project file such as `code/eval.py`),
-**notes** (Markdown written in the tool), **web links** (a page fetched by the server) and **HTML
-artefacts** (pages you publish; data and images follow). Each is stored as immutable versions named by
-their content hash; evidence cites a span of a version, `src:<key>@<version>#<selector>` (`<version>` =
-12 hex digits; input may leave it out for the head or say `@v3`). Selectors: `L10` / `L10-L42` (lines),
-for notes also `p:2` (paragraphs), for web links `p:2` (blocks), `s:3` / `s:3-5` (sentences) and
-`sec:1` (a heading and its section) of the page's extracted text, for HTML artefacts `el:<id>` (an
-element); none = the whole source. Writes need the editor role; uploads and link fetches count against
-the upload allowance.
+**notes** (Markdown written in the tool), **web links** (a page fetched by the server), **HTML
+artefacts** (pages you publish) and **images** (PNG, JPEG or WebP ≤ 20 MB and 50 Mpx, no SVG; an upload
+or a project file such as `figures/plot.png`; data follows). Each is stored as immutable versions named
+by their content hash; evidence cites a span of a version, `src:<key>@<version>#<selector>`
+(`<version>` = 12 hex digits; input may leave it out for the head or say `@v3`). Selectors: `L10` /
+`L10-L42` (lines), for notes also `p:2` (paragraphs), for web links `p:2` (blocks), `s:3` / `s:3-5`
+(sentences) and `sec:1` (a heading and its section) of the page's extracted text, for HTML artefacts
+`el:<id>` (an element), for images `rect:x0,y0,x1,y1` (pixels, top-left origin); none = the whole
+source. A new image version keeps a rectangle if the size is unchanged (the claim turns `changed` only
+when the pixels inside it changed) and loses it if the image was resized. Writes need the editor role;
+uploads and link fetches count against the upload allowance.
 
 A web link is fetched in the background by the server's worker (HTML, plain text, Markdown, CSV, JSON
 ≤ 10 MB; a PDF belongs in the literature as a paper). Only the URL leaves the server: public `http`/`https`
@@ -225,9 +231,9 @@ keeps its claims as they are, a changed one marks them `changed`, a vanished one
 |---|---|---|---|
 | `list_sources` | projects:read | – | sources: key, kind, name, `path` (project file), head version (`version`, `seq`), citing claims (`current`, `lost`), `confidential` |
 | `get_source` | projects:read | `source` | one source with its versions (newest first) and the evidence citing it (claim, address, `state`, `prev_version` / `prev_selector` when the span changed) |
-| `read_source` | projects:read | `source`, `selector`, `version`, `include_raw` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; `include_raw`: the bytes as base64 (open sources only). Confidential sources: capped excerpts (`truncated`), budgeted, never raw |
-| `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB) as a new source, or with `key` a new version of that upload (identical bytes make no version) |
-| `add_source` | projects:write | `project_file`, `url` | exactly one: `project_file` makes a project text file a source (snapshotted now; edits become versions when it is cited again or the checker runs); `url` adds a web link and queues its fetch (`fetch.state`; `existing` when the project has the link already) |
+| `read_source` | projects:read | `source`, `selector`, `version`, `include_raw` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; `include_raw`: the bytes as base64 (open sources only). Images: no `lines`; open ones bring the region as PNG (`image_base64`, at most 2048 px a side) and `vision` (what a vision model said about it); confidential ones only `locator` and `meta`, never pixels. Confidential sources: capped excerpts (`truncated`), budgeted, never raw |
+| `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB) or an image (`.png`, `.jpg`, `.webp`) as a new source, or with `key` a new version of that upload (identical bytes make no version) |
+| `add_source` | projects:write | `project_file`, `url` | exactly one: `project_file` makes a project text or image file a source (snapshotted now; edits become versions when it is cited again or the checker runs); `url` adds a web link and queues its fetch (`fetch.state`; `existing` when the project has the link already) |
 | `refetch_source` | projects:write | `source` | queues a new fetch of a web link (one at a time); identical bytes make no version, only a new fetch date |
 | `publish_artefact` | projects:write | `html`, `title`, `key` | one self-contained HTML document (UTF-8 ≤ 5 MB) as a new artefact, or with `key` a new version of that HTML source; returns the source, its citable `elements` (ids, or generated keys such as `p.3`, `tr.12`, with their static text) and `external_refs`, which are **blocked at view time** |
 | `write_source_note` | projects:write | `text`, `title`, `source` | a note (Markdown ≤ 200 kB) as a new source, or with `source` a new version of that note |

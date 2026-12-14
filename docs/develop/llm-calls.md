@@ -21,7 +21,8 @@ and what keeps the switches down.
 | embed (`EMBED_MODEL`) | `access/search.py` dense arm → `llm.embed_query` | every `search_file`: chat `search` with a `paper`, `verify_claim`, MCP/REST `search_paper`, the reader's search box and evidence picker, claim suggestions |
 | embed (`EMBED_MODEL`) | `ingest/embed.py` | `ingest_file` (chunks, batches of 32) and `sqa-papers embed-missing` |
 | rerank (`RERANK_MODEL`) | `access/search.py` `search_file` | every `search_file` (top 30 candidates of one file) |
-| vision (`LLM_VISION_MODEL`) | `ingest/describe.py` | the `describe_figures` job, one request per figure |
+| vision (`LLM_VISION_MODEL`) | `ingest/describe.py` → `llm.vision_completion` | the `describe_figures` job, one request per figure |
+| vision (`LLM_VISION_MODEL`) | `sources/vision.py` → `llm.vision_completion` | the link checker (`claim_check` job, manual check), one request per cited image region; without the model image evidence is `cannot_judge` |
 
 Not calling a model: cross-paper search (`search` without `paper`, `search_papers`: keyword arms
 only), metadata lookups, git and compile jobs.

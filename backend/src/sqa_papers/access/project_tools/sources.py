@@ -5,6 +5,9 @@ web links, write notes, publish HTML artefacts, remove. Evidence tools (``link_e
 
 Open sources come whole (text, and the raw bytes on request); confidential ones only as capped excerpts
 charged against the per-user per-source 24 h budget, never raw (``access.budget.source_caps_for``).
+Images: open ones as the cited region in PNG (``image_base64``, scaled to ``MAX_IMAGE_SIDE``) with what
+vision models said about it; confidential ones only as metadata and locator, never pixels and never
+the vision descriptions (they are made from the pixels).
 Every call that returns source content is audited with its ``source_id`` and characters. Agents never
 mark a source confidential (parity: excluded).
 """
@@ -20,6 +23,9 @@ from . import limits
 from .common import Result, decode_b64, project, result, tool
 
 MAX_RAW_BYTES = 25 * 1024 * 1024
+MAX_IMAGE_SIDE = 2048
+CONFIDENTIAL_IMAGE = ("Confidential image: agents get its size and the cited rectangle only, no pixels and "
+                      "no descriptions; a person checks it in the source viewer.")
 
 
 @tool("list_sources", "projects:read",
@@ -39,6 +45,20 @@ def get_source(conn, viewer: Viewer, source: str) -> Result:
     return result(who, {"source": service.detail(conn, who, source)})
 
 
+def _image_part(conn, viewer: Viewer, row: dict, who, out: dict, data: dict) -> int:
+    """Pixels of an open image's cited region (PNG, base64); a confidential one gets none. Returns the
+    characters sent (for the audit)."""
+    if not visibility.whole_source_allowed(viewer, row):
+        data.pop("vision", None)
+        data["note"] = CONFIDENTIAL_IMAGE
+        return 0
+    got = service.image(conn, who, str(row["id"]), version=out["version"], selector=out["selector"],
+                        max_side=MAX_IMAGE_SIDE)
+    data.update(image_base64=base64.b64encode(got["png"]).decode(), image_mime="image/png",
+                image_size={"width": got["width"], "height": got["height"]})
+    return len(data["image_base64"])
+
+
 def _capped(conn, viewer: Viewer, row: dict, out: dict) -> tuple[list[dict], bool, int]:
     if visibility.whole_source_allowed(viewer, row):
         return out["pieces"], False, len(out["text"] or "")
@@ -49,10 +69,12 @@ def _capped(conn, viewer: Viewer, row: dict, out: dict) -> tuple[list[dict], boo
 @tool("read_source", "projects:read",
       "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2; web "
       "links: p:<n> blocks, s:<n> sentences, sec:<n> sections of the extracted text; HTML artefacts: "
-      "el:<id>) of `version` (sha prefix or v<n>; default the head). Returns numbered `lines` and the "
-      "`address` to cite (src:<key>@<version>#<selector>); HTML artefacts also their citable `elements` "
-      "(static text, what the checker judges). Open sources come whole (`include_raw`: the bytes as "
-      "base64); confidential ones as capped excerpts against a 24 h budget, never raw.")
+      "el:<id>; images: rect:x0,y0,x1,y1 in pixels) of `version` (sha prefix or v<n>; default the head). "
+      "Returns numbered `lines` and the `address` to cite (src:<key>@<version>#<selector>); HTML artefacts "
+      "also their citable `elements` (static text, what the checker judges). Open sources come whole "
+      "(`include_raw`: the bytes as base64; images: the region as PNG in `image_base64`, at most 2048 px a "
+      "side, and `vision` = what vision models said about it); confidential ones as capped excerpts "
+      "against a 24 h budget, never raw, and images never as pixels.")
 def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, version: str | None = None,
                 include_raw: bool = False) -> Result:
     _row, who = project(conn, viewer, manuscript=False)
@@ -63,6 +85,8 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
     data.update(lines=lines, truncated=truncated)
     data.update(resolve.for_kind(row["kind"]).extras(model.version(conn, row, version),
                                                      whole=visibility.whole_source_allowed(viewer, row)))
+    if row["kind"] == "image":
+        chars += _image_part(conn, viewer, row, who, out, data)
     if truncated and viewer.external:
         data["note"] = "Excerpt capped (confidential source); narrow the selector."
     if include_raw:
@@ -80,7 +104,8 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
 
 @tool("upload_source", "projects:write",
       "Upload a code file (`filename`, UTF-8 text ≤ 2 MB as base64; a `.html` name makes an HTML artefact, "
-      "see publish_artefact) as a source. With the `key` of an "
+      "see publish_artefact) or an image (`.png`, `.jpg`, `.webp` ≤ 20 MB and 50 Mpx; no SVG) as a source. "
+      "With the `key` of an "
       "uploaded source it becomes that source's new version (evidence follows it: unchanged spans move, "
       "changed ones make their claims `changed`); otherwise a new source. Project files: use add_source "
       "or file:<path>#L… addresses instead.")
@@ -108,8 +133,9 @@ def publish_artefact(conn, viewer: Viewer, html: str, title: str | None = None,
 
 
 @tool("add_source", "projects:write",
-      "Add a source by reference: `project_file` (a project text file such as code/eval.py, snapshotted "
-      "now; later edits become new versions when it is cited again or the checker runs; citing "
+      "Add a source by reference: `project_file` (a project text file such as code/eval.py or a PNG, "
+      "JPEG or WebP image, snapshotted now; later edits become new versions when it is cited again or the "
+      "checker runs; citing "
       "file:<path>#L10-L42 does the same implicitly) or `url` (a web page: HTML, plain text, Markdown, CSV "
       "or JSON ≤ 10 MB, no PDFs: add those as papers). A link is fetched by the server's worker in the "
       "background, usually within seconds; only the URL leaves the house (http/https, public hosts only). "

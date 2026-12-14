@@ -6,9 +6,9 @@ resolves selectors (:meth:`Resolver.resolve` → :class:`Span` with ``text``, ``
 (:meth:`Resolver.follow`; ``None`` = the span is lost) and says what the checker reads
 (:meth:`Resolver.judge_text`; ``judged = False`` kinds are verified by people only).
 
-Phase 1 registers ``code`` and ``note``, S4 ``html``; data, web and image resolvers register themselves
-the same way (``register``) when their streams land. Resolvers never fetch, execute or import anything:
-they read the immutable bytes of a version.
+Phase 1 registers ``code`` and ``note``, S2 ``web``, S3 ``image``, S4 ``html``; the data resolver
+registers itself the same way (``register``) when their streams land. Resolvers never fetch, execute or
+import anything: they read the immutable bytes of a version.
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ class Resolver:
     kind = ""
     selectors: tuple[str, ...] = ()   # parse_selector kinds accepted besides 'whole'
     judged = True                     # False: the checker answers cannot_judge (people verify)
+    vision = False                    # True: the vision judge reads it when LLM_VISION_MODEL is set
     max_bytes = 0
     extensions: tuple[str, ...] = ()  # file names an upload of this kind ends with (kind_for_name)
     empty_reason = ""                 # the checker's reason when a span has no text to judge
@@ -117,6 +118,7 @@ def kind_for_name(name: str, default: str = "code") -> str:
 from . import (  # noqa: E402, F401 - registers the kinds (one per line)
     code,
     html,
+    image,
     note,
     web,
 )

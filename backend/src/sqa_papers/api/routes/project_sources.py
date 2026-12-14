@@ -10,7 +10,9 @@ for confidential sources, so these routes are closed to them.
 The raw route answers inert: ``text/plain`` attachments with ``nosniff`` and a sandbox CSP, whatever
 the bytes are (HTML artefacts included), so nothing a source holds ever runs as the app origin. An HTML
 artefact reaches the browser only as JSON from ``/document`` (``srcdoc`` with the no-network policy in
-front, for the sandboxed frame; ``sources.artefacts``).
+front, for the sandboxed frame; ``sources.artefacts``). The image route serves an image source's pixels
+for the viewer: the original bytes (PNG, JPEG or WebP, as Pillow identified them at upload) or a PNG
+crop re-encoded from the decoded pixels, with the same ``nosniff`` and sandbox CSP.
 """
 
 from __future__ import annotations
@@ -87,7 +89,8 @@ async def _read_limited(file: UploadFile) -> bytes:
 @router.post("/upload", status_code=201)
 async def upload_source(file: Annotated[UploadFile, File()], key: Annotated[str | None, Form()] = None,
                         viewer: ProjectViewer = Depends(WRITER)) -> dict:
-    """Upload a code file: a new source, or a new version of the uploaded source ``key``."""
+    """Upload a code file or an image (PNG, JPEG, WebP): a new source, or a new version of the uploaded
+    source ``key``."""
     data = await _read_limited(file)
     with access_errors(), db.connection() as conn:
         return service.upload(conn, _who(viewer), file.filename or "", data, key=key or None)
@@ -156,10 +159,34 @@ def source_raw(source: str, version: str, viewer: ProjectViewer = Depends(READER
     """The bytes of a version as an inert attachment (never rendered or run by the browser)."""
     with access_errors(), db.connection() as conn:
         row, ver, data = service.raw(conn, _who(viewer), source, version)
-    name = f"{row['key']}-{ver.short}.txt"
+    ext = ver.mime.split("/")[-1] if row["kind"] == "image" else "txt"  # still a text/plain attachment
+    name = f"{row['key']}-{ver.short}.{ext}"
     headers = {**RAW_HEADERS, "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
                "ETag": f'"{ver.sha256}"'}
     return Response(data, media_type="text/plain; charset=utf-8", headers=headers)
+
+
+@router.get("/{source}/image")
+def source_image(source: str, version: Annotated[str | None, Query(max_length=64)] = None,
+                 selector: Annotated[str | None, Query(max_length=500)] = None,
+                 max_side: Annotated[int | None, Query(ge=16, le=8192)] = None,
+                 viewer: ProjectViewer = Depends(READER)) -> Response:
+    """An image source's pixels: the whole image of a version (default: the head) as uploaded, or the
+    region ``selector`` names and/or scaled to ``max_side`` px as PNG."""
+    with access_errors(), db.connection() as conn:
+        if not selector and not max_side:
+            row, ver, data = service.raw(conn, _who(viewer), source, version)
+            if row["kind"] != "image":
+                raise api_error(422, f"source {row['key']!r} is not an image")
+            mime, tag = ver.mime, ver.sha256
+        else:
+            out = service.image(conn, _who(viewer), source, version=version, selector=selector,
+                                max_side=max_side)
+            ver, data, mime = out["version"], out["png"], "image/png"
+            tag = f"{ver.sha256}-{out['span'].selector or 'whole'}-{max_side or 0}"
+    cache = RAW_HEADERS["Cache-Control"] if version else "private, no-cache"
+    headers = {**RAW_HEADERS, "Cache-Control": cache, "ETag": f'"{tag}"', "Content-Disposition": "inline"}
+    return Response(data, media_type=mime, headers=headers)
 
 
 @router.patch("/{source}")

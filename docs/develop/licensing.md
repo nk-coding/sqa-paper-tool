@@ -27,6 +27,10 @@ ports from LaTeX Workshop and synctex-js) are under [Compile service → Licence
 | Compiler image | `compiler/third-party-notice.sh` writes `/usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md` from what is installed: every Debian package whose copyright file declares the AGPL and every TeX Live package whose catalogue licence lists it, each with version and source address; the build fails if an entry lacks its address |
 | Frontend | the same test fails if a non-dev package in `frontend/package-lock.json` (what ends up in the browser bundle) has a GPL-family licence, LGPL included; an SPDX `OR` passes when one alternative is outside that family (`gpl_family_licence`) |
 
+Images (image sources, ADR 2) are decoded with Pillow (MIT-CMU, the historical PIL licence, also
+listed as HPND; permissive), now a direct dependency instead of only through Docling. Only its PNG,
+JPEG and WebP decoders are used, and its decompression-bomb guard stays on (`sources/pixels.py`).
+
 ## PDF engine
 
 PDFs are read with PDFium (pypdfium2, BSD-3-Clause / Apache-2.0; the wheel bundles FreeType under

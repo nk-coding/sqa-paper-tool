@@ -60,22 +60,39 @@ def _source_excerpt(e: dict) -> str:
     return text if len(text) <= MAX_EXCERPT else text[:MAX_EXCERPT].rsplit("\n", 1)[0] + "\n…"
 
 
+def image_note(locator: dict) -> str:
+    """What an image item says instead of an excerpt: the cited rectangle and the image's size."""
+    (x0, y0, x1, y1), size = (locator.get("rects") or [[0, 0, 0, 0]])[0], locator.get("image") or {}
+    whole = f"{size.get('width', '?')}×{size.get('height', '?')} px"
+    if [x0, y0] == [0, 0] and [x1, y1] == [size.get("width"), size.get("height")]:
+        return f"The whole image ({whole}); an image has no text, the crop shows what is cited."
+    return (f"Image region {x1 - x0}×{y1 - y0} px at ({x0}, {y0}) of a {whole} image; an image has no "
+            "text, the crop shows what is cited.")
+
+
 def source_entry(e: dict) -> dict:
     """Source evidence (``src:<key>@<version>#<selector>``, ADR 2 §2) as ``evidence.for_claims`` gives it:
     the project path or name, version ``v<seq>`` (the address carries the hash), the selector as
-    ``lines`` and the cited span. Web fields (``url``, ``fetched_at``) arrive with the web kind."""
+    ``lines`` and the cited span. Web fields (``url``, ``fetched_at``) arrive with the web kind. Images
+    have a note for an excerpt and ``image`` (version id, box) for the crop the HTML and the zip show."""
     seq = e.get("version_seq")
-    return {"type": "source", "address": e["address"], "kind": e.get("kind"),
-            "name": e.get("path") or e.get("name") or e.get("source_key"), "ref": e.get("source_key"),
-            "version": f"v{seq}" if seq else e.get("version"), "bibtex_key": None, "page": None,
-            "url": e.get("url"), "fetched_at": e.get("fetched_at"), "state": e.get("state") or "current",
-            "lines": _where(e), "excerpt": _source_excerpt(e)}
+    image = e.get("kind") == "image" and (e.get("locator") or {}).get("kind") == "rect"
+    out = {"type": "source", "address": e["address"], "kind": e.get("kind"),
+           "name": e.get("path") or e.get("name") or e.get("source_key"), "ref": e.get("source_key"),
+           "version": f"v{seq}" if seq else e.get("version"), "bibtex_key": None, "page": None,
+           "url": e.get("url"), "fetched_at": e.get("fetched_at"), "state": e.get("state") or "current",
+           "lines": _where(e), "excerpt": image_note(e["locator"]) if image else _source_excerpt(e)}
+    if image and not e.get("confidential"):
+        out["image"] = {"version_id": str(e["version_id"]), "box": e["locator"]["rects"][0]}
+    return out
 
 
 def _where(e: dict) -> str | None:
     """Where in the source: the selector; for HTML artefacts the element, and that only its static text
-    was cited (what a reader sees before the page's scripts run)."""
+    was cited (what a reader sees before the page's scripts run); for images the rect or the whole."""
     selector = e.get("selector") or None
+    if e.get("kind") == "image":
+        return selector or "whole image"
     if e.get("kind") != "html":
         return selector
     return f"element #{selector[3:]}, static text" if selector else "whole page, static text"
@@ -116,6 +133,18 @@ def _ungrouped() -> dict:
     return {"id": None, "name": UNGROUPED, "description": "", "signoff": None}
 
 
+def _pin_images(conn, parts: list[dict]) -> None:
+    """Give every image entry the sha256 of its version, so the formats can crop without a database."""
+    entries = [e for g in parts for c in g["claims"] for e in c["evidence"] if e.get("image")]
+    if not entries:
+        return
+    rows = conn.execute("SELECT id, sha256 FROM source_versions WHERE id = ANY(%s::uuid[])",
+                        ([e["image"]["version_id"] for e in entries],)).fetchall()
+    shas = {str(r["id"]): r["sha256"] for r in rows}
+    for e in entries:
+        e["image"]["sha256"] = shas.get(e["image"]["version_id"])
+
+
 def collect(conn, project_id: str, group: str | None = None) -> dict:
     """The report of one group (``group``: id or name) or of every group in order (then the ungrouped
     claims follow as a last part, if there are any). Claims in reading order."""
@@ -132,5 +161,6 @@ def collect(conn, project_id: str, group: str | None = None) -> dict:
     parts = [_group_part(g, by_group.get(str(g["id"]), []), keys) for g in listed]
     if not group and by_group.get(None):
         parts.append(_group_part(_ungrouped(), by_group[None], keys))
+    _pin_images(conn, parts)
     return {"project": title["title"], "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "scope": "group" if group else "all", "groups": parts}

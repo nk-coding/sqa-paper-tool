@@ -23,10 +23,11 @@ _SOURCE = {"type": "string", "description": "the source's key (from list_sources
 
 SCHEMAS.update({
     "list_sources": _fn("list_sources",
-                        "List the project's sources (code, notes): key, kind, name, version.", {}),
+                        "List the project's sources (code, notes, images): key, kind, name, version.", {}),
     "read_source": _fn(
         "read_source",
-        "Read a source (whole, or `selector`: lines L10-L42; notes also paragraphs p:2) with line numbers. "
+        "Read a source (whole, or `selector`: lines L10-L42; notes also paragraphs p:2; images rect:x0,y0,"
+        "x1,y1, read as what a vision model said about it) with line numbers. "
         "The span is labelled [Source n]; cite it, and link it to a claim with its address.",
         {"source": _SOURCE, "selector": {"type": "string"}}, ["source"]),
     "search_sources": _fn(
@@ -74,9 +75,15 @@ def tool_read_source(ctx: ToolContext, args: dict) -> ToolResult:
         raise ToolError("source is missing")
     out = _run(ctx, lambda conn, who: service.read(conn, who, key, selector=args.get("selector")))
     n = register_span(ctx, out)
-    body = "\n".join(f"{p['no']:>5}| {p['text']}" for p in out["pieces"])
+    body = "\n".join(f"{p['no']:>5}| {p['text']}" for p in out["pieces"]) or _no_text(out)
     head = f"[Source {n}] {out['address']} ({out['source']['kind']}, {out['label']})"
     return ToolResult(_cap(f"{head}\n{body}"), out["address"])
+
+
+def _no_text(out: dict) -> str:
+    """An image has no text layer: what vision models said about the region, if anything."""
+    said = [f"(vision model {v['model']}) {v['description']}" for v in out.get("vision") or []]
+    return "\n".join(said) or "(no text layer: an image; a person or the vision judge checks it)"
 
 
 def _search(conn, who, words: list[str]) -> list[dict]:

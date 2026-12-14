@@ -511,6 +511,26 @@ to the text above:
 | Viewer data | `GET …/content` without a selector adds `layer` (`title`, `format`, `blocks` with sentences, `sections`) for the web viewer (F1, phase 3); tools never return it (a confidential page would come whole). |
 | Checker, report, chat | evidence items carry `url` and `fetched_at` (the report's web fields); the checker labels items `(web, <host>, fetched <date>, <selector>)`; the project chat's `search_sources` also searches web sentences. Nothing of this fetches. |
 
+## Built: image sources (S3)
+
+Image sources, the rect resolver, pixel span hashes and the vision judge are built as described in
+[Claim verification → Sources](../claim-verification#sources) and [→ The checker](../claim-verification#the-checker)
+(no migration: `source_vision` came with S0). Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Pillow | now a direct dependency (it came only with the Docling extra). `licenses.py` has no allowlist to add it to: it flags GPL/AGPL metadata, and Pillow declares `MIT-CMU`, so it passes; [Licensing](../licensing) names it. Only the PNG, JPEG and WebP decoders are used (`Image.open(…, formats=…)`); Pillow's bomb guard stays on, and the 20 MB / 50 Mpx limits are checked on the header before any pixel is decoded (`sources/pixels.py`). |
+| Which kind | by the file name through S4's resolver hook (`extensions`, `kind_for_name`): `.png`, `.jpg`, `.jpeg`, `.webp`, and `.svg` too, so SVG is refused with a reason instead of becoming code (open question 14: refused). A binary project file no kind names is refused (422), never code; an image under another name is refused as binary by the code kind. |
+| Coordinates | pixels of the picture as people see it: the EXIF orientation is applied, as browsers do. Fractions widen to whole pixels; a rect outside the image is 422. The canonical selector is `rect:x0,y0,x1,y1` with integers. |
+| Span hash | sha256 over `rgba <w> <h>` and the region's RGBA bytes. A whole-image citation (no selector) follows any new version (a resize then shows `changed`); a rect follows only at equal dimensions, else it is lost. |
+| Locator | `{kind: "rect", rects: [[x0, y0, x1, y1]], unit: "px", image: {width, height}}`, the whole image as the full frame. `meta`: `width`, `height`, `frames` (animations: the first frame). |
+| Vision judge | one request per cited image item through `llm.vision_completion` (shared with figure descriptions, which therefore also answer offline under `LLM_PROVIDER=mock`). The model answers `{description, label, rationale}`; the description, written without regard to the sentence, goes to `source_vision` per version, region and model (the newest answer replaces that row), the verdict to `check_result.vision[]`. The offline mock names the region's mean colour. A failed vision call is listed with `error`; if nothing answered the claim is `cannot_judge` "The vision model gave no answer." The vision requests run inside each claim's judgement, not as a separate phase of the run, so a run with image evidence switches between the chat and the vision model per such claim. |
+| Confidential images for tokens | open question 9 decided as proposed: none. `read_source` gives a confidential image's `locator`, `meta` and address only, with no pixels, no raw bytes and no vision descriptions (they are made from the pixels). Open images: the region as PNG (`image_base64`, at most 2048 px a side) and `vision`. |
+| REST | `GET …/sources/{source}/image?version=&selector=&max_side=` for the viewer (people and guests, open images for guests): the bytes as uploaded (Pillow-identified `image/png\|jpeg\|webp`) or a PNG crop/scale; `nosniff`, CSP sandbox, inline. The raw route stays a `text/plain` attachment, named with the image's extension. |
+| Report | md/tex: the rect and a note (size, position: an image has no text); html embeds the crop of open images as a `data:` PNG (≤ 1200 px a side); the zip adds `evidence/<n>-<address>.png`. |
+| Project chat | `read_source` on an image returns the stored vision descriptions of the region (the image has no text). |
+| Not yet | the image viewer (F1/phase 3: zoom and pan, draw a rect, version switcher, side-by-side diff), using the image route and `locator.image`. |
+
 ## Build plan
 
 Phase 1 sets the shared seams. After it, the streams in phase 2 touch disjoint modules and can run in

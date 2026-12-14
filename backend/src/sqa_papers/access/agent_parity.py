@@ -189,12 +189,12 @@ ROWS: tuple[Row, ...] = (
        "Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap).",
        tools=["list_sources", "get_source"], routes=["GET /sources", "GET /sources/{source}"]),
     _r("sources.read", "Sources", TOOL, "Open a source in its viewer (a version, a selection)",
-       "By selector; open sources whole (raw bytes as base64 too), confidential ones as capped, budgeted "
-       "excerpts, never raw.",
+       "By selector; open sources whole (raw bytes as base64 too, images as the cited region in PNG), "
+       "confidential ones as capped, budgeted excerpts, never raw, and images never as pixels.",
        tools=["read_source"],
        routes=["GET /sources/{source}/content", "GET /sources/{source}/versions/{version}/raw",
-               "GET /sources/{source}/document"]),
-    _r("sources.upload", "Sources", TOOL, "Upload code (a new source or a new version)",
+               "GET /sources/{source}/document", "GET /sources/{source}/image"]),
+    _r("sources.upload", "Sources", TOOL, "Upload code or images (a new source or a new version)",
        "Base64 through the tool; rate-limited like other uploads.",
        tools=["upload_source"], routes=["POST /sources/upload"]),
     _r("sources.project_file", "Sources", TOOL, "Cite a project file as a source",

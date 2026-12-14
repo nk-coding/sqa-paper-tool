@@ -82,9 +82,13 @@ def _people(conn, ids: set) -> dict[str, dict]:
 
 
 def _strip_text(res: dict) -> dict:
-    """The checker's result without model text over paper text (rationale, quotes)."""
+    """The checker's result without model text over paper text or pixels (rationale, quotes, what the
+    vision model said about an image)."""
     out = {k: v for k, v in res.items() if k != "rationale"}
     out["items"] = [{k: v for k, v in i.items() if k != "rationale"} for i in res.get("items") or []]
+    if "vision" in out:
+        out["vision"] = [{k: v for k, v in i.items() if k not in ("description", "rationale")}
+                         for i in out["vision"] or []]
     if out.get("decisive"):
         out["decisive"] = {k: v for k, v in out["decisive"].items() if k != "quote"}
     return out
@@ -105,6 +109,8 @@ def _check_view(row: dict, current: str | None, external: bool, visible: set[str
     # A stale result may speak about evidence that has gone since (perhaps confidential): no text then.
     out = out if text_ok and not out["stale"] else _strip_text(out)
     out["items"] = [i for i in out.get("items") or [] if i.get("address") in visible]
+    if "vision" in out:
+        out["vision"] = [i for i in out["vision"] or [] if i.get("address") in visible]
     decisive = out.get("decisive") or {}
     out["decisive"] = decisive if decisive.get("address") in visible else None
     out["added"] = [a for a in res.get("added") or [] if a in visible]

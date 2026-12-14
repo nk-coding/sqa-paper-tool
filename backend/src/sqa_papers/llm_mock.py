@@ -4,6 +4,7 @@
   gets a claim-verification verdict computed from word overlap between the claim and the
   candidates listed in the user message (a candidate runs until the next ``[key]`` line, so a
   code span's numbered lines count); anything else gets a short echo.
+* :func:`vision` stands in for the vision model (it sees the mean colour of the picture).
 * :func:`embed` returns tiny hashed bag-of-words vectors (stable across runs).
 * :func:`mock_chat_model` is a LangChain chat model for the agent loop (M4 extends it).
 """
@@ -105,3 +106,36 @@ def mock_chat_model(model_name: str = "mock"):
             return ChatResult(generations=[ChatGeneration(message=msg)])
 
     return MockChat()
+
+
+_COLOURS = {"black": (0, 0, 0), "white": (255, 255, 255), "gray": (128, 128, 128), "red": (220, 40, 40),
+            "green": (40, 160, 60), "blue": (40, 80, 220), "yellow": (230, 210, 40)}
+_SENTENCE = re.compile(r"^SENTENCE:\s*(?P<sentence>.+)$", re.MULTILINE)
+
+
+def colour_of(png: bytes) -> tuple[str, int, int]:
+    """(nearest colour name of the mean pixel, width, height) of a PNG."""
+    import io
+
+    from PIL import Image, ImageStat
+
+    img = Image.open(io.BytesIO(png), formats=["PNG"]).convert("RGB")
+    mean = ImageStat.Stat(img).mean
+    name = min(_COLOURS, key=lambda c: sum((a - b) ** 2 for a, b in zip(_COLOURS[c], mean, strict=True)))
+    return name, img.width, img.height
+
+
+def vision(prompt: str, png: bytes) -> str:
+    """The offline vision model: it sees only the mean colour of the picture it gets. A prompt with
+    ``VISION_JUDGE`` gets a verdict: ``supported`` when the sentence names that colour, else
+    ``not_found``; any other prompt a one-line description."""
+    colour, width, height = colour_of(png)
+    description = f"(mock) A {width}×{height} px picture, mostly {colour}."
+    if "VISION_JUDGE" not in prompt:
+        return description
+    found = _SENTENCE.search(prompt)
+    named = colour in words(found.group("sentence") if found else "")
+    rationale = f"The region is mostly {colour}" + (", as the sentence says." if named
+                                                    else "; the sentence says nothing of it.")
+    return json.dumps({"description": description, "label": "supported" if named else "not_found",
+                       "rationale": rationale})

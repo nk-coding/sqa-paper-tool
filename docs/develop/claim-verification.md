@@ -8,8 +8,8 @@ agent view: [Linking evidence while writing](../agents/mcp#linking-evidence-whil
 Migration `013_claim_verification.sql`; code in `backend/src/sqa_papers/writing/`.
 Evidence beyond papers (code, data, web links, notes, images, HTML artefacts) is decided in
 [ADR 2](./decisions/0002-validation-sources-and-groups); its validation groups, sign-off and report
-are built (below, migration `019_validation_groups.sql`), and so are code, note, web link and HTML
-artefact sources ([Sources](#sources), migration `018_sources.sql`); data and image sources follow.
+are built (below, migration `019_validation_groups.sql`), and so are code, note, web link, HTML
+artefact and image sources ([Sources](#sources), migration `018_sources.sql`); data sources follow.
 
 ## Data model
 
@@ -89,6 +89,20 @@ in [Agent parity](./agent-parity).
    `status` (`supported` / `partial` / `unsupported` / `unchecked`, `error` on a failed call).
 
 Model calls run without a pooled connection held.
+
+**Images and the vision judge** (ADR 2 §6; decided 2026-12-14: "vision judge, but only if a VLM is
+configured"). Image evidence has no text, so the text judge never sees it. Without `LLM_VISION_MODEL`
+it is listed with the reason "images are verified by people (no vision model is configured)", and a
+claim whose evidence is images (and notes) only is `cannot_judge` without any model call. With it,
+`sources/vision.py` crops each cited region (the whole image for no selector), scales it to at most
+1536 px a side and sends it with the sentence (prompt marker `VISION_JUDGE`) to that model through
+`llm.vision_completion`, the one path pixels take to a model (behind the llm-proxy; the offline mock
+names the region's mean colour). Each answer is `{description, label, rationale}`: the description goes
+to `source_vision` (per version, region and model, never into a text layer), the verdict to
+`check_result.vision[]` (`address`, `region`, `model`, `label`, `description`, `rationale`, or
+`error`). The claim's verdict is the best of the text verdict and the vision verdicts (`_RANK`),
+`contradicted` when any refutes; when a vision verdict wins, the decisive item is the image with its
+rect and the rationale starts "Vision model <name>:".
 
 **When it runs.** `claims.changed()` (every claim/evidence change) sets `projects.claims_changed_at`;
 document updates set `projects.updated_at`. The worker imports `writing.check_worker`, whose thread
@@ -226,11 +240,14 @@ name (ADR 2 open question 4). LaTeX is a fragment for `\input` (escaped; `longta
 HTML one page with inline CSS and no scripts; the zip adds `evidence/<n>-<address>.txt` with each
 cited excerpt. Source evidence (`src:` addresses) goes through `validation_report.source_entry`: the
 project path or name, `v<seq>`, the selector (`L10-L42`) and the cited span; code keeps its line
-breaks in every format. A review's `claim_review_log.evidence` lists the source keys it saw.
+breaks in every format. Image evidence reads as its rect and a note (size and position; an image has
+no text); the HTML page embeds the crop of an open image as a `data:` PNG (at most 1200 px a side) and
+the zip adds it as `evidence/<n>-<address>.png`. A review's `claim_review_log.evidence` lists the
+source keys it saw.
 
 ## Sources
 
-Evidence beyond papers (ADR 2; built: code, notes, web links and HTML artefacts). Code in
+Evidence beyond papers (ADR 2; built: code, notes, web links, HTML artefacts and images). Code in
 `backend/src/sqa_papers/sources/`, migration `018_sources.sql`.
 
 - **Model.** `sources` (per project: `key` unique and never reused, `kind`, `format`, `origin` `upload` |
@@ -251,11 +268,26 @@ Evidence beyond papers (ADR 2; built: code, notes, web links and HTML artefacts)
   `span_sha256`, label), `follow(old, new, selector)` maps a selector onto a newer version (or
   `None`), `judge_text` / `pieces` render it for the judge and for reading, `judged` says whether
   the checker may judge it. `code` (UTF-8 text ≤ 2 MB, line selectors) and `note` (Markdown ≤ 200 kB,
-  lines and paragraphs `p:2`, `judged = False`) and `html` (see [HTML artefacts](#html-artefacts)) are
-  built; data, web and image plug in the same way. Optional hooks: `extensions` (an upload's file name
-  picks the kind, `resolve.kind_for_name`), `empty_reason` (the checker's reason for a span without
-  text), `report(bytes)` (extra fields for whoever added a version) and `extras(version, whole)` (extra
-  fields for `read_source`).
+  lines and paragraphs `p:2`, `judged = False`), `web`, `html` (see [HTML artefacts](#html-artefacts))
+  and `image` (below) are built; data plugs in the same way. Optional hooks: `extensions` (an
+  upload's file name picks the kind, `resolve.kind_for_name`), `empty_reason` (the checker's reason
+  for a span without text), `report(bytes)` (extra fields for whoever added a version) and
+  `extras(version, whole)` (extra fields for `read_source`); images add `vision = True` (the vision
+  judge reads them).
+- **Images** (`sources/resolve/image.py`, `sources/pixels.py`). PNG, JPEG or WebP ≤ 20 MB and ≤ 50 Mpx,
+  an upload (`.png`, `.jpg`, `.jpeg`, `.webp`) or a project file (`add_source`,
+  `file:figures/plot.png#rect:…`; a binary project file no kind names is refused, never code); decoded
+  with Pillow (only those three decoders; its decompression-bomb guard stays on, and the size and pixel
+  limits are checked on the header before any pixel is decoded). SVG is refused (by name or content),
+  so are truncated files. `meta`: `width`, `height`, `frames` (an animation is cited by its first
+  frame); no text layer. Selector `rect:x0,y0,x1,y1` in pixels of the picture as people see it (EXIF
+  orientation applied, as browsers do), top-left origin; fractions widen to whole pixels, a rect
+  outside the image is 422. Locator `{kind: "rect", rects: [[x0, y0, x1, y1]], unit: "px", image:
+  {width, height}}`; no selector = the whole image (`rects` = the full frame). The span hash covers the
+  decoded RGBA pixels of the region and its size, so a re-encoding (PNG → lossless WebP) changes
+  nothing and only a change inside the rectangle makes the claim `changed`. Following keeps the rect
+  when the dimensions are equal, else the evidence is lost. `judged = False`, `vision = True`: see
+  [the checker](#the-checker).
 - **Follow the latest version.** A new version of a source moves every current evidence row onto it in
   the same transaction (`sources/follow.py`): lines are mapped with `difflib` (equal blocks, and
   replaced blocks of equal length line by line, so editing the cited lines in place still maps); a
@@ -313,9 +345,12 @@ Evidence beyond papers (ADR 2; built: code, notes, web links and HTML artefacts)
   `POST /notes` `{text, name}`, `PUT /{source}/note` `{text}`, `POST /links` `{url}`,
   `POST /{source}/refetch`, `GET /{source}` (versions, citations),
   `GET /{source}/content?version=&selector=` (without a selector a web source adds its whole `layer`),
-  `GET /{source}/versions/{version}/raw` (always
-  `text/plain`, attachment, `nosniff`, CSP sandbox), `GET /{source}/document?version=` (HTML artefacts:
-  the sandboxed viewer's JSON), `PATCH /{source}` `{confidential}`,
+  `GET /{source}/versions/{version}/raw` (always `text/plain`, attachment, `nosniff`, CSP sandbox;
+  images named `<key>-<version>.<png|jpeg|webp>`), `GET /{source}/document?version=` (HTML artefacts:
+  the sandboxed viewer's JSON), `GET /{source}/image?version=&selector=&max_side=` (image sources: the
+  version's bytes as uploaded, or a PNG of the region and/or scaled to `max_side` 16–8192 px; `image/*`,
+  inline, `nosniff`, CSP sandbox; immutable cache when `version` is given, `no-cache` for the head),
+  `PATCH /{source}` `{confidential}`,
   `DELETE /{source}`; reads from the viewer role, writes from the editor role, guests read only. A
   claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`. A list
   row's `citations` counts `current`, `lost`, `claims` and `changed` (current evidence a newer version
@@ -327,8 +362,14 @@ Evidence beyond papers (ADR 2; built: code, notes, web links and HTML artefacts)
   `publish_artefact`, `remove_source`; the evidence tools
   (`link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence`, `cite_item`
   aside) accept `src:` and `file:` addresses. Parity rows `sources.*` in [Agent parity](./agent-parity).
+  Images through `read_source`: open ones come as the cited region in PNG (`image_base64`,
+  `image_mime`, `image_size`; at most 2048 px a side) plus `vision` (stored descriptions of that
+  region); a confidential image (ADR 2 open question 9, decided here: none) only as its `locator`,
+  `meta` and address, with no pixels, no raw bytes and no vision descriptions, which are made from the
+  pixels. `lines` is empty for images.
 - **Project chat** (`chat/source_tools.py`): `list_sources`, `read_source`, `search_sources` (line
-  search) over all sources, confidential ones included (internal); a read span registers in the
+  search) over all sources, confidential ones included (internal; an image reads as the stored vision
+  descriptions of the region, it has no text); a read span registers in the
   citation registry so `attach_evidence` and `propose_edit` can cite `src:` addresses.
 - **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
   attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
@@ -503,6 +544,11 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
 `test_confidential_sources_reach_tokens_only_as_capped_budgeted_excerpts.py`,
 `test_confidential_sources_are_invisible_to_guests_and_left_out_of_exports_and_git.py`,
 `test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`,
+`test_vision_output_is_stored_beside_the_text_layer_never_over_it.py`,
+`test_image_evidence_follows_its_rectangle_and_changes_only_when_its_pixels_change.py`,
+`test_image_sources_refuse_svg_oversized_files_and_decompression_bombs.py`,
+`test_agents_get_pixels_of_open_images_and_of_confidential_ones_only_their_size.py`,
+`test_validation_report_shows_image_evidence_as_its_rectangle_and_crop_of_open_images_only.py`,
 `test_agents_upload_read_and_cite_sources_with_the_evidence_tools.py`,
 `test_the_project_chat_reads_searches_and_cites_sources.py`,
 `test_link_fetch_refuses_private_loopback_metadata_and_rebinding_addresses.py`,

@@ -19,7 +19,7 @@ from ..access import visibility
 from ..access.common import AccessError, jsonable
 from ..writing import evidence as paper_evidence
 from ..writing.project import Who
-from . import address, follow, model, project_files, resolve
+from . import address, follow, model, pixels, project_files, resolve, vision
 
 MAX_NOTE_NAME = 120
 
@@ -113,13 +113,29 @@ def read(conn, who: Who, ident: str, *, version: str | None = None, selector: st
     ver = model.version(conn, row, version)
     resolver = resolve.for_kind(row["kind"])
     span = resolver.resolve(ver, address.canonical(selector))
-    return jsonable({
-        "source": brief(row), "version": ver.short, "seq": ver.seq,
-        "head": ver.id == str(row["head_version_id"]),
-        "address": address.format_address(row["key"], ver.sha256, span.selector), "selector": span.selector,
-        "label": span.label, "locator": span.locator, "text": span.text, "pieces": resolver.pieces(span),
-        "meta": ver.meta, "mime": ver.mime, "truncated": False,
-        **({"layer": resolver.layer_view(ver)} if with_layer and hasattr(resolver, "layer_view") else {})})
+    out = {"source": brief(row), "version": ver.short, "seq": ver.seq,
+           "head": ver.id == str(row["head_version_id"]),
+           "address": address.format_address(row["key"], ver.sha256, span.selector),
+           "selector": span.selector, "label": span.label, "locator": span.locator, "text": span.text,
+           "pieces": resolver.pieces(span), "meta": ver.meta, "mime": ver.mime, "truncated": False,
+           **({"layer": resolver.layer_view(ver)} if with_layer and hasattr(resolver, "layer_view") else {})}
+    if resolver.vision:  # what vision models said about this region: beside the text layer, never in it
+        out["vision"] = vision.descriptions(conn, ver.id, span.selector)
+    return jsonable(out)
+
+
+def image(conn, who: Who, ident: str, *, version: str | None = None, selector: str | None = None,
+          max_side: int | None = None) -> dict:
+    """An image source's region (default: the whole image) of a version as PNG, scaled down to
+    ``max_side``: ``{row, version, span, png, width, height}``. Callers decide who may get pixels."""
+    row = get(conn, who, ident)
+    if row["kind"] != "image":
+        raise AccessError(f"source {row['key']!r} is not an image", "invalid", 422)
+    ver = model.version(conn, row, version)
+    resolver = resolve.for_kind("image")
+    span = resolver.resolve(ver, address.canonical(selector))
+    png, width, height = pixels.crop_png(ver.sha256, resolver.box(ver, span.selector), max_side)
+    return {"row": row, "version": ver, "span": span, "png": png, "width": width, "height": height}
 
 
 def raw(conn, who: Who, ident: str, version: str | None) -> tuple[dict, model.Version, bytes]:
@@ -138,8 +154,9 @@ def _new_head(conn, who: Who, source: dict, data: bytes) -> dict:
 
 
 def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) -> dict:
-    """An upload: a new source of the kind its name says (``.html`` → html, else code), or a new
-    version of the uploaded source ``key`` (its kind stays). HTML artefacts take uploads too."""
+    """An upload: a new source of the kind its name says (``.html`` → html, ``.png``/``.jpg``/``.webp``
+    → image, else code), or a new version of the uploaded source ``key`` (its kind stays). HTML
+    artefacts take uploads too."""
     _writer(who)
     name = str(name or "").strip().rsplit("/", 1)[-1]
     if not name:

@@ -4,17 +4,27 @@
 - ``tex``: a fragment to ``\\input`` (no preamble), everything escaped; it needs only ``longtable`` and
   ``url``.
 - ``html``: one self-contained page, inline CSS, no scripts, every value escaped.
-- ``zip``: the three files plus ``evidence/<n>-<address>.txt`` with each cited excerpt.
+- ``zip``: the three files plus ``evidence/<n>-<address>.txt`` with each cited excerpt (and
+  ``evidence/<n>-<address>.png`` with the crop of each cited image region).
+
+Image evidence (open sources only: the report never holds confidential items) reads as the cited
+rectangle and a note in every format; the HTML page embeds the crop as a ``data:`` PNG (at most
+``CROP_SIDE`` px a side), the zip adds it as a file.
 """
 
 from __future__ import annotations
 
+import base64
 import html
 import io
+import logging
 import re
 import zipfile
 
+from ..access.common import AccessError
 from .citing import latex_escape
+
+log = logging.getLogger(__name__)
 
 FORMATS = ("md", "tex", "html", "zip")
 MEDIA = {"md": "text/markdown; charset=utf-8", "tex": "application/x-tex; charset=utf-8",
@@ -26,6 +36,21 @@ VERDICT = {"supports": "supports", "partly": "partly supports", "does_not_suppor
 COUNTS = (("total", "Claims"), ("verified", "Verified"), ("rejected", "Rejected"), ("changed", "Changed"),
           ("unverified", "Unverified"), ("unsupported", "Unsupported"))
 CHECKS = ("supports", "partly", "does_not_support", "cannot_judge", "pending")
+CROP_SIDE = 1200
+
+
+def crop_of(e: dict) -> bytes | None:
+    """The PNG crop of an image entry (None for other kinds, or when the image cannot be read)."""
+    image = e.get("image") or {}
+    if not image.get("sha256"):
+        return None
+    from ..sources import pixels
+
+    try:
+        return pixels.crop_png(image["sha256"], tuple(image["box"]), CROP_SIDE)[0]
+    except (OSError, ValueError, AccessError):
+        log.warning("report: the crop of %s cannot be made", e.get("address"), exc_info=True)
+        return None
 
 
 # ── shared wording ─────────────────────────────────────────────────────────────────────────
@@ -198,16 +223,25 @@ _CSS = ("body{font:14px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem aut
         "border-left:3px solid #d0d7de;color:#424a53}.code{white-space:pre-wrap;font:12px monospace}"
         "code{font-size:12px}table{border-collapse:collapse}"
         "td,th{padding:.2rem .6rem;border:1px solid #d0d7de;text-align:right}.muted{color:#59636e}"
-        ".pill{display:inline-block;padding:0 .5rem;border-radius:999px;background:#eef1f4;font-size:12px}")
+        ".pill{display:inline-block;padding:0 .5rem;border-radius:999px;background:#eef1f4;font-size:12px}"
+        ".crop{display:block;max-width:100%;margin-top:.25rem;border:1px solid #d0d7de}")
 
 
 def _h(text) -> str:
     return html.escape(str(text or ""))
 
 
+def _html_crop(e: dict) -> str:
+    png = crop_of(e)
+    if png is None:
+        return ""
+    src = "data:image/png;base64," + base64.b64encode(png).decode()
+    return f"<img class=crop alt=\"{_h(e['address'])}\" src=\"{src}\">"
+
+
 def _html_evidence(e: dict) -> str:
     pre = " class=code" if "\n" in e["excerpt"] else ""
-    excerpt = f"<blockquote{pre}>{_h(e['excerpt'])}</blockquote>" if e["excerpt"] else ""
+    excerpt = f"<blockquote{pre}>{_h(e['excerpt'])}{_html_crop(e)}</blockquote>" if e["excerpt"] else ""
     facts = _h(", ".join(evidence_facts(e)))
     return f"<li><code>{_h(e['address'])}</code> <span class=muted>({facts})</span>{excerpt}</li>"
 
@@ -259,17 +293,27 @@ def _slug(text: str) -> str:
 
 def evidence_files(report: dict) -> dict[str, str]:
     """``evidence/<n>-<address>.txt`` per cited item (the same item cited twice is written once)."""
-    out: dict[str, str] = {}
-    seen: set[str] = set()
+    return {name: f"{e['address']}\n{', '.join(evidence_facts(e))}\n\n{e['excerpt']}\n"
+            for name, e in _evidence_named(report)}
+
+
+def evidence_images(report: dict) -> dict[str, bytes]:
+    """``evidence/<n>-<address>.png`` per cited image region, numbered like :func:`evidence_files`."""
+    return {name.removesuffix(".txt") + ".png": png for name, e in _evidence_named(report)
+            if (png := crop_of(e)) is not None}
+
+
+def _evidence_named(report: dict) -> list[tuple[str, dict]]:
+    seen: list[tuple[str, dict]] = []
+    addresses: set[str] = set()
     for g in report["groups"]:
         for c in g["claims"]:
             for e in c["evidence"]:
-                if e["address"] in seen or not e["excerpt"]:
+                if e["address"] in addresses or not e["excerpt"]:
                     continue
-                seen.add(e["address"])
-                head = f"{e['address']}\n{', '.join(evidence_facts(e))}\n\n"
-                out[f"evidence/{len(seen):03d}-{_slug(e['address'])}.txt"] = head + e["excerpt"] + "\n"
-    return out
+                addresses.add(e["address"])
+                seen.append((f"evidence/{len(addresses):03d}-{_slug(e['address'])}.txt", e))
+    return seen
 
 
 def zip_bytes(report: dict) -> bytes:
@@ -280,6 +324,8 @@ def zip_bytes(report: dict) -> bytes:
         z.writestr("validation-report.html", html_page(report))
         for name, text in evidence_files(report).items():
             z.writestr(name, text)
+        for name, png in evidence_images(report).items():
+            z.writestr(name, png)
     return buf.getvalue()
 
 

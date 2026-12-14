@@ -2,18 +2,18 @@
 
 The description is stored in `items.data.description` next to the extracted caption;
 it never replaces extracted text (the text layer is the truth). Job: `describe_figures`.
+The request goes through `llm.vision_completion`, the one path to the vision model (also used by the
+checker for image sources), so `LLM_PROVIDER=mock` answers offline.
 """
 
 from __future__ import annotations
 
-import base64
 import logging
 
 import httpx
 
-from .. import llm_priority, llm_trace
-from ..llm import NO_THINKING_BODY, post_with_retries
-from ._cfg import llm_base, llm_headers, setting
+from .. import llm, llm_priority
+from ._cfg import setting
 from .textlayer import render_crop
 
 log = logging.getLogger(__name__)
@@ -31,34 +31,11 @@ def describe(pdf_path, page: int, rect, caption: str) -> str | None:
     if not model:
         return None
     png = render_crop(pdf_path, page, rect, dpi=120)
-    body = {
-        "model": model,
-        "max_tokens": 600,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": PROMPT.format(caption=caption or "(none)")},
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()},
-                    },
-                ],
-            }
-        ],
-        **NO_THINKING_BODY,
-    }
     llm_priority.yield_to_turns()  # background work: a streaming chat turn goes first
-    llm_trace.record("vision", model)
     try:
-        resp = post_with_retries(
-            f"{llm_base()}/chat/completions",
-            json=body,
-            headers=llm_headers(),
-            timeout=float(setting("LLM_TIMEOUT", "300") or 300),
-        )
-        resp.raise_for_status()
-        return (resp.json()["choices"][0]["message"].get("content") or "").strip() or None
+        text = llm.vision_completion(PROMPT.format(caption=caption or "(none)"), png, model=model,
+                                     max_tokens=600, timeout=float(setting("LLM_TIMEOUT", "300") or 300))
+        return text.strip() or None
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
         log.warning("figure description failed: %s", exc)
         return None

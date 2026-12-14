@@ -11,8 +11,12 @@ evidence, and it never touches a link a person verified (it records its doubt th
 Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers (each item at
 most ``MAX_ITEM_CHARS``), HTML artefacts by the static text of the cited element (an element only the
 page's scripts fill is ``cannot_judge``); notes never reach the judge (people verify them) and lost
-spans have nothing to judge. Before a project's run the cited project files are snapshotted, so a file
-edited since makes a new version whose changed spans make their claims due.
+spans have nothing to judge. Images have no text: only with ``LLM_VISION_MODEL`` the vision judge
+(``sources.vision``) gets the cited region and the sentence; its verdicts join the text verdict (the
+best wins, ``contradicted`` when any refutes) and are listed in ``check_result.vision``. Without a
+vision model image evidence is ``cannot_judge`` "images are verified by people". Before a project's run
+the cited project files are snapshotted, so a file edited since makes a new version whose changed spans
+make their claims due.
 
 The result goes to ``claims.check_result`` with the fingerprint it judged (``review.fingerprint``);
 the claim's ``status`` follows it. Checks run debounced in the worker (``check_worker``: sweeper →
@@ -79,8 +83,10 @@ def _prompt(text: str, items: list[dict]) -> list[dict]:
 
 
 NOTES_BY_PEOPLE = "notes are verified by people"
+IMAGES_BY_PEOPLE = "images are verified by people (no vision model is configured)"
 _REASONS = {"lost": "lost: the cited span is gone from the source; re-attach it",
             "long": "span too long", "people": NOTES_BY_PEOPLE}
+_VISION = "vision"  # not a reason: the item goes to the vision judge (sources.vision)
 
 
 def _judge_text(e: dict) -> tuple[str, str]:
@@ -92,6 +98,10 @@ def _judge_text(e: dict) -> tuple[str, str]:
     if e.get("state") == "lost":
         return "", _REASONS["lost"]
     resolver = resolve.for_kind(e["kind"])
+    if resolver.vision:
+        from ..sources import vision
+
+        return "", (_VISION if vision.model() else IMAGES_BY_PEOPLE)
     if not resolver.judged:
         return "", _REASONS["people"]
     loc = e.get("locator") or {}
@@ -119,31 +129,50 @@ def _no_usable(items: list[dict], listed: list[dict]) -> str:
         return "No evidence is linked."
     if reasons == {NOTES_BY_PEOPLE}:
         return "The evidence is notes only; notes are verified by people."
+    if reasons == {IMAGES_BY_PEOPLE}:
+        return "The evidence is images only; images are verified by people (no vision model is configured)."
+    if reasons == {NOTES_BY_PEOPLE, IMAGES_BY_PEOPLE}:
+        return "The evidence is notes and images only; people verify them."
     if _REASONS["lost"] in reasons:
         return "Cited source spans are lost; re-attach them to the current version."
     return "The linked evidence has no text to compare."
 
 
-def _usable(items: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(items the judge reads, keyed E1…; every item listed with the reason it is not read)."""
-    usable, listed = [], []
+def _usable(items: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """(items the judge reads, keyed E1…; every item listed with the reason it is not read; image items
+    for the vision judge)."""
+    usable, listed, pictures = [], [], []
     for n, e in enumerate(items, 1):
         read, reason = _judge_text(e)
+        if reason == _VISION:
+            pictures.append({**e, "key": f"E{n}"})
+            reason = ""
         listed.append({"address": e["address"], "relevant": False, **({"reason": reason} if reason else {})})
         if read.strip():
             usable.append({**e, "key": f"E{n}", "judge_text": read})
-    return usable, listed
+    return usable, listed, pictures
 
 
 def judge(text: str, items: list[dict], background: bool = False) -> dict:
-    """``{verdict, contradicted, rationale, decisive, items}`` for a sentence and its evidence."""
-    usable, listed = _usable(items)
+    """``{verdict, contradicted, rationale, decisive, items[, vision]}`` for a sentence and its evidence:
+    the text judge over the readable items and, with ``LLM_VISION_MODEL``, the vision judge over each
+    image; the verdict is the best of them, ``contradicted`` when any refutes (ADR 2 §6)."""
+    usable, listed, pictures = _usable(items)
     if not text.strip():
         return {"verdict": "cannot_judge", "rationale": "The sentence is empty.", "decisive": None,
                 "items": listed}
-    if not usable:
+    if not usable and not pictures:
         return {"verdict": "cannot_judge", "rationale": _no_usable(items, listed), "decisive": None,
                 "items": listed}
+    out = _judge_texts(text, usable, listed, background) if usable else None
+    if not pictures:
+        return out
+    from ..sources import vision
+
+    return _with_vision(out, vision.judge(text, pictures, background), pictures, listed)
+
+
+def _judge_texts(text: str, usable: list[dict], listed: list[dict], background: bool) -> dict:
     if background:
         llm_priority.yield_to_turns()
     raw = llm.chat_completion(_prompt(text, usable), model=settings.llm_model, json_object=True,
@@ -157,6 +186,32 @@ def judge(text: str, items: list[dict], background: bool = False) -> dict:
             "contradicted": verdict["label"] == "refuted", "rationale": verdict.get("rationale") or "",
             "decisive": _decisive(chosen[0]) if chosen else None,
             "items": [{**i, "relevant": i["address"] in relevant} for i in listed]}
+
+
+def _with_vision(out: dict | None, seen: list[dict], pictures: list[dict], listed: list[dict]) -> dict:
+    """The text verdict (``out``, None without readable items) joined with the vision verdicts."""
+    answered = [{**v, "verdict": _LABEL[v["label"]]} for v in seen if not v.get("error")]
+    vision = [{k: v.get(k) for k in ("address", "region", "model", "label", "description", "rationale",
+                                     "error")} for v in seen]
+    for v in vision:
+        v["label"] = _LABEL.get(v["label"]) if v.get("label") else None
+    candidates = ([("text", out)] if out else []) + [("vision", v) for v in answered]
+    if not candidates:
+        return {"verdict": "cannot_judge", "rationale": "The vision model gave no answer.", "decisive": None,
+                "items": listed, "vision": vision}
+    source, best = min(candidates, key=lambda c: _RANK.index(c[1]["verdict"]))
+    by_address = {p["address"]: p for p in pictures}
+    relevant = {v["address"] for v in answered if v["label"] != "not_found"}
+    items = out["items"] if out else listed
+    result = {"verdict": best["verdict"], "vision": vision,
+              "contradicted": bool(out and out.get("contradicted")) or any(v["label"] == "refuted"
+                                                                          for v in answered),
+              "items": [{**i, "relevant": i["relevant"] or i["address"] in relevant} for i in items]}
+    if source == "text":
+        return {**result, "rationale": out["rationale"], "decisive": out["decisive"]}
+    rationale = f"Vision model {best['model']}: {best['rationale']}".strip()
+    return {**result, "rationale": rationale,
+            "decisive": _decisive(by_address[best["address"]], best["description"])}
 
 
 def _cited_papers(conn, project_id: str, row: dict) -> list[dict]:

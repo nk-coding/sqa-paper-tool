@@ -4,9 +4,10 @@ Two ways in:
 
 * :func:`make_llm` — a LangChain chat model (streaming, reasoning deltas kept) for the
   built-in agent (M4).
-* :func:`chat_completion`, :func:`embed`, :func:`rerank` — small blocking HTTP calls used by
-  the access layer (claim verification, search). Each returns ``None`` when the feature is
-  not configured, so callers degrade gracefully (keyword-only search, no rerank).
+* :func:`chat_completion`, :func:`vision_completion`, :func:`embed`, :func:`rerank` — small blocking
+  HTTP calls used by the access layer (claim verification, search, figure descriptions). Each returns
+  ``None`` when the feature is not configured, so callers degrade gracefully (keyword-only search, no
+  rerank).
 
 ``LLM_PROVIDER=mock`` routes everything to :mod:`sqa_papers.llm_mock` (deterministic, offline).
 Ported from sqa-thesis-platform ``gutachten/agent/llm.py``.
@@ -14,6 +15,7 @@ Ported from sqa-thesis-platform ``gutachten/agent/llm.py``.
 
 from __future__ import annotations
 
+import base64
 import functools
 import json
 import re
@@ -194,6 +196,29 @@ def chat_completion(
         headers=_headers(),
         timeout=timeout or settings.llm_timeout,
     )
+    resp.raise_for_status()
+    choice = (resp.json().get("choices") or [{}])[0]
+    return strip_think(content_text((choice.get("message") or {}).get("content")))
+
+
+def vision_completion(prompt: str, png: bytes, *, model: str, max_tokens: int = 600,
+                      json_object: bool = False, timeout: float | None = None) -> str:
+    """One blocking request to the vision model (``LLM_VISION_MODEL``, behind the llm-proxy like every
+    model): ``prompt`` and one PNG. The only path image pixels take to a model; ``LLM_PROVIDER=mock``
+    answers offline (``llm_mock.vision``)."""
+    llm_trace.record("vision", model)
+    if settings.llm_provider == "mock":
+        from .llm_mock import vision
+
+        return vision(prompt, png)
+    url = "data:image/png;base64," + base64.b64encode(png).decode()
+    content = [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]
+    body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "stream": False,
+                            "messages": [{"role": "user", "content": content}], **NO_THINKING_BODY}
+    if json_object:
+        body["response_format"] = {"type": "json_object"}
+    resp = post_with_retries(f"{settings.llm_base_url}/chat/completions", json=body, headers=_headers(),
+                             timeout=timeout or settings.llm_timeout)
     resp.raise_for_status()
     choice = (resp.json().get("choices") or [{}])[0]
     return strip_think(content_text((choice.get("message") or {}).get("content")))

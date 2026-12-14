@@ -4,8 +4,8 @@ records versions of it.
 A project file becomes a source once (``add_source {project_file}`` or the first ``file:<path>#…``
 citation), snapshotted then. Later snapshots happen when the file is cited or added again, and in the
 check sweep (``link_check.check_project``: the project has been quiet for 8 s): a new sha256 makes a
-new version and the evidence follows it. Phase 1 takes text files as ``code`` sources; binary files
-(images, data) join with their kinds.
+new version and the evidence follows it. Text files become ``code`` sources, PNG/JPEG/WebP files
+``image`` sources (by name, ``resolve.kind_for_name``); other binary files join with their kinds.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import logging
 from .. import blobs, db
 from ..access.common import AccessError
 from ..writing import project as P
-from . import follow, model
+from . import follow, model, resolve
 
 log = logging.getLogger(__name__)
 
@@ -27,14 +27,19 @@ def _file_bytes(conn, row: dict) -> bytes:
     return blobs.read(sha) if sha else b""
 
 
-def _file_row(conn, project_id: str, path: str) -> dict:
+def _file_row(conn, project_id: str, path: str) -> tuple[dict, str]:
+    """The project file and the kind of source it becomes (text: code; binary files by their name, so a
+    PNG is an image and a binary file no kind takes is refused, never code)."""
     row = P.file_by_path(conn, project_id, path)
     if row is None or row["kind"] == "folder":
         raise AccessError(f"Project file {path!r} not found", "not_found", 404)
-    if row["kind"] != "text":
-        raise AccessError(f"{path} is a binary file; phase 1 cites text files (code) only",
+    if row["kind"] == "text":
+        return row, "code"
+    kind = resolve.kind_for_name(row["path"], default="")
+    if not kind or kind == "code":
+        raise AccessError(f"{path} is a binary file that no source kind takes (text, PNG, JPEG, WebP)",
                           "unsupported", 422)
-    return row
+    return row, kind
 
 
 def snapshot(conn, source: dict, *, user_id: str | None = None, via: str = "system") -> bool:
@@ -60,11 +65,12 @@ def snapshot(conn, source: dict, *, user_id: str | None = None, via: str = "syst
 
 def ensure(conn, project_id: str, path: str, *, user_id: str | None, via: str) -> dict:
     """The source of a project file (created once), snapshotted now."""
-    row = _file_row(conn, project_id, path)
+    row, kind = _file_row(conn, project_id, path)
     source = model.by_project_file(conn, project_id, str(row["id"]))
     if source is None:
         name = row["path"].rsplit("/", 1)[-1]
-        source = model.create(conn, project_id, kind="code", name=name, origin="project_file",
+        resolve.for_kind(kind).prepare(_file_bytes(conn, row), name)  # bad bytes: no source
+        source = model.create(conn, project_id, kind=kind, name=name, origin="project_file",
                               created_by=user_id, created_via=via, project_file_id=str(row["id"]))
     snapshot(conn, source, user_id=user_id, via=via)
     return model.get(conn, project_id, str(source["id"]))
