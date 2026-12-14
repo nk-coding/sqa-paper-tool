@@ -121,7 +121,7 @@ what moved.
 Migration numbers are assigned at merge; the outline below uses the next free ones.
 
 ```sql
--- 015_sources.sql
+-- NNN_sources.sql (next free number at build time)
 CREATE TABLE sources (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id      uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -185,7 +185,7 @@ CREATE TABLE claim_source_evidence (
 ALTER TABLE audit_log ADD COLUMN source_id uuid;
 CREATE INDEX audit_log_source_budget_idx ON audit_log (token_id, source_id, at);
 
--- 016_validation_groups.sql
+-- NNN_validation_groups.sql (next free number at build time)
 CREATE TABLE validation_groups (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id          uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -414,8 +414,8 @@ parity).
 | Phase | Stream | Scope | Depends on |
 |---|---|---|---|
 | 0 | – | accept this ADR; collect fixtures from the earlier tool | – |
-| 1 | S0 sources core | migration 015; `sources/` package (model, `address.py`, resolver interface, versions, blob store generalised); `claim_source_evidence`; `evidence.for_claims` union; fingerprint extension; visibility twins and budget; kinds **code** (upload + project file) and **note**; `source_follow`; base tools (`list_sources`, `get_source`, `read_source`, `upload_source`, `add_source`, `write_source_note`, `remove_source`) | – |
-| 1 | G1 groups core | migration 016; groups CRUD, `claims.group_id`, progress counts, sign-off with its fingerprint and log; group tools; sidecar `group` | – (independent of sources) |
+| 1 | S0 sources core | migration `NNN_sources`; `sources/` package (model, `address.py`, resolver interface, versions, blob store generalised); `claim_source_evidence`; `evidence.for_claims` union; fingerprint extension; visibility twins and budget; kinds **code** (upload + project file) and **note**; `source_follow`; base tools (`list_sources`, `get_source`, `read_source`, `upload_source`, `add_source`, `write_source_note`, `remove_source`) | – |
+| 1 | G1 groups core | migration `NNN_validation_groups`; groups CRUD, `claims.group_id`, progress counts, sign-off with its fingerprint and log; group tools; sidecar `group` | – (independent of sources) |
 | 2 | S1 data | CSV/TSV/JSON/log resolvers, `row_key`, deterministic number check | S0 |
 | 2 | S2 web | `fetch.py` (SSRF, limits, switches), extraction, quote relocation, `refetch_source` | S0 |
 | 2 | S3 images | rect resolver, pixel span hashes, the vision judge behind `LLM_VISION_MODEL`, `source_vision` | S0 |
