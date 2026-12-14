@@ -1,8 +1,10 @@
 /**
- * The Monaco build of the project editor, loaded lazily by `loader.ts` (its own chunk). Only the
- * editor core and the features the LaTeX editor uses — no TypeScript/JSON/CSS/HTML language
- * services and no other languages (M2 registers LaTeX and BibTeX). One web worker: Monaco's
- * generic editor worker (diffing, word-based suggestions, link detection).
+ * The Monaco build of the project editor, loaded lazily by `loader.ts` (its own chunk). The
+ * editor core and the features the LaTeX editor uses, plus syntax highlighting for Monaco's basic
+ * languages (Python, JS/TS, Java, C/C++, shell, YAML, Markdown, ...: registered here, each grammar
+ * its own chunk loaded when a file of that language opens) and JSON (`json.ts`); no TypeScript/
+ * JSON/CSS/HTML language services (they need their own workers). LaTeX and BibTeX are ours (M2).
+ * One web worker: Monaco's generic editor worker (diffing, word-based suggestions, link detection).
  *
  * y-monaco imports `monaco-editor/esm/vs/editor/editor.api.js`; vite.config.ts aliases that
  * path to the module imported here, so the binding and the editor share one Monaco instance.
@@ -49,10 +51,14 @@ import "monaco-editor/editor/contrib/wordPartOperations/browser/wordPartOperatio
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneCommandsQuickAccess.js";
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.js";
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoSymbolQuickAccess.js";
+import "monaco-editor/basic-languages/monaco.contribution.js";
+import { registerJson } from "./json";
 import "./monaco.css";
 
 (self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
     getWorker: () => new EditorWorker(),
 };
+
+registerJson(monaco);
 
 export { monaco };

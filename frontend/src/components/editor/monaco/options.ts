@@ -52,11 +52,31 @@ export function editorOptions(fontFamily: string, readOnly: boolean, readOnlyMes
     };
 }
 
-/** Monaco language of a project file (M2 registers `latex` and `bibtex`). */
-export function languageOf(path: string): string {
+/** What `monaco.languages.getLanguages()` tells about a registered language. */
+export interface LanguageEntry {
+    id: string;
+    extensions?: string[];
+    filenames?: string[];
+}
+
+/**
+ * Monaco language of a project file: our own `latex` and `bibtex` first, then any language
+ * registered with Monaco (the basic languages from `setup.ts` and `json.ts`) by file name
+ * (`Dockerfile`) or by the longest matching extension (`.d.ts` before `.ts`), else plain text.
+ */
+export function languageOf(path: string, registered: readonly LanguageEntry[] = []): string {
     if (/\.bib$/i.test(path)) return LANGUAGE_IDS.bibtex;
     if (/\.(tex|ltx|sty|cls|bbx|cbx|dtx|ins|def|clo)$/i.test(path)) return LANGUAGE_IDS.latex;
-    return "plaintext";
+    const name = (path.split("/").pop() ?? path).toLowerCase();
+    let best: { id: string; length: number } | undefined;
+    for (const lang of registered) {
+        if (lang.filenames?.some((f) => f.toLowerCase() === name)) return lang.id;
+        for (const ext of lang.extensions ?? []) {
+            const e = ext.toLowerCase();
+            if (name.endsWith(e) && name.length > e.length && (!best || e.length > best.length)) best = { id: lang.id, length: e.length };
+        }
+    }
+    return best?.id ?? "plaintext";
 }
 
 /** The model uri of a project file: `sqa:/<projectId>/<path>`. */

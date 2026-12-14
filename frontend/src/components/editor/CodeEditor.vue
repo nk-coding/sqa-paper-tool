@@ -85,7 +85,7 @@ function createEditor(kit: EditorKit, h: Handle): void {
     const api = kit.monaco;
     const uri = modelUri(api, ctx.projectId, props.file.path);
     api.editor.getModel(uri)?.dispose();
-    model = api.editor.createModel("", languageOf(props.file.path), uri);
+    model = api.editor.createModel("", languageOf(props.file.path, api.languages.getLanguages()), uri);
     // Always "\n": an empty model takes the platform's EOL (CRLF on Windows), the synced text then
     // arrives as CRLF, and y-monaco's model offsets no longer match the Y.Text (an edit lands one
     // character further per line break above it).
