@@ -17,6 +17,8 @@ export default {
         table: "Table",
         expand: "Expand",
         collapse: "Collapse",
+        collapseAll: "Collapse all",
+        expandAll: "Expand all",
     },
     bib: {
         matched: "Matched to a paper of the project's literature ({how})",

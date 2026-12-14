@@ -17,6 +17,8 @@ export default {
         table: "Tabelle",
         expand: "Aufklappen",
         collapse: "Zuklappen",
+        collapseAll: "Alle zuklappen",
+        expandAll: "Alle aufklappen",
     },
     bib: {
         matched: "Einem Paper der Projektliteratur zugeordnet ({how})",

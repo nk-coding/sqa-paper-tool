@@ -146,9 +146,11 @@ its root file with `\input`/`\include`/`\subfile` expanded in place. It shows th
 open file belongs to: the main file's while you edit the main file or one of its inputs (or no
 `.tex` file), another root document's (a second `.tex` file with `\documentclass`) while you edit
 that one or its inputs. A file that no root document includes appears only while it is open, with
-its own inputs. A click jumps to the source; the
-section under the cursor is highlighted. **Ctrl+Shift+O** lists the sections, figures and
-tables of the open file to jump to.
+its own inputs. A click jumps to the source; the section under the cursor is highlighted and,
+when it sits in a collapsed section, revealed. The chevron of a row (or ←/→ on it, as in the file
+tree) collapses and expands it; the header's buttons collapse or expand all. This browser
+remembers the collapsed rows per project and root document. **Ctrl+Shift+O** lists the sections,
+figures and tables of the open file to jump to.
 
 ## Citing by drag & drop
 

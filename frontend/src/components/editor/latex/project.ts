@@ -206,11 +206,15 @@ export class LatexProject {
         return withClass[0] ?? entries.map((e) => e.path).sort()[0] ?? null;
     }
 
-    /** Outline of the root document the open file belongs to (outline.ts `outlineRoot`). */
-    outline(openFileId: string | null = this.openTexFileId.value): OutlineItem[] {
-        const sources = [...this.entries.value.values()];
+    /** The root document the open file belongs to (outline.ts `outlineRoot`). */
+    outlineRootPath(openFileId: string | null = this.openTexFileId.value): string | null {
         const openPath = openFileId ? (this.entries.value.get(openFileId)?.path ?? null) : null;
-        return flattenOutline(sources, outlineRoot(sources, this.mainPath(), openPath));
+        return outlineRoot([...this.entries.value.values()], this.mainPath(), openPath);
+    }
+
+    /** Outline of {@link outlineRootPath}. */
+    outline(rootPath: string | null = this.outlineRootPath()): OutlineItem[] {
+        return flattenOutline([...this.entries.value.values()], rootPath);
     }
 }
 
