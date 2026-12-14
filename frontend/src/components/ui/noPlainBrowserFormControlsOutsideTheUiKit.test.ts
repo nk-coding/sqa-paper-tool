@@ -10,7 +10,7 @@ import numberInput from "./number-input/NumberInput.vue?raw";
 const sources = import.meta.glob<string>("/src/**/*.vue", { query: "?raw", import: "default", eager: true });
 
 /** Reworked in parallel (share links); remove once it uses NumberInput. */
-const PENDING = new Set(["/src/components/editor/share/ShareLinks.vue"]);
+const PENDING = new Set<string>();
 
 const NATIVE_TAG = /<(select|option|datalist)\b/;
 const NATIVE_TYPE = /<(input|Input)\b[^>]*\btype="(number|checkbox|radio|date|datetime-local|time|month|week|range|color)"/;

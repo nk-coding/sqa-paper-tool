@@ -8,7 +8,7 @@ import { useI18n } from "vue-i18n";
 import { Link2 } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from "@/components/ui/number-field";
+import { NumberInput } from "@/components/ui/number-input";
 import { errorText } from "@/lib/api";
 import { SHARE_ROLES, type GitInfo, type ShareLink, type ShareRole } from "@/lib/writing/types";
 import Segmented from "../shell/Segmented.vue";
@@ -77,13 +77,7 @@ onMounted(load);
         <form class="flex flex-wrap items-center gap-2" @submit.prevent="create">
             <Segmented v-model="role" :options="roles" :label="t('editor.share.roleLabel')" />
             <Input v-model="label" :placeholder="t('editor.share.label')" class="h-8 min-w-36 flex-1 text-xs md:text-xs" />
-            <NumberField v-model="expires" :min="1" :max="3650" class="w-32">
-                <NumberFieldContent>
-                    <NumberFieldDecrement />
-                    <NumberFieldInput :placeholder="t('editor.share.expires')" :aria-label="t('editor.share.expires')" class="h-8 text-xs md:text-xs" />
-                    <NumberFieldIncrement />
-                </NumberFieldContent>
-            </NumberField>
+            <NumberInput v-model="expires" :min="1" :max="3650" size="sm" class="w-32" :placeholder="t('editor.share.expires')" :aria-label="t('editor.share.expires')" />
             <Button type="submit" size="sm" :disabled="busy"><Link2 class="size-3.5" />{{ t("editor.share.create") }}</Button>
         </form>
 
