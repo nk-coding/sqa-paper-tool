@@ -43,7 +43,7 @@ async function run() {
             </DialogHeader>
             <form class="space-y-3" @submit.prevent="run">
                 <Input v-model="value" :aria-label="label" :placeholder="label" :maxlength="maxlength ?? 200" autofocus data-source-field />
-                <p v-if="error" class="text-xs text-destructive">{{ error }}</p>
+                <p v-if="error" class="text-xs text-destructive" data-source-field-error>{{ error }}</p>
                 <DialogFooter>
                     <Button type="button" variant="outline" @click="open = false">{{ t("shell.common.cancel") }}</Button>
                     <Button type="submit" :disabled="busy || !value.trim()">{{ submit }}</Button>

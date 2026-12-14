@@ -1,6 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
-import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { API_URL } from "./ports";
 
 export const ADMIN = { username: "e2e", password: "e2e-pass" } as const;
@@ -194,4 +194,52 @@ export async function cursorToLineEnd(page: Page, text: string): Promise<void> {
     await expect(rows.filter({ hasText: text.slice(0, 12) }).first()).toBeVisible();
     await ((await whole.count()) ? whole : rows.filter({ hasText: text.slice(0, 12) })).first().click();
     for (let i = 0; i < 3; i++) await page.keyboard.press("End");
+}
+
+// ---- Sources (ADR 2) -------------------------------------------------------------------
+
+/** Uploads a file as a new source of the project (or, with `key`, a new version of that source). */
+export async function apiUploadSource(
+    api: APIRequestContext, projectId: string, name: string, content: string | Buffer, key?: string,
+): Promise<{ key: string; id: string; head: { version: string; seq: number } }> {
+    const buffer = typeof content === "string" ? Buffer.from(content, "utf-8") : content;
+    const res = await api.post(`/api/projects/${projectId}/sources/upload`, {
+        multipart: { file: { name, mimeType: "application/octet-stream", buffer }, ...(key ? { key } : {}) },
+    });
+    expect(res.ok(), `source upload failed: ${res.status()} ${await res.text()}`).toBeTruthy();
+    return res.json();
+}
+
+/**
+ * A claim on the first occurrence of `sentence` in a project text file, with optional evidence
+ * (`paper` = a paper ref or a source address such as `src:eval-py#L3-L5`). Returns the claim's id.
+ */
+export async function apiClaimOn(
+    api: APIRequestContext, projectId: string, path: string, sentence: string, evidence: { paper: string; item_key?: string }[] = [],
+): Promise<string> {
+    const files: { id: string; path: string }[] = await (await api.get(`/api/projects/${projectId}/files`)).json();
+    const file = files.find((f) => f.path === path);
+    if (!file) throw new Error(`no file ${path} in project ${projectId}`);
+    const start = (await projectFileText(api, projectId, path)).indexOf(sentence);
+    expect(start, `"${sentence}" not in ${path}`).toBeGreaterThanOrEqual(0);
+    const res = await api.post(`/api/projects/${projectId}/claims`, {
+        data: { file_id: file.id, start, end: start + sentence.length, evidence },
+    });
+    expect(res.ok(), `claim failed: ${res.status()} ${await res.text()}`).toBeTruthy();
+    return (await res.json()).id;
+}
+
+/**
+ * The bounding box of `locator` once it has one. Monaco re-renders its line elements while text
+ * changes, so a box read right after typing may hit a detached element.
+ */
+export async function settledBox(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+    let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+    await expect.poll(async () => (box = await locator.boundingBox().catch(() => null)) !== null).toBe(true);
+    return box!;
+}
+
+/** The address chip of the source view's selection bar (`src:<key>@<version>#<selector>`). */
+export function sourceAddress(page: Page) {
+    return page.locator("[data-source-view] [data-source-address]");
 }

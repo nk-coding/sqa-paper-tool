@@ -1,0 +1,112 @@
+import type { APIRequestContext, Request } from "@playwright/test";
+import { test, expect, uniq, apiProject, apiClaimOn, sourceAddress } from "../fixtures";
+import { API_URL } from "../ports";
+
+test.describe.configure({ timeout: 120_000 });
+
+const SENTENCE = "Precision reaches 0.87 on the test split.";
+const MAIN = ["\\documentclass{article}", "\\begin{document}", SENTENCE, "\\end{document}", ""].join("\n");
+/** A host nobody serves: any request to it would mean the page got out. */
+const ELSEWHERE = "http://e2e-elsewhere.example";
+const PAGE = `<!DOCTYPE html>
+<html><head><title>RQ1 explorer</title><style>body { font: 14px sans-serif; }</style></head>
+<body>
+<h1 id="title">RQ1 explorer</h1>
+<p id="summary">Precision is 0.87 on the test split.</p>
+<p>Recall stays at 0.79.</p>
+<div id="live"></div>
+<p id="probe">static probe text</p>
+<a id="away" href="${ELSEWHERE}/landing">Leave in the frame</a>
+<a id="top" href="${ELSEWHERE}/top" target="_top">Leave the app</a>
+<script>
+  document.getElementById("live").textContent = "Script ran: " + (6 * 7);
+  const probe = document.getElementById("probe");
+  const notes = [];
+  try { parent.document.title; notes.push("parent open"); } catch (e) { notes.push("parent " + e.name); }
+  try { document.cookie; notes.push("cookie open"); } catch (e) { notes.push("cookie " + e.name); }
+  probe.textContent = notes.join(", ");
+  fetch(${JSON.stringify(`${API_URL}/api/health`)}).then(() => (probe.textContent += ", fetch open"), () => (probe.textContent += ", fetch blocked"));
+</script>
+</body></html>`;
+
+/** A project token as an agent would hold it, publishing the page through the agent REST API. */
+async function publishAsAgent(api: APIRequestContext, playwright: { request: { newContext: Function } }, projectId: string): Promise<string> {
+    const created = await api.post(`/api/projects/${projectId}/tokens`, { data: { name: uniq("artefact-agent"), scopes: ["read", "projects:read", "projects:write"] } });
+    expect(created.ok(), `token: ${created.status()} ${await created.text()}`).toBeTruthy();
+    const agent: APIRequestContext = await playwright.request.newContext({ baseURL: API_URL, extraHTTPHeaders: { Authorization: `Bearer ${(await created.json()).secret}` } });
+    try {
+        const res = await agent.post("/api/v1/agent/tools/publish_artefact", { data: { html: PAGE, title: "RQ1 explorer" } });
+        expect(res.ok(), `publish_artefact: ${res.status()} ${await res.text()}`).toBeTruthy();
+        const { source } = await res.json();
+        expect(source).toMatchObject({ kind: "html", name: "RQ1 explorer" });
+        return source.key;
+    } finally {
+        await agent.dispose();
+    }
+}
+
+test("an agent's HTML artefact runs sandboxed without a way out, and its elements are cited from the list", async ({ api, authedPage: page, playwright }) => {
+    const { id } = await apiProject(api, uniq("Sources artefact"), { "main.tex": MAIN });
+    const claimId = await apiClaimOn(api, id, "main.tex", SENTENCE);
+    const key = await publishAsAgent(api, playwright, id);
+    const escaped: string[] = [];
+    const record = (r: Request) => r.url().startsWith(ELSEWHERE) && escaped.push(r.url());
+    page.on("request", record);
+    await page.route(`${ELSEWHERE}/**`, (route) => route.fulfill({ contentType: "text/html", body: "<p id=escaped>escaped</p>" }));
+
+    const viewUrl = `/p/${id}/sources/${encodeURIComponent(key)}`;
+    await page.goto(viewUrl);
+    const viewer = page.locator("[data-source-viewer='html']");
+    const frameEl = viewer.locator("[data-artefact-frame]");
+    await expect(frameEl).toBeVisible({ timeout: 30_000 });
+    // Exactly allow-scripts: no same origin, no top navigation, no popups, no forms.
+    await expect(frameEl).toHaveAttribute("sandbox", "allow-scripts");
+    await expect(frameEl).toHaveAttribute("referrerpolicy", "no-referrer");
+    expect(await frameEl.getAttribute("src")).toBeNull();
+    await expect(viewer.locator("[data-artefact-blocked]")).toContainText("2"); // the two outside links
+
+    // The inline script ran; from its opaque origin it reaches neither the app, nor cookies, nor the network.
+    const frame = page.frameLocator("[data-source-viewer='html'] [data-artefact-frame]");
+    await expect(frame.locator("#live")).toHaveText("Script ran: 42");
+    await expect(frame.locator("#probe")).toHaveText("parent SecurityError, cookie SecurityError, fetch blocked", { timeout: 15_000 });
+
+    // Links inside the frame lead nowhere: the app stays, and nothing is requested from the other host.
+    await frame.locator("#away").click();
+    await frame.locator("#top").click({ timeout: 2_000 }).catch(() => undefined); // the frame may be blank already
+    await page.waitForTimeout(1500); // a negative check: give a (wrongly) allowed navigation time to start
+    expect(new URL(page.url()).pathname).toBe(viewUrl);
+    expect(escaped).toEqual([]);
+    await expect(frame.locator("#escaped")).toHaveCount(0);
+    // Reload brings the page back.
+    await viewer.locator("[data-artefact-reload]").click();
+    await expect(frame.locator("#live")).toHaveText("Script ran: 42");
+
+    // The Elements list: ids as keys, generated keys marked, script-only text said so.
+    const list = viewer.locator("[data-artefact-elements]");
+    await expect(list.locator("[data-artefact-element='summary'] [data-artefact-text]")).toHaveText("Precision is 0.87 on the test split.");
+    await expect(list.locator("[data-artefact-element='live'] [data-artefact-script-only]")).toBeVisible();
+    await expect(list.locator("[data-artefact-element^='p.'] [data-artefact-generated]").first()).toBeVisible();
+    await list.locator("[data-artefact-element='summary'] [data-row-main]").click();
+    await expect(sourceAddress(page)).toHaveText(new RegExp(`^src:${key}@[0-9a-f]{12}#el:summary$`));
+    await expect(list.locator("[data-artefact-element='summary']")).toHaveAttribute("aria-current", "true");
+
+    // Link to claim… attaches the element; Verify shows the artefact with that element marked.
+    await page.locator("[data-source-link-claim]").click();
+    await page.locator(`[data-link-claim] [data-link-claim-row="${claimId}"]`).click();
+    await expect.poll(async () => {
+        const claims: { id: string; evidence: { selector?: string; source_key?: string }[] }[] = await (await api.get(`/api/projects/${id}/claims`)).json();
+        return claims.find((c) => c.id === claimId)!.evidence.map((e) => `${e.source_key}#${e.selector}`);
+    }, { timeout: 15_000 }).toEqual([`${key}#el:summary`]);
+
+    await page.goto(`/p/${id}/verify`);
+    await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimId, { timeout: 30_000 });
+    const pane = page.locator("[data-verify-source]");
+    const cited = pane.locator("[data-artefact-element='summary']");
+    await expect(cited).toHaveAttribute("aria-current", "true", { timeout: 30_000 });
+    await expect(pane.locator("[data-artefact-element][aria-current]")).toHaveCount(1);
+    await expect(pane.locator("[data-artefact-frame]")).toHaveAttribute("sandbox", "allow-scripts");
+    // Focus mode is read-only: choosing another element changes nothing.
+    await pane.locator("[data-artefact-element='title'] [data-row-main]").click();
+    await expect(cited).toHaveAttribute("aria-current", "true");
+    await expect(pane.locator("[data-artefact-element='title']")).not.toHaveAttribute("aria-current", "true");
+});
