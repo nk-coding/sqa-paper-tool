@@ -38,6 +38,12 @@ test("a BibTeX import into related work previews every entry before anything is 
 
     await dialog.getByRole("button", { name: /Import 2 entries/ }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.locator("[data-related-sidebar]").getByText(/Attention Is All You Need/)).toBeVisible();
+    await expect(page.locator("[data-add-notice]")).toHaveText("2 entries imported.");
+    // A new store paper takes the entry's title. The arXiv entry may instead link the store paper a
+    // parallel spec is uploading (shared store, deduplicated by arXiv id), whose title is unknown
+    // until its PDF is analysed: find that row by its key.
+    const sidebar = page.locator("[data-related-sidebar]");
+    await expect(sidebar.getByText(/Adam: A Method for Stochastic Optimization/)).toBeVisible();
+    await expect(sidebar.getByText("vaswani2017attention")).toBeVisible();
     await expect.poll(async () => (await (await api.get(`/api/projects/${id}/papers`)).json()).length).toBe(2);
 });

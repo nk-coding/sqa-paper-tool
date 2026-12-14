@@ -21,6 +21,18 @@ export function relatedState(state: PaperState): RelatedState {
     return "processing";
 }
 
+/**
+ * What POST …/papers/bibtex/import answers (`bibtex.commit`): `added` = entries linked to the
+ * project, `created` = those of them that needed a new store paper (a subset, not more entries),
+ * `skipped` = entries left out.
+ */
+export type BibtexImportCounts = { added: number; created: number; skipped: number };
+
+/** The number of imported entries a BibTeX import reports to the user: every linked entry, once. */
+export function importedEntries(counts: BibtexImportCounts): number {
+    return counts.added;
+}
+
 /** A list row may come flat or as `{paper: {...}, key, note, …}`; both become a {@link ProjectPaper}. */
 export function normaliseProjectPaper(raw: Record<string, unknown>): ProjectPaper {
     const inner = (raw.paper && typeof raw.paper === "object" ? raw.paper : {}) as Record<string, unknown>;
@@ -114,7 +126,7 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
             req<{ rows: BibtexPreviewRow[] } | BibtexPreviewRow[]>(`${papers}/bibtex/preview`, { body: { text } })
                 .then((r) => (Array.isArray(r) ? r : r.rows)),
         bibtexImport: (text: string, keys: string[]) =>
-            req<{ added: number; created: number; skipped: number }>(`${papers}/bibtex/import`, { body: { text, keys } }),
+            req<BibtexImportCounts>(`${papers}/bibtex/import`, { body: { text, keys } }),
         /** The paper's entry as in sqa-refs.bib (or its user .bib entry); save / reset are for editors. */
         paperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`),
         savePaperBibtex: (paperId: string, text: string, renameCitations = false) =>

@@ -15,6 +15,7 @@ import RelatedSidebar from "@/components/related/RelatedSidebar.vue";
 import ReusePrompt from "@/components/related/ReusePrompt.vue";
 import { useAddPaper } from "@/components/related/useAddPaper";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
+import { importedEntries, type BibtexImportCounts } from "@/lib/relatedApi";
 import PanelHeader from "./PanelHeader.vue";
 
 const { t } = useI18n();
@@ -26,8 +27,8 @@ const count = computed(() => t("library.count", { n: store.papers.length }, stor
 async function addText(text: string, done: (ok: boolean) => void) {
     done(await adder.addText(text));
 }
-function imported(n: { added: number; created: number; skipped: number }) {
-    adder.notice.value = t("library.add.imported", { n: n.added + n.created });
+function imported(counts: BibtexImportCounts) {
+    adder.notice.value = t("library.add.imported", { n: importedEntries(counts) });
     void store.refresh();
 }
 </script>

@@ -12,12 +12,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { errorText } from "@/lib/api";
-import type { RelatedApi } from "@/lib/relatedApi";
+import type { BibtexImportCounts, RelatedApi } from "@/lib/relatedApi";
 import type { BibtexPreviewRow } from "@/types";
 
 const props = defineProps<{ api: RelatedApi }>();
 const open = defineModel<boolean>("open", { required: true });
-const emit = defineEmits<{ imported: [counts: { added: number; created: number; skipped: number }] }>();
+const emit = defineEmits<{ imported: [counts: BibtexImportCounts] }>();
 const { t } = useI18n();
 
 const text = ref("");
