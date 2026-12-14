@@ -9,7 +9,8 @@ address and version, kind, title, BibTeX key (papers) and the cited excerpt.
 A report is made to leave the house (reviewers, a replication package), so it follows the external
 rules whoever exports it: evidence of confidential papers and confidential sources is **left out** and
 counted as withheld; the checker's rationale appears only for claims whose evidence is all open and
-whose check is current (the rule for agent tokens). Reviewers appear by display name. Share-link guests get no export.
+whose check is current (the rule for agent tokens). Reviewers appear by display name.
+Share-link guests get no export.
 """
 
 from __future__ import annotations
