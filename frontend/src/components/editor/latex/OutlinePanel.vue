@@ -5,11 +5,12 @@
  * Click (or ↑/↓ and Enter, lib/rowList.ts) jumps to the source; ←/→ collapse and expand a row as in
  * the file tree; the header collapses or expands all. Collapsed rows are kept per project and root
  * document (outlineFold.ts). The section under the cursor of the active editor is highlighted and
- * revealed. No props: reads the editor context.
+ * revealed. No props: reads the editor context. The header's title folds the whole outline away
+ * (`hide`; FilesPanel keeps only the header line at the panel's bottom).
  */
 import { computed, inject, nextTick, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Image, Table2 } from "@lucide/vue";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Image, Table2 } from "@lucide/vue";
 
 import { TooltipButton } from "@/components/ui/button";
 import { EDITOR_CTX } from "@/components/editor/context";
@@ -19,6 +20,7 @@ import { currentOutlineIndex, type OutlineItem } from "./outline";
 import { collapseAll, foldKeys, loadFolds, outlineArrow, reveal, saveFolds, visibleRows } from "./outlineFold";
 import { latexProject } from "./project";
 
+const emit = defineEmits<{ hide: [] }>();
 const ctx = inject(EDITOR_CTX)!;
 const project = latexProject(ctx);
 const { t } = useI18n();
@@ -96,8 +98,13 @@ watch(currentIndex, async (i) => {
 
 <template>
     <div class="flex min-h-0 flex-1 flex-col text-sm">
-        <div class="flex h-8 shrink-0 items-center gap-0.5 bg-panel-header pr-1 pl-3">
-            <h2 class="min-w-0 flex-1 truncate text-xs font-medium">{{ t("editor.outline") }}</h2>
+        <div class="flex h-8 shrink-0 items-center gap-0.5 bg-panel-header pr-1 pl-1.5">
+            <h2 class="min-w-0 flex-1">
+                <button type="button" class="flex w-full min-w-0 items-center gap-1 text-left text-xs font-medium" aria-expanded="true" data-outline-hide @click="emit('hide')">
+                    <ChevronDown class="size-3.5 shrink-0 text-muted-foreground" />
+                    <span class="truncate">{{ t("editor.outline") }}</span>
+                </button>
+            </h2>
             <template v-if="anyParent">
                 <TooltipButton variant="ghost" size="icon-xs" side="bottom" :tooltip="t('latex.outline.collapseAll')" data-outline-collapse-all @click="setCollapsed(collapseAll(items, keys))">
                     <ChevronsDownUp class="size-3.5" />

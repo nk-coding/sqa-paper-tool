@@ -150,7 +150,9 @@ that one or its inputs. A file that no root document includes appears only while
 its own inputs. A click jumps to the source; the section under the cursor is highlighted and,
 when it sits in a collapsed section, revealed. The chevron of a row (or ←/→ on it, as in the file
 tree) collapses and expands it; the header's buttons collapse or expand all. This browser
-remembers the collapsed rows per project and root document. **Ctrl+Shift+O** lists the sections,
+remembers the collapsed rows per project and root document. Clicking the **Outline** title folds
+the whole outline away to one line at the bottom of the Files panel (dragging it shut does too); a
+click on that line brings it back, and the choice is kept per project. **Ctrl+Shift+O** lists the sections,
 figures and tables of the open file to jump to.
 
 ## Citing by drag & drop

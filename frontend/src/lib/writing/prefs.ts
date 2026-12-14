@@ -13,6 +13,8 @@ export interface ProjectPrefs {
     problemsOpen: boolean;
     /** The root document this browser compiles and shows (null: the project's main file). */
     target: string | null;
+    /** The Files panel's outline is open (closed: only its header line, at the panel's bottom). */
+    outlineOpen: boolean;
 }
 
 export const GUEST_NAME_KEY = "sqa-papers-guest-name";
@@ -23,7 +25,7 @@ export function splitterSaveId(projectId: string, which: string): string {
     return `sqa-papers-editor-${which}-${projectId}`;
 }
 
-const DEFAULTS: ProjectPrefs = { layout: "both", tabs: [], active: null, sidePanel: true, problemsOpen: false, target: null };
+const DEFAULTS: ProjectPrefs = { layout: "both", tabs: [], active: null, sidePanel: true, problemsOpen: false, target: null, outlineOpen: true };
 
 /** The compile target in effect: the chosen root document while it exists, else the project's main
  *  file (`paths` null: the file list is not loaded yet, so the choice is trusted). */
