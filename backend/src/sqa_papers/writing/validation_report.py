@@ -51,11 +51,14 @@ def paper_entry(e: dict, keys: dict[str, str]) -> dict:
             "excerpt": _excerpt(e.get("text"))}
 
 
+LINE_KINDS = ("code", "data", "html")  # excerpts that keep their lines (code, rows, JSON, logs, HTML)
+
+
 def _source_excerpt(e: dict) -> str:
-    """Code and HTML static text (table rows) keep their line breaks (cut at a line end); other kinds
-    read as prose."""
+    """Code, data and HTML static text keep their line breaks (cited lines, a table's header and rows
+    `` | ``-joined, pretty JSON; cut at a line end); other kinds read as prose."""
     text = str(e.get("text") or "").rstrip()
-    if e.get("kind") not in ("code", "html"):
+    if e.get("kind") not in LINE_KINDS:
         return _excerpt(text)
     return text if len(text) <= MAX_EXCERPT else text[:MAX_EXCERPT].rsplit("\n", 1)[0] + "\n…"
 
@@ -73,8 +76,9 @@ def image_note(locator: dict) -> str:
 def source_entry(e: dict) -> dict:
     """Source evidence (``src:<key>@<version>#<selector>``, ADR 2 §2) as ``evidence.for_claims`` gives it:
     the project path or name, version ``v<seq>`` (the address carries the hash), the selector as
-    ``lines`` and the cited span. Web fields (``url``, ``fetched_at``) arrive with the web kind. Images
-    have a note for an excerpt and ``image`` (version id, box) for the crop the HTML and the zip show."""
+    ``lines`` (any selector: ``L3-L5``, ``row:3-7``, ``key:/rq1``) and the cited span. Web fields
+    (``url``, ``fetched_at``) arrive with the web kind. Images have a note for an excerpt and ``image``
+    (version id, box) for the crop the HTML and the zip show."""
     seq = e.get("version_seq")
     image = e.get("kind") == "image" and (e.get("locator") or {}).get("kind") == "rect"
     out = {"type": "source", "address": e["address"], "kind": e.get("kind"),

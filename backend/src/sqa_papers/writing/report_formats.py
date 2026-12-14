@@ -154,8 +154,12 @@ def markdown(report: dict) -> str:
 # ── LaTeX ──────────────────────────────────────────────────────────────────────────────────
 
 
+_TEX_GLYPHS = {"|": r"\textbar{}", "<": r"\textless{}", ">": r"\textgreater{}"}  # wrong glyphs in OT1
+
+
 def _tex(text) -> str:
-    return latex_escape(str(text or "").replace("…", "...").replace("“", "``").replace("”", "''"))
+    out = latex_escape(str(text or "").replace("…", "...").replace("“", "``").replace("”", "''"))
+    return "".join(_TEX_GLYPHS.get(c, c) for c in out)
 
 
 def _tex_evidence(e: dict) -> str:

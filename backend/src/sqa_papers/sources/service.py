@@ -15,6 +15,8 @@ Every new source starts open. Shapes are the ones ADR 2 names for the frontend (
 
 from __future__ import annotations
 
+from psycopg.types.json import Jsonb
+
 from ..access import visibility
 from ..access.common import AccessError, jsonable
 from ..writing import evidence as paper_evidence
@@ -61,6 +63,7 @@ def brief(row: dict, citations: dict | None = None) -> dict:
         "id": row["id"], "key": row["key"], "kind": row["kind"], "format": row["format"], "name": row["name"],
         "origin": row["origin"], "path": row.get("file_path"), "url": row.get("url"),
         "confidential": bool(row["confidential"]), "confidential_locked": row["origin"] == "project_file",
+        "settings": row.get("settings") or {},
         "head": head, "address": (address.format_address(row["key"], row["head_sha256"])
                                   if row.get("head_sha256") else f"src:{row['key']}"),
         "citations": citations or {"current": 0, "lost": 0, "claims": 0, "changed": 0},
@@ -105,20 +108,26 @@ def detail(conn, who: Who, ident: str) -> dict:
 
 
 def read(conn, who: Who, ident: str, *, version: str | None = None, selector: str | None = None,
-         with_layer: bool = False) -> dict:
+         offset: int = 0, limit: int | None = None, with_layer: bool = False) -> dict:
     """The cited span (or the whole source) of a version (default: the head) as text and numbered pieces.
-    Callers that cap (agent tools on confidential sources) cut ``pieces`` and rebuild ``text``.
-    ``with_layer`` (the people's viewer only): kinds with a text layer add it whole as ``layer``."""
+    Kinds with large spans (data) answer a window (``offset``, ``limit``) and its structure in ``data``
+    (a table's rows, a JSON node's children, a log's lines). Callers that cap (agent tools on
+    confidential sources) cut ``pieces``, rebuild ``text`` and drop ``data``. ``with_layer`` (the
+    people's viewer only): kinds with a text layer add it whole as ``layer``."""
     row = get(conn, who, ident)
     ver = model.version(conn, row, version)
     resolver = resolve.for_kind(row["kind"])
     span = resolver.resolve(ver, address.canonical(selector))
-    out = {"source": brief(row), "version": ver.short, "seq": ver.seq,
-           "head": ver.id == str(row["head_version_id"]),
-           "address": address.format_address(row["key"], ver.sha256, span.selector),
-           "selector": span.selector, "label": span.label, "locator": span.locator, "text": span.text,
-           "pieces": resolver.pieces(span), "meta": ver.meta, "mime": ver.mime, "truncated": False,
-           **({"layer": resolver.layer_view(ver)} if with_layer and hasattr(resolver, "layer_view") else {})}
+    view = resolver.view(ver, span, offset, limit)
+    out = {
+        "source": brief(row), "version": ver.short, "seq": ver.seq,
+        "head": ver.id == str(row["head_version_id"]),
+        "address": address.format_address(row["key"], ver.sha256, span.selector), "selector": span.selector,
+        "label": span.label, "locator": span.locator, "text": span.text, "pieces": resolver.pieces(span),
+        "meta": ver.meta, "mime": ver.mime, "truncated": False,
+        **({"layer": resolver.layer_view(ver)} if with_layer and hasattr(resolver, "layer_view") else {})}
+    if view is not None:
+        out.update(text=view["text"], pieces=view["pieces"], data=view["data"])
     if resolver.vision:  # what vision models said about this region: beside the text layer, never in it
         out["vision"] = vision.descriptions(conn, ver.id, span.selector)
     return jsonable(out)
@@ -154,9 +163,9 @@ def _new_head(conn, who: Who, source: dict, data: bytes) -> dict:
 
 
 def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) -> dict:
-    """An upload: a new source of the kind its name says (``.html`` → html, ``.png``/``.jpg``/``.webp``
-    → image, else code), or a new version of the uploaded source ``key`` (its kind stays). HTML
-    artefacts take uploads too."""
+    """An upload: a new source of the kind its name says (``.html`` → html; data: ``.csv``/``.tsv``,
+    ``.json``, logs ``.log``/``.txt``/``.out``; ``.png``/``.jpg``/``.webp`` → image; else code), or a new
+    version of the uploaded source ``key`` (its kind stays). HTML artefacts take uploads too."""
     _writer(who)
     name = str(name or "").strip().rsplit("/", 1)[-1]
     if not name:
@@ -226,4 +235,26 @@ def set_confidential(conn, who: Who, ident: str, confidential: bool) -> dict:
     who.require("editor")
     source = get(conn, who, ident)
     model.set_confidential(conn, source, confidential)
+    return brief(model.get(conn, who.project_id, str(source["id"])))
+
+
+def set_row_key(conn, who: Who, ident: str, row_key: list[str] | None) -> dict:
+    """The columns that identify a CSV/TSV source's rows across versions (``settings.row_key``; empty or
+    None: rows follow by content). Checked against the head: the columns exist and identify every row.
+    It changes how evidence follows later versions, not the evidence already followed."""
+    _writer(who)
+    source = get(conn, who, ident)
+    head = model.version(conn, source)
+    if source["kind"] != "data" or (head.meta or {}).get("format") not in ("csv", "tsv"):
+        raise AccessError(f"source {source['key']!r} is not a CSV/TSV table", "conflict", 409)
+    key = [str(k).strip() for k in row_key or [] if str(k).strip()][:8]
+    if key:
+        from .resolve import table
+
+        table.check_key(head.sha256, head.meta["format"], tuple(key))
+    settings = {**(source.get("settings") or {}), "row_key": key}
+    if not key:
+        settings.pop("row_key")
+    conn.execute("UPDATE sources SET settings = %s, updated_at = now() WHERE id = %s",
+                 (Jsonb(settings), source["id"]))
     return brief(model.get(conn, who.project_id, str(source["id"])))

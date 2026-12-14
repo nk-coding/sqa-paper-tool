@@ -4,8 +4,9 @@ records versions of it.
 A project file becomes a source once (``add_source {project_file}`` or the first ``file:<path>#…``
 citation), snapshotted then. Later snapshots happen when the file is cited or added again, and in the
 check sweep (``link_check.check_project``: the project has been quiet for 8 s): a new sha256 makes a
-new version and the evidence follows it. Text files become ``code`` sources, PNG/JPEG/WebP files
-``image`` sources (by name, ``resolve.kind_for_name``); other binary files join with their kinds.
+new version and the evidence follows it. The kind comes from the name (``resolve.kind_for_name``):
+CSV/TSV, JSON and logs are ``data`` (large ones are binary project files, read from the blob store),
+other text files ``code``, PNG/JPEG/WebP files ``image``; other binary files join with their kinds.
 """
 
 from __future__ import annotations
@@ -28,16 +29,16 @@ def _file_bytes(conn, row: dict) -> bytes:
 
 
 def _file_row(conn, project_id: str, path: str) -> tuple[dict, str]:
-    """The project file and the kind of source it becomes (text: code; binary files by their name, so a
-    PNG is an image and a binary file no kind takes is refused, never code)."""
+    """The project file and the kind of source it becomes (text: data by its name, else code; binary
+    files by their name, so a PNG is an image and a binary file no kind takes is refused, never code)."""
     row = P.file_by_path(conn, project_id, path)
     if row is None or row["kind"] == "folder":
         raise AccessError(f"Project file {path!r} not found", "not_found", 404)
-    if row["kind"] == "text":
-        return row, "code"
     kind = resolve.kind_for_name(row["path"], default="")
+    if row["kind"] == "text":
+        return row, "data" if kind == "data" else "code"
     if not kind or kind == "code":
-        raise AccessError(f"{path} is a binary file that no source kind takes (text, PNG, JPEG, WebP)",
+        raise AccessError(f"{path} is a binary file that no source kind takes (text, data, PNG, JPEG, WebP)",
                           "unsupported", 422)
     return row, kind
 

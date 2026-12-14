@@ -6,9 +6,11 @@ resolves selectors (:meth:`Resolver.resolve` → :class:`Span` with ``text``, ``
 (:meth:`Resolver.follow`; ``None`` = the span is lost) and says what the checker reads
 (:meth:`Resolver.judge_text`; ``judged = False`` kinds are verified by people only).
 
-Phase 1 registers ``code`` and ``note``, S2 ``web``, S3 ``image``, S4 ``html``; the data resolver
-registers itself the same way (``register``) when their streams land. Resolvers never fetch, execute or
-import anything: they read the immutable bytes of a version.
+Phase 1 registers ``code`` and ``note``, S1 ``data`` (``data.py``), S2 ``web``, S3 ``image``, S4
+``html``. Optional hooks beside the interface: ``extensions`` (:func:`kind_for_name`), ``empty_reason``,
+:meth:`Resolver.report`, :meth:`Resolver.extras`, :meth:`Resolver.follow_in` (with the source's
+``settings``) and :meth:`Resolver.view` (reading windows). Resolvers never fetch, execute or import
+anything: they read the immutable bytes of a version.
 """
 
 from __future__ import annotations
@@ -66,6 +68,15 @@ class Resolver:
     def follow(self, old, new, selector: str) -> str | None:
         raise NotImplementedError
 
+    def follow_in(self, source: dict, old, new, selector: str) -> str | None:
+        """:meth:`follow` with the source row at hand (its ``settings``, e.g. a CSV's ``row_key``)."""
+        return self.follow(old, new, selector)
+
+    def view(self, version, span: Span, offset: int = 0, limit: int | None = None) -> dict | None:
+        """A window of the span for reading (``{text, pieces, data}``), or None: the span whole. Kinds
+        whose spans can be large (data) answer windows, so no read returns 50 MB."""
+        return None
+
     def judge_text(self, span: Span) -> str:
         return span.text
 
@@ -122,3 +133,4 @@ from . import (  # noqa: E402, F401 - registers the kinds (one per line)
     note,
     web,
 )
+from . import data as _data  # noqa: E402, F401, I001 - CSV/TSV, JSON and logs (ADR 2 stream S1)

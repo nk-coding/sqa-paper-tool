@@ -247,7 +247,7 @@ source keys it saw.
 
 ## Sources
 
-Evidence beyond papers (ADR 2; built: code, notes, web links, HTML artefacts and images). Code in
+Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefacts and images). Code in
 `backend/src/sqa_papers/sources/`, migration `018_sources.sql`.
 
 - **Model.** `sources` (per project: `key` unique and never reused, `kind`, `format`, `origin` `upload` |
@@ -268,12 +268,14 @@ Evidence beyond papers (ADR 2; built: code, notes, web links, HTML artefacts and
   `span_sha256`, label), `follow(old, new, selector)` maps a selector onto a newer version (or
   `None`), `judge_text` / `pieces` render it for the judge and for reading, `judged` says whether
   the checker may judge it. `code` (UTF-8 text ≤ 2 MB, line selectors) and `note` (Markdown ≤ 200 kB,
-  lines and paragraphs `p:2`, `judged = False`), `web`, `html` (see [HTML artefacts](#html-artefacts))
-  and `image` (below) are built; data plugs in the same way. Optional hooks: `extensions` (an
-  upload's file name picks the kind, `resolve.kind_for_name`), `empty_reason` (the checker's reason
-  for a span without text), `report(bytes)` (extra fields for whoever added a version) and
-  `extras(version, whole)` (extra fields for `read_source`); images add `vision = True` (the vision
-  judge reads them).
+  lines and paragraphs `p:2`, `judged = False`), `web`, `data` (below), `html` (see
+  [HTML artefacts](#html-artefacts)) and `image` (below) are built. Optional hooks:
+  `extensions` (a file name picks the kind of an upload or project file, `resolve.kind_for_name`,
+  `code` otherwise), `empty_reason` (the checker's reason for a span without text), `report(bytes)`
+  (extra fields for whoever added a version), `extras(version, whole)` (extra fields for
+  `read_source`), `follow_in(source, …)` (follow with the source's `settings`) and `view(version, span,
+  offset, limit)` (a window for reading; `None` = the span whole); images add `vision = True` (the
+  vision judge reads them).
 - **Images** (`sources/resolve/image.py`, `sources/pixels.py`). PNG, JPEG or WebP ≤ 20 MB and ≤ 50 Mpx,
   an upload (`.png`, `.jpg`, `.jpeg`, `.webp`) or a project file (`add_source`,
   `file:figures/plot.png#rect:…`; a binary project file no kind names is refused, never code); decoded
@@ -288,6 +290,33 @@ Evidence beyond papers (ADR 2; built: code, notes, web links, HTML artefacts and
   nothing and only a change inside the rectangle makes the claim `changed`. Following keeps the rect
   when the dimensions are equal, else the evidence is lost. `judged = False`, `vision = True`: see
   [the checker](#the-checker).
+- **Data** (`sources/resolve/data.py`, `table.py`, `jsondoc.py`, `logfile.py`): `.csv` and `.tsv`/`.tab`
+  (≤ 50 MB; uploads through REST, ≤ 25 MB through the tool), `.json` (≤ 20 MB), logs `.log` `.txt`
+  `.out` (≤ 20 MB), from uploads and project files (large ones are binary project files). Parsed, never
+  executed, and streamed from the blob (no 50 MB string): a CSV field ≤ 1 MB (`csv.field_size_limit`,
+  process-wide), ≤ 2 M data rows, JSON ≤ 64 levels deep; NUL bytes and non-UTF-8 text are refused. A
+  version's `meta` holds `format` and the shape (CSV: `delimiter` sniffed among `, ; | tab`, `header`,
+  `columns`, `rows`; JSON: `type`, `size`; logs: `lines`). Selectors: tables `row:3-7` (data rows, the
+  header excluded, blank lines skipped), `col:<name|n>` and `cell:<row>:<name|n>` (a number beyond the
+  columns reads as a name), locator `{kind: "rows", start, end, cols?, names?}` (`cols` 1-based); JSON
+  `key:<pointer>` (RFC 6901), locator `{kind: "pointer", path}`; logs `L10-L42`. Span hashes cover the
+  cells (header names of the selected columns, then each row as canonical JSON; trimmed, no row
+  numbers), canonical JSON (sorted keys) of a pointer's subtree, the lines of a log. Span `text`: a small
+  table (header line, rows `a | b`), pretty JSON, lines, each cut after 16 000 characters. Following:
+  rows by the source's `settings.row_key` columns when set and present in both headers (a key missing
+  or repeated in the new version is lost), else by a row diff over the rows' content; columns by header
+  name; JSON by the same pointer; logs by a line diff. Long inputs stay cheap: `seqmap` matches prefix
+  and suffix first and diffs a middle of at most 100 000 items with `difflib`; a larger middle is
+  aligned greedily (equal runs, resynchronising over inserted or deleted blocks within 10 000 items,
+  an item found nowhere maps one to one). Spans are cached per version and selector.
+- **Number check** (`sources/number_check.py`, pure): when a claim cites data, every number of its
+  sentence must match a cited value, allowing for the sentence's rounding (`|v − s| ≤ ½·10⁻ᵈ`), fraction
+  → percent (`0.702` ↔ *70.2 %*, also *F1 of 87.3* ↔ `0.873`) and percent → fraction (`87.3%` ↔ *0.87*);
+  the sign is ignored. Years, numbers glued to letters (*RQ1*, *F1*) and part references (*Table 3*,
+  *Section 4.1*, `\ref{…}`) are not checked. The checker runs it over the cited data spans before the
+  string check `verify.apply_number_check` (which then counts the matched numbers as found and is
+  skipped when all chosen items are data): a miss caps `supports` at `partly`, the rationale names the
+  number and the closest cited value, and `check_result.numbers = {matched, missing}`.
 - **Follow the latest version.** A new version of a source moves every current evidence row onto it in
   the same transaction (`sources/follow.py`): lines are mapped with `difflib` (equal blocks, and
   replaced blocks of equal length line by line, so editing the cited lines in place still maps); a
@@ -344,22 +373,32 @@ Evidence beyond papers (ADR 2; built: code, notes, web links, HTML artefacts and
   `POST ""` `{project_file}`, `POST /upload` (multipart `file`, optional `key` = new version),
   `POST /notes` `{text, name}`, `PUT /{source}/note` `{text}`, `POST /links` `{url}`,
   `POST /{source}/refetch`, `GET /{source}` (versions, citations),
-  `GET /{source}/content?version=&selector=` (without a selector a web source adds its whole `layer`),
+  `GET /{source}/content?version=&selector=&offset=&limit=` (without a selector a web source adds its
+  whole `layer`; data answers a window with its structure in `data`, see below),
   `GET /{source}/versions/{version}/raw` (always `text/plain`, attachment, `nosniff`, CSP sandbox;
   images named `<key>-<version>.<png|jpeg|webp>`), `GET /{source}/document?version=` (HTML artefacts:
   the sandboxed viewer's JSON), `GET /{source}/image?version=&selector=&max_side=` (image sources: the
   version's bytes as uploaded, or a PNG of the region and/or scaled to `max_side` 16–8192 px; `image/*`,
   inline, `nosniff`, CSP sandbox; immutable cache when `version` is given, `no-cache` for the head),
-  `PATCH /{source}` `{confidential}`,
+  `PATCH /{source}` `{confidential}`, `PUT /{source}/settings` `{row_key}`
+  (CSV/TSV; the columns must identify every row of the head, else 422; other sources 409),
   `DELETE /{source}`; reads from the viewer role, writes from the editor role, guests read only. A
   claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`. A list
   row's `citations` counts `current`, `lost`, `claims` and `changed` (current evidence a newer version
   changed, `prev_version_id` set: the panel's *changed* pill). `GET /api/source-kinds` (signed-in
   people) lists the kinds whose resolver is registered; the add menu offers *Add link* once it holds
-  `web`.
+  `web`. A source's `settings` (list and detail) carries a table's `row_key`.
+- **Data reads** (`content` route, `read_source` tool): `text` and `pieces` are the window, `data` its
+  structure. Tables: `{type: "table", format, delimiter, header, columns, rows_total, selection: {start,
+  end, cols}, offset, limit, rows: [{no, cells}], more}` (rows of the selection, every cell; default 100,
+  at most 5000); pieces are the selected cells, line 0 the header. JSON: `{type: "json", path,
+  value_type, text_truncated, children: [{key, pointer, type, size, preview}], children_total, offset,
+  limit, more}` with the node pretty-printed as `text`. Logs: `{type: "lines", start, end, lines_total,
+  offset, limit, more}` (default 500 lines). Tokens reading a confidential source get the capped pieces
+  and no `data`.
 - **Agent tools** (`access/project_tools/sources.py`): `list_sources`, `get_source`, `read_source`,
   `upload_source`, `add_source` (`project_file` or `url`), `refetch_source`, `write_source_note`,
-  `publish_artefact`, `remove_source`; the evidence tools
+  `publish_artefact`, `set_source_row_key`, `remove_source`; the evidence tools
   (`link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence`, `cite_item`
   aside) accept `src:` and `file:` addresses. Parity rows `sources.*` in [Agent parity](./agent-parity).
   Images through `read_source`: open ones come as the cited region in PNG (`image_base64`,
@@ -558,7 +597,12 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
 `test_agents_add_and_refetch_web_links_with_the_source_tools.py`,
 `test_every_evidence_reader_goes_through_for_claims.py`,
 `test_html_artefacts_are_served_only_as_inert_attachments.py`,
-`test_html_artefact_evidence_is_static_element_text_and_follows_by_id.py`, vitest
+`test_html_artefact_evidence_is_static_element_text_and_follows_by_id.py`,
+`test_a_csv_row_citation_survives_an_inserted_row_and_a_changed_cell_marks_the_claim_changed.py`,
+`test_data_sources_read_as_windows_and_follow_json_pointers_and_log_lines.py`,
+`test_data_parsers_refuse_oversized_deep_and_binary_input.py`,
+`test_the_number_check_catches_wrong_numbers_and_accepts_rounding_and_percent_fractions.py`,
+`test_validation_report_shows_data_evidence_as_rows_in_md_tex_and_html.py`, vitest
 `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (with the viewer, phase 3), vitest
 `verifyGroupsClaimsUnderHeaderRowsAndSignsOffOnlyVerifiedGroups.test.ts`,
 `test_verify_an_orphaned_claim_is_never_counted_as_verified.py`, vitest

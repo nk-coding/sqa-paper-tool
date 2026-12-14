@@ -39,7 +39,7 @@ def follow_row(conn, source: dict, row: dict, head: model.Version) -> str | None
     resolver = resolve.for_kind(source["kind"])
     old = model.version_by_id(conn, row["version_id"])
     try:
-        selector = resolver.follow(old, head, row["selector"])
+        selector = resolver.follow_in(source, old, head, row["selector"])
         span = resolver.resolve(head, selector) if selector is not None else None
     except (AccessError, FileNotFoundError):
         log.info("source %s: evidence %s could not follow", source["key"], row["selector"], exc_info=True)

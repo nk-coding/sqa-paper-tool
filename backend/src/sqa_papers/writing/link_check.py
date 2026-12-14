@@ -8,15 +8,17 @@ the project, it looks for better evidence in them (``access.verify``) and attach
 sentence — as its own change (``claim_evidence.added_via = 'checker'``, no user). It never removes
 evidence, and it never touches a link a person verified (it records its doubt there).
 
-Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers (each item at
-most ``MAX_ITEM_CHARS``), HTML artefacts by the static text of the cited element (an element only the
-page's scripts fill is ``cannot_judge``); notes never reach the judge (people verify them) and lost
-spans have nothing to judge. Images have no text: only with ``LLM_VISION_MODEL`` the vision judge
-(``sources.vision``) gets the cited region and the sentence; its verdicts join the text verdict (the
-best wins, ``contradicted`` when any refutes) and are listed in ``check_result.vision``. Without a
-vision model image evidence is ``cannot_judge`` "images are verified by people". Before a project's run
-the cited project files are snapshotted, so a file edited since makes a new version whose changed spans
-make their claims due.
+Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers, data rows as a
+small table with row numbers, JSON values pretty-printed (each item at most ``MAX_ITEM_CHARS``), HTML
+artefacts by the static text of the cited element (an element only the page's scripts fill is
+``cannot_judge``); notes never reach the judge (people verify them) and lost spans have nothing to
+judge. For data evidence the deterministic number check (``sources.number_check``) caps a ``supports``
+at ``partly`` when a number of the sentence matches no cited value (``check_result.numbers``). Images
+have no text: only with ``LLM_VISION_MODEL`` the vision judge (``sources.vision``) gets the cited region
+and the sentence; its verdicts join the text verdict (the best wins, ``contradicted`` when any refutes)
+and are listed in ``check_result.vision``. Without a vision model image evidence is ``cannot_judge``
+"images are verified by people". Before a project's run the cited project files are snapshotted, so a
+file edited since makes a new version whose changed spans make their claims due.
 
 The result goes to ``claims.check_result`` with the fingerprint it judged (``review.fingerprint``);
 the claim's ``status`` follows it. Checks run debounced in the worker (``check_worker``: sweeper →
@@ -36,6 +38,7 @@ from .. import db, jobs, llm, llm_priority, papers
 from ..access import verify
 from ..access.common import AccessError
 from ..config import settings
+from ..sources import number_check
 from . import _ext, anchored, claims, evidence, latex, refs, review
 
 log = logging.getLogger(__name__)
@@ -53,9 +56,11 @@ _RANK = ("supports", "partly", "does_not_support", "cannot_judge")
 SYSTEM_PROMPT = """VERIFY_JUDGE
 You check one link in a scientific manuscript: a sentence the author wrote and the evidence items
 (sentences, figure or table captions of the cited papers; spans of the project's code with line
-numbers; the static text of elements of HTML pages) linked to it as its support. Use ONLY these items,
-no outside knowledge. For code, judge what the code does as written;
-comments and names are not evidence of behaviour. Answer with one JSON object and nothing else:
+numbers; data: table rows with their header, JSON values, log lines; the static text of elements of
+HTML pages) linked to it as its support. Use ONLY these items, no outside knowledge. For code, judge
+what the code does as written;
+comments and names are not evidence of behaviour. For data, numbers must match the cited cells.
+Answer with one JSON object and nothing else:
 {"label": "supported" | "partially" | "refuted" | "not_found",
  "evidence": ["<item key>", ...],
  "rationale": "<one or two sentences: what the items say and what is missing>"}
@@ -180,12 +185,28 @@ def _judge_texts(text: str, usable: list[dict], listed: list[dict], background: 
     by_key = {e["key"]: e for e in usable}
     verdict = verify.parse_verdict(raw, set(by_key))
     chosen = [by_key[k] for k in verdict["evidence"]]
-    verdict = verify.apply_number_check(verdict, text, " ".join(e.get("text") or "" for e in chosen))
+    verdict, numbers = _numbers_checked(verdict, text, usable, chosen)
     relevant = {e["address"] for e in chosen}
     return {"verdict": _LABEL.get(verdict["label"], "does_not_support"),
             "contradicted": verdict["label"] == "refuted", "rationale": verdict.get("rationale") or "",
             "decisive": _decisive(chosen[0]) if chosen else None,
-            "items": [{**i, "relevant": i["address"] in relevant} for i in listed]}
+            "items": [{**i, "relevant": i["address"] in relevant} for i in listed],
+            **({"numbers": {k: numbers[k] for k in ("matched", "missing")}} if numbers else {})}
+
+
+def _numbers_checked(verdict: dict, text: str, usable: list[dict],
+                     chosen: list[dict]) -> tuple[dict, dict | None]:
+    """Number checks on a verdict: the deterministic one (ADR 2 §6) over the cited data spans first,
+    then ``verify.apply_number_check`` over the chosen items' text, unless they are all data (checked
+    already); numbers the data matched count as found there."""
+    spans = [e.get("text") or "" for e in usable if e.get("type") == "source" and e.get("kind") == "data"]
+    numbers = number_check.check(text, spans) if spans else None
+    verdict = number_check.apply(verdict, numbers)
+    if not (numbers and all(e.get("kind") == "data" for e in chosen)):
+        matched = " ".join(numbers["matched"]) if numbers else ""
+        verdict = verify.apply_number_check(verdict, text,
+                                            " ".join([*(e.get("text") or "" for e in chosen), matched]))
+    return verdict, numbers
 
 
 def _with_vision(out: dict | None, seen: list[dict], pictures: list[dict], listed: list[dict]) -> dict:
@@ -206,7 +227,8 @@ def _with_vision(out: dict | None, seen: list[dict], pictures: list[dict], liste
     result = {"verdict": best["verdict"], "vision": vision,
               "contradicted": bool(out and out.get("contradicted")) or any(v["label"] == "refuted"
                                                                           for v in answered),
-              "items": [{**i, "relevant": i["relevant"] or i["address"] in relevant} for i in items]}
+              "items": [{**i, "relevant": i["relevant"] or i["address"] in relevant} for i in items],
+              **({"numbers": out["numbers"]} if out and out.get("numbers") else {})}
     if source == "text":
         return {**result, "rationale": out["rationale"], "decisive": out["decisive"]}
     rationale = f"Vision model {best['model']}: {best['rationale']}".strip()

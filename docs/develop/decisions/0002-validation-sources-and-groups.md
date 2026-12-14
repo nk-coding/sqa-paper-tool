@@ -447,7 +447,7 @@ built as described in [Claim verification → Sources](../claim-verification#sou
 | Tool arguments | `upload_source(filename, content_base64, key)` and `write_source_note(text, title, source)`: the registry's `call(name, …)` reserves `name`. `upload_source` with `key` makes a new version of that upload; without it a new source (its key derived from the file name, `-2`, `-3` on clashes). `read_source` answers numbered `lines`, not one text. |
 | Removing evidence by address | `DELETE /claims/{claim_id}/evidence?address=` (members) beside the tool `remove_claim_evidence`; a source address matches the item at whatever version it is now. |
 | Chat search | the project chat has `search_sources` (all words, line by line, up to 20 hits); the agent tool `search_sources` stays for phase 3. |
-| Not yet | the kinds data, web, image, HTML (S1–S4; `source_vision` exists unused), copying sources with a project copy. The frontend: see F1 below. |
+| Not yet | copying sources with a project copy. The kinds data, web, image and HTML came with S1–S4 (their "Built" sections below). The frontend: see F1 below. |
 
 ## Built: sources frontend (F1)
 
@@ -486,7 +486,7 @@ differs from or adds to the text above:
 | Checker | an element without static text is `cannot_judge` "no static text: text the page's scripts render is not judged" (generic resolver hook `empty_reason`), without asking the model. |
 | `read_source` | also `elements` (`key, selector, tag, generated, chars`, and `text` ≤ 300 characters only when the source comes whole). |
 | Report | the evidence line names `element #<key>, static text` (or `whole page, static text`); the excerpt keeps line breaks (table rows). |
-| Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1); the project chat's `search_sources` still searches code and notes only; `ARTEFACT_ORIGIN` (open question 11). |
+| Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1); the project chat's `search_sources` still searches code, notes and web pages only; `ARTEFACT_ORIGIN` (open question 11). |
 
 ## Built: web link sources (S2)
 
@@ -530,6 +530,29 @@ Image sources, the rect resolver, pixel span hashes and the vision judge are bui
 | Report | md/tex: the rect and a note (size, position: an image has no text); html embeds the crop of open images as a `data:` PNG (≤ 1200 px a side); the zip adds `evidence/<n>-<address>.png`. |
 | Project chat | `read_source` on an image returns the stored vision descriptions of the region (the image has no text). |
 | Not yet | the image viewer (F1/phase 3: zoom and pan, draw a rect, version switcher, side-by-side diff), using the image route and `locator.image`. |
+
+## Built: data sources (S1)
+
+The kind `data` (CSV/TSV, JSON, logs) and the deterministic number check are built as described in
+[Claim verification → Sources](../claim-verification#sources) (no migration: `sources.settings` and
+`source_versions.meta` from `018_sources.sql` hold what data needs). Where the build differs from or
+adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Kind by extension | the data resolver's `extensions` for S4's `resolve.kind_for_name(name)`: `.csv`, `.tsv`/`.tab`, `.json`, `.log`, `.txt`, `.out` make a `data` source (uploads and, new, project files too), `.html`/`.htm` an HTML artefact, `.png`/`.jpg`/`.webp` an image (S3), anything else `code`. So `.json` and `.txt` files, `code` before S1, are data now. A data project file may be binary in the tree (text files over 8 MB are stored as blobs). |
+| Sizes | per format as in §1; the REST upload takes up to 50 MB for data files (25 MB otherwise), the tool `upload_source` stays at 25 MB of base64 (larger tables come through the project tree or the browser). |
+| CSV dialect | the delimiter is sniffed (`, ; \| tab`) from the first lines (TSV: tab); the first row is always the header; blank lines are no rows; cells are trimmed. `settings.delimiter` / `settings.header` are not built. |
+| Rows without `row_key` | follow by a row diff over the rows' content (like lines of code), not by index: an inserted row moves the citation silently, a row edited in place maps and shows `changed`, a deleted row is lost. Long tables diff only the middle between the common prefix and suffix (≤ 100 000 rows each with `difflib`, a larger middle with a bounded greedy alignment). |
+| `row_key` | set by `PUT …/sources/{source}/settings {row_key: [names]}` and the tool `set_source_row_key` (new parity row `sources.row_key`, tool, editor role): the columns must exist and identify every row of the head (422 otherwise). Rows then follow by key; a key missing or repeated in the new version is lost; a key column missing from either header falls back to the row diff. Changing the key affects later follows only. |
+| Locators | rows: `{kind: "rows", start, end}` always (also for `col:` and the whole table), plus `cols` (1-based numbers) and `names` for column selections. Pointers `{kind: "pointer", path}`; `key:` alone is the whole document (stored as no selector). |
+| Columns | follow by header name, also when cited by number (`cell:3:3` becomes `cell:3:2` when the column moves); a number beyond the columns reads as a name (`col:2021`). |
+| Span text | a small table (header line, rows `a \| b`), pretty JSON, lines; cut after 16 000 characters (`… (n more rows)`) while `span_sha256` covers the whole span. Row spans hash the cells only (no row numbers), JSON spans canonical JSON. |
+| Reading | `read_source` and `GET …/content` answer windows (`offset`, `limit`; tables 100 rows, JSON 200 children, logs 500 lines by default, at most 5000) with their structure in `data` (shapes in Claim verification); tokens reading a confidential source get the capped `lines` and no `data`. The resolver interface gained `view()` and `follow_in()` (follow with the source row); `evidence.span_of` now passes the version's `mime` and `meta`. |
+| Number check | `sources/number_check.py` (pure). The sign is ignored; fraction → percent applies when the cited value is ≤ 1 and the sentence writes a percent or decimals (*F1 of 87.3* ↔ `0.873`), percent → fraction when the cited value carries `%`. Years, numbers glued to letters and part references (*Table 3*, `\ref{…}`) are skipped. It runs after the judge answers and before `verify.apply_number_check`, which counts the matched numbers as found and is skipped when every chosen item is data. `check_result.numbers` is stored whenever both sides hold numbers, also when nothing was capped; the rationale names a missing number with its closest cited value. The check is not shown to the judge. |
+| Prompt | the judge's system prompt names data items and "for data, numbers must match the cited cells"; rows reach it as a table with a `row` column. |
+| Report | data excerpts keep their lines like code (md quotes each line, HTML a pre-wrapped block, LaTeX `\newline`); `\|`, `<`, `>` are escaped for LaTeX (`\textbar{}` …), since OT1 prints other glyphs. |
+| Not yet | the CSV and JSON viewers (phase 3, on F1); the chat's `search_sources` still searches code, notes and web pages only (logs join with the phase 3 `search_sources`). |
 
 ## Build plan
 

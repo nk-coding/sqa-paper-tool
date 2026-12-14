@@ -71,7 +71,8 @@ def _rows(conn, claim_ids: list[str]) -> list[dict]:
     return conn.execute(
         "SELECT e.*, s.key, s.kind, s.name, s.format, s.confidential, s.removed_at, s.project_id, s.url, "
         "v.meta->>'fetched_at' AS fetched_at, "
-        "f.path AS file_path, v.seq, v.sha256, pv.sha256 AS prev_sha256 FROM claim_source_evidence e "
+        "f.path AS file_path, v.seq, v.sha256, v.mime, v.meta, pv.sha256 AS prev_sha256 "
+        "FROM claim_source_evidence e "
         "JOIN sources s ON s.id = e.source_id JOIN source_versions v ON v.id = e.version_id "
         "LEFT JOIN source_versions pv ON pv.id = e.prev_version_id "
         "LEFT JOIN project_files f ON f.id = s.project_file_id "
@@ -82,7 +83,8 @@ def span_of(row: dict) -> resolve.Span | None:
     """The cited span of an evidence row (its pinned version), or None when it cannot be read."""
     try:
         version = model.Version(str(row["version_id"]), str(row["source_id"]), int(row["seq"]),
-                                row["sha256"], 0, "", {}, None, None, "")
+                                row["sha256"], 0, row.get("mime") or "", dict(row.get("meta") or {}), None,
+                                None, "")
         return resolve.for_kind(row["kind"]).resolve(version, row["selector"])
     except (AccessError, FileNotFoundError, ValueError):
         log.warning("source evidence %s#%s cannot be resolved", row["key"], row["selector"], exc_info=True)

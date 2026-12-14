@@ -126,9 +126,10 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Check a statement against one paper | tool | verify | `verify_claim`, `verify_status` | LLM verdict with evidence quotes (capped); not the human verification of a claim. |
 | Sources | Sources list, versions, citing evidence | tool | projects:read | `list_sources`, `get_source` | Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap). |
 | Sources | Open a source in its viewer (a version, a selection) | tool | projects:read | `read_source` | By selector; open sources whole (raw bytes as base64 too, images as the cited region in PNG), confidential ones as capped, budgeted excerpts, never raw, and images never as pixels. |
-| Sources | Upload code or images (a new source or a new version) | tool | projects:write | `upload_source` | Base64 through the tool; rate-limited like other uploads. |
+| Sources | Upload code, data or images (a new source or a new version) | tool | projects:write | `upload_source` | Base64 through the tool (≤ 25 MB; larger tables through the project tree); rate-limited like other uploads. |
 | Sources | Cite a project file as a source | tool | projects:write | `add_source` | Also implicit through file:<path>#… addresses. |
 | Sources | Write notes | tool | projects:write | `write_source_note` | Project text; the checker never judges notes. |
+| Sources | Set a table's row key (rows follow new versions by it) | tool | projects:write | `set_source_row_key` | Changes how evidence follows, not what anyone may see. |
 | Sources | Remove a source | tool | projects:write | `remove_source` | Key stays reserved; citing evidence becomes lost (claims changed). |
 | Sources | Mark a source confidential | excluded | – | – | Decides what agents get whole and what guests see, so only members set it (like papers). |
 | Sources | Add a web link, refetch it | tool | projects:write | `add_source`, `refetch_source` | Only the URL leaves the house; fetched by the worker under the SSRF rules; counts against the upload allowance. |
@@ -174,5 +175,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-87 → tool: 68, REST only: 6, git: 1, excluded: 12, in progress: 0
+88 → tool: 69, REST only: 6, git: 1, excluded: 12, in progress: 0
 <!-- parity:end -->

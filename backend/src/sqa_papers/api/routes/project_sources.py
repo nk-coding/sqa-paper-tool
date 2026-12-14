@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from ... import db
 from ...projects.access import ProjectViewer, project_viewer
-from ...sources import artefacts, service, web
+from ...sources import artefacts, resolve, service, web
 from ...writing.deps import access_errors
 from ...writing.project import Who
 from ..errors import api_error
@@ -58,6 +58,10 @@ class SourcePatch(BaseModel):
     confidential: bool
 
 
+class SourceSettings(BaseModel):
+    row_key: list[Annotated[str, Field(max_length=200)]] | None = Field(default=None, max_length=8)
+
+
 def _who(viewer: ProjectViewer) -> Who:
     return Who.of(viewer)
 
@@ -76,12 +80,14 @@ def add_source(body: AddSource, viewer: ProjectViewer = Depends(WRITER)) -> dict
 
 
 async def _read_limited(file: UploadFile) -> bytes:
-    if file.size is not None and file.size > MAX_UPLOAD:
+    """The upload's bytes, refused past 25 MB or the kind's own larger limit (data: 50 MB)."""
+    limit = max(MAX_UPLOAD, resolve.for_kind(resolve.kind_for_name(file.filename or "")).max_bytes)
+    if file.size is not None and file.size > limit:
         raise api_error(413, "file too large")
     buf = bytearray()
     while chunk := await file.read(_CHUNK):
         buf += chunk
-        if len(buf) > MAX_UPLOAD:
+        if len(buf) > limit:
             raise api_error(413, "file too large")
     return bytes(buf)
 
@@ -89,8 +95,8 @@ async def _read_limited(file: UploadFile) -> bytes:
 @router.post("/upload", status_code=201)
 async def upload_source(file: Annotated[UploadFile, File()], key: Annotated[str | None, Form()] = None,
                         viewer: ProjectViewer = Depends(WRITER)) -> dict:
-    """Upload a code file or an image (PNG, JPEG, WebP): a new source, or a new version of the uploaded
-    source ``key``."""
+    """Upload a file (code; data by extension: .csv/.tsv, .json, .log/.txt/.out; images: PNG, JPEG,
+    WebP): a new source, or a new version of the uploaded source ``key``."""
     data = await _read_limited(file)
     with access_errors(), db.connection() as conn:
         return service.upload(conn, _who(viewer), file.filename or "", data, key=key or None)
@@ -133,12 +139,16 @@ def get_source(source: str, viewer: ProjectViewer = Depends(READER)) -> dict:
 @router.get("/{source}/content")
 def source_content(source: str, version: Annotated[str | None, Query(max_length=64)] = None,
                    selector: Annotated[str | None, Query(max_length=500)] = None,
+                   offset: Annotated[int, Query(ge=0, le=10_000_000)] = 0,
+                   limit: Annotated[int | None, Query(ge=1, le=5000)] = None,
                    viewer: ProjectViewer = Depends(READER)) -> dict:
     """The text of a version (default: the head) or of the span ``selector`` names, with its locator
-    and the address to cite; without a selector, kinds with a text layer (web) add it as ``layer``."""
+    and the address to cite; without a selector, kinds with a text layer (web) add it as ``layer``. Data
+    sources answer a window (``offset``, ``limit``: rows, JSON children or lines) with its structure in
+    ``data``."""
     with access_errors(), db.connection() as conn:
-        out = service.read(conn, _who(viewer), source, version=version, selector=selector,
-                           with_layer=not selector)
+        out = service.read(conn, _who(viewer), source, version=version, selector=selector, offset=offset,
+                           limit=limit, with_layer=not selector)
     return {k: v for k, v in out.items() if k != "pieces"}
 
 
@@ -194,6 +204,13 @@ def patch_source(source: str, body: SourcePatch, viewer: ProjectViewer = Depends
     """Mark a source confidential or open again (people only; project files stay open)."""
     with access_errors(), db.connection() as conn:
         return service.set_confidential(conn, _who(viewer), source, body.confidential)
+
+
+@router.put("/{source}/settings")
+def source_settings(source: str, body: SourceSettings, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """A CSV/TSV source's ``row_key`` (the columns that identify its rows across versions)."""
+    with access_errors(), db.connection() as conn:
+        return service.set_row_key(conn, _who(viewer), source, body.row_key)
 
 
 @router.delete("/{source}")

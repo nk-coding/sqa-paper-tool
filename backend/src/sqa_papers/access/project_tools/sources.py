@@ -1,7 +1,8 @@
-"""Project sources for agents (ADR 2 §10): list, read, upload code, cite project files, add and refetch
-web links, write notes, publish HTML artefacts, remove. Evidence tools (``link_evidence``,
-``add_claim_evidence``, ``replace_claim_evidence``, ``remove_claim_evidence``) take source addresses
-``src:<key>[@<version>]#<selector>`` and ``file:<path>#<selector>`` without new parameters.
+"""Project sources for agents (ADR 2 §10): list, read, upload code and data, cite project files, add
+and refetch web links, write notes, publish HTML artefacts, set a table's row key, remove. Evidence tools
+(``link_evidence``, ``add_claim_evidence``, ``replace_claim_evidence``, ``remove_claim_evidence``) take
+source addresses ``src:<key>[@<version>]#<selector>`` and ``file:<path>#<selector>`` without new
+parameters.
 
 Open sources come whole (text, and the raw bytes on request); confidential ones only as capped excerpts
 charged against the per-user per-source 24 h budget, never raw (``access.budget.source_caps_for``).
@@ -29,7 +30,7 @@ CONFIDENTIAL_IMAGE = ("Confidential image: agents get its size and the cited rec
 
 
 @tool("list_sources", "projects:read",
-      "The project's sources (evidence beyond papers: code, notes, web links; later data, images, HTML): "
+      "The project's sources (evidence beyond papers: code, notes, data, web links; later images, HTML): "
       "key, kind, name, project file path, head version (`version` = sha prefix, `seq` = v<n>), how many "
       "claims cite it (current / lost), and `confidential` (capped excerpts only).")
 def list_sources(conn, viewer: Viewer) -> Result:
@@ -67,24 +68,26 @@ def _capped(conn, viewer: Viewer, row: dict, out: dict) -> tuple[list[dict], boo
 
 
 @tool("read_source", "projects:read",
-      "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2; web "
-      "links: p:<n> blocks, s:<n> sentences, sec:<n> sections of the extracted text; HTML artefacts: "
-      "el:<id>; images: rect:x0,y0,x1,y1 in pixels) of `version` (sha prefix or v<n>; default the head). "
-      "Returns numbered `lines` and the `address` to cite (src:<key>@<version>#<selector>); HTML artefacts "
-      "also their citable `elements` (static text, what the checker judges). Open sources come whole "
-      "(`include_raw`: the bytes as base64; images: the region as PNG in `image_base64`, at most 2048 px a "
-      "side, and `vision` = what vision models said about it); confidential ones as capped excerpts "
-      "against a 24 h budget, never raw, and images never as pixels.")
+      "Read a source: the whole head version, or `selector` of `version` (sha prefix or v<n>; default the "
+      "head). Selectors: code, notes and logs L10-L42 (notes also p:2); CSV/TSV row:3-7, col:f1, cell:4:f1; "
+      "JSON key:/rq1/precision; web links p:<n> blocks, s:<n> sentences, sec:<n> sections of the extracted "
+      "text; HTML artefacts el:<id>; images rect:x0,y0,x1,y1 in pixels. Returns numbered `lines` (tables: "
+      "line 0 = header, then row numbers) and the `address` to cite (src:<key>@<version>#<selector>). Data "
+      "comes as a window (`offset`, `limit`: rows, JSON children or lines; `data.more`) with its structure "
+      "in `data`; HTML artefacts also their citable `elements` (static text, what the checker judges). Open "
+      "sources come whole (`include_raw`: the bytes as base64; images: the region as PNG in "
+      "`image_base64`, at most 2048 px a side, and `vision` = what vision models said about it); "
+      "confidential ones as capped excerpts against a 24 h budget, never raw, and images never as pixels.")
 def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, version: str | None = None,
-                include_raw: bool = False) -> Result:
+                include_raw: bool = False, offset: int = 0, limit: int | None = None) -> Result:
     _row, who = project(conn, viewer, manuscript=False)
     row = service.get(conn, who, source)
-    out = service.read(conn, who, source, version=version, selector=selector)
+    out = service.read(conn, who, source, version=version, selector=selector, offset=offset, limit=limit)
     lines, truncated, chars = _capped(conn, viewer, row, out)
-    data = {k: v for k, v in out.items() if k not in ("pieces", "text")}
+    whole = visibility.whole_source_allowed(viewer, row)  # capped readers get the cut lines, no structure
+    data = {k: v for k, v in out.items() if k not in ("pieces", "text") and (whole or k != "data")}
     data.update(lines=lines, truncated=truncated)
-    data.update(resolve.for_kind(row["kind"]).extras(model.version(conn, row, version),
-                                                     whole=visibility.whole_source_allowed(viewer, row)))
+    data.update(resolve.for_kind(row["kind"]).extras(model.version(conn, row, version), whole=whole))
     if row["kind"] == "image":
         chars += _image_part(conn, viewer, row, who, out, data)
     if truncated and viewer.external:
@@ -103,9 +106,10 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
 
 
 @tool("upload_source", "projects:write",
-      "Upload a code file (`filename`, UTF-8 text ≤ 2 MB as base64; a `.html` name makes an HTML artefact, "
-      "see publish_artefact) or an image (`.png`, `.jpg`, `.webp` ≤ 20 MB and 50 Mpx; no SVG) as a source. "
-      "With the `key` of an "
+      "Upload a file (`filename`, base64) as a source: code (UTF-8 text ≤ 2 MB) or, by extension, data "
+      "(.csv/.tsv tables, .json, logs .log/.txt/.out; ≤ 25 MB here, larger tables through the REST upload "
+      "or the project tree) or an image (`.png`, `.jpg`, `.webp` ≤ 20 MB and 50 Mpx; no SVG); a `.html` "
+      "name makes an HTML artefact (see publish_artefact). With the `key` of an "
       "uploaded source it becomes that source's new version (evidence follows it: unchanged spans move, "
       "changed ones make their claims `changed`); otherwise a new source. Project files: use add_source "
       "or file:<path>#L… addresses instead.")
@@ -177,3 +181,13 @@ def write_source_note(conn, viewer: Viewer, text: str, title: str | None = None,
 def remove_source(conn, viewer: Viewer, source: str) -> Result:
     _row, who = project(conn, viewer, "editor", manuscript=False)
     return result(who, service.remove(conn, who, source))
+
+
+@tool("set_source_row_key", "projects:write",
+      "Name the columns (`row_key`: list of header names; empty = none) that identify the rows of a CSV/TSV "
+      "source across versions. Evidence on its rows then follows a new version by these keys (a row whose "
+      "key is gone is lost); without a key, rows follow by their content. The columns must identify every "
+      "row of the head version.")
+def set_source_row_key(conn, viewer: Viewer, source: str, row_key: list[str] | None = None) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    return result(who, {"source": service.set_row_key(conn, who, source, row_key)})
