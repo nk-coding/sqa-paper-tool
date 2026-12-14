@@ -11,11 +11,12 @@ do not map.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from difflib import SequenceMatcher
 from functools import lru_cache
 
 from ...access.common import AccessError
-from . import Prepared, Resolver, Span, sha
+from . import Prepared, Resolver, Span, Unit, sha
 
 
 def lines_of(text: str) -> tuple[str, ...]:
@@ -108,6 +109,10 @@ class LinesResolver(Resolver):
         if a is None or b is None or b < a:
             return None
         return f"L{a}" if a == b else f"L{a}-L{b}"
+
+    def search_units(self, version) -> Iterator[Unit]:
+        for no, line in enumerate(self.lines(version), 1):
+            yield Unit(f"L{no}", "line", line)
 
     def judge_text(self, span: Span) -> str:
         """Numbered lines, so the judge (and a person) can say which line holds what."""

@@ -33,6 +33,7 @@ sandboxed frame without network, so they are blocked at view time.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import lru_cache
@@ -42,7 +43,7 @@ from lxml import etree
 
 from ...access.common import AccessError
 from .. import address
-from . import Prepared, Resolver, Span, register, sha
+from . import Prepared, Resolver, Span, Unit, register, sha
 from .lines import decode_text
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -371,6 +372,13 @@ class HtmlResolver(Resolver):
     def pieces(self, span: Span) -> list[dict]:
         """The static text line by line (what capped excerpts count and cut)."""
         return [{"no": n, "text": t} for n, t in enumerate(span.text.split("\n"), 1)] if span.text else []
+
+    def search_units(self, version) -> Iterator[Unit]:
+        """Every citable element's static text, with its span (elements nest: the search keeps the
+        innermost element that matches)."""
+        ex = extract_version(version.sha256)
+        for el in ex.elements:
+            yield Unit(f"el:{el.key}", "element", ex.element_text(el), (el.start, el.end))
 
     def report(self, data: bytes) -> dict:
         """For whoever published the page: what is blocked at view time and what can be cited."""

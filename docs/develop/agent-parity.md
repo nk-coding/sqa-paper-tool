@@ -126,6 +126,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Check a statement against one paper | tool | verify | `verify_claim`, `verify_status` | LLM verdict with evidence quotes (capped); not the human verification of a claim. |
 | Sources | Sources list, versions, citing evidence | tool | projects:read | `list_sources`, `get_source` | Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap). |
 | Sources | Open a source in its viewer (a version, a selection) | tool | projects:read | `read_source` | By selector; open sources whole (raw bytes as base64 too, images as the cited region in PNG), confidential ones as capped, budgeted excerpts, never raw, and images never as pixels. |
+| Sources | Find text in the sources (the project chat's search_sources) | tool | projects:read | `search_sources` | Lines, table rows, JSON values, web sentences, HTML element text and vision descriptions, each with its citable address; confidential sources only as capped, budgeted snippets, confidential images never. |
 | Sources | Upload code, data or images (a new source or a new version) | tool | projects:write | `upload_source` | Base64 through the tool (≤ 25 MB; larger tables through the project tree); rate-limited like other uploads. |
 | Sources | Cite a project file as a source | tool | projects:write | `add_source` | Also implicit through file:<path>#… addresses. |
 | Sources | Write notes | tool | projects:write | `write_source_note` | Project text; the checker never judges notes. |
@@ -175,5 +176,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-88 → tool: 69, REST only: 6, git: 1, excluded: 12, in progress: 0
+89 → tool: 70, REST only: 6, git: 1, excluded: 12, in progress: 0
 <!-- parity:end -->

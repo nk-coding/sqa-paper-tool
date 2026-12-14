@@ -9,13 +9,15 @@ resolves selectors (:meth:`Resolver.resolve` → :class:`Span` with ``text``, ``
 Phase 1 registers ``code`` and ``note``, S1 ``data`` (``data.py``), S2 ``web``, S3 ``image``, S4
 ``html``. Optional hooks beside the interface: ``extensions`` (:func:`kind_for_name`), ``empty_reason``,
 :meth:`Resolver.report`, :meth:`Resolver.extras`, :meth:`Resolver.follow_in` (with the source's
-``settings``) and :meth:`Resolver.view` (reading windows). Resolvers never fetch, execute or import
+``settings``), :meth:`Resolver.view` (reading windows) and :meth:`Resolver.search_units` (what
+:mod:`sqa_papers.sources.search` looks at). Resolvers never fetch, execute or import
 anything: they read the immutable bytes of a version.
 """
 
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from ...access.common import AccessError
@@ -42,6 +44,18 @@ class Span:
     locator: dict
     span_sha256: str
     label: str
+
+
+@dataclass(frozen=True)
+class Unit:
+    """One searchable piece of a version: the ``selector`` that cites it, what it is (``unit``: line,
+    row, value, sentence, element), its ``text``, and for nested units (HTML elements) its ``span``
+    (start, end) in the version's text, so a search keeps the innermost match."""
+
+    selector: str
+    unit: str
+    text: str
+    span: tuple[int, int] | None = None
 
 
 def sha(text: str) -> str:
@@ -79,6 +93,11 @@ class Resolver:
 
     def judge_text(self, span: Span) -> str:
         return span.text
+
+    def search_units(self, version) -> Iterator[Unit]:
+        """The units a text search looks at, in reading order; kinds without text yield none (images:
+        the search reads their vision descriptions instead)."""
+        return iter(())
 
     def pieces(self, span: Span) -> list[dict]:
         """The span as numbered pieces ``{no, text}``: what a capped excerpt counts and cuts."""

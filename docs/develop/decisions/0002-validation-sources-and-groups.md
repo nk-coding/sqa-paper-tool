@@ -327,7 +327,7 @@ New tools (`access/project_tools/sources.py`, `…/groups.py`), new and changed 
 | Validation | Export a validation report | tool | projects:read | `export_validation_report` | md/tex/html text, or the zip as base64; confidential items left out. |
 
 `search_sources` (search the extracted text of sources, capped for confidential ones) follows in
-phase 3.
+phase 3 (built: [source search and project copies](#built-source-search-and-project-copies)).
 
 ### 11. UI
 
@@ -447,8 +447,8 @@ built as described in [Claim verification → Sources](../claim-verification#sou
 | REST | the source routes serve people only (`tokens_ok=False`); agent tokens use the tools, which carry the caps and the audit. Writes need the editor role; guests read open sources only. The raw route always answers `text/plain` (code and notes are text; other kinds bring their own rules). |
 | Tool arguments | `upload_source(filename, content_base64, key)` and `write_source_note(text, title, source)`: the registry's `call(name, …)` reserves `name`. `upload_source` with `key` makes a new version of that upload; without it a new source (its key derived from the file name, `-2`, `-3` on clashes). `read_source` answers numbered `lines`, not one text. |
 | Removing evidence by address | `DELETE /claims/{claim_id}/evidence?address=` (members) beside the tool `remove_claim_evidence`; a source address matches the item at whatever version it is now. |
-| Chat search | the project chat has `search_sources` (all words, line by line, up to 20 hits); the agent tool `search_sources` stays for phase 3. |
-| Not yet | copying sources with a project copy. The kinds data, web, image and HTML came with S1–S4 (their "Built" sections below). The frontend: see F1 below. |
+| Chat search | the project chat has `search_sources` (all words, line by line, up to 20 hits); the agent tool and the search over every kind came in phase 3 ([below](#built-source-search-and-project-copies)). |
+| Later | the kinds data, web, image and HTML came with S1–S4 (their "Built" sections below), the frontend with F1, copying sources with a project copy in phase 3 ([below](#built-source-search-and-project-copies)). |
 
 ## Built: sources frontend (F1)
 
@@ -487,7 +487,7 @@ differs from or adds to the text above:
 | Checker | an element without static text is `cannot_judge` "no static text: text the page's scripts render is not judged" (generic resolver hook `empty_reason`), without asking the model. |
 | `read_source` | also `elements` (`key, selector, tag, generated, chars`, and `text` ≤ 300 characters only when the source comes whole). |
 | Report | the evidence line names `element #<key>, static text` (or `whole page, static text`); the excerpt keeps line breaks (table rows). |
-| Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1; built in V1 below); the project chat's `search_sources` still searches code, notes and web pages only; `ARTEFACT_ORIGIN` (open question 11). |
+| Not yet | `ARTEFACT_ORIGIN` (open question 11). Built since: the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (V1 below); `search_sources` over element text (phase 3 below). |
 
 ## Built: web link sources (S2)
 
@@ -553,7 +553,7 @@ adds to the text above:
 | Number check | `sources/number_check.py` (pure). The sign is ignored; fraction → percent applies when the cited value is ≤ 1 and the sentence writes a percent or decimals (*F1 of 87.3* ↔ `0.873`), percent → fraction when the cited value carries `%`. Years, numbers glued to letters and part references (*Table 3*, `\ref{…}`) are skipped. It runs after the judge answers and before `verify.apply_number_check`, which counts the matched numbers as found and is skipped when every chosen item is data. `check_result.numbers` is stored whenever both sides hold numbers, also when nothing was capped; the rationale names a missing number with its closest cited value. The check is not shown to the judge. |
 | Prompt | the judge's system prompt names data items and "for data, numbers must match the cited cells"; rows reach it as a table with a `row` column. |
 | Report | data excerpts keep their lines like code (md quotes each line, HTML a pre-wrapped block, LaTeX `\newline`); `\|`, `<`, `>` are escaped for LaTeX (`\textbar{}` …), since OT1 prints other glyphs. |
-| Not yet | the CSV and JSON viewers (phase 3, on F1; built, see [V2](#built-image-and-data-viewers-v2)); the chat's `search_sources` still searches code, notes and web pages only (logs join with the phase 3 `search_sources`). |
+| Built since | the CSV and JSON viewers ([V2](#built-image-and-data-viewers-v2)); `search_sources` over rows, JSON values and log lines ([phase 3](#built-source-search-and-project-copies)). |
 
 ## Built: image and data viewers (V2)
 
@@ -591,6 +591,21 @@ Where the build differs from or adds to the text above:
 | Fetch state | `WebFetchBar` polls `GET …/sources/{source}` every 2 s while `fetch.state` is queued or fetching, then the source view reloads (a new head shows at once). A link without any version shows the same bar in the source view instead of "no such version". Failures are named by `code` (i18n), the server's message as a tooltip. *Refetch* is offered to editors on the head in the source view. |
 | Web diff | blocks compared by their text (common prefix and suffix, then an LCS; a middle beyond 4 M cells is shown as removed then added), not Monaco's line diff; a sentence citation marks its block. |
 | Not yet | the image and data viewers (V2); an e2e spec for these viewers (checked by vitest and a manual Playwright run). |
+
+## Built: source search and project copies
+
+The agent tool `search_sources` (the phase-3 item of §10), one search for it and the project chat, and
+copying sources with a project copy, as described in [Claim verification → Sources](../claim-verification#sources)
+(no migration). Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| One search | `sources/search.py` over the resolvers' new hook `search_units(version)`; the chat's `search_sources` uses it too, so it now finds data and HTML. All words of the query (≤ 8, case-insensitive substrings) in one unit of a head version; older versions are not searched. |
+| Units and selectors | code, note and log lines `L<n>`; CSV/TSV data rows `row:<n>` (cells joined by ` \| `, the header not repeated, so a column name does not match every row); JSON scalar values `key:<pointer>`, searched as `<pointer>: <value>` (key names are found); web sentences `s:<n>`; HTML: the innermost matching element `el:<id>` (a container whose descendant matched is dropped); images: the stored vision descriptions only (whole or `rect:…`), nothing when none is stored. |
+| Hit shape | `{source, kind, name, path, format, confidential, version, seq, unit, selector, address, snippet}`; `snippet` ≤ 240 characters around the first word; `read_source` gives the unit whole. Tool arguments `query`, `kind`, `source`, `limit` (default 20, ≤ 50). |
+| Confidential sources | **capped, not left out** (the ADR's own wording in §10, and `search_papers` does the same for confidential papers): per call at most `EXTERNAL_MAX_SENTENCES` snippets and `EXTERNAL_MAX_CHARS` characters over all confidential sources, each charged to the source's per-user 24 h budget (`audit_log.source_id`, shared with `read_source`). A source whose budget is spent is not searched at all, so every hit, even an address, costs budget and searching cannot probe a confidential source for free. Confidential images are never searched: their only text is the vision descriptions, which tokens never get (S3). The chat stays uncapped (internal). Parity row `sources.search`. |
+| Project copies | `sources/copying.py`: every source (removed ones too) with all versions (same `seq` and hash; the blob is shared, the store is content-addressed and deletes nothing), `settings`, confidential flag, notes and `source_vision`; project-file sources point at the copy's file of the same path; a web source keeps versions and fetch facts, and a fetch queued or running for the original becomes `failed` in the copy (nothing is queued). `claim_source_evidence` of the copied claims is copied on the new ids. |
+| Review state of copies | Copies did not carry the review at all before (only the pre-verification `status`/`verdict` columns), against the guide's "status is copied". Now the review (state, note, who, when) and the checker's result are copied for every claim; since fingerprints name source ids, a review or check whose fingerprint matched the original's current one moves to the copy's (verified stays verified), a stale one stays stale (`changed` stays `changed`). Validation groups and the review log are not copied. |
 
 ## Build plan
 

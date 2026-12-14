@@ -194,6 +194,10 @@ ROWS: tuple[Row, ...] = (
        tools=["read_source"],
        routes=["GET /sources/{source}/content", "GET /sources/{source}/versions/{version}/raw",
                "GET /sources/{source}/document", "GET /sources/{source}/image"]),
+    _r("sources.search", "Sources", TOOL, "Find text in the sources (the project chat's search_sources)",
+       "Lines, table rows, JSON values, web sentences, HTML element text and vision descriptions, each with "
+       "its citable address; confidential sources only as capped, budgeted snippets, confidential images "
+       "never.", tools=["search_sources"]),
     _r("sources.upload", "Sources", TOOL, "Upload code, data or images (a new source or a new version)",
        "Base64 through the tool (≤ 25 MB; larger tables through the project tree); rate-limited like "
        "other uploads.",

@@ -9,21 +9,20 @@ answer cites it and ``attach_evidence`` / ``propose_edit`` can link it to a clai
 
 from __future__ import annotations
 
-import re
-
 from .. import db
 from ..access.common import AccessError
-from ..sources import address, model, resolve, service
+from ..sources import address, search, service
 from ..writing import project as P
 from . import sources
 from .tools import _DISPATCH, SCHEMAS, ToolContext, ToolError, ToolResult, _cap, _fn
 
-MAX_SEARCH_HITS = 20
+MAX_SEARCH_HITS = search.MAX_HITS
 _SOURCE = {"type": "string", "description": "the source's key (from list_sources), e.g. eval-py"}
 
 SCHEMAS.update({
     "list_sources": _fn("list_sources",
-                        "List the project's sources (code, notes, images): key, kind, name, version.", {}),
+                        "List the project's sources (code, data, notes, web links, HTML artefacts, images): "
+                        "key, kind, name, version.", {}),
     "read_source": _fn(
         "read_source",
         "Read a source (whole, or `selector`: lines L10-L42; notes also paragraphs p:2; images rect:x0,y0,"
@@ -32,8 +31,9 @@ SCHEMAS.update({
         {"source": _SOURCE, "selector": {"type": "string"}}, ["source"]),
     "search_sources": _fn(
         "search_sources",
-        "Find lines (code, notes) and sentences (web links) of the project's sources that contain all "
-        "words of `query` (case-insensitive).",
+        "Find the units of the project's sources that contain all words of `query` (case-insensitive): "
+        "lines of code, notes and logs, table rows, JSON values, sentences of web links, elements of HTML "
+        "artefacts, and what a vision model said about an image.",
         {"query": {"type": "string"}}, ["query"]),
 })
 SOURCE_TOOLS = ["list_sources", "read_source", "search_sources"]
@@ -86,30 +86,19 @@ def _no_text(out: dict) -> str:
     return "\n".join(said) or "(no text layer: an image; a person or the vision judge checks it)"
 
 
-def _search(conn, who, words: list[str]) -> list[dict]:
-    hits: list[dict] = []
-    for row in model.list_rows(conn, who.project_id):
-        if row["kind"] not in ("code", "note", "web") or not row.get("head_version_id"):
-            continue
-        ver, resolver = model.version(conn, row), resolve.for_kind(row["kind"])
-        units = (resolver.sentence_texts(ver) if row["kind"] == "web"
-                 else ((f"L{no}", line) for no, line in enumerate(resolver.lines(ver), 1)))
-        for selector, line in units:
-            low = line.lower()
-            if all(w in low for w in words):
-                hits.append(service.read(conn, who, str(row["id"]), selector=selector))
-                if len(hits) >= MAX_SEARCH_HITS:
-                    return hits
-    return hits
+def _search(conn, who, words: list[str]) -> list[tuple[dict, str]]:
+    """The shared search (:mod:`sqa_papers.sources.search`), each hit read as its span to register it."""
+    return [(service.read(conn, who, str(h.source["id"]), version=h.version.sha256, selector=h.unit.selector),
+             h.snippet) for h in search.search(conn, who, words, limit=MAX_SEARCH_HITS)]
 
 
 def tool_search_sources(ctx: ToolContext, args: dict) -> ToolResult:
-    words = [w.lower() for w in re.findall(r"\S+", str(args.get("query") or ""))][:8]
+    words = search.words_of(args.get("query"))
     if not words:
         raise ToolError("query is missing")
     hits = _run(ctx, lambda conn, who: _search(conn, who, words))
-    lines = [f"[Source {register_span(ctx, h)}] {h['address']}: {h['text'][:300]}" for h in hits]
-    return ToolResult(_cap("\n".join(lines) or f"No source line contains {' '.join(words)!r}."),
+    lines = [f"[Source {register_span(ctx, out)}] {out['address']}: {text}" for out, text in hits]
+    return ToolResult(_cap("\n".join(lines) or f"No source unit contains {' '.join(words)!r}."),
                       f"{len(hits)} hits")
 
 

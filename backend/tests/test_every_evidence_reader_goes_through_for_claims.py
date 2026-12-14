@@ -19,7 +19,8 @@ ALLOWED = {
     "writing/statements.py": "whether any claim with evidence covers a statement",
     "project_papers.py": "per-paper claim counts (paper evidence by nature)",
     "papers.py": "merging duplicate papers rewrites their evidence",
-    "projects/copying.py": "copying a project's claims (sources are not copied yet)",
+    "projects/copying.py": "copying a project's claims with their paper evidence",
+    "sources/copying.py": "copying a project's sources and the source evidence of its copied claims",
 }
 BOTH = {"writing/statements.py"}
 

@@ -66,9 +66,11 @@ settings).
   (`EXTERNAL_BUDGET_CHARS_PER_PAPER`); when it is used up, calls return `budget_exhausted` (HTTP 429);
   figures, tables, outlines and verdicts are not charged; `get_paper_text` / `get_paper_pdf` answer
   `confidential` (HTTP 403). Every call is audited either way.
-- **Sources follow the same rule.** The project's sources (code, notes; see "The project's sources")
-  start open and come whole; a source a member marks confidential comes only as capped excerpts against
-  a per-user, per-source 24 h budget, never raw.
+- **Sources follow the same rule.** The project's sources (code, data, notes, web links, HTML artefacts,
+  images; see "The project's sources") start open and come whole; a source a member marks confidential
+  comes only as capped excerpts against a per-user, per-source 24 h budget, never raw. `search_sources`
+  charges its snippets of confidential sources to the same budget and finds nothing in a confidential
+  source whose budget is used up, nor in a confidential image.
 - **Only the project's papers exist.** Papers of other projects — even of the same user — are
   `not_found`, even if another project holds the same paper openly.
 - **Papers must be analysed.** Otherwise tools return `not_ready` (HTTP 409) with a hint;
@@ -241,6 +243,7 @@ keeps its claims as they are, a changed one marks them `changed`, a vanished one
 | `list_sources` | projects:read | – | sources: key, kind, name, `path` (project file), head version (`version`, `seq`), citing claims (`current`, `lost`), `confidential` |
 | `get_source` | projects:read | `source` | one source with its versions (newest first) and the evidence citing it (claim, address, `state`, `prev_version` / `prev_selector` when the span changed) |
 | `read_source` | projects:read | `source`, `selector`, `version`, `include_raw`, `offset`, `limit` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; data comes as a window (`offset`, `limit` rows, JSON children or lines) with `data`: a table's `header`, `rows` `{no, cells}`, `rows_total`, `more`; a JSON node's `children` with their pointers; tables number line 0 as the header; HTML artefacts also their `elements`. `include_raw`: the bytes as base64 (open sources only). Images: no `lines`; open ones bring the region as PNG (`image_base64`, at most 2048 px a side) and `vision` (what a vision model said about it); confidential ones only `locator` and `meta`, never pixels. Confidential sources: capped excerpts (`truncated`), budgeted, never raw, no `data` |
+| `search_sources` | projects:read | `query`, `kind`, `source`, `limit` | units of the sources' head versions that contain all words of `query` (up to 8, case-insensitive; `limit` ≤ 50, default 20): lines of code, notes and logs (`L<n>`), table rows (`row:<n>`, cells joined by ` \| `), JSON scalar values (`key:<pointer>`, shown as `<pointer>: <value>`), web sentences (`s:<n>`), the innermost matching element of an HTML artefact (`el:<id>`), what a vision model said about an image (whole, or `rect:…`). Each hit: `source`, `kind`, `name`, `unit`, `selector`, `address` (to cite), a short `snippet`; `read_source` gives the whole unit. Confidential sources: capped snippets charged to their budget (`truncated`), confidential images none |
 | `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB), data file (CSV/TSV, JSON, log; ≤ 25 MB here) or image (`.png`, `.jpg`, `.webp`) as a new source (a `.html` name: an HTML artefact), or with `key` a new version of that upload (identical bytes make no version) |
 | `set_source_row_key` | projects:write | `source`, `row_key` | names the columns that identify a table's rows across versions (they must be unique in the head); empty clears it |
 | `add_source` | projects:write | `project_file`, `url` | exactly one: `project_file` makes a project file a source (code; a data file or image by its extension; snapshotted now; edits become versions when it is cited again or the checker runs); `url` adds a web link and queues its fetch (`fetch.state`; `existing` when the project has the link already) |

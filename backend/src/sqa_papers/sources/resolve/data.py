@@ -22,11 +22,14 @@ with row numbers, pointers as pretty JSON, logs with line numbers; the determini
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from functools import lru_cache
+from typing import Any
 
 from ...access.common import AccessError
 from .. import address
-from . import Prepared, Resolver, Span, jsondoc, logfile, register, table
+from . import Prepared, Resolver, Span, Unit, jsondoc, logfile, register, table
 
 MIMES = {"csv": "text/csv; charset=utf-8", "tsv": "text/tab-separated-values; charset=utf-8",
          "json": "application/json", "log": "text/plain; charset=utf-8"}
@@ -160,6 +163,17 @@ class DataResolver(Resolver):
         start = span.locator.get("start", 1)
         return [{"no": 0, "text": rows[0]}, *({"no": n, "text": t} for n, t in enumerate(rows[1:], start))]
 
+    def search_units(self, version) -> Iterator[Unit]:
+        """Logs by line (``L<n>``), tables by data row (``row:<n>``, the cells joined by `` | ``), JSON by
+        scalar value (``key:<pointer>``, the text ``<pointer>: <value>``, so a key's name is found too)."""
+        fmt = format_of(version)
+        if fmt == "log":
+            return self.log.search_units(version)
+        if fmt == "json":
+            return _json_units(jsondoc.document(version.sha256), "")
+        rows = table.data_rows(version.sha256, fmt)
+        return (Unit(f"row:{no}", "row", " | ".join(cells)) for no, cells in rows)
+
     def view(self, version, span: Span, offset: int = 0, limit: int | None = None) -> dict:
         fmt = format_of(version)
         unit = SELECTORS[fmt]
@@ -169,6 +183,19 @@ class DataResolver(Resolver):
         if fmt == "json":
             return _json_view(version, span, offset, limit)
         return _table_view(version, span, fmt, offset, limit)
+
+
+def _json_units(node: Any, path: str) -> Iterator[Unit]:
+    """Every scalar of a JSON document in document order (depth ≤ 64, checked on upload)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from _json_units(value, f"{path}/{jsondoc.escape(str(key))}")
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from _json_units(value, f"{path}/{i}")
+    else:
+        value = node if isinstance(node, str) else json.dumps(node)
+        yield Unit(f"key:{path}" if path else "", "value", f"{path or '/'}: {value}")
 
 
 def _numbered_rows(span: Span) -> str:

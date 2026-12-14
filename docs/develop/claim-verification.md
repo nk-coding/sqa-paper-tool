@@ -274,8 +274,8 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   `code` otherwise), `empty_reason` (the checker's reason for a span without text), `report(bytes)`
   (extra fields for whoever added a version), `extras(version, whole)` (extra fields for
   `read_source`), `follow_in(source, …)` (follow with the source's `settings`) and `view(version, span,
-  offset, limit)` (a window for reading; `None` = the span whole); images add `vision = True` (the
-  vision judge reads them).
+  offset, limit)` (a window for reading; `None` = the span whole) and `search_units(version)` (what
+  the search reads, below); images add `vision = True` (the vision judge reads them).
 - **Images** (`sources/resolve/image.py`, `sources/pixels.py`). PNG, JPEG or WebP ≤ 20 MB and ≤ 50 Mpx,
   an upload (`.png`, `.jpg`, `.jpeg`, `.webp`) or a project file (`add_source`,
   `file:figures/plot.png#rect:…`; a binary project file no kind names is refused, never code); decoded
@@ -396,8 +396,29 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   limit, more}` with the node pretty-printed as `text`. Logs: `{type: "lines", start, end, lines_total,
   offset, limit, more}` (default 500 lines). Tokens reading a confidential source get the capped pieces
   and no `data`.
+- **Search** (`sources/search.py`, one function for the agent tool and the project chat): the words of a
+  query (up to 8, case-insensitive substrings, all of them) against the units of every source's head
+  version, in name order, up to 20 hits (the tool: `limit` ≤ 50, `kind`, `source`). Units and the
+  selector a hit cites: code and note lines `L<n>`; data rows of CSV/TSV `row:<n>` (cells joined by
+  ` | `), JSON scalar values `key:<pointer>` (text `<pointer>: <value>`, so key names are found too),
+  log lines `L<n>`; web sentences `s:<n>`; HTML artefacts the static text of the **innermost** matching
+  element `el:<id>` (elements nest; a container is dropped when an element inside it matched); images
+  only through their stored vision descriptions (whole image or `rect:…`; none stored = no hit). A hit
+  is `{source, kind, name, path, format, confidential, version, seq, unit, selector, address, snippet}`
+  (`snippet`: the unit on one line, ≤ 240 characters around the first word). Nothing is fetched.
+  **Confidential sources and tokens** (decided with this build): ADR 2 §8 and §10 say "capped for
+  confidential ones", and `search_papers` already treats confidential papers that way, so the tool
+  does the same rather than leaving them out: hits in a confidential source come only as snippets,
+  at most `EXTERNAL_MAX_SENTENCES` of them and `EXTERNAL_MAX_CHARS` characters per call over all
+  confidential sources (the last one cut, `truncated`), each charged to the source's per-user 24 h
+  budget (`audit_log.source_id`, the one `read_source` uses). A source whose budget is spent is not
+  searched at all, so a hit (even its address) always costs budget and searching cannot probe a
+  confidential source for free; a confidential image is never searched (its only text is what a vision
+  model said about its pixels, which tokens never get). Open sources' hits are audited with their
+  characters, uncapped. Guards `test_search_sources_finds_every_kind_with_text_by_its_citable_address.py`,
+  `test_confidential_sources_reach_token_search_only_as_capped_budgeted_snippets.py`.
 - **Agent tools** (`access/project_tools/sources.py`): `list_sources`, `get_source`, `read_source`,
-  `upload_source`, `add_source` (`project_file` or `url`), `refetch_source`, `write_source_note`,
+  `search_sources`, `upload_source`, `add_source` (`project_file` or `url`), `refetch_source`, `write_source_note`,
   `publish_artefact`, `set_source_row_key`, `remove_source`; the evidence tools
   (`link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence`, `cite_item`
   aside) accept `src:` and `file:` addresses. Parity rows `sources.*` in [Agent parity](./agent-parity).
@@ -406,10 +427,23 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   region); a confidential image (ADR 2 open question 9, decided here: none) only as its `locator`,
   `meta` and address, with no pixels, no raw bytes and no vision descriptions, which are made from the
   pixels. `lines` is empty for images.
-- **Project chat** (`chat/source_tools.py`): `list_sources`, `read_source`, `search_sources` (line
-  search) over all sources, confidential ones included (internal; an image reads as the stored vision
-  descriptions of the region, it has no text); a read span registers in the
-  citation registry so `attach_evidence` and `propose_edit` can cite `src:` addresses.
+- **Project chat** (`chat/source_tools.py`): `list_sources`, `read_source`, `search_sources` (the shared
+  search above, every hit read and registered as its span) over all sources, confidential ones included
+  and uncapped (internal; an image reads as the stored vision descriptions of the region, it has no
+  text); a read span registers in the citation registry so `attach_evidence` and `propose_edit` can
+  cite `src:` addresses.
+- **Project copies** (`sources/copying.py`, called by `projects/copying.py`): a copy gets every source
+  (removed ones too, key reserved) with all versions (same `seq`, hash, text layer and `meta`; the
+  bytes are shared, the blob store being content-addressed and never deleting), `settings` (a table's
+  `row_key`), confidential flag, notes and `source_vision` rows. A project-file source points at the
+  copy's file of the same path; a web source keeps its versions and fetch facts, and a fetch queued
+  or running for the original is recorded as `failed` in the copy (no job is queued). The copied claims
+  get their `claim_source_evidence` on the new source and version ids (selector, span hash, `state`,
+  `prev_version` kept). Their review and the checker's result are copied too (state, note, who, when);
+  because a fingerprint names source ids, a review or check whose fingerprint matched the original's
+  current one is moved to the copy's current one (a verified claim stays verified), one that no longer
+  matched keeps its stale value (a `changed` claim stays `changed`). Guard
+  `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`.
 - **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
   attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
 
@@ -644,6 +678,9 @@ over the static text (what the checker judges).
 `test_validation_report_shows_image_evidence_as_its_rectangle_and_crop_of_open_images_only.py`,
 `test_agents_upload_read_and_cite_sources_with_the_evidence_tools.py`,
 `test_the_project_chat_reads_searches_and_cites_sources.py`,
+`test_search_sources_finds_every_kind_with_text_by_its_citable_address.py`,
+`test_confidential_sources_reach_token_search_only_as_capped_budgeted_snippets.py`,
+`test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`,
 `test_link_fetch_refuses_private_loopback_metadata_and_rebinding_addresses.py`,
 `test_link_fetch_sends_only_the_url.py`, `test_link_fetch_limits_size_type_and_time.py`,
 `test_a_fetched_page_becomes_a_text_layer_without_markup.py`,

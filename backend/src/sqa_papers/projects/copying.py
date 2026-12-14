@@ -7,20 +7,32 @@ What is copied (``POST /api/projects/{id}/copy``, any member of the source):
 - the project's papers (``project_papers`` with their confidential flag, source ``reuse``) and the
   citation keys (``project_bib_keys``), so ``sqa-refs.bib`` and every ``\\cite`` keep working with
   the same keys;
-- the claims with their evidence, status and last verdict. Each claim's anchor is re-created by
-  its quote in the copied file (prefix/suffix, then nearest position); claims whose passage is
-  orphaned in the source are left out.
+- the project's sources (ADR 2) with all their versions, settings, confidential flags and notes
+  (``sources.copying``: blobs are shared by content hash, project-file sources point at the copied
+  files, web sources keep their fetch facts but no queued fetch);
+- the claims with their evidence (paper and source evidence, the latter on the copied sources), their
+  review (state, note, who and when) and the checker's last result. Each claim's anchor is re-created
+  by its quote in the copied file (prefix/suffix, then nearest position); claims whose passage is
+  orphaned in the source are left out. A claim's fingerprint names source ids, which differ in the
+  copy, so a review (and a check) that matched the original's current fingerprint is carried over to
+  the copy's: a verified claim stays verified, a ``changed`` one stays ``changed``.
 
 Not copied: members (the caller becomes the only member, as owner), share links, comments,
-suggestions, builds, git history and named versions, project chats. The copy starts unarchived.
-Guard: tests/test_projects_a_copy_has_the_files_but_not_the_people.py.
+suggestions, builds, git history and named versions, project chats, validation groups (copied claims
+are ungrouped), review and checker logs. The copy starts unarchived.
+Guards: tests/test_projects_a_copy_has_the_files_but_not_the_people.py,
+tests/test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from . import store, textdocs
+
+if TYPE_CHECKING:
+    from ..sources.copying import Copied
 
 log = logging.getLogger(__name__)
 
@@ -58,13 +70,18 @@ def _copy_references(conn, src: str, dst: str, user_id: str) -> None:
     )
 
 
+_REVIEW = ("review_state", "review_note", "reviewed_by", "reviewed_at", "review_fingerprint", "check_result",
+           "check_fingerprint", "checked_at")
+
+
 def _claim_rows(conn, src: str) -> list[dict]:
     from .. import anchors
 
     anchors.resolve_many(conn, src)  # refresh quotes/contexts to the live text first
     return conn.execute(
-        "SELECT c.id, c.kind, c.cite_keys, c.status, c.verdict, c.note, c.verified_at,"
-        " a.file_id, a.quote, a.prefix, a.suffix, a.pos_hint, a.state"
+        "SELECT c.id, c.anchor_id, c.kind, c.cite_keys, c.status, c.verdict, c.note, c.verified_at, "
+        + ", ".join(f"c.{col}" for col in _REVIEW) +
+        ", a.file_id, a.quote, a.prefix, a.suffix, a.pos_hint, a.state"
         " FROM claims c JOIN anchors a ON a.id = c.anchor_id WHERE c.project_id = %s ORDER BY c.created_at",
         (src,),
     ).fetchall()
@@ -85,25 +102,51 @@ def _anchor_in_copy(conn, dst: str, claim: dict, texts: dict[str, tuple[str, str
     return anchors.create(conn, dst, file_id, start, start + len(quote))
 
 
-def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], user_id: str) -> int:
-    copied = 0
+def _insert_claim(conn, dst: str, claim: dict, anchor_id: str, user_id: str) -> str:
+    review = [_jsonb(claim[c]) if c == "check_result" else claim[c] for c in _REVIEW]
+    new = conn.execute(
+        "INSERT INTO claims (project_id, anchor_id, kind, cite_keys, status, verdict, note, created_by,"
+        " verified_at, " + ", ".join(_REVIEW) + ") VALUES (" + ", ".join(["%s"] * (9 + len(_REVIEW))) +
+        ") RETURNING id",
+        (dst, anchor_id, claim["kind"], claim["cite_keys"], claim["status"], _jsonb(claim["verdict"]),
+         claim["note"], user_id, claim["verified_at"], *review),
+    ).fetchone()
+    conn.execute(
+        "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by)"
+        " SELECT %s, paper_id, item_key, file_id, note, %s FROM claim_evidence WHERE claim_id = %s",
+        (new["id"], user_id, claim["id"]),
+    )
+    return str(new["id"])
+
+
+def _carry_fingerprints(conn, src: str, dst: str, copied: list[tuple[dict, str, str]]) -> None:
+    """A review or check that matched the original's current fingerprint matches the copy's (whose
+    source evidence names the copied sources); one that no longer matched keeps its stale value."""
+    from ..writing import review
+
+    for claim, new_id, anchor_id in copied:
+        before = review.current_fingerprint(conn, src, claim)
+        after = review.current_fingerprint(conn, dst, {"id": new_id, "anchor_id": anchor_id})
+        if before == after or before is None:
+            continue
+        conn.execute(
+            "UPDATE claims SET review_fingerprint = CASE WHEN review_fingerprint = %s THEN %s "
+            "ELSE review_fingerprint END, check_fingerprint = CASE WHEN check_fingerprint = %s THEN %s "
+            "ELSE check_fingerprint END WHERE id = %s", (before, after, before, after, new_id))
+
+
+def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], user_id: str,
+                 sources: Copied) -> int:
+    from ..sources import copying as source_copying
+
+    copied: list[tuple[dict, str, str]] = []
     for claim in _claim_rows(conn, src):
         anchor_id = _anchor_in_copy(conn, dst, claim, texts)
-        if anchor_id is None:
-            continue
-        new = conn.execute(
-            "INSERT INTO claims (project_id, anchor_id, kind, cite_keys, status, verdict, note, created_by,"
-            " verified_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (dst, anchor_id, claim["kind"], claim["cite_keys"], claim["status"],
-             _jsonb(claim["verdict"]), claim["note"], user_id, claim["verified_at"]),
-        ).fetchone()
-        conn.execute(
-            "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by)"
-            " SELECT %s, paper_id, item_key, file_id, note, %s FROM claim_evidence WHERE claim_id = %s",
-            (new["id"], user_id, claim["id"]),
-        )
-        copied += 1
-    return copied
+        if anchor_id is not None:
+            copied.append((claim, _insert_claim(conn, dst, claim, anchor_id, user_id), anchor_id))
+    source_copying.copy_evidence(conn, {str(c["id"]): new for c, new, _a in copied}, sources)
+    _carry_fingerprints(conn, src, dst, copied)
+    return len(copied)
 
 
 def _jsonb(value):
@@ -114,6 +157,8 @@ def _jsonb(value):
 
 def copy_project(conn, source_id: str, owner_id: str, title: str, actor) -> dict:
     """The new project's row (see the module doc for what is copied)."""
+    from ..sources import copying as source_copying
+
     source = store.require_project(conn, source_id)
     project = store.insert_project(conn, title, owner_id)
     dst = str(project["id"])
@@ -121,6 +166,8 @@ def copy_project(conn, source_id: str, owner_id: str, title: str, actor) -> dict
                                      "settings": dict(source["settings"] or {})})
     texts = _copy_files(conn, source_id, dst, actor)
     _copy_references(conn, source_id, dst, owner_id)
-    claims = _copy_claims(conn, source_id, dst, texts, owner_id)
-    log.info("project %s copied to %s (%d files, %d claims)", source_id, dst, len(texts), claims)
+    sources = source_copying.copy_sources(conn, source_id, dst)
+    claims = _copy_claims(conn, source_id, dst, texts, owner_id, sources)
+    log.info("project %s copied to %s (%d files, %d sources, %d claims)", source_id, dst, len(texts),
+             len(sources.sources), claims)
     return store.require_project(conn, dst)

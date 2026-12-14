@@ -16,11 +16,12 @@ not found → ``lost``. A section follows its heading.
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Iterator
 
 from ...access.common import AccessError
 from ...ydocs import textquote
 from .. import extract
-from . import Prepared, Resolver, Span, register, sha
+from . import Prepared, Resolver, Span, Unit, register, sha
 
 MAX_BYTES = 10 * 1024 * 1024
 MIME = {"html": "text/html", "markdown": "text/markdown", "text": "text/plain", "csv": "text/csv",
@@ -174,10 +175,11 @@ class WebResolver(Resolver):
         return {"title": meta.get("title") or "", "format": meta.get("format"), "blocks": blocks,
                 "sections": sections}
 
-    def sentence_texts(self, version) -> list[tuple[str, str]]:
-        """``(s:<n>, text)`` of every sentence (the project chat's search)."""
+    def search_units(self, version) -> Iterator[Unit]:
+        """Every sentence ``s:<n>`` of the extracted text."""
         layer = layer_of(version)
-        return [(f"s:{i}", layer.text[s:e]) for i, (s, e, _n) in enumerate(layer.sentences, 1)]
+        for i, (s, e, _n) in enumerate(layer.sentences, 1):
+            yield Unit(f"s:{i}", "sentence", layer.text[s:e])
 
 
 def _covered(spans: list[tuple[int, int]], start: int, end: int) -> tuple[int, int] | None:

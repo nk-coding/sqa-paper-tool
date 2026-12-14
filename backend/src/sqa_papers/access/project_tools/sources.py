@@ -1,4 +1,4 @@
-"""Project sources for agents (ADR 2 §10): list, read, upload code and data, cite project files, add
+"""Project sources for agents (ADR 2 §10): list, read, search, upload code and data, cite project files, add
 and refetch web links, write notes, publish HTML artefacts, set a table's row key, remove. Evidence tools
 (``link_evidence``, ``add_claim_evidence``, ``replace_claim_evidence``, ``remove_claim_evidence``) take
 source addresses ``src:<key>[@<version>]#<selector>`` and ``file:<path>#<selector>`` without new
@@ -9,6 +9,9 @@ charged against the per-user per-source 24 h budget, never raw (``access.budget.
 Images: open ones as the cited region in PNG (``image_base64``, scaled to ``MAX_IMAGE_SIDE``) with what
 vision models said about it; confidential ones only as metadata and locator, never pixels and never
 the vision descriptions (they are made from the pixels).
+``search_sources`` follows the same rule per hit (:class:`SearchGate`): open sources' snippets as they
+are; confidential ones only as capped snippets charged against the same budget, and confidential images
+never (their only searchable text is the vision descriptions).
 Every call that returns source content is audited with its ``source_id`` and characters. Agents never
 mark a source confidential (parity: excluded).
 """
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 import base64
 
-from ...sources import artefacts, model, resolve, service, web
+from ...sources import artefacts, model, resolve, search, service, web
 from .. import budget, visibility
 from ..common import AccessError, Viewer
 from . import limits
@@ -25,6 +28,7 @@ from .common import Result, decode_b64, project, result, tool
 
 MAX_RAW_BYTES = 25 * 1024 * 1024
 MAX_IMAGE_SIDE = 2048
+MAX_SEARCH_HITS = 50
 CONFIDENTIAL_IMAGE = ("Confidential image: agents get its size and the cited rectangle only, no pixels and "
                       "no descriptions; a person checks it in the source viewer.")
 
@@ -102,6 +106,79 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
         chars += len(raw)
     res = result(who, data)
     res.source_charges = [(str(row["id"]), chars)]
+    return res
+
+
+class SearchGate:
+    """What a token gets of search hits (ADR 2 §8, like ``search_papers`` for papers): hits in open
+    sources as they are; hits in confidential ones as capped excerpts — per call at most
+    ``EXTERNAL_MAX_SENTENCES`` snippets and ``EXTERNAL_MAX_CHARS`` characters over all confidential
+    sources, each snippet charged against its source's per-user 24 h budget. A confidential source whose
+    budget is used up gives no hits at all (so searching cannot probe it for free), and a confidential
+    image never (its only text is what a vision model said about its pixels)."""
+
+    def __init__(self, conn, viewer: Viewer) -> None:
+        self.conn, self.viewer = conn, viewer
+        self.caps: dict[str, budget.Caps] = {}     # confidential sources admitted: their caps
+        self.charges: dict[str, int] = {}          # source id → characters returned
+        self.count = self.chars = 0                # confidential snippets and characters so far
+        self.truncated = False
+
+    def admit(self, row: dict) -> bool:
+        if visibility.whole_source_allowed(self.viewer, row):
+            return True
+        if row["kind"] == "image":
+            return False
+        try:
+            self.caps[str(row["id"])] = budget.source_caps_for(self.conn, self.viewer, row)
+        except AccessError:
+            return False
+        return True
+
+    def take(self, hit: search.Hit) -> dict | None:
+        sid, out = str(hit.source["id"]), hit.brief()
+        caps = self.caps.get(sid)
+        if caps is not None:
+            left = min(caps.max_chars - self.chars, (caps.remaining or 0) - self.charges.get(sid, 0))
+            if self.count >= caps.max_sentences or left <= 1:
+                self.truncated = True
+                return None
+            if len(out["snippet"]) > left:
+                out.update(snippet=out["snippet"][:left - 1] + "…", cut=True)
+                self.truncated = True
+            self.count += 1
+            self.chars += len(out["snippet"])
+        self.charges[sid] = self.charges.get(sid, 0) + len(out["snippet"])
+        return out
+
+
+@tool("search_sources", "projects:read",
+      "Find the units of the project's sources (head versions) that contain all words of `query` (up to 8, "
+      "case-insensitive): lines of code, notes and logs (selector L<n>), CSV/TSV data rows (row:<n>, the "
+      "cells joined by ' | '), JSON scalar values (key:<pointer>, shown as '<pointer>: <value>'), sentences "
+      "of web links (s:<n>), the innermost matching element of an HTML artefact (el:<id>, its static text) "
+      "and what a vision model said about an image (whole image or rect:…). `kind` or `source` (a key) "
+      "narrow the search; `limit` ≤ 50 (default 20). Each hit: `source` key, `kind`, `name`, `unit`, "
+      "`selector`, the `address` to cite (src:<key>@<version>#<selector>) and a short `snippet`; read_source "
+      "gives the whole unit. Confidential sources give hits only as capped snippets charged against their "
+      "24 h budget (`truncated` when the caps cut hits), confidential images none.")
+def search_sources(conn, viewer: Viewer, query: str, kind: str | None = None, source: str | None = None,
+                   limit: int = search.MAX_HITS) -> Result:
+    _row, who = project(conn, viewer, manuscript=False)
+    words = search.words_of(query)
+    if not words:
+        raise AccessError("query is missing", "invalid", 422)
+    if kind and kind not in model.KINDS:
+        raise AccessError(f"kind must be one of {', '.join(model.KINDS)}", "invalid", 422)
+    gate = SearchGate(conn, viewer)
+    found = search.search(conn, who, words, limit=max(1, min(int(limit), MAX_SEARCH_HITS)),
+                          kinds=[kind] if kind else None, source=source, admit=gate.admit)
+    hits = [h for h in map(gate.take, found) if h is not None]
+    data = {"query": query, "hits": hits, "truncated": gate.truncated}
+    if gate.truncated and viewer.external:
+        data["note"] = "Hits in confidential sources are capped; narrow the query or read_source a selector."
+    res = result(who, data)
+    res.source_charges = list(gate.charges.items())
     return res
 
 

@@ -27,10 +27,12 @@ The row menu offers *Make a copy* (everyone), *Archive* / *Restore* (editors) an
 
 **Make a copy** (row menu, or *Make a copy* in the project settings) creates a new project that
 belongs to you alone: all files with their current text (binaries too), main file, engine and
-settings, the project's papers (with their *confidential* flag) and citation keys, and the claims with their evidence, status
-and last verdict (each claim's passage is found again by its quote in the copied file; claims
-whose passage is orphaned stay behind). Members, share links, comments, suggestions, builds,
-git history, named versions and project chats are not copied. Guests of a share link cannot
+settings, the project's papers (with their *confidential* flag) and citation keys, the
+[sources](./sources) with all their versions (and their *confidential* flag), and the claims with their
+evidence, review status and the checker's last verdict (each claim's passage is found again by its
+quote in the copied file; claims whose passage is orphaned stay behind; a verified claim stays verified).
+Members, share links, comments, suggestions, builds, git history, named versions, project chats and
+validation groups are not copied, and a web link that was still being fetched has to be refetched. Guests of a share link cannot
 copy.
 
 ## Roles
