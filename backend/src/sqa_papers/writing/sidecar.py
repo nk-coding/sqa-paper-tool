@@ -7,7 +7,8 @@ Format (version 1, stable: claims sorted by id, keys sorted, two-space indent, t
                  "note": "...",
                  "anchor": {"path": "main.tex", "quote": "...", "prefix": "...", "suffix": "...",
                             "pos_hint": 123},
-                 "evidence": [{"address": "arxiv:2401.01234#s:12", "note": ""}]}],
+                 "evidence": [{"address": "arxiv:2401.01234#s:12", "note": ""}],
+                 "group": "RQ1"}],
      "deleted": []}
 
 Import rules (a push that changed the file):
@@ -19,6 +20,9 @@ Import rules (a push that changed the file):
   do not name an existing item of an analysed paper of the project are skipped.
 - Evidence notes are internal (they may quote paper text, e.g. the project agent's): the export
   leaves them empty, and an empty note in the file keeps the stored one; a non-empty note replaces it.
+- ``group`` names the claim's validation group (only present when it has one). A pushed name joins
+  the group of that name (case-insensitive), created if missing; ``null`` ungroups the claim; a claim
+  without the key keeps its group. Sign-offs never come from a file.
 - ``status`` is export-only: verdicts come from verification, never from a pushed file.
 - A claim missing from the file is **kept**. Only ids listed in ``deleted`` are deleted.
 
@@ -33,7 +37,7 @@ import json
 import logging
 
 from ..access.common import AccessError
-from . import anchored, claims, evidence, latex
+from . import anchored, claims, evidence, groups, latex
 from . import project as P
 
 log = logging.getLogger(__name__)
@@ -44,8 +48,9 @@ VERSION = 1
 def _export_rows(conn, project_id: str) -> list[dict]:
     return conn.execute(
         "SELECT c.id, c.kind, c.cite_keys, c.status, c.note, a.quote, a.prefix, a.suffix, a.pos_hint, "
-        "f.path FROM claims c JOIN anchors a ON a.id = c.anchor_id "
-        "LEFT JOIN project_files f ON f.id = a.file_id WHERE c.project_id = %s ORDER BY c.id",
+        "f.path, g.name AS group_name FROM claims c JOIN anchors a ON a.id = c.anchor_id "
+        "LEFT JOIN project_files f ON f.id = a.file_id LEFT JOIN validation_groups g ON g.id = c.group_id "
+        "WHERE c.project_id = %s ORDER BY c.id",
         (str(project_id),)).fetchall()
 
 
@@ -60,10 +65,13 @@ def export_claims(conn, project_id: str) -> bytes | None:
     for r in rows:
         items = sorted(({"address": e["address"], "note": e["note"] or ""} for e in ev.get(str(r["id"]), [])),
                        key=lambda e: e["address"])
-        out.append({"id": str(r["id"]), "kind": r["kind"], "cite_keys": list(r["cite_keys"] or []),
-                    "status": r["status"], "note": r["note"] or "", "evidence": items,
-                    "anchor": {"path": r["path"], "quote": r["quote"], "prefix": r["prefix"] or "",
-                               "suffix": r["suffix"] or "", "pos_hint": r["pos_hint"]}})
+        item = {"id": str(r["id"]), "kind": r["kind"], "cite_keys": list(r["cite_keys"] or []),
+                "status": r["status"], "note": r["note"] or "", "evidence": items,
+                "anchor": {"path": r["path"], "quote": r["quote"], "prefix": r["prefix"] or "",
+                           "suffix": r["suffix"] or "", "pos_hint": r["pos_hint"]}}
+        if r["group_name"]:
+            item["group"] = r["group_name"]
+        out.append(item)
     doc = {"version": VERSION, "claims": out, "deleted": []}
     return (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
@@ -146,6 +154,10 @@ def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
         cid = str(row["id"])
         outcome = "created"
     _sync_evidence(conn, str(project_id), cid, list(item.get("evidence") or []), external)
+    if "group" in item:
+        name = item.get("group")
+        group_id = groups.ensure_by_name(conn, str(project_id), str(name)) if name else None
+        conn.execute("UPDATE claims SET group_id = %s WHERE id = %s", (group_id, cid))
     return outcome
 
 

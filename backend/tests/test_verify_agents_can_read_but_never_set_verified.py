@@ -36,6 +36,8 @@ def test_no_agent_tool_or_chat_tool_sets_a_review_state():
         for path in package.rglob("*.py"):
             text = path.read_text()
             assert "set_review(" not in text and "statements.dismiss(" not in text, path
+            # Signing off a validation group is the same human judgement (ADR 2 §7).
+            assert "groups.sign_off(" not in text and "groups.revoke(" not in text, path
 
 
 def test_tokens_and_guests_are_refused_and_read_the_note(app, fakes):

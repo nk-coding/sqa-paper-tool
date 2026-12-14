@@ -77,12 +77,19 @@ def counts(items: list[dict]) -> dict:
     return out
 
 
+def in_group(item: dict, group: str) -> bool:
+    """``group``: a group id, or ``none`` (ungrouped claims and the unsupported statements)."""
+    gid = item.get("group_id") if item["type"] == "claim" else None
+    return str(gid) == group if group != "none" else gid is None
+
+
 def queue(conn, project_id: str, *, external: bool = False, guest: bool | None = None, flt: str = "all",
-          path: str | None = None, ids: list[str] | None = None) -> dict:
+          path: str | None = None, ids: list[str] | None = None, group: str | None = None) -> dict:
     """``{items, counts}``; items are claims (``type: claim``, in the caller's claim view: ``external``,
     ``guest`` as for ``claims.list_claims``) and unsupported statements. ``ids`` limits the items
     (not the counts, which stay exact) to these claims and statements: the Verify mode updates the
-    items an event names instead of reloading the queue."""
+    items an event names instead of reloading the queue. ``path`` and ``group`` (a validation group id
+    or ``none``) limit items and counts alike."""
     rows = [{**c, "type": "claim"}
             for c in claims.list_claims(conn, project_id, external=external, guest=guest)]
     rows += [{**s, "type": "statement"} for s in statements.unsupported(conn, project_id)]
@@ -96,6 +103,8 @@ def queue(conn, project_id: str, *, external: bool = False, guest: bool | None =
     rows.sort(key=place)
     if path:
         rows = [r for r in rows if (r.get("anchor") or {}).get("path") == path]
+    if group:
+        rows = [r for r in rows if in_group(r, group)]
     total = counts(rows)
     wanted = None if ids is None else set(map(str, ids))
     picked = [r for r in rows if matches(r, flt) and (wanted is None or str(r["id"]) in wanted)]

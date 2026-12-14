@@ -14,6 +14,7 @@ and notes but never set them (guard ``test_verify_agents_can_read_but_never_set_
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 
 from ..access.common import AccessError, jsonable
@@ -157,8 +158,10 @@ def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = Non
     conn.execute(
         "UPDATE claims SET review_state = %s, review_note = %s, reviewed_by = %s, reviewed_at = now(), "
         "review_fingerprint = %s WHERE id = %s", (state, text, who.user_id, fp, row["id"]))
-    conn.execute("INSERT INTO claim_review_log (claim_id, state, note, fingerprint, user_id) "
-                 "VALUES (%s, %s, %s, %s, %s)", (row["id"], state, text, fp, who.user_id))
+    seen = sorted(evidence_keys(conn, [str(row["id"])]).get(str(row["id"]), []))
+    conn.execute("INSERT INTO claim_review_log (claim_id, state, note, fingerprint, user_id, evidence) "
+                 "VALUES (%s, %s, %s, %s, %s, %s::jsonb)",
+                 (row["id"], state, text, fp, who.user_id, json.dumps(seen)))
     _ext.publish(conn, who.project_id, "claims", {"claim_id": str(row["id"]), "review": state})
 
 

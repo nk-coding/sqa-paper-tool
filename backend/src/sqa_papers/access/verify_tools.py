@@ -80,19 +80,22 @@ def link_evidence(conn, viewer: Viewer, path: str, evidence: list[str], quote: s
       "checker's verdict (supports | partly | does_not_support | cannot_judge, decisive evidence), plus "
       "unsupported statements (literature sentences an agent wrote without evidence). `filter`: open "
       "(default) | unverified | changed | rejected | verified | disagrees | unsupported | all; `ids` limits "
-      "the items (not the counts) to these claims/statements. Fix rejected "
+      "the items (not the counts) to these claims/statements; `group` (a validation group's id or name, or "
+      "'none' = ungrouped) limits items and counts to one group. Fix rejected "
       "ones as their note says (rewrite the sentence or replace_claim_evidence). " + LINK_RULE)
 def list_claim_reviews(conn, viewer: Viewer, filter: str = "open", path: str | None = None,
-                       ids: list[str] | None = None) -> Result:
-    from ..writing import verify_queue
+                       ids: list[str] | None = None, group: str | None = None) -> Result:
+    from ..writing import groups, verify_queue
 
     _row, who = _project(conn, viewer, manuscript=False)
     if filter not in verify_queue.FILTERS:
         raise AccessError(f"filter must be one of {', '.join(verify_queue.FILTERS)}", "invalid", 422)
     if ids is not None and len(ids) > verify_queue.MAX_IDS:
         raise AccessError(f"at most {verify_queue.MAX_IDS} ids", "invalid", 422)
+    if group and group != "none":
+        group = str(groups.group_row(conn, who.project_id, group)["id"])
     out = verify_queue.queue(conn, who.project_id, external=viewer.external,
-                             guest=hides_confidential(viewer), flt=filter, path=path, ids=ids)
+                             guest=hides_confidential(viewer), flt=filter, path=path, ids=ids, group=group)
     return _project_result(who, {"filter": filter, "counts": out["counts"],
                                  "items": [_compact(i) for i in out["items"]]})
 
@@ -111,7 +114,8 @@ def _compact(item: dict) -> dict:
              "rationale": check.get("rationale"),
              "decisive": (check.get("decisive") or {}).get("address"), "added": check.get("added")}
     return {**base, "evidence": [e["address"] for e in item.get("evidence") or []], "review": item["review"],
-            "check": brief if check else None, "created_via": item.get("created_via")}
+            "check": brief if check else None, "created_via": item.get("created_via"),
+            "group_id": item.get("group_id")}
 
 
 @tool("request_claim_check", "projects:write",

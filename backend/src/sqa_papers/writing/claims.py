@@ -65,7 +65,7 @@ def list_claims(conn, project_id: str, *, file_id: str | None = None, with_text:
             "id": r["id"], "anchor": anchor, "kind": r["kind"], "cite_keys": list(r["cite_keys"] or []),
             "status": r["status"], "verdict": None if external else r["verdict"], "note": r["note"],
             "evidence": ev.get(str(r["id"]), []), "updated_at": r["updated_at"],
-            "verified_at": r["verified_at"]}))
+            "verified_at": r["verified_at"], "group_id": r.get("group_id")}))
     review.decorate(conn, kept, out, external=external, guest=guest)  # review state + checker verdict
     return out
 

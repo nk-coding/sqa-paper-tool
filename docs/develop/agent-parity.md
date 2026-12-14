@@ -134,6 +134,11 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper, confidential ones included (share-link guests: never confidential). |
 | Claims | Check links (verdicts), verify queue, review states | tool | projects:read, projects:write | `request_claim_check`, `list_claim_reviews` | Agents request checks and read verdicts and the people's review states. |
 | Claims | Verify a claim (verified / rejected with a note) | excluded | – | – | Only humans verify: agents never set a review state or dismiss an unsupported statement (no tool; the routes refuse tokens). |
+| Validation | Validation groups, their progress and sign-off log | tool | projects:read | `list_validation_groups` | Counts as in Verify; the sign-off status (none, signed, changed) is derived for every reader. |
+| Validation | Create, rename, describe, reorder and delete groups | tool | projects:write | `create_validation_group`, `update_validation_group`, `delete_validation_group` | Agents organise; people verify. |
+| Validation | Assign claims to a group (Verify key G, margin card) | tool | projects:write | `assign_claims_to_group` | Many claim ids at once; null ungroups. |
+| Validation | Sign off a group or revoke the sign-off | excluded | – | – | Only people verify and sign off (editor role, every member verified; same guard family as claims.verify): no tool, and the routes refuse tokens. |
+| Validation | Export a validation report (md, LaTeX, HTML, zip) | tool | projects:read | `export_validation_report` | Confidential evidence is left out whoever exports; share-link guests get no export. |
 | Review | Read comment threads | tool | projects:read | `list_comments` | Review margin. |
 | Review | Comment on a passage, reply | tool | projects:write | `add_comment`, `reply_comment` | Passages by path + unique quote. |
 | Review | Edit or delete own comments | tool | projects:write | `update_comment` | Own comments only. |
@@ -162,5 +167,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-73 → tool: 56, REST only: 6, git: 1, excluded: 10, in progress: 0
+78 → tool: 60, REST only: 6, git: 1, excluded: 11, in progress: 0
 <!-- parity:end -->

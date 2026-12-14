@@ -34,17 +34,20 @@ def _internal_only(who: Who) -> None:
 
 
 _FILTER = "^(" + "|".join(verify_queue.FILTERS) + ")$"
+_GROUP = "^(none|[0-9a-fA-F-]{36})$"
 
 
 @router.get("/verify")
 def verify_queue_route(filter: str = Query(default="all", pattern=_FILTER),
                        path: str | None = Query(default=None, max_length=1000),
                        ids: list[UUID] | None = Query(default=None, max_length=verify_queue.MAX_IDS),
+                       group: str | None = Query(default=None, pattern=_GROUP),
                        who: Who = Depends(VIEWER)) -> dict:
-    """The queue; with ``ids`` only those claims/statements (an update after events), counts exact."""
+    """The queue; with ``ids`` only those claims/statements (an update after events), counts exact;
+    ``group`` (a validation group id or ``none``) limits items and counts to one group."""
     with access_errors(), db.connection() as conn:
         return verify_queue.queue(conn, who.project_id, **claims.views(who), flt=filter, path=path,
-                                  ids=None if ids is None else [str(i) for i in ids])
+                                  ids=None if ids is None else [str(i) for i in ids], group=group)
 
 
 @router.put("/claims/{claim_id}/review")

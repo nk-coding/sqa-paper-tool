@@ -5,8 +5,9 @@ covers how people verify those links, how the internal checker judges them first
 agents write without evidence are found. User view: [Verifying claims](../guide/verifying-claims);
 agent view: [Linking evidence while writing](../agents/mcp#linking-evidence-while-writing).
 Migration `013_claim_verification.sql`; code in `backend/src/sqa_papers/writing/`.
-Evidence beyond papers (code, data, web links, notes, images, HTML artefacts) and validation groups
-are proposed in [ADR 2](./decisions/0002-validation-sources-and-groups).
+Evidence beyond papers (code, data, web links, notes, images, HTML artefacts) is decided in
+[ADR 2](./decisions/0002-validation-sources-and-groups); its validation groups, sign-off and report
+are built (below, migration `019_validation_groups.sql`).
 
 ## Data model
 
@@ -19,6 +20,10 @@ are proposed in [ADR 2](./decisions/0002-validation-sources-and-groups).
 | `projects.claims_changed_at`, `claims_checked_at` | the checker's debounce |
 | `written_statements` | sentences agents wrote (anchored), classified `pending` → `literature` \| `other`, or `dismissed` by a person |
 | `suggestions.evidence` | `[{sentence, address}]` the project chat attaches to a proposed edit |
+| `claim_review_log.evidence` | the evidence keys a review's fingerprint covered |
+| `claims.group_id` | the claim's validation group (`NULL` = ungrouped; deleting a group ungroups) |
+| `validation_groups` | per project: name (unique, case-insensitive), description, `position`, the stored sign-off (`signoff_state` `none`\|`signed`, `signoff_fingerprint`, note, who, when), `created_via` |
+| `validation_group_log` | every sign-off and revoke with the members its fingerprint covered |
 
 ## Fingerprint and "changed since verified"
 
@@ -146,6 +151,48 @@ renders only the rows in view plus eight each side; every row has one height (th
 takes two lines), spacer rows above and below keep the scroll height, the current row is scrolled
 to by its index, and Home/End reach the ends of the whole queue.
 
+## Validation groups
+
+`writing/groups.py`; routes `api/routes/project_validation_groups.py`; tools
+`access/project_tools/groups.py`.
+
+- **Progress** (`groups.progress`) is computed from `claims.list_claims` on every read, in the
+  caller's claim view like the queue's counts: `total`, review statuses (`unverified`, `verified`,
+  `rejected`, `changed`), the checker's current verdict (`supports`, `partly`, `does_not_support`,
+  `cannot_judge`, or `pending` while none is current) and `unsupported` (no evidence, or the checker
+  says `does_not_support`). `GET /verify?group=<id|none>` and `list_claim_reviews(group=…)` limit the
+  queue (items and counts) to one group.
+- **Sign-off**: `PUT …/validation-groups/{id}/signoff {note}` needs a person (`review.require_person`:
+  no token, guest or chat agent) with the editor role, a group with at least one claim and every
+  member `verified`; otherwise 409 with `blocking: [{claim, fingerprint, status, path, sentence}]`.
+  It stores `groups.fingerprint(members)` — sha256 (first 32 hex, like the claim fingerprint) over
+  the sorted lines `<claim id> <claim fingerprint> <claim status>` — and logs it.
+  `DELETE …/signoff` revokes (logged too). The status `none` / `signed` / `changed` is derived on
+  every read: a member joining or leaving, a rewritten sentence, new or removed evidence, or a new
+  review changes the fingerprint. Nothing is reset by triggers, so it cannot go stale.
+- **Managing** (create, rename, describe, move with `position`, delete, `POST …/assign {claims,
+  group_id}`): editor role, people and agent tokens; share-link guests read only. Events: `groups`
+  (managing, sign-off) and `claims` for the moved claims (no new check: the link is the same).
+- **Git**: `.sqa/claims.json` names a grouped claim's group (`"group": "RQ1"`); a pushed name joins
+  that group (created with `created_via = 'git'`), `null` ungroups, a missing key keeps the group.
+- Agents never sign off: no tool calls `groups.sign_off` / `groups.revoke` (scanned with
+  `set_review` in `test_verify_agents_can_read_but_never_set_verified.py`); parity row
+  `validation.signoff` is excluded.
+
+## Validation report
+
+`writing/validation_report.py` collects, `writing/report_formats.py` renders (`md`, `tex`, `html`,
+`zip`); `GET …/validation-groups/report?group=&format=` (members and agent tokens; share-link guests
+403) and the tool `export_validation_report` (text, or the zip as base64). One group, or every group
+in order plus an *Ungrouped* part when there are ungrouped claims. The report leaves the house, so it
+follows the external rules whoever exports: evidence the project holds confidentially is left out and
+counted (`n evidence items withheld (confidential)`), and the checker's rationale appears only for
+claims whose evidence is all open and whose check is current. Reviewers and signers appear by display
+name (ADR 2 open question 4). LaTeX is a fragment for `\input` (escaped; `longtable` and `url` only),
+HTML one page with inline CSS and no scripts; the zip adds `evidence/<n>-<address>.txt` with each
+cited excerpt. Source evidence (`src:` addresses, ADR 2) goes through `validation_report.source_entry`,
+the hook the sources stream fills.
+
 ## Frontend
 
 - `views/project/VerifyView.vue` (rail section `verify`, `components/verify/*`): queue, sentence in
@@ -157,6 +204,12 @@ to by its index, and Home/End reach the ends of the whole queue.
   `sqa.claim.verify|reject|open`, registered once per page with `monaco.editor.registerCommand`).
   Claim underlines turn solid when verified and wavy when rejected.
 - Review margin and claims overview: `parts/ReviewControls.vue` in `ClaimRow`.
+- Validation groups: `lib/annotations/groups.ts` (pure: header rows, scope, sign-off rules),
+  `lib/annotations/groupsStore.ts` (shared store, reloads on `groups` and `claims` events),
+  `components/verify/groups/*` (group bar, header row, *Groups…*, sign-off dialog, assign popover,
+  pills), `components/verify/useVerifyGroups.ts` (group by group, selection, key G); the margin's
+  chips (`margin/MarginGroupChips.vue`, `reviewMargin.group`) and the group pill and *Move to group*
+  in `ClaimRow`.
 
 ## Guards
 
@@ -165,7 +218,12 @@ to by its index, and Home/End reach the ends of the whole queue.
 `test_verify_queue_shows_callers_only_the_evidence_their_claims_view_allows.py`,
 `test_verify_the_checker_runs_after_linking_and_stores_verdicts.py`,
 `test_verify_agent_written_sentences_get_evidence_or_are_flagged.py`,
-`test_verify_queue_updates_the_named_claims_and_keeps_counts_exact.py`, vitest
+`test_verify_queue_updates_the_named_claims_and_keeps_counts_exact.py`,
+`test_agents_can_group_claims_but_never_sign_off_a_group.py`,
+`test_a_signed_off_group_shows_changed_when_a_member_claim_changes.py`,
+`test_validation_report_lists_claims_evidence_and_reviewers_without_confidential_items.py`,
+`test_a_claims_validation_group_travels_through_git_by_name.py`, vitest
+`verifyGroupsClaimsUnderHeaderRowsAndSignsOffOnlyVerifiedGroups.test.ts`,
 `verifyModeMarksStatesAndWalksTheQueueByKeyboard.test.ts`,
 `verifyQueueRendersOnlyTheRowsInViewAndUpdatesItemsInPlace.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts` and

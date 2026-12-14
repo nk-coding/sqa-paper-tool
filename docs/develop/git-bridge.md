@@ -72,7 +72,8 @@ may already hold that one on another database connection.
   as ignored instead of failing the push;
 - `.sqa/claims.json` → `writing.sidecar.import_claims` (upsert by id, deletes only via
   `"deleted"`, status ignored; the pusher is external, so confidential evidence is neither
-  attached nor removed);
+  attached nor removed; a claim's `group` names its validation group, created if missing, `null`
+  ungroups, sign-offs never come from the file);
 - then `anchors.reanchor_project` and a snapshot on top of the pushed commit ("Merge live edits
   into push …"), so main equals the live state again.
 

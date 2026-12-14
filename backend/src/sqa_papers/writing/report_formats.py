@@ -1,0 +1,285 @@
+"""The validation report (:mod:`.validation_report`) as Markdown, LaTeX, HTML or a zip.
+
+- ``md``: plain Markdown.
+- ``tex``: a fragment to ``\\input`` (no preamble), everything escaped; it needs only ``longtable`` and
+  ``url``.
+- ``html``: one self-contained page, inline CSS, no scripts, every value escaped.
+- ``zip``: the three files plus ``evidence/<n>-<address>.txt`` with each cited excerpt.
+"""
+
+from __future__ import annotations
+
+import html
+import io
+import re
+import zipfile
+
+from .citing import latex_escape
+
+FORMATS = ("md", "tex", "html", "zip")
+MEDIA = {"md": "text/markdown; charset=utf-8", "tex": "application/x-tex; charset=utf-8",
+         "html": "text/html; charset=utf-8", "zip": "application/zip"}
+REVIEW = {"verified": "verified", "rejected": "rejected", "unverified": "not verified yet",
+          "changed": "changed since its review"}
+VERDICT = {"supports": "supports", "partly": "partly supports", "does_not_support": "does not support",
+           "cannot_judge": "cannot judge", "pending": "no current check"}
+COUNTS = (("total", "Claims"), ("verified", "Verified"), ("rejected", "Rejected"), ("changed", "Changed"),
+          ("unverified", "Unverified"), ("unsupported", "Unsupported"))
+CHECKS = ("supports", "partly", "does_not_support", "cannot_judge", "pending")
+
+
+# ── shared wording ─────────────────────────────────────────────────────────────────────────
+
+
+def _day(at) -> str:
+    return str(at or "")[:10]
+
+
+def signoff_text(s: dict) -> str:
+    if s["status"] == "none":
+        return "Not signed off."
+    when = f"Signed off by {s['by'] or 'a former member'} on {_day(s['at'])}"
+    return when + (" (current)." if s["status"] == "signed" else
+                   "; changed since: a member claim changed after the sign-off.")
+
+
+def review_text(r: dict) -> str:
+    text = REVIEW.get(r["status"], r["status"])
+    if r["by"]:
+        text += f" by {r['by']}" + (f" on {_day(r['at'])}" if r["at"] else "")
+    return text
+
+
+def place(c: dict) -> str:
+    return f"{c['path'] or '?'}:{c['line'] or '-'}" if c.get("anchor_state") != "orphaned" else \
+        f"{c['path'] or '?'} (passage lost)"
+
+
+def evidence_facts(e: dict) -> list[str]:
+    """Kind, title, key, version, page, URL with fetch date: what identifies one evidence item."""
+    facts = [e["kind"] or e["type"]]
+    if e["name"]:
+        facts.append(f"“{e['name']}”")
+    if e["bibtex_key"]:
+        facts.append(f"key {e['bibtex_key']}")
+    if e["version"] is not None:
+        facts.append(f"version {e['version']}")
+    if e["page"]:
+        facts.append(f"p. {e['page']}")
+    if e["url"]:
+        facts.append(f"{e['url']}" + (f" (fetched {_day(e['fetched_at'])})" if e["fetched_at"] else ""))
+    if e["state"] != "current":
+        facts.append(e["state"])
+    return facts
+
+
+def withheld_text(n: int) -> str:
+    return f"{n} evidence item{'s' if n != 1 else ''} withheld (confidential)"
+
+
+def check_counts(p: dict) -> str:
+    return ", ".join(f"{VERDICT[k]} {p.get(k, 0)}" for k in CHECKS)
+
+
+# ── Markdown ───────────────────────────────────────────────────────────────────────────────
+
+
+def _md_claim(n: int, c: dict) -> list[str]:
+    note = f". Note: {c['review']['note']}" if c["review"]["note"] else ""
+    out = [f"### {n}. {place(c)}", "", "> " + " ".join(c["sentence"].split()), "",
+           f"- Review: {review_text(c['review'])}{note}"]
+    rationale = c["check"]["rationale"]
+    out.append(f"- Checker: {VERDICT[c['check']['verdict']]}" + (f". {rationale}" if rationale else ""))
+    out.append("- Evidence:" if c["evidence"] or c["withheld"] else "- Evidence: none")
+    for e in c["evidence"]:
+        out.append(f"  - `{e['address']}` ({', '.join(evidence_facts(e))})")
+        if e["excerpt"]:
+            out.append(f"    > {e['excerpt']}")
+    if c["withheld"]:
+        out.append(f"  - {withheld_text(c['withheld'])}")
+    return [*out, ""]
+
+
+def _md_group(g: dict) -> list[str]:
+    p = g["progress"]
+    out = [f"## {g['name']}", ""]
+    if g["description"]:
+        out += [g["description"], ""]
+    out += [f"**Sign-off:** {signoff_text(g['signoff'])}" + (f" Note: {g['signoff']['note']}"
+                                                            if g["signoff"]["note"] else ""), ""]
+    out += ["| " + " | ".join(label for _, label in COUNTS) + " |", "|" + "---|" * len(COUNTS),
+            "| " + " | ".join(str(p[k]) for k, _ in COUNTS) + " |", "", f"Checker: {check_counts(p)}.", ""]
+    for n, c in enumerate(g["claims"], 1):
+        out += _md_claim(n, c)
+    return out
+
+
+def markdown(report: dict) -> str:
+    out = [f"# Validation report: {report['project']}", "",
+           f"Generated {report['generated_at']}. Confidential evidence is left out of this report.", ""]
+    for g in report["groups"]:
+        out += _md_group(g)
+    if not report["groups"]:
+        out.append("No validation groups yet.")
+    return "\n".join(out).rstrip() + "\n"
+
+
+# ── LaTeX ──────────────────────────────────────────────────────────────────────────────────
+
+
+def _tex(text) -> str:
+    return latex_escape(str(text or "").replace("…", "...").replace("“", "``").replace("”", "''"))
+
+
+def _tex_evidence(e: dict) -> str:
+    line = f"\\item \\texttt{{{_tex(e['address'])}}} ({_tex(', '.join(evidence_facts(e)))})"
+    if e["url"]:
+        line = line.replace(_tex(e["url"]), f"\\url{{{_tex_url(e['url'])}}}")
+    return line + (f"\\\\\n  \\emph{{{_tex(e['excerpt'])}}}" if e["excerpt"] else "")
+
+
+def _tex_url(url: str) -> str:
+    """A URL for ``\\url`` (read verbatim in an item): braces, backslashes and spaces percent-encoded."""
+    return url.replace("\\", "%5C").replace("{", "%7B").replace("}", "%7D").replace(" ", "%20")
+
+
+def _tex_claim(n: int, c: dict) -> list[str]:
+    note = f" Note: {_tex(c['review']['note'])}" if c["review"]["note"] else ""
+    rationale = f" {_tex(c['check']['rationale'])}" if c["check"]["rationale"] else ""
+    out = [f"\\paragraph{{{n}. \\texttt{{{_tex(place(c))}}}}}",
+           f"\\begin{{quote}}{_tex(c['sentence'])}\\end{{quote}}",
+           "\\begin{itemize}", f"\\item Review: {_tex(review_text(c['review']))}.{note}",
+           f"\\item Checker: {_tex(VERDICT[c['check']['verdict']])}.{rationale}"]
+    if c["evidence"] or c["withheld"]:
+        out += ["\\item Evidence:", "\\begin{itemize}", *(_tex_evidence(e) for e in c["evidence"])]
+        out += [f"\\item {_tex(withheld_text(c['withheld']))}"] if c["withheld"] else []
+        out.append("\\end{itemize}")
+    else:
+        out.append("\\item Evidence: none.")
+    return [*out, "\\end{itemize}", ""]
+
+
+def _tex_group(g: dict) -> list[str]:
+    p = g["progress"]
+    out = [f"\\subsection*{{{_tex(g['name'])}}}"]
+    if g["description"]:
+        out += [_tex(g["description"]), ""]
+    note = f" Note: {_tex(g['signoff']['note'])}" if g["signoff"]["note"] else ""
+    out += [f"\\textbf{{Sign-off:}} {_tex(signoff_text(g['signoff']))}{note}", "",
+            "\\begin{longtable}{" + "r" * len(COUNTS) + "}",
+            " & ".join(label for _, label in COUNTS) + " \\\\ \\hline\\endhead",
+            " & ".join(str(p[k]) for k, _ in COUNTS) + " \\\\", "\\end{longtable}",
+            f"Checker: {_tex(check_counts(p))}.", ""]
+    for n, c in enumerate(g["claims"], 1):
+        out += _tex_claim(n, c)
+    return out
+
+
+def latex(report: dict) -> str:
+    out = ["% Validation report, generated " + report["generated_at"] + ".",
+           "% \\input this file; it needs \\usepackage{longtable,url} and nothing else.",
+           f"\\section*{{Validation report: {_tex(report['project'])}}}",
+           "Confidential evidence is left out of this report.", ""]
+    for g in report["groups"]:
+        out += _tex_group(g)
+    return "\n".join(out).rstrip() + "\n"
+
+
+# ── HTML ───────────────────────────────────────────────────────────────────────────────────
+
+_CSS = ("body{font:14px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;"
+        "color:#1f2328}"
+        "h1{font-size:1.5rem}h2{font-size:1.2rem;margin-top:2.5rem;border-bottom:1px solid #d0d7de}"
+        "h3{font-size:1rem;margin-bottom:.25rem}blockquote{margin:.25rem 0;padding-left:.75rem;"
+        "border-left:3px solid #d0d7de;color:#424a53}code{font-size:12px}table{border-collapse:collapse}"
+        "td,th{padding:.2rem .6rem;border:1px solid #d0d7de;text-align:right}.muted{color:#59636e}"
+        ".pill{display:inline-block;padding:0 .5rem;border-radius:999px;background:#eef1f4;font-size:12px}")
+
+
+def _h(text) -> str:
+    return html.escape(str(text or ""))
+
+
+def _html_evidence(e: dict) -> str:
+    excerpt = f"<blockquote>{_h(e['excerpt'])}</blockquote>" if e["excerpt"] else ""
+    facts = _h(", ".join(evidence_facts(e)))
+    return f"<li><code>{_h(e['address'])}</code> <span class=muted>({facts})</span>{excerpt}</li>"
+
+
+def _html_claim(n: int, c: dict) -> str:
+    note = f" Note: {_h(c['review']['note'])}" if c["review"]["note"] else ""
+    rationale = f" {_h(c['check']['rationale'])}" if c["check"]["rationale"] else ""
+    items = "".join(_html_evidence(e) for e in c["evidence"])
+    items += f"<li class=muted>{_h(withheld_text(c['withheld']))}</li>" if c["withheld"] else ""
+    return (f"<h3>{n}. <code>{_h(place(c))}</code></h3><blockquote>{_h(c['sentence'])}</blockquote><ul>"
+            f"<li>Review: <span class=pill>{_h(review_text(c['review']))}</span>{note}</li>"
+            f"<li>Checker: <span class=pill>{_h(VERDICT[c['check']['verdict']])}</span>{rationale}</li>"
+            f"<li>Evidence:{'<ul>' + items + '</ul>' if items else ' none'}</li></ul>")
+
+
+def _html_group(g: dict) -> str:
+    p = g["progress"]
+    note = f" Note: {_h(g['signoff']['note'])}" if g["signoff"]["note"] else ""
+    head = "".join(f"<th>{label}</th>" for _, label in COUNTS)
+    row = "".join(f"<td>{p[k]}</td>" for k, _ in COUNTS)
+    desc = f"<p>{_h(g['description'])}</p>" if g["description"] else ""
+    claims = "".join(_html_claim(n, c) for n, c in enumerate(g["claims"], 1))
+    return (f"<section><h2>{_h(g['name'])}</h2>{desc}<p><strong>Sign-off:</strong> "
+            f"{_h(signoff_text(g['signoff']))}{note}</p><table><tr>{head}</tr><tr>{row}</tr></table>"
+            f"<p class=muted>Checker: {_h(check_counts(p))}.</p>{claims}</section>")
+
+
+def html_page(report: dict) -> str:
+    body = "".join(_html_group(g) for g in report["groups"]) or "<p>No validation groups yet.</p>"
+    title = _h(f"Validation report: {report['project']}")
+    return (f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>{title}</title>"
+            f"<style>{_CSS}</style></head><body><h1>{title}</h1><p class=muted>Generated "
+            f"{_h(report['generated_at'])}. Confidential evidence is left out of this report.</p>"
+            f"{body}</body></html>\n")
+
+
+# ── zip ────────────────────────────────────────────────────────────────────────────────────
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-")[:80] or "item"
+
+
+def evidence_files(report: dict) -> dict[str, str]:
+    """``evidence/<n>-<address>.txt`` per cited item (the same item cited twice is written once)."""
+    out: dict[str, str] = {}
+    seen: set[str] = set()
+    for g in report["groups"]:
+        for c in g["claims"]:
+            for e in c["evidence"]:
+                if e["address"] in seen or not e["excerpt"]:
+                    continue
+                seen.add(e["address"])
+                head = f"{e['address']}\n{', '.join(evidence_facts(e))}\n\n"
+                out[f"evidence/{len(seen):03d}-{_slug(e['address'])}.txt"] = head + e["excerpt"] + "\n"
+    return out
+
+
+def zip_bytes(report: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("validation-report.md", markdown(report))
+        z.writestr("validation-report.tex", latex(report))
+        z.writestr("validation-report.html", html_page(report))
+        for name, text in evidence_files(report).items():
+            z.writestr(name, text)
+    return buf.getvalue()
+
+
+def render(report: dict, fmt: str) -> bytes:
+    if fmt not in FORMATS:
+        raise ValueError(f"format must be one of {', '.join(FORMATS)}")
+    if fmt == "zip":
+        return zip_bytes(report)
+    return {"md": markdown, "tex": latex, "html": html_page}[fmt](report).encode("utf-8")
+
+
+def filename(report: dict, fmt: str) -> str:
+    one = report["scope"] == "group" and report["groups"]
+    scope = report["groups"][0]["name"] if one else report["project"]
+    return f"validation-report-{_slug(scope).lower()}.{fmt}"

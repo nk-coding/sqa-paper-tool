@@ -219,6 +219,28 @@ ROWS: tuple[Row, ...] = (
        routes=["PUT /claims/{claim_id}/review", "POST /statements/{statement_id}/dismiss"],
        guard="test_verify_agents_can_read_but_never_set_verified.py::"
              "test_tokens_and_guests_are_refused_and_read_the_note"),
+    # ── validation groups (ADR 2 §7) ───────────────────────────────────────────────────
+    _r("validation.list", "Validation", TOOL, "Validation groups, their progress and sign-off log",
+       "Counts as in Verify; the sign-off status (none, signed, changed) is derived for every reader.",
+       tools=["list_validation_groups"],
+       routes=["GET /validation-groups", "GET /validation-groups/{group_id}/log"]),
+    _r("validation.manage", "Validation", TOOL, "Create, rename, describe, reorder and delete groups",
+       "Agents organise; people verify.",
+       tools=["create_validation_group", "update_validation_group", "delete_validation_group"],
+       routes=["POST /validation-groups", "PATCH /validation-groups/{group_id}",
+               "DELETE /validation-groups/{group_id}"]),
+    _r("validation.assign", "Validation", TOOL, "Assign claims to a group (Verify key G, margin card)",
+       "Many claim ids at once; null ungroups.", tools=["assign_claims_to_group"],
+       routes=["POST /validation-groups/assign"]),
+    _r("validation.signoff", "Validation", NO, "Sign off a group or revoke the sign-off",
+       "Only people verify and sign off (editor role, every member verified; same guard family as "
+       "claims.verify): no tool, and the routes refuse tokens.",
+       routes=["PUT /validation-groups/{group_id}/signoff", "DELETE /validation-groups/{group_id}/signoff"],
+       guard="test_agents_can_group_claims_but_never_sign_off_a_group.py::"
+             "test_tokens_guests_and_commenters_cannot_sign_off_or_revoke"),
+    _r("validation.report", "Validation", TOOL, "Export a validation report (md, LaTeX, HTML, zip)",
+       "Confidential evidence is left out whoever exports; share-link guests get no export.",
+       tools=["export_validation_report"], routes=["GET /validation-groups/report"]),
     # ── comments and suggestions ───────────────────────────────────────────────────────
     _r("comments.read", "Review", TOOL, "Read comment threads", "Review margin.",
        tools=["list_comments"], routes=["GET /threads"]),

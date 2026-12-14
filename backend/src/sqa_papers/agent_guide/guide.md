@@ -144,13 +144,19 @@ Evidence can only name items of the project's papers.
 | `reset_paper_bibtex` | projects:write | `paper` | drops the project's entry: generated from the paper's metadata again, same key |
 | `cite_item` | projects:write | `path`, `paper`, `item_key`, `after` or `offset`, `quote` | cites an item of a project paper in a `.tex` file in one call: gives the paper its BibTeX key, inserts `\cite{key}` right after the unique text `after` (or at `offset`; appended to a `\cite` directly before it instead of nesting), and links the sentence as a citation claim with the item as evidence (a claim already covering the place gets the evidence). `quote: true` inserts the item's text as a quotation (`\enquote{…}` with csquotes, else ``` ``…'' ```, at most 400 characters) and is charged against the excerpt budget. Returns `key`, `claim_id`, the inserted `range` and the `claim_range` |
 | `link_evidence` | projects:write | `path`, `quote` (or `start`/`end`), `evidence` (list of addresses), `note` | links a sentence you wrote to its evidence: `quote` is the sentence's exact text, unique in the file; creates the claim (or adds to the claim already covering it) and queues the checker. Returns the claim with its `review` and `check` |
-| `list_claim_reviews` | projects:read | `filter`, `path` | the Verify queue in reading order: per claim the sentence, evidence addresses, the people's `review` (`unverified`, `verified`, `rejected`, `changed` = edited since the review; `note`, who, when) and the checker's verdict (`supports`, `partly`, `does_not_support`, `cannot_judge`, decisive address); plus unsupported statements. `filter`: `open` (default), `unverified`, `changed`, `rejected`, `verified`, `disagrees`, `unsupported`, `all` |
+| `list_claim_reviews` | projects:read | `filter`, `path`, `group` | the Verify queue in reading order: per claim the sentence, evidence addresses, the people's `review` (`unverified`, `verified`, `rejected`, `changed` = edited since the review; `note`, who, when), the checker's verdict (`supports`, `partly`, `does_not_support`, `cannot_judge`, decisive address) and its `group_id`; plus unsupported statements. `filter`: `open` (default), `unverified`, `changed`, `rejected`, `verified`, `disagrees`, `unsupported`, `all`; `group` (a validation group's id or name, or `none`) limits items and counts to one group |
 | `request_claim_check` | projects:write | `claims` | queues the checker for these claims (empty: every claim whose sentence or evidence changed); read the verdicts with `list_claim_reviews` |
 | `replace_claim_evidence` | projects:write | `claim`, `evidence` | sets the claim's evidence to exactly these addresses |
 | `remove_claim_evidence` | projects:write | `claim`, `address` | removes one evidence item |
 | `update_claim` | projects:write | `claim`, `kind`, `cite_keys`, `note` | changes kind, cite keys or note |
 | `delete_claim` | projects:write | `claim` | deletes the claim (the text stays) |
 | `reattach_claim` | projects:write | `claim`, `path`, `quote` | moves the claim to the sentence `quote` (exact, unique); it keeps its evidence |
+| `list_validation_groups` | projects:read | – | the validation groups in order: name, description, `progress` (total, unverified, verified, rejected, changed; the checker's supports / partly / does_not_support / cannot_judge / pending; unsupported) and the people's `signoff` (`none`, `signed`, `changed` = a member changed since; note, who, when); plus the `ungrouped` counts |
+| `create_validation_group` | projects:write | `group`, `description` | creates a group named `group` (unique in the project, case-insensitive) at the end of the order |
+| `update_validation_group` | projects:write | `group`, `new_name`, `description`, `position` | renames, describes or moves a group (`group`: id or name; `position`: 0-based place) |
+| `delete_validation_group` | projects:write | `group` | deletes the group; its claims become ungrouped |
+| `assign_claims_to_group` | projects:write | `claims`, `group` | puts claims (ids, at most 500) into the group (id or name); `group` null or empty ungroups them; a claim is in at most one group |
+| `export_validation_report` | projects:read | `group`, `format` | the validation report of one group (id or name) or of all: sign-off and counts per group; per claim sentence, file:line, review, checker verdict and rationale, evidence with address, version, BibTeX key and excerpt. `format` `md` (default), `tex`, `html` (text in `content`) or `zip` (`content_base64`, with `evidence/`). Confidential evidence is left out and counted as withheld |
 
 Generated files such as `sqa-refs.bib` are read-only (`read_only`, HTTP 409). A typical edit loop:
 `read_project_file` → `edit_project_file` with a `find` long enough to be unique →
@@ -177,6 +183,10 @@ Help them:
    `replace_claim_evidence` — then `request_claim_check`. A fixed claim shows as *changed* to the
    reviewer.
 4. You can never set a review state: only people verify (`verified` / `rejected`).
+5. **Organise claims into validation groups** — the units a person signs off (an RQ, the threats to
+   validity, the numbers of the evaluation): `create_validation_group`, `assign_claims_to_group`,
+   and follow `list_validation_groups`. Only people sign a group off, once every claim in it is
+   verified; a sign-off shows `changed` when a member changes afterwards. You can never sign off.
 
 Evidence of confidential papers can be linked and cited too; claim views show it as address and
 page position (its text only through the capped paper tools). Verdict labels and evidence addresses
