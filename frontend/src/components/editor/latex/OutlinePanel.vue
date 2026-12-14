@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Document outline across files (main file order, \input/\include expanded in place):
- * sections, figures and tables. Click (or ↑/↓ and Enter, lib/rowList.ts) jumps to the source; the section under the cursor of
+ * Document outline across files (one root document's order, \input/\include expanded in place):
+ * sections, figures and tables of the root the open file belongs to (outline.ts `outlineRoot`).
+ * Click (or ↑/↓ and Enter, lib/rowList.ts) jumps to the source; the section under the cursor of
  * the active editor is highlighted. No props: reads the editor context.
  */
 import { computed, inject, nextTick, ref, watch } from "vue";
@@ -20,7 +21,7 @@ const { t } = useI18n();
 
 const items = computed<OutlineItem[]>(() => {
     void project.entries.value; // dependency: re-flatten when any file's structure changes
-    return project.outline();
+    return project.outline(project.openTexFileId.value);
 });
 
 const currentIndex = computed(() => {

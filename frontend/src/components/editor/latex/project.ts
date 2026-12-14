@@ -9,7 +9,7 @@ import { shallowRef, watch, type ShallowRef } from "vue";
 import type { EditorContext, EditorFile } from "@/components/editor/context";
 import { writingRequest, type ShareAuth } from "@/lib/writing/http";
 
-import { flattenOutline, type OutlineItem } from "./outline";
+import { flattenOutline, outlineRoot, type OutlineItem } from "./outline";
 import { parseLatex } from "./parseClient";
 import { katexMacros, macrosKey, type KatexMacros } from "./macros";
 import type { LabelInfo, LatexStructure, MacroDef } from "./structure";
@@ -52,6 +52,8 @@ export class LatexProject {
     readonly ctx: EditorContext;
     readonly entries: ShallowRef<Map<string, FileStructure>> = shallowRef(new Map());
     readonly cursor: ShallowRef<{ fileId: string; pos: number } | null> = shallowRef(null);
+    /** The .tex file the outline follows: the active tab when it is one, else the last .tex tab that was. */
+    readonly openTexFileId: ShallowRef<string | null> = shallowRef(null);
     readonly bib: ShallowRef<BibEntry[]> = shallowRef([]);
     private bibLoad: Promise<BibEntry[]> | null = null;
     private refreshing: Promise<void> | null = null;
@@ -64,6 +66,10 @@ export class LatexProject {
         ctx.onEvent("refs", () => void this.reloadBib());
         ctx.onEvent("files", () => this.scheduleRefresh());
         watch(ctx.files, () => this.scheduleRefresh());
+        watch([ctx.activeFileId, ctx.files], ([id, files]) => {
+            const file = id ? files.find((f) => f.id === id) : undefined;
+            if (file && isTexPath(file.path)) this.openTexFileId.value = file.id;
+        }, { immediate: true });
         this.scheduleRefresh(0);
     }
 
@@ -200,8 +206,11 @@ export class LatexProject {
         return withClass[0] ?? entries.map((e) => e.path).sort()[0] ?? null;
     }
 
-    outline(): OutlineItem[] {
-        return flattenOutline([...this.entries.value.values()], this.mainPath());
+    /** Outline of the root document the open file belongs to (outline.ts `outlineRoot`). */
+    outline(openFileId: string | null = this.openTexFileId.value): OutlineItem[] {
+        const sources = [...this.entries.value.values()];
+        const openPath = openFileId ? (this.entries.value.get(openFileId)?.path ?? null) : null;
+        return flattenOutline(sources, outlineRoot(sources, this.mainPath(), openPath));
     }
 }
 

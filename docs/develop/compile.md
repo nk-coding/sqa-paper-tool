@@ -128,6 +128,16 @@ compiled and viewed on its own:
   back to the main file when the chosen file no longer exists. `builds.ts` lists, compiles and
   follows events of the target in effect only, so the PDF pane, SyncTeX, the Problems panel, the
   PDF download and the word count all follow it.
+- **The editor outline** (`latex/outline.ts` `outlineRoot`) shows one root document at a time, the
+  one the open `.tex` file belongs to (the active tab, else the last `.tex` tab that was active,
+  `LatexProject.openTexFileId`):
+  the first root, main file first and then the others by path, whose `\input`/`\include`/`\subfile`
+  tree reaches it, so an input shared by two roots shows the main file's tree. It is not tied to
+  the compile target: the outline answers "where am I in this document", the target "which PDF".
+  Unlike `doc_order` (Verify queue), files the root never reaches are not appended: another root's
+  sections would read as part of this document. A file no root reaches (an orphan) is its own root
+  while it is open; with no `.tex` file open the outline shows the main file. Guard:
+  `theOutlineShowsOnlyTheRootDocumentTheOpenFileBelongsTo.test.ts`.
 
 ### Position builds (exact PDF marks)
 

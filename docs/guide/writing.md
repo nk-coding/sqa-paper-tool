@@ -142,7 +142,11 @@ project matched it to one of its papers (by DOI, arXiv id or title) or not. The 
 `sqa-refs.bib` stays read-only.
 
 **Outline.** Sections, figures and tables of the whole document in reading order, starting at
-the main file with `\input`/`\include` expanded in place. A click jumps to the source; the
+its root file with `\input`/`\include`/`\subfile` expanded in place. It shows the document the
+open file belongs to: the main file's while you edit the main file or one of its inputs (or no
+`.tex` file), another root document's (a second `.tex` file with `\documentclass`) while you edit
+that one or its inputs. A file that no root document includes appears only while it is open, with
+its own inputs. A click jumps to the source; the
 section under the cursor is highlighted. **Ctrl+Shift+O** lists the sections, figures and
 tables of the open file to jump to.
 

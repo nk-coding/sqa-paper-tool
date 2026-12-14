@@ -1,4 +1,8 @@
-/** Project outline across files: the main file in source order, \input/\include expanded in place (pure). */
+/**
+ * Project outline across files (pure): one root document in source order, \input/\include/\subfile
+ * expanded in place. The root is the one the open file belongs to (see {@link outlineRoot}); files the
+ * root never reaches are not listed.
+ */
 import type { LatexStructure } from "./structure";
 
 export interface OutlineSource {
@@ -22,8 +26,6 @@ export interface OutlineItem {
     line: number;
     from: number;
 }
-
-const TEX_EXT = /\.(tex|ltx)$/i;
 
 function dirname(path: string): string {
     const i = path.lastIndexOf("/");
@@ -54,8 +56,8 @@ export function resolveTexPath(target: string, fromPath: string, known: (path: s
 
 type Event = { from: number; run: () => void };
 
-/** Flatten the outline starting at `mainPath`; files never reached are appended in path order. */
-export function flattenOutline(sources: OutlineSource[], mainPath: string | null): OutlineItem[] {
+/** Flatten the outline of the document rooted at `rootPath` (nothing when it is null or unknown). */
+export function flattenOutline(sources: OutlineSource[], rootPath: string | null): OutlineItem[] {
     const byPath = new Map(sources.map((s) => [s.path, s]));
     const items: OutlineItem[] = [];
     const visited = new Set<string>();
@@ -76,9 +78,42 @@ export function flattenOutline(sources: OutlineSource[], mainPath: string | null
         ];
         events.sort((a, b) => a.from - b.from).forEach((e) => e.run());
     };
-    if (mainPath) walk(mainPath);
-    for (const s of [...sources].sort((a, b) => a.path.localeCompare(b.path))) if (TEX_EXT.test(s.path)) walk(s.path);
+    if (rootPath) walk(rootPath);
     return assignDepth(items);
+}
+
+/** Paths a root document reaches through \input/\include/\subfile (the root included). */
+function reachable(byPath: Map<string, OutlineSource>, root: string): Set<string> {
+    const seen = new Set<string>();
+    const stack = [root];
+    while (stack.length) {
+        const path = stack.pop()!;
+        const src = byPath.get(path);
+        if (!src || seen.has(path)) continue;
+        seen.add(path);
+        for (const inc of src.structure.includes) {
+            const target = resolveTexPath(inc.path, path, (p) => byPath.has(p));
+            if (target) stack.push(target);
+        }
+    }
+    return seen;
+}
+
+/** Root documents: the main file first, then every other file with \documentclass in path order. */
+export function outlineRoots(sources: OutlineSource[], mainPath: string | null): string[] {
+    const known = new Set(sources.map((s) => s.path));
+    const others = sources.filter((s) => s.structure.documentClass && s.path !== mainPath).map((s) => s.path).sort();
+    return mainPath && known.has(mainPath) ? [mainPath, ...others] : others;
+}
+
+/**
+ * The root whose outline to show while `openPath` is open: the first root (main file first) that
+ * reaches it; an orphan (reached from no root) is its own root; no open .tex file → the main file.
+ */
+export function outlineRoot(sources: OutlineSource[], mainPath: string | null, openPath: string | null): string | null {
+    const byPath = new Map(sources.map((s) => [s.path, s]));
+    if (!openPath || !byPath.has(openPath)) return mainPath;
+    return outlineRoots(sources, mainPath).find((root) => reachable(byPath, root).has(openPath)) ?? openPath;
 }
 
 function sectionItem(src: OutlineSource, s: LatexStructure["sections"][number]): OutlineItem {
