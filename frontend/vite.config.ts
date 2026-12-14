@@ -1,10 +1,24 @@
 import { fileURLToPath, URL } from "node:url";
-import { loadEnv } from "vite";
+import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
 import { BACKEND_PATHS, DRAWIO_PATHS } from "./src/pwa/backendPaths.ts";
+import { APP_FRAME_POLICY, OWN_POLICY_PREFIXES } from "./src/lib/security/framePolicy.ts";
+
+/** The dev server sends the app's frame policy like nginx does (src/lib/security/framePolicy.ts). */
+function appFramePolicy(): Plugin {
+    return {
+        name: "app-frame-policy",
+        configureServer(server) {
+            server.middlewares.use((req, res, next) => {
+                if (!OWN_POLICY_PREFIXES.some((p) => req.url?.startsWith(p))) res.setHeader("Content-Security-Policy", APP_FRAME_POLICY);
+                next();
+            });
+        },
+    };
+}
 
 /**
  * Service worker (Workbox generateSW, as HyLiMo does): precaches the app shell and every hashed
@@ -46,7 +60,7 @@ export default defineConfig(({ mode }) => {
         // Relative asset URLs: the same build serves at / or under any path prefix; index.html's
         // <base href> (set by the image's nginx from BASE_PATH) anchors them (src/lib/basePath.ts).
         base: "./",
-        plugins: [vue(), tailwindcss(), VitePWA(pwaOptions)],
+        plugins: [vue(), tailwindcss(), VitePWA(pwaOptions), appFramePolicy()],
         resolve: {
             alias: [
                 { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },

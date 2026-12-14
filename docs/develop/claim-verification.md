@@ -383,9 +383,11 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
 6. **No navigation away** (found while building S4): a sandboxed frame with `allow-scripts` may still
    navigate *itself* (a link click, `location = …`), and a meta CSP does not govern navigation. The
    app therefore sends `Content-Security-Policy: frame-src 'self'` with the SPA document (nginx
-   `location /` in `infra/nginx/default.conf.template`, and the Vite dev server's headers): `srcdoc`
+   `location /` in `infra/nginx/default.conf.template`, and the Vite dev server through `appFramePolicy`;
+   the value lives in `frontend/src/lib/security/framePolicy.ts`, `/drawio/` keeps its own policy): `srcdoc`
    frames and the same-origin draw.io frame keep working, a frame navigating to another host is
-   refused. The guard reads the nginx template for that header.
+   refused. Guard: `theAppDocumentLetsFramesShowOnlyItsOwnOrigin.test.ts` (reads the nginx template
+   and the Vite config).
 
 
 ## Frontend

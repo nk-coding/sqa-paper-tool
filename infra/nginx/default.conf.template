@@ -160,9 +160,13 @@ server {
     }
 
     # SPA fallback (vue-router history mode). index.html learns the app's prefix from its <base>.
+    # frame-src 'self': a frame of the app may show only this origin (draw.io) or a srcdoc page.
+    # An HTML artefact's sandboxed srcdoc frame (scripts allowed) could otherwise navigate itself to
+    # any address; its own meta policy does not cover navigation (docs/develop/claim-verification.md).
     location / {
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache";
+        add_header Content-Security-Policy "frame-src 'self'";
         sub_filter '<base href="/" />' '<base href="${BASE_PATH}/" />';
         sub_filter_once on;
     }
