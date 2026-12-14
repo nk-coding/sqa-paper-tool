@@ -29,16 +29,12 @@ export default {
         openPaper: "Paper öffnen",
     },
     scope: {
-        title: "Neuer Chat",
         description: "Der Agent liest nur die Paper im Umfang des Chats.",
         all: "Alle Paper ({n})",
-        papers: "Paper auswählen",
         noPapers: "Das Projekt hat noch kein analysiertes Paper. Fügen Sie zuerst Paper unter Literatur hinzu.",
         search: "Paper suchen …",
-        picked: "{n} Paper ausgewählt",
-        start: "Chat starten",
         ofProject: "Gesamte Literatur · {n} Paper",
-        ofPapers: "{n} Paper",
+        ofPapers: "{n} Paper | {n} Paper | {n} Paper",
     },
     dock: {
         openFull: "In der vollen Chat-Ansicht öffnen",

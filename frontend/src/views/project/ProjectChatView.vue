@@ -4,7 +4,8 @@
  * plus a reader column for the cited paper. `chat` lists the chats and starts
  * one; `chat/:chatId` opens one. A citation pill or a source row opens the
  * cited paper of the project at the item; the reader's title opens the full
- * reader under Related work.
+ * reader under Related work. Without a chat the composer is there right away
+ * (`ChatStart`); the first message creates the chat and opens it.
  */
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -16,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AskPanel from "@/components/chat/AskPanel.vue";
 import ChatComposer from "@/components/chat/ChatComposer.vue";
 import ChatList from "@/components/chat/ChatList.vue";
-import NewChatDialog from "@/components/chat/NewChatDialog.vue";
+import ChatStart from "@/components/chat/ChatStart.vue";
 import ReportList from "@/components/chat/ReportList.vue";
 import SourcesColumn from "@/components/chat/SourcesColumn.vue";
 import TurnView from "@/components/chat/TurnView.vue";
@@ -26,7 +27,7 @@ import { useOpenSuggestion } from "@/components/chat/suggestions";
 import ReaderColumn from "@/components/related/ReaderColumn.vue";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
 import { errorText } from "@/lib/api";
-import { reportApi } from "@/lib/chatApi";
+import { reportApi, type ChatScope } from "@/lib/chatApi";
 import type { Report, Verdict } from "@/lib/chatTypes";
 import { useChatStore } from "@/stores/chat";
 import { useSettingsStore } from "@/stores/settings";
@@ -47,11 +48,12 @@ const COLUMNS_SAVE_ID = "sqa-papers-chat-columns";
 
 const chatId = computed(() => props.chatId || null);
 const leftTab = ref<"sources" | "chats" | "reports">("chats");
-const newOpen = ref(false);
+const starting = ref(false);
 const notice = ref<string | null>(null);
 const reports = ref<Report[]>([]);
 const scroller = ref<HTMLElement | null>(null);
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
+const starter = ref<InstanceType<typeof ChatStart> | null>(null);
 
 async function loadLists() {
     const pid = ctx.projectId.value;
@@ -61,15 +63,12 @@ async function loadLists() {
     reports.value = await reportApi(pid).list().catch(() => []);
 }
 watch(ctx.projectId, loadLists);
-onMounted(() => {
-    void loadLists();
-    if (!chatId.value && route.query.papers) newOpen.value = true;
-});
+onMounted(loadLists);
 
 watch(chatId, async (id) => {
     reader.reset();
     if (ctx.projectId.value) chat.useProject(ctx.projectId.value);
-    // `chat` alone shows the chat the dock has open (the same store), else the intro.
+    // `chat` alone shows the chat the dock has open (the same store), else the start composer.
     if (!id && chat.current && !route.query.papers) return void router.replace(ctx.to("chat", { chatId: chat.current.id }));
     if (!id) return chat.reset();
     await chat.open(id);
@@ -107,13 +106,28 @@ function openCite(no: number) {
     if (src) reader.openSource(src);
 }
 
-async function startChat(scope: { paper_ids?: string[] }) {
+/** The first message: create the chat in `scope`, open it, then send (the text comes back on failure). */
+async function startChat(text: string, scope: ChatScope) {
+    starting.value = true;
+    notice.value = null;
     try {
         const c = await chat.create({ ...scope, lang: settings.language });
+        await chat.open(c.id);
         await router.push(ctx.to("chat", { chatId: c.id }));
     } catch (err) {
         notice.value = errorText(err);
+        void starter.value?.setText(text);
+        return;
+    } finally {
+        starting.value = false;
     }
+    await send(text);
+}
+
+/** Back to the start composer (the store forgets the open chat, so `chat` does not reopen it). */
+function newChat() {
+    chat.reset();
+    void router.push(ctx.to("chat"));
 }
 
 async function send(text: string, answers?: Record<string, string | string[] | null>) {
@@ -144,7 +158,7 @@ async function saveReport() {
 
 const scopeLine = computed(() => {
     const ids = chat.current?.paper_ids ?? [];
-    return ids.length ? t("chat.scope.ofPapers", { n: ids.length }) : t("chat.scope.ofProject", { n: store.papers.length });
+    return ids.length ? t("chat.scope.ofPapers", ids.length) : t("chat.scope.ofProject", { n: store.papers.length });
 });
 const presetPapers = computed(() => (typeof route.query.papers === "string" ? route.query.papers.split(",") : []));
 </script>
@@ -173,7 +187,7 @@ const presetPapers = computed(() => (typeof route.query.papers === "string" ? ro
                 >
                     <FilePlus2 class="size-4" />
                 </TooltipButton>
-                <Button size="sm" variant="outline" class="h-7 text-xs" @click="newOpen = true">
+                <Button v-if="chatId" size="sm" variant="outline" class="h-7 text-xs" data-chat-new @click="newChat">
                     <MessageSquarePlus class="size-3.5" />{{ t("chat.new") }}
                 </Button>
             </div>
@@ -220,10 +234,7 @@ const presetPapers = computed(() => (typeof route.query.papers === "string" ? ro
                         <ChatComposer ref="composer" :papers="scopePapers" :busy="chat.streaming" :disabled="!chat.current" @send="send" @stop="chat.stop()" />
                     </div>
                 </template>
-                <div v-else class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-                    <p class="max-w-sm text-sm text-muted-foreground">{{ t("chat.intro") }}</p>
-                    <Button size="sm" @click="newOpen = true"><MessageSquarePlus class="size-4" />{{ t("chat.new") }}</Button>
-                </div>
+                <ChatStart v-else ref="starter" :papers="store.papers" :preset-papers="presetPapers" :busy="starting" @start="startChat" />
             </ResizablePanel>
 
             <template v-if="reader.readerPaper.value">
@@ -233,7 +244,5 @@ const presetPapers = computed(() => (typeof route.query.papers === "string" ? ro
                 </ResizablePanel>
             </template>
         </ResizablePanelGroup>
-
-        <NewChatDialog v-model:open="newOpen" :papers="store.papers" :preset-papers="presetPapers" @create="startChat" />
     </div>
 </template>

@@ -1,8 +1,11 @@
 # Chat and reports
 
 The **Chat** rail item of a project opens the research chat over the project's
-literature. A new chat reads **all papers** of the project or a few **picked papers**; the agent
-only reads papers in its scope (confidential ones included — the chat runs in the house).
+literature. Without an open chat it shows the message field right away; the first message
+starts a new chat and opens it (*New chat* in the header goes back to that field). The pill under
+the field sets the chat's scope: **all papers** of the project (the default) or a few **picked
+papers**; the agent only reads papers in its scope (confidential ones included — the chat runs in
+the house).
 
 The workbench has three columns:
 
