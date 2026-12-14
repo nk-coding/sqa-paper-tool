@@ -141,6 +141,9 @@ Agents, git pushes, restores and the managed `sqa-refs.bib` write through `ydocs
 - `apply_edits(file, [(start, end, text)], expect={start: old})` applies exact edits and refuses
   (`ValueError`) when the text at an offset is not what the caller saw — that is how a
   [suggestion](../guide/writing-review#suggestions) turns *stale* instead of overwriting.
+  Each replacement keeps the anchors at its edges covering it (common ends left alone, new text
+  after the first replaced character; [Anchors](./anchors#edits-at-an-anchor-s-edge)); the
+  browser forwards Monaco's replacements the same way (`lib/collab/replaceInText.ts`).
 - Server-side writers of one file are serialised by a transaction-level advisory lock: two
   concurrent "replace with X" must not both insert X.
 

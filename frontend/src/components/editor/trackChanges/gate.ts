@@ -15,6 +15,7 @@
 import type * as Monaco from "monaco-editor";
 import type { MonacoBinding } from "y-monaco";
 import type * as Y from "yjs";
+import { replaceInText } from "@/lib/collab/replaceInText";
 import { diffEdit, type Edit } from "@/lib/trackChanges/fold";
 
 /** The y-monaco 0.1.6 internals the gate takes over (the forwarding listener and the mutex). */
@@ -32,12 +33,14 @@ export interface GateHooks {
 type Model = Monaco.editor.ITextModel;
 type ContentChange = Monaco.editor.IModelContentChangedEvent;
 
-/** What y-monaco does with a model change: apply it to the Y.Text, right to left, in one transaction. */
+/**
+ * What y-monaco does with a model change: apply it to the Y.Text, right to left, in one transaction;
+ * replacements keep the anchors on their edges covering them (`replaceInText`).
+ */
 function forward(ytext: Y.Text, origin: unknown, e: ContentChange): void {
     ytext.doc!.transact(() => {
         [...e.changes].sort((a, b) => b.rangeOffset - a.rangeOffset).forEach((c) => {
-            ytext.delete(c.rangeOffset, c.rangeLength);
-            ytext.insert(c.rangeOffset, c.text);
+            replaceInText(ytext, { start: c.rangeOffset, end: c.rangeOffset + c.rangeLength, text: c.text });
         });
     }, origin);
 }

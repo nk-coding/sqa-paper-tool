@@ -39,11 +39,49 @@ def capture(doc: Doc, change: Callable[[], None]) -> bytes | None:
 
 
 def apply_edits(text: Text, edits: Iterable[tuple[int, int, str]]) -> None:
-    """Apply non-overlapping ``(start, end, replacement)`` edits (code point offsets of the current text)."""
+    """Apply non-overlapping ``(start, end, replacement)`` edits (code point offsets of the current text).
+
+    Each replacement is applied so that anchors keep covering it (docs/develop/anchors.md,
+    "Edits at an anchor's edge"): text shared by old and new is not touched, and the new text goes
+    right after the first replaced character before the old ones are deleted.
+    """
     current = str(text)
     for start, end, new in sorted(edits, key=lambda e: (e[0], e[1]), reverse=True):
-        b_start = byte_offset(current, start)
-        if end > start:
-            del text[b_start:byte_offset(current, end)]
+        start, end, new = trim_replacement(current, start, end, new)
+        split = replacement_split(current, start, end, new)
+        b_start, b_split, b_end = (byte_offset(current, i) for i in (start, split, end))
         if new:
-            text.insert(b_start, new)
+            text.insert(b_split, new)
+        grown = len(new.encode("utf-8"))
+        if b_end > b_split:
+            del text[b_split + grown:b_end + grown]
+        if b_split > b_start:
+            del text[b_start:b_split]
+
+
+def trim_replacement(current: str, start: int, end: int, new: str) -> tuple[int, int, str]:
+    """The edit without the characters the old and the new text share at their ends."""
+    old = current[start:end]
+    head = 0
+    while head < min(len(old), len(new)) and old[head] == new[head]:
+        head += 1
+    tail = 0
+    while tail < min(len(old), len(new)) - head and old[-1 - tail] == new[-1 - tail]:
+        tail += 1
+    return start + head, end - tail, new[head:len(new) - tail]
+
+
+def replacement_split(current: str, start: int, end: int, new: str) -> int:
+    """Where the new text of a (trimmed) replacement goes, ``start`` or ``start + 1``.
+
+    Anchors stick to their first and last character. After the first replaced character the new
+    text lies after a start that stuck to it and before an end that stuck to the last one, so a
+    span whose edge was replaced keeps covering the replacement. One replaced character cannot
+    serve both edges: it keeps the start when the word goes on after it (``w`` → ``W`` in ``we``),
+    else the end (``2`` → ``3`` in ``70.2``).
+    """
+    if not new or end == start:
+        return start
+    if end - start >= 2 or (end < len(current) and current[end].isalnum()):
+        return start + 1
+    return start

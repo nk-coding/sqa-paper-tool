@@ -27,6 +27,35 @@ file by that insert. Until then no highlight, gutter mark or margin card is draw
 for `placedIn(file)` of the annotations store), and line markers never grow with inserted text
 (`annotationsWaitForTheSyncedTextBeforeTheyAreDrawn.test.ts`).
 
+## Edits at an anchor's edge
+
+Start and end stick to the anchor's first and last character, so typing right before or after an
+anchor does not grow it (a new sentence after a claim is not part of the claim). The price: a
+replacement that deletes one of those characters must not leave the anchor behind. Yjs (browser) puts
+the new text of a plain delete-then-insert *before* the deleted characters, yrs (server) *after*
+them, and a position stuck to a deleted character resolves to where that character was — so
+replacing "70.2" by "70" at a claim's end cut the claim to "We reach" (server) and a find/replace
+that deleted and re-inserted a claim's first word moved its start past the word (browser).
+
+Every replacement — server `ydocs.text.apply_edits` (agent `edit_project_file`, search & replace,
+accepted suggestions, the diffs of `replace_text`) and browser `lib/collab/replaceInText.ts`
+(Monaco's edits through the track-changes gate) — is therefore applied as:
+
+1. **Trim** the characters old and new text share at both ends; they are not touched ("We reach" →
+   "We get" only replaces "reach"; a replacement by the same text changes nothing).
+2. **Insert after the first replaced character**, then delete the old characters. The new text then
+   lies after a start stuck to the first replaced character (Yjs counts the characters before a
+   deleted one; the server's probe from the smallest client sorts before the new text with the same
+   origin) and before an end stuck to the last one, so a span whose edge was replaced keeps covering
+   the replacement, and a replacement of a whole anchored span becomes its new text.
+3. **One replaced character** cannot serve both edges: it keeps the start when the word goes on after
+   it (`w` → `W` in "we"), otherwise the end (`2` → `3` in "70.2"). Pure insertions and deletions
+   are applied as they are.
+
+Guards: `test_anchors_keep_covering_replacements_at_their_edges.py` (also checks that Yjs places the
+anchor on the same range after a server replacement), vitest
+`anchorsKeepCoveringReplacementsAtTheirEdges.test.ts`.
+
 ## Resolving
 
 1. **Sticky**: decode the relative positions. If the text between them still holds the stored
@@ -65,7 +94,8 @@ the project scores above the thresholds. A typical case is a push that rewrote a
 wholesale: the CRDT identity of its characters is gone (the push is applied as a minimal diff,
 but a fully rewritten paragraph has nothing in common), and the new wording does not resemble
 the old quote. Edits in the browser almost never orphan an anchor unless the anchored text
-itself is deleted. There is no "re-attach" action yet: re-create the annotation on the new text.
+itself is deleted. An orphan is re-attached from its row (*Re-attach*, then select the new passage;
+agents: `reattach_claim`, `reattach_comment`, `reattach_suggestion`).
 
 **Suggestions** may anchor an empty range (an insertion). A [tracked change](./track-changes)
 re-attaches its anchor whenever its author's typing grows it (`PATCH /suggestions/{id}`). Accepting one resolves the anchor and
