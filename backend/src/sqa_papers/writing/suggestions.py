@@ -1,4 +1,5 @@
-"""Suggestions: pending edits (from the project agent or a user in suggest mode).
+"""Suggestions: pending edits (from the project agent, the "Suggest edit" form, or a user typing with
+track changes on — ``tracked``; revisions and bulk decisions: ``tracked.py``).
 
 Nothing touches the live text until a member with the editor role accepts. Accept applies the
 replacement through ``ydocs.service.apply_edits`` with ``expect = {start: original}``: if the text
@@ -11,7 +12,7 @@ from __future__ import annotations
 from psycopg.types.json import Jsonb
 
 from ..access.common import AccessError, jsonable
-from . import _ext, anchored
+from . import _ext, anchored, comments
 from . import project as P
 from .project import Who
 
@@ -34,10 +35,12 @@ def list_suggestions(conn, project_id: str, status: str | None = "pending", *,
         params.append(status)
     rows = conn.execute(sql + " ORDER BY created_at, id", params).fetchall()
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
+    authors = comments._users(conn, {r["created_by"] for r in rows})
     return [jsonable({
         "id": r["id"], "anchor": anchors.get(str(r["anchor_id"])), "original": r["original"],
         "replacement": r["replacement"], "rationale": _rationale(r, external),
-        "author_kind": r["author_kind"],
+        "author_kind": r["author_kind"], "author": authors.get(str(r["created_by"])),
+        "tracked": r.get("tracked", False), "updated_at": r.get("updated_at"),
         "chat_id": r["chat_id"], "turn_id": r["turn_id"], "created_by": r["created_by"],
         "status": r["status"], "evidence": r.get("evidence") or [],
         "decided_by": r["decided_by"], "decided_at": r["decided_at"], "created_at": r["created_at"]})
@@ -55,9 +58,10 @@ def get(conn, project_id: str, suggestion_id: str, *, external: bool = False) ->
 def create(conn, who: Who, *, file_id: str, replacement: str, rationale: str = "",
            start: int | None = None, end: int | None = None, rel_start: str | None = None,
            rel_end: str | None = None, author_kind: str = "user", chat_id: str | None = None,
-           turn_id: str | None = None, evidence: list[dict] | None = None) -> dict:
+           turn_id: str | None = None, evidence: list[dict] | None = None, tracked: bool = False) -> dict:
     """A pending suggestion to replace ``[start, end)`` (empty range = insertion). ``evidence``
-    (project agent): ``[{sentence, address}]`` linked as claims on accept (``agent_evidence``)."""
+    (project agent): ``[{sentence, address}]`` linked as claims on accept (``agent_evidence``).
+    ``tracked``: typed in track-changes mode (the editor keeps revising it while its author types)."""
     from . import agent_evidence
 
     who.require("commenter")
@@ -73,10 +77,10 @@ def create(conn, who: Who, *, file_id: str, replacement: str, rationale: str = "
         raise AccessError("the replacement equals the current text", "invalid", 422)
     row = conn.execute(
         "INSERT INTO suggestions (project_id, anchor_id, original, replacement, rationale, author_kind, "
-        "chat_id, turn_id, created_by, evidence) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-        "RETURNING id",
+        "chat_id, turn_id, created_by, evidence, tracked) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (who.project_id, anchor_id, original, replacement or "", (rationale or "")[:5000], author_kind,
-         chat_id, turn_id, who.user_id, Jsonb(links))).fetchone()
+         chat_id, turn_id, who.user_id, Jsonb(links), bool(tracked))).fetchone()
     changed(conn, who.project_id, row["id"], "pending")
     return get(conn, who.project_id, row["id"], external=who.is_external)
 

@@ -84,7 +84,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 |---|---|---|---|---|---|
 | Project | Read the guide for agents (Agent tokens → Connect an agent) | tool | any | `get_agent_guide` | Static text, no paper data: any token may read it (also the MCP resource sqa://agent-guide and GET /api/v1/agent/guide). |
 | Project | Open the project (title, role, manuscript, git URL) | tool | projects:read | `get_project` | Starting point of every session. |
-| Project | Project settings → General: title, description, spell language | tool | projects:write | `update_project_settings` | Editor-level settings of the text. |
+| Project | Project settings: title, description, spell language, track changes for everyone | tool | projects:write | `update_project_settings` | Editor-level settings of the text. |
 | Project | Add a manuscript (template) to a literature-only project | REST only | projects:write | – | One-time setup a person does when creating the project; PATCH {manuscript: true, template} with projects:write works for agents that need it. |
 | Project | Archive or delete the project | excluded | – | – | The project's lifecycle is its people's decision; a token must not remove the project it works in. |
 | Project | Copy the project | excluded | – | – | Creates a project outside the token's one project. |
@@ -133,8 +133,10 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Review | Resolve or reopen a thread | tool | projects:write | `resolve_comment` | Closing the loop on review. |
 | Review | Re-attach a lost comment | tool | projects:write | `reattach_comment` | Orphaned or fuzzy anchors. |
 | Review | Read suggestions | tool | projects:read | `list_suggestions` | Agent rationales stay hidden from tokens (may quote papers). |
-| Review | Suggest a change | tool | projects:write | `propose_edit` | For changes a person should approve. |
-| Review | Accept or reject suggestions | tool | projects:write | `review_suggestion` | Editor role, like in the margin. |
+| Review | Suggest a change; type with track changes on | tool | projects:write | `propose_edit` | For changes a person should approve; a tracked change is a suggestion the editor keeps revising. |
+| Review | Revise or withdraw own pending changes (typing on, Backspace) | tool | projects:write | `revise_suggestion`, `withdraw_suggestion` | Own suggestions only, like the editor does while its author types. |
+| Review | Accept or reject suggestions and tracked changes | tool | projects:write | `review_suggestion` | Editor role, like in the margin. |
+| Review | Accept all / reject all (per file or author) | tool | projects:write | `review_all_suggestions` | Editor role, like the margin's review menu. |
 | Review | Re-attach a stale suggestion | tool | projects:write | `reattach_suggestion` | The new passage is what it will replace. |
 | Compile | Compile (main file or another root document) | tool | projects:read | `compile_project` | Waits or returns at once; viewers are rate-limited like in the UI. |
 | Compile | Compile targets | tool | projects:read | `list_compile_targets` | Root documents. |
@@ -153,5 +155,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-70 → tool: 54, REST only: 6, git: 1, excluded: 9, in progress: 0
+72 → tool: 56, REST only: 6, git: 1, excluded: 9, in progress: 0
 <!-- parity:end -->

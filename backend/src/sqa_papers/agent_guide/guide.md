@@ -42,7 +42,7 @@ owned everything (no project) were revoked and are rejected. Scopes (the app's l
 | `register` (Manage literature) | manage the project's literature (editor role): `register_paper` (without PDF it shows as missing in Literature), `upload_paper_pdf`, `import_bibtex`, `set_paper_note`, `remove_project_paper` |
 | `verify` (Check claims) | `verify_claim`, `verify_status`: the checker's verdict; only people mark claims verified |
 | `projects:read` (Read project) | the project: info, read files, compile, diagnostics, claims, papers' BibTeX entries; search, outline, comments, suggestions, history, SyncTeX. Read-only: the token acts as a viewer even if its user may edit |
-| `projects:write` (Edit project) | changes to the project **with the user's own role in it** (a viewer's token still cannot edit, a commenter's only comment): edit project files directly (`write_project_file`, `edit_project_file`), link claim evidence, cite paper items (`cite_item`), edit papers' BibTeX entries and keys (`set_paper_bibtex`, `reset_paper_bibtex`); folders, uploads, move and delete, replace across files, comments, suggestions (propose, accept, reject), restore, versions, settings. It includes `projects:read` (the read tools accept it too). Never: members, share links, tokens, archiving or deleting the project |
+| `projects:write` (Edit project) | changes to the project **with the user's own role in it** (a viewer's token still cannot edit, a commenter's only comment): edit project files directly (`write_project_file`, `edit_project_file`), link claim evidence, cite paper items (`cite_item`), edit papers' BibTeX entries and keys (`set_paper_bibtex`, `reset_paper_bibtex`); folders, uploads, move and delete, replace across files, comments, suggestions and tracked changes (propose, revise, withdraw, accept, reject, all at once), restore, versions, settings (incl. `track_changes` for everyone). It includes `projects:read` (the read tools accept it too). Never: members, share links, tokens, archiving or deleting the project |
 | `git` (Git clone and push) | clone/push the project's repository over HTTP (user name + token as password); push needs the editor role |
 
 The app offers presets: **Read only** (`read`, `verify`, `projects:read`), **Read and edit** (all but
@@ -202,7 +202,7 @@ and hour.
 | `project_outline` | projects:read | `main_path` | headings in reading order through `\input`/`\include` with path, line, label |
 | `find_pdf_for_source` | projects:read | `path`, `line`, `main_path`, `build` | SyncTeX forward search: page, x, y and rect (PDF points, top-left origin); `exact` {start, end} of the line's text once the build's position build is ready |
 | `find_source_for_pdf` | projects:read | `page`, `x`, `y`, `main_path`, `build` | SyncTeX inverse search: the source path and line under a point of the PDF |
-| `update_project_settings` | projects:write | `title`, `description`, `spell_language`, `engine`, `auto_compile` | changes the given settings (main file: `set_project_main_file`) |
+| `update_project_settings` | projects:write | `title`, `description`, `spell_language`, `engine`, `auto_compile`, `track_changes` | changes the given settings (main file: `set_project_main_file`; `track_changes`: everyone types tracked changes) |
 | `add_spelling_words` | projects:write | `words` | adds words to the project's spell-check dictionary |
 | `list_comments` | projects:read | `resolved`, `path` | comment threads with their passage and comments (default: open ones) |
 | `add_comment` | projects:write | `path`, `quote`, `body` | opens a thread on the passage |
@@ -210,9 +210,12 @@ and hour.
 | `resolve_comment` | projects:write | `thread`, `reopen` | resolves (or reopens) a thread |
 | `update_comment` | projects:write | `comment`, `body`, `delete` | edits or deletes one of your own comments |
 | `reattach_comment` | projects:write | `thread`, `path`, `quote` | re-attaches a thread whose passage was lost |
-| `list_suggestions` | projects:read | `status` | suggested changes (default: pending) |
+| `list_suggestions` | projects:read | `status` | suggested and tracked changes (default: pending); `tracked` = typed with track changes on, `author` names its author |
 | `propose_edit` | projects:write | `path`, `find`, `replace`, `rationale` | a suggestion for a person to accept instead of a direct edit |
+| `revise_suggestion` | projects:write | `suggestion`, `replace`, `path`, `quote` | a new version of your own pending suggestion (and with `path` + `quote` a new passage); no change left withdraws it |
+| `withdraw_suggestion` | projects:write | `suggestion` | deletes your own pending suggestion |
 | `review_suggestion` | projects:write | `suggestion`, `decision` (`accept` \| `reject`) | applies or rejects a suggestion; changed text makes it `stale` |
+| `review_all_suggestions` | projects:write | `decision`, `path`, `author` (user id or `agent`) | accepts or rejects every pending suggestion (of a file / an author); stale ones are skipped and counted |
 | `reattach_suggestion` | projects:write | `suggestion`, `path`, `quote` | re-attaches a pending or stale suggestion |
 | `list_history` | projects:read | `limit`, `path` | commits, newest first, with changed files |
 | `get_history_diff` | projects:read | `sha`, `path` | the commit's unified diff (capped) |

@@ -74,16 +74,17 @@ def find_source_for_pdf(conn, viewer: Viewer, page: int, x: float, y: float, mai
 
 @tool("update_project_settings", "projects:write",
       "Change the project's title, description, spell-check language (off | en | de), LaTeX engine "
-      "(pdflatex | xelatex | lualatex) or auto-compile (true/false); only the arguments given change. "
+      "(pdflatex | xelatex | lualatex), auto-compile (true/false) or track changes for everyone "
+      "(true/false: every member's typing becomes tracked changes); only the arguments given change. "
       "The main file: set_project_main_file.")
 def update_project_settings(conn, viewer: Viewer, title: str | None = None, description: str | None = None,
                             spell_language: str | None = None, engine: str | None = None,
-                            auto_compile: bool | None = None) -> Result:
+                            auto_compile: bool | None = None, track_changes: bool | None = None) -> Result:
     _row, who = project(conn, viewer, "editor", manuscript=False)
     fields: dict = {k: v for k, v in (("title", title), ("description", description), ("engine", engine))
                     if v is not None}
-    flags = {k: v for k, v in (("spell_lang", spell_language), ("auto_compile", auto_compile))
-             if v is not None}
+    flags = {k: v for k, v in (("spell_lang", spell_language), ("auto_compile", auto_compile),
+                               ("track_changes", track_changes)) if v is not None}
     if flags:
         fields["settings"] = flags
     if not fields:
@@ -94,7 +95,8 @@ def update_project_settings(conn, viewer: Viewer, title: str | None = None, desc
     settings = row.get("settings") or {}
     return result(who, {"title": row["title"], "description": row.get("description"),
                         "engine": row.get("engine"), "spell_language": settings.get("spell_lang"),
-                        "auto_compile": settings.get("auto_compile")})
+                        "auto_compile": settings.get("auto_compile"),
+                        "track_changes": bool(settings.get("track_changes"))})
 
 
 @tool("add_spelling_words", "projects:write", "Add words to the project's spell-check dictionary.")

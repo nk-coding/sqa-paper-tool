@@ -116,12 +116,13 @@ def list_for_user(conn, user_id: str, include_archived: bool = True) -> list[dic
 
 
 def _check_settings(settings) -> dict:
-    """Known keys are typed (``auto_compile`` bool, ``spell_lang`` off|en|de); None removes a key."""
+    """Known keys are typed (``auto_compile`` and ``track_changes`` bool, ``spell_lang`` off|en|de); None
+    removes a key. ``track_changes``: everyone types with track changes on (docs/develop/track-changes.md)."""
     if not isinstance(settings, dict):
         raise Invalid("settings must be an object")
-    if "auto_compile" in settings and settings["auto_compile"] is not None \
-            and not isinstance(settings["auto_compile"], bool):
-        raise Invalid("settings.auto_compile must be true or false")
+    for flag in ("auto_compile", "track_changes"):
+        if settings.get(flag) is not None and not isinstance(settings[flag], bool):
+            raise Invalid(f"settings.{flag} must be true or false")
     if settings.get("spell_lang") is not None and settings["spell_lang"] not in SPELL_LANGS:
         raise Invalid(f"settings.spell_lang must be one of {', '.join(SPELL_LANGS)}")
     _check_spell_words(settings.get("spell_words"))

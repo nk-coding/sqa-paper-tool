@@ -1,10 +1,11 @@
 """Review of the token's project: comment threads (read, open, reply, edit/delete own, resolve,
-re-attach) and suggestions (list, propose, accept/reject, re-attach). Passages are named by
+re-attach) and suggestions — tracked changes included — (list, propose, revise/withdraw own,
+accept/reject one or all, re-attach). Passages are named by
 ``path`` + a ``quote`` that occurs exactly once (offsets are the server's, not the browser's)."""
 
 from __future__ import annotations
 
-from ...writing import comments, suggestions
+from ...writing import comments, suggestions, tracked
 from ..common import AccessError, Viewer
 from .common import Result, project, result, text_offset, tool, uuid_arg
 
@@ -72,8 +73,8 @@ def reattach_comment(conn, viewer: Viewer, thread: str, path: str, quote: str) -
 
 
 @tool("list_suggestions", "projects:read",
-      "Suggested changes (original → replacement, anchored passage, author); `status` pending "
-      "(default), accepted, rejected, stale or '' for all.")
+      "Suggested and tracked changes (original → replacement, anchored passage, author, `tracked` = typed "
+      "with track changes on); `status` pending (default), accepted, rejected, stale or '' for all.")
 def list_suggestions(conn, viewer: Viewer, status: str = "pending") -> Result:
     _row, who = project(conn, viewer)
     rows = suggestions.list_suggestions(conn, who.project_id, str(status or "") or None,
@@ -117,3 +118,39 @@ def reattach_suggestion(conn, viewer: Viewer, suggestion: str, path: str, quote:
     out = suggestions.reattach(conn, who, uuid_arg(suggestion, "suggestion"), file_id=str(row["id"]),
                                start=start, end=end)
     return result(who, {"suggestion": out})
+
+
+@tool("revise_suggestion", "projects:write",
+      "Revise one of your own pending suggestions: the new `replace` text and, with `path` + `quote` (unique "
+      "there), a new passage it replaces. A revision that changes nothing withdraws it.")
+def revise_suggestion(conn, viewer: Viewer, suggestion: str, replace: str, path: str | None = None,
+                      quote: str | None = None) -> Result:
+    _row, who = project(conn, viewer, "commenter")
+    where: dict = {}
+    if path is not None or quote is not None:
+        if not path or quote is None:
+            raise AccessError("send path and quote together", "invalid", 422)
+        row, start, end = text_offset(conn, who, path, quote)
+        where = {"file_id": str(row["id"]), "start": start, "end": end}
+    out = tracked.revise(conn, who, uuid_arg(suggestion, "suggestion"), replacement=replace, **where)
+    return result(who, {"suggestion": out})
+
+
+@tool("withdraw_suggestion", "projects:write",
+      "Withdraw one of your own pending suggestions (it is deleted).")
+def withdraw_suggestion(conn, viewer: Viewer, suggestion: str) -> Result:
+    _row, who = project(conn, viewer, "commenter")
+    suggestion = uuid_arg(suggestion, "suggestion")
+    tracked.withdraw(conn, who, suggestion)
+    return result(who, {"withdrawn": suggestion})
+
+
+@tool("review_all_suggestions", "projects:write",
+      "Accept or reject every pending suggestion / tracked change at once (`decision` = accept | reject), "
+      "optionally only in `path` and only by `author` (a user id from list_suggestions, or 'agent'). Stale "
+      "ones are marked stale and skipped; returns the counts and ids per outcome.")
+def review_all_suggestions(conn, viewer: Viewer, decision: str, path: str | None = None,
+                           author: str | None = None) -> Result:
+    _row, who = project(conn, viewer, "editor")
+    out = tracked.decide_all(conn, who, decision, file_id=_file_id(conn, who, path), author=author)
+    return result(who, out)
