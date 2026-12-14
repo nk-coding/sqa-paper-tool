@@ -18,9 +18,12 @@ export function sourcesApi(projectId: string, auth: ShareAuth | null = null) {
     return {
         list: () => req<SourceBrief[]>(""),
         get: (source: string) => req<SourceDetail>(one(source)),
-        /** The text of a version (default: the head) or of the span `selector` names. */
-        content: (source: string, version?: string | null, selector?: string | null) =>
-            req<SourceContent>(`${one(source)}/content`, { query: { version: version || undefined, selector: selector || undefined } }),
+        /** The text of a version (default: the head) or of the span `selector` names; data sources answer
+         *  the window `page` (rows, JSON children or lines; limit 1..5000) with its structure in `data`. */
+        content: (source: string, version?: string | null, selector?: string | null, page?: { offset?: number; limit?: number }) =>
+            req<SourceContent>(`${one(source)}/content`, {
+                query: { version: version || undefined, selector: selector || undefined, offset: page?.offset || undefined, limit: page?.limit },
+            }),
         /** The exact bytes of a version as text (notes are edited from these, not from the normalised lines). */
         raw: async (source: string, version: string): Promise<string> => {
             const res = await fetch(apiUrl(`${base}${one(source)}/versions/${enc(version)}/raw`), {
@@ -35,6 +38,18 @@ export function sourcesApi(projectId: string, auth: ShareAuth | null = null) {
             const share = shareQuery(auth);
             return share ? `${url}?${share}` : url;
         },
+        /** An image version's pixels for `<img>`: the bytes as uploaded, or (`selector`, `maxSide`) a PNG
+         *  crop or scale; a named version is cached as immutable. */
+        imageUrl: (source: string, version: string, opts: { selector?: string | null; maxSide?: number | null } = {}) => {
+            const query = new URLSearchParams({ version });
+            if (opts.selector) query.set("selector", opts.selector);
+            if (opts.maxSide) query.set("max_side", String(Math.round(opts.maxSide)));
+            const share = shareQuery(auth);
+            return `${apiUrl(`${base}${one(source)}/image`)}?${query}${share ? `&${share}` : ""}`;
+        },
+        /** The columns that identify a CSV/TSV source's rows across versions (null: by content). */
+        setRowKey: (source: string, rowKey: string[] | null) =>
+            req<SourceBrief>(`${one(source)}/settings`, { method: "PUT", body: { row_key: rowKey } }),
         /** A new source from a file, or (with `key`) a new version of the uploaded source `key`. */
         upload: (file: File, key?: string) => {
             const form = new FormData();

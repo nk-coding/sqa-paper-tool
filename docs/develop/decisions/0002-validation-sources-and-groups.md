@@ -529,7 +529,7 @@ Image sources, the rect resolver, pixel span hashes and the vision judge are bui
 | REST | `GET …/sources/{source}/image?version=&selector=&max_side=` for the viewer (people and guests, open images for guests): the bytes as uploaded (Pillow-identified `image/png\|jpeg\|webp`) or a PNG crop/scale; `nosniff`, CSP sandbox, inline. The raw route stays a `text/plain` attachment, named with the image's extension. |
 | Report | md/tex: the rect and a note (size, position: an image has no text); html embeds the crop of open images as a `data:` PNG (≤ 1200 px a side); the zip adds `evidence/<n>-<address>.png`. |
 | Project chat | `read_source` on an image returns the stored vision descriptions of the region (the image has no text). |
-| Not yet | the image viewer (F1/phase 3: zoom and pan, draw a rect, version switcher, side-by-side diff), using the image route and `locator.image`. |
+| Not yet | the image viewer (F1/phase 3: zoom and pan, draw a rect, version switcher, side-by-side diff), using the image route and `locator.image`: built in phase 3, see [Built: image and data viewers (V2)](#built-image-and-data-viewers-v2). |
 
 ## Built: data sources (S1)
 
@@ -552,7 +552,27 @@ adds to the text above:
 | Number check | `sources/number_check.py` (pure). The sign is ignored; fraction → percent applies when the cited value is ≤ 1 and the sentence writes a percent or decimals (*F1 of 87.3* ↔ `0.873`), percent → fraction when the cited value carries `%`. Years, numbers glued to letters and part references (*Table 3*, `\ref{…}`) are skipped. It runs after the judge answers and before `verify.apply_number_check`, which counts the matched numbers as found and is skipped when every chosen item is data. `check_result.numbers` is stored whenever both sides hold numbers, also when nothing was capped; the rationale names a missing number with its closest cited value. The check is not shown to the judge. |
 | Prompt | the judge's system prompt names data items and "for data, numbers must match the cited cells"; rows reach it as a table with a `row` column. |
 | Report | data excerpts keep their lines like code (md quotes each line, HTML a pre-wrapped block, LaTeX `\newline`); `\|`, `<`, `>` are escaped for LaTeX (`\textbar{}` …), since OT1 prints other glyphs. |
-| Not yet | the CSV and JSON viewers (phase 3, on F1); the chat's `search_sources` still searches code, notes and web pages only (logs join with the phase 3 `search_sources`). |
+| Not yet | the CSV and JSON viewers (phase 3, on F1; built, see [V2](#built-image-and-data-viewers-v2)); the chat's `search_sources` still searches code, notes and web pages only (logs join with the phase 3 `search_sources`). |
+
+## Built: image and data viewers (V2)
+
+Phase 3's viewers for `image` and `data` are built as described in
+[Claim verification → Frontend](../claim-verification#frontend) and the guide's
+[Data](../../guide/sources#data) and [Images](../../guide/sources#images). No backend change: they use the
+S1/S3 routes as built. Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Row selectors | the server's spelling, `row:3` / `row:3-7` (the brief said `rows:`); `col:` and `cell:` name a column by its header unless the name would not read back as that column through `table.column` (empty, padded, all digits, or a repeat of an earlier name), then by its 1-based number. |
+| CSV grid | `rowWindow` with 24 px rows; rows load in blocks of 200 (`content?offset=&limit=`) as they come into view; tables over 100 000 rows are shown in pages of 100 000 (a virtual list of 2 M rows would exceed the height browsers lay out). Selecting: row number (Shift: a range from the last one), header, cell; arrows/Page/Home/End move a cursor, Enter or Space select, Esc clears; a footer shows the clicked cell's whole value. |
+| Row key | the *Row key* popover in the grid's bar (editors, the head, `view` mode) with a checkbox per column, *Save* and *Follow by content* (`row_key: null`); others see the key as a pill. The server's 422 (a key that repeats) is shown in the popover. |
+| JSON | a tree of windows of 200 children (*n more entries* loads the next); a cited pointer opens its ancestors and loads further windows (of 1000) until it is listed; the chosen node pretty-printed beside the tree (not in the compact picker). The whole document has no row: clearing the selection cites it. |
+| Logs | read from the version's raw bytes in one request and split as `resolve/logfile.py` splits them (BOM dropped, any line ending, trailing whitespace stripped), because the content route answers at most 5000 lines a call. |
+| Data diff | CSV/TSV: a row diff of the first 20 000 rows of each version (LCS over row contents between the common head and tail, removed+added pairs shown as changed rows with *old → new* cells compared by column name, equal runs folded to two rows of context); it diffs by content even when a `row_key` is set. JSON (indented with `JSON.stringify`) and logs: the Monaco text diff, which now takes an optional `load`/`format`. |
+| Image | zoom 0.1×fit … 32×, around the pointer; *Select area* / *Pan* switch plus middle-button pan; arrows nudge the rect (Shift ×10, Alt resizes), Esc clears, `+ − 0 1` zoom. Images over 2048 px a side show a `max_side=2048` PNG until the zoom needs more pixels, then the original bytes on top. Focus starts on the cited rect with 40 % margin (at most 8×). |
+| Vision | `content.vision` for the selected region (the whole image without a selection) beside the image in view and focus mode, under *Vision model* with a *model output* pill; nothing is shown when the list is empty (no vision model, or no check asked yet). |
+| Image diff | side by side, each canvas starting on its cited rect (previous amber, current blue), panned and zoomed independently; different dimensions show the note that the rectangle is lost. The `selector` crops of the image route are not used (framing the full images shows the same and keeps the context). |
+| Not built | a synchronised zoom between the two sides of an image diff; multi-cell ranges (the grammar has none); a jump-to-row field for paged tables. |
 
 ## Build plan
 

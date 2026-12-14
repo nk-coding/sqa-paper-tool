@@ -1,3 +1,5 @@
+import type { SourceData, SourceSettings, VisionDescription } from "./viewTypes";
+
 /**
  * Project sources (ADR 2; backend `sqa_papers/sources/service.py`): code, notes and, as their streams
  * land, data, web links, images and HTML artefacts. Every version is immutable; evidence cites a span of
@@ -42,6 +44,8 @@ export interface SourceBrief {
     head: SourceHead | null;
     address: string;
     citations: SourceCitations;
+    /** Kind settings (CSV/TSV: `row_key`). */
+    settings?: SourceSettings;
     /** A web link's fetch (null for every other kind); poll the source while queued or fetching. */
     fetch: SourceFetch | null;
     created_via: string;
@@ -114,4 +118,8 @@ export interface SourceContent {
     meta: Record<string, unknown>;
     mime: string;
     truncated: boolean;
+    /** Data sources: the window's structure (rows, a JSON node's children, lines). */
+    data?: SourceData;
+    /** Images: what vision models said about the region (model output, beside the source). */
+    vision?: VisionDescription[];
 }

@@ -70,3 +70,6 @@ export function viewerFor(kind: string): Required<SourceViewerEntry> {
 export function hasOwnViewer(kind: string): boolean {
     return VIEWERS.has(kind);
 }
+
+registerSourceViewer("image", { viewer: defineAsyncComponent(() => import("./viewers/ImageSourceViewer.vue")), diff: defineAsyncComponent(() => import("./viewers/ImageSourceDiff.vue")) });
+registerSourceViewer("data", { viewer: defineAsyncComponent(() => import("./viewers/DataSourceViewer.vue")), diff: defineAsyncComponent(() => import("./viewers/DataSourceDiff.vue")) });

@@ -563,6 +563,32 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
   `SourceEvidenceRow`, hovers *name · selector* (`lib/sources/evidence.ts`), and `EvidencePane` shows
   `SourceEvidenceView` (the viewer in `focus` mode at the evidence's version; for changed evidence the
   diff `prev_version` → version, switchable to *Now*).
+- Image and data viewers (ADR 2 phase 3, stream V2; guide [Data](../guide/sources#data),
+  [Images](../guide/sources#images)), registered in `registry.ts` for `image` and `data`. Selectors
+  are parsed and written in `lib/sources/viewSelectors.ts` the way `sources/address.py` and the
+  resolvers read them; the content route's extra shapes (`data`, `vision`) are typed in
+  `lib/sources/viewTypes.ts`. **Image** (`viewers/ImageSourceViewer.vue`, `image/`): `ImageCanvas`
+  zooms (wheel, around the pointer) and pans in plain numbers (`imageView.ts`: screen = image × scale +
+  offset), draws rectangles in whole original pixels of the meta's `width` × `height` (EXIF orientation
+  applied, as the browser shows it), nudges them by key and frames the cited one in focus mode. The
+  pixels come from `GET …/image?version=` (a named version is immutable in the cache); an image over
+  2048 px a side loads first as `max_side=2048` and as uploaded only once the zoom needs the pixels.
+  `VisionList` shows `content.vision` (model output, labelled so). The diff shows both versions side by
+  side and says when a resize lost the rectangle. **Data** (`viewers/DataSourceViewer.vue` picks by
+  format, `data/`): `DataTable` is a grid on `lib/rowWindow.ts` (24 px rows, sticky header and row
+  numbers) whose rows load in blocks of 200 through `content?offset=&limit=` (`tableRows.ts`); tables
+  past 100 000 rows are paged, since a virtual list higher than that exceeds what browsers lay out.
+  `tableMarks.ts` turns a selector into marks and a click or the keyboard cursor into a selector;
+  columns are named by header unless the name would read back as another column (empty, padded,
+  numeric, repeated), then by number. `RowKeyControl` sets `PUT …/settings {row_key}` (editors, on the
+  head in the view). `DataJsonTree` loads a node's children in windows of 200 when it opens
+  (`jsonTree.ts`; `expandTo` opens the way to a cited pointer, loading further windows until it is
+  listed) and prints the chosen node beside the tree. Logs (`DataLogView`) are read from the version's
+  bytes (`logText.ts` counts lines as `resolve/logfile.py` does), since the content route answers at
+  most 5000 lines a call. The data diff is a row diff for tables (`rowDiff.ts`: LCS over row contents
+  between the common head and tail, removed+added pairs shown as changed rows with their changed
+  cells by column name, equal runs folded; the first 20 000 rows of each version) and the Monaco text
+  diff for JSON (indented) and logs (`TextSourceDiff` takes a `load` and `format` for that).
 
 ## Guards
 

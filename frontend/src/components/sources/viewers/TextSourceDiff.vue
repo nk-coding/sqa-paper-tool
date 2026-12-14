@@ -13,7 +13,8 @@ import { citedDecorations, monacoLanguage, viewerOptions } from "../monacoText";
 import type { SourceDiffProps } from "../registry";
 import { loadSourceText } from "../useSourceText";
 
-const props = defineProps<SourceDiffProps>();
+/** `load`/`format`: a kind's own text of a version (data: a log's lines, JSON indented) and language. */
+const props = defineProps<SourceDiffProps & { load?: (version: string) => Promise<string>; format?: string }>();
 const { t } = useI18n();
 const host = ref<HTMLElement | null>(null);
 const error = ref<string | null>(null);
@@ -21,7 +22,7 @@ const loading = ref(true);
 let diff: Monaco.editor.IStandaloneDiffEditor | null = null;
 let models: Monaco.editor.ITextModel[] = [];
 let unmounted = false;
-const format = computed(() => (props.source.kind === "code" ? props.source.format : props.source.kind === "note" ? "markdown" : "plaintext"));
+const format = computed(() => props.format ?? (props.source.kind === "code" ? props.source.format : props.source.kind === "note" ? "markdown" : "plaintext"));
 
 function dispose() {
     diff?.dispose();
@@ -34,7 +35,7 @@ async function show() {
     loading.value = true;
     error.value = null;
     try {
-        const load = (v: string) => loadSourceText(props.api, props.source.id, props.source.key, v);
+        const load = (v: string) => props.load?.(v) ?? loadSourceText(props.api, props.source.id, props.source.key, v);
         const [api, before, after] = await Promise.all([loadMonaco(), load(props.from), load(props.to)]);
         if (unmounted || !host.value) return;
         dispose();

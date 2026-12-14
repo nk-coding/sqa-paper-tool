@@ -30,7 +30,7 @@ const source = computed<SourceBrief>(() => {
     return store.byKey(e.source_key) ?? {
         id: e.source_id, key: e.source_key, kind: e.kind, format: e.format, name: e.name, origin: "", path: e.path, url: null,
         confidential: e.confidential, confidential_locked: false, head: null, address: e.address,
-        citations: { current: 0, lost: 0, claims: 0 }, created_via: "", created_at: "", updated_at: "",
+        citations: { current: 0, lost: 0, claims: 0 }, fetch: null, created_via: "", created_at: "", updated_at: "",
     };
 });
 const head = computed(() => source.value.head?.version === props.evidence.version);
