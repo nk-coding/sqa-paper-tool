@@ -386,6 +386,7 @@ with `src:` addresses, plus an optional `group` per claim; older importers ignor
 | Evidence when a source gets a new version | **Follow the latest version** (as proposed): unchanged span moves silently, changed span makes the claim `changed`. |
 | Who signs off a group | **Editor role** (editor, owner), only when every claim in the group is verified. |
 | Project chat and sources | **Yes, like papers**: chat tools search/read sources and cite `src:` addresses, confidential ones included (internal, behind the llm-proxy). |
+| Refetch schedule for web links (2026-12-15) | **Manual only**: a page is fetched on *Add link* or *Refetch* by a member or a token, never on a schedule, so a URL leaves the house only when someone asks (§9). |
 
 ## Open questions
 
@@ -394,7 +395,7 @@ with `src:` addresses, plus an optional `group` per claim; older importers ignor
 3. **Sign-off**: editor role (proposed) or commenter like verify? Sign-off *with exceptions* (a note
    naming claims that are rejected on purpose)?
 4. **Names in exported reports**: full names, initials, or none (anonymous submission)?
-5. **Refetch schedule** for web links (for example weekly with a drift notice), or manual only?
+5. ~~**Refetch schedule**~~: decided, manual only (see above).
 6. **Pinning**: should a person be able to pin evidence to one version (a release tag of the code)
    instead of following the head?
 7. ~~**Project chat**~~: decided, yes, like papers (see above).
