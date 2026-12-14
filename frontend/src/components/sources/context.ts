@@ -64,7 +64,9 @@ export function useSources(): { ctx: SourcesContext; store: ReturnType<typeof us
         void store.use(id, api);
         const session = shell?.session.value;
         if (session) store.follow((fn) => session.ctx.onEvent("claims", fn));
-        if (ctx.canEdit.value) void store.loadKinds();
     }, { immediate: true });
+    // The role arrives with the project row, often after the API client: ask for the kinds (Add link)
+    // once the caller turns out to be an editor, not only if they already were.
+    watch(ctx.canEdit, (can) => can && void store.loadKinds(), { immediate: true });
     return { ctx, store };
 }
