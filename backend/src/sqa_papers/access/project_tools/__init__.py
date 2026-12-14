@@ -3,4 +3,13 @@ project-token agent can do every writing step a member can (docs/develop/agent-p
 
 Importing the package registers the tools in ``access.tools.TOOLS`` (MCP and REST alike)."""
 
-from . import files, groups, history, literature, output, papers, review  # noqa: F401 - registers the tools
+from . import (  # noqa: F401 - registers the tools
+    files,
+    groups,
+    history,
+    literature,
+    output,
+    papers,
+    review,
+    sources,
+)

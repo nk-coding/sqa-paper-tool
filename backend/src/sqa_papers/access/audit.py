@@ -1,4 +1,4 @@
-"""``audit_log`` writer: one row per external-agent call (token, tool, paper, item, chars)."""
+"""``audit_log`` writer: one row per external-agent call (token, tool, paper or source, item, chars)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ def record(
     status: str = "ok",
     detail: dict | None = None,
     project_id: str | None = None,
+    source_id: str | None = None,
 ) -> None:
     """Log a call of an external viewer; internal (session) calls are not audited here.
 
@@ -32,9 +33,10 @@ def record(
         with conn.transaction():  # savepoint: a failed log row must not abort the caller's work
             conn.execute(
                 "INSERT INTO audit_log (user_id, token_id, tool, paper_id, item_key, chars_returned, "
-                "status, detail, project_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)",
+                "status, detail, project_id, source_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s)",
                 (viewer.user_id, viewer.token_id, tool, paper_id, item_key, int(chars), status,
-                 json.dumps(detail or {}, default=str), project_id),
+                 json.dumps(detail or {}, default=str), project_id, source_id),
             )
     except Exception:  # noqa: BLE001 - never lose the answer because the log row failed
         log.exception("audit_log insert failed for tool %s", tool)

@@ -39,7 +39,8 @@ def _targets(conn, project_id: str, row: dict) -> tuple[list[dict], list[str], s
     """(ready papers to check, cite keys without a paper, attached evidence text)."""
     keyed = refs.keys_to_papers(conn, project_id, list(row["cite_keys"] or []))
     attached = evidence.for_claims(conn, [str(row["id"])]).get(str(row["id"]), [])
-    ids = list(dict.fromkeys([str(e["paper_id"]) for e in attached] + list(keyed.values())))
+    ids = list(dict.fromkeys([str(e["paper_id"]) for e in attached if e.get("type") != "source"]
+                             + list(keyed.values())))
     found = [p for p in (papers.get(conn, i) for i in ids[:MAX_PAPERS]) if p]
     ready = [p for p in found if p["state"] == "ready" and p.get("current_file_id")]
     unresolved = [k for k in row["cite_keys"] or [] if k not in keyed]

@@ -9,6 +9,12 @@ project qualify; for callers that hide confidential papers (share-link guests, t
 Evidence notes are internal: members and the project agent write them freely (they may quote
 confidential or uncapped paper text), so external views (agent tokens, share-link guests, the git
 sidecar ``.sqa/claims.json``) never get them.
+
+Source evidence (``src:<key>@<version>#<selector>``, the ``file:<path>#…`` alias; ADR 2) lives in
+``claim_source_evidence`` (:mod:`sqa_papers.sources.evidence`): :func:`attach` sends those addresses
+there, and :func:`for_claims` returns the union of both tables — every reader of evidence goes
+through it. Items say their ``type`` (``paper`` | ``source``); :func:`ident` and :func:`detach_item`
+work on either.
 """
 
 from __future__ import annotations
@@ -16,6 +22,8 @@ from __future__ import annotations
 from ..access import items
 from ..access.common import AccessError, address, jsonable
 from ..access.resolve import require_ready
+from ..sources import address as source_address
+from ..sources import evidence as source_evidence
 from . import related
 
 
@@ -66,8 +74,13 @@ def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note:
            via: str = "user") -> dict:
     """Attach (or refresh) one evidence item. ``keep_note``: an empty ``note`` keeps the stored one
     (git imports: the exported sidecar never carries notes). ``via``: who linked it (an existing
-    item keeps its first attribution)."""
+    item keeps its first attribution). ``src:``/``file:`` addresses attach source evidence."""
     project_id = _claim_project(conn, claim_id)
+    joined = source_address.join(paper_ident, item_key)
+    if source_address.is_source_address(joined):
+        return source_evidence.attach(conn, claim_id, project_id, joined, note=note, user_id=user_id,
+                                      via=via if via in VIA else "user", hide_confidential=external,
+                                      keep_note=keep_note)
     paper, item = resolve_item(conn, project_id, paper_ident, item_key, external=external)
     note_sql = "CASE WHEN EXCLUDED.note = '' THEN claim_evidence.note ELSE EXCLUDED.note END" if keep_note \
         else "EXCLUDED.note"
@@ -78,8 +91,37 @@ def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note:
         (str(claim_id), paper["id"], item["key"], item["file_id"], (note or "")[:2000], user_id,
          via if via in VIA else "user"))
     conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (str(claim_id),))
-    return {"paper_id": str(paper["id"]), "paper_ref": paper["ref"], "item_key": item["key"],
+    return {"type": "paper", "paper_id": str(paper["id"]), "paper_ref": paper["ref"], "item_key": item["key"],
             "address": address(paper["ref"], item["key"])}
+
+
+def ident(item: dict) -> tuple[str, str, str]:
+    """The identity of an evidence item (an :func:`attach` answer or a :func:`for_claims` item):
+    ``("paper", paper id, item key)`` or ``("source", source id, selector)``."""
+    if item.get("type") == "source":
+        return "source", str(item["source_id"]), str(item.get("selector") or "")
+    return "paper", str(item["paper_id"]), str(item["item_key"])
+
+
+def detach_item(conn, claim_id: str, item: dict, *, external: bool = False) -> bool:
+    """Remove the evidence item ``item`` (paper or source) from the claim."""
+    kind, target, key = ident(item)
+    if kind == "source":
+        return source_evidence.detach(conn, claim_id, target, key, hide_confidential=external)
+    return detach(conn, claim_id, target, key, external=external)
+
+
+def find(items: list[dict], text: str) -> dict | None:
+    """The evidence item an address names: paper items by their address, source items by source and
+    selector (any version; see ``sources.evidence.matches``)."""
+    text = str(text or "").strip()
+    for previous in (False, True):
+        for item in items:
+            if item.get("type") == "source" and source_evidence.matches(item, text, previous=previous):
+                return item
+            if item.get("type") != "source" and not previous and item.get("address") == text:
+                return item
+    return None
 
 
 def detach(conn, claim_id: str, paper_id: str, item_key: str, *, external: bool = False) -> bool:
@@ -96,7 +138,8 @@ def detach(conn, claim_id: str, paper_id: str, item_key: str, *, external: bool 
 
 def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confidential: bool = False,
                with_notes: bool = True, open_text_only: bool = False) -> dict[str, list[dict]]:
-    """claim id → evidence ``{paper_id, paper_ref, title, item_key, kind, text, locator, file_id, note}``.
+    """claim id → evidence ``{type: "paper", paper_id, paper_ref, title, item_key, kind, text, locator,
+    file_id, note}`` and source evidence (``type: "source"``, see ``sources.evidence``), by time added.
 
     ``with_text=False`` leaves out the item text (external callers get addresses and locators only);
     ``hide_confidential`` leaves out evidence of papers the claim's project holds confidentially (or no
@@ -109,7 +152,7 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confi
     rows = conn.execute(
         "SELECT e.claim_id, e.paper_id, e.item_key, e.file_id, e.note, e.added_via, p.ref, p.title, "
         "coalesce(pp.confidential, true) AS confidential, "
-        "i.kind, i.text, i.locator, f.version AS file_version FROM claim_evidence e "
+        "i.kind, i.text, i.locator, f.version AS file_version, e.added_at FROM claim_evidence e "
         "JOIN claims c ON c.id = e.claim_id JOIN papers p ON p.id = e.paper_id "
         "LEFT JOIN project_papers pp ON pp.project_id = c.project_id AND pp.paper_id = e.paper_id "
         "LEFT JOIN paper_files f ON f.id = e.file_id "
@@ -120,13 +163,18 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confi
         if hide_confidential and r["confidential"]:
             continue
         withheld = open_text_only and r["confidential"]
-        ev = {"paper_id": r["paper_id"], "paper_ref": r["ref"], "title": r["title"],
+        ev = {"type": "paper", "paper_id": r["paper_id"], "paper_ref": r["ref"], "title": r["title"],
               "item_key": r["item_key"],
               "address": address(r["ref"], r["item_key"]), "kind": r["kind"], "file_id": r["file_id"],
               "file_version": r["file_version"], "note": r["note"] if with_notes and not withheld else "",
               "added_via": r["added_via"], "confidential": bool(r["confidential"]),
-              "locator": r["locator"]}
+              "locator": r["locator"], "state": "current", "added_at": r["added_at"]}
         if with_text and not withheld:
             ev["text"] = r["text"]
         out.setdefault(str(r["claim_id"]), []).append(jsonable(ev))
+    sources = source_evidence.for_claims(conn, claim_ids, with_text=with_text,
+                                         hide_confidential=hide_confidential, with_notes=with_notes,
+                                         open_text_only=open_text_only)
+    for claim_id, found in sources.items():
+        out[claim_id] = sorted([*out.get(claim_id, []), *found], key=lambda e: str(e.get("added_at") or ""))
     return out

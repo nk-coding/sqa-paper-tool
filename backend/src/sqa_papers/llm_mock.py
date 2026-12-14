@@ -2,7 +2,8 @@
 
 * :func:`complete` answers blocking calls. A system prompt containing ``VERIFY_JUDGE``
   gets a claim-verification verdict computed from word overlap between the claim and the
-  candidate sentences listed in the user message; anything else gets a short echo.
+  candidates listed in the user message (a candidate runs until the next ``[key]`` line, so a
+  code span's numbered lines count); anything else gets a short echo.
 * :func:`embed` returns tiny hashed bag-of-words vectors (stable across runs).
 * :func:`mock_chat_model` is a LangChain chat model for the agent loop (M4 extends it).
 """
@@ -47,7 +48,9 @@ def complete(messages: list[dict]) -> str:
     if "VERIFY_JUDGE" in system:
         claim_m = _CLAIM.search(user)
         claim = claim_m.group("claim").strip() if claim_m else ""
-        cands = [(m.group("key"), m.group("text")) for m in _CANDIDATE.finditer(user)]
+        found = list(_CANDIDATE.finditer(user))
+        ends = [m.start() for m in found[1:]] + [len(user)]
+        cands = [(m.group("key"), user[m.start("text"):end]) for m, end in zip(found, ends, strict=True)]
         return json.dumps(judge(claim, cands))
     return f"(mock) {user[:200]}"
 

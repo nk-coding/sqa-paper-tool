@@ -8,6 +8,11 @@ the project, it looks for better evidence in them (``access.verify``) and attach
 sentence — as its own change (``claim_evidence.added_via = 'checker'``, no user). It never removes
 evidence, and it never touches a link a person verified (it records its doubt there).
 
+Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers (each item at
+most ``MAX_ITEM_CHARS``); notes never reach the judge (people verify them) and lost spans have nothing
+to judge. Before a project's run the cited project files are snapshotted, so a file edited since makes
+a new version whose changed spans make their claims due.
+
 The result goes to ``claims.check_result`` with the fingerprint it judged (``review.fingerprint``);
 the claim's ``status`` follows it. Checks run debounced in the worker (``check_worker``: sweeper →
 ``claim_check`` job, yielding to interactive chat turns before each model call) and on demand
@@ -32,6 +37,7 @@ log = logging.getLogger(__name__)
 JOB = "claim_check"
 MAX_PER_RUN = 40      # claims checked per job; the rest makes the project due again
 MAX_FIX_PAPERS = 3    # cited papers searched for better evidence
+MAX_ITEM_CHARS = 4000  # one source span the judge reads; longer ones are cannot_judge "span too long"
 _LABEL = {"supported": "supports", "partially": "partly", "refuted": "does_not_support",
           "not_found": "does_not_support"}
 _STATUS = {"supports": "supported", "partly": "partial", "does_not_support": "unsupported",
@@ -40,8 +46,10 @@ _RANK = ("supports", "partly", "does_not_support", "cannot_judge")
 
 SYSTEM_PROMPT = """VERIFY_JUDGE
 You check one link in a scientific manuscript: a sentence the author wrote and the evidence items
-(sentences, figure or table captions of the cited papers) linked to it as its support. Use ONLY
-these items, no outside knowledge. Answer with one JSON object and nothing else:
+(sentences, figure or table captions of the cited papers; spans of the project's code with line
+numbers) linked to it as its support. Use ONLY these items, no outside knowledge. For code, judge
+what the code does as written; comments and names are not evidence of behaviour. Answer with one
+JSON object and nothing else:
 {"label": "supported" | "partially" | "refuted" | "not_found",
  "evidence": ["<item key>", ...],
  "rationale": "<one or two sentences: what the items say and what is missing>"}
@@ -52,29 +60,83 @@ these items, no outside knowledge. Answer with one JSON object and nothing else:
 List the decisive item first. Keys exactly as given in brackets, at most 3."""
 
 
+def _candidate(i: dict) -> str:
+    if i.get("type") == "source":
+        where = f"{i.get('path') or i.get('name')} {i.get('label') or i.get('selector') or 'whole'}"
+        return f"[{i['key']}] ({i['kind']}, {where})\n{i['judge_text']}"
+    return f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['judge_text']}"
+
+
 def _prompt(text: str, items: list[dict]) -> list[dict]:
-    lines = [f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['text']}" for i in items]
+    lines = [_candidate(i) for i in items]
     return [{"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": f"CLAIM: {text}\n\nCANDIDATES:\n" + "\n".join(lines)}]
 
 
+NOTES_BY_PEOPLE = "notes are verified by people"
+_REASONS = {"lost": "lost: the cited span is gone from the source; re-attach it",
+            "long": "span too long", "people": NOTES_BY_PEOPLE}
+
+
+def _judge_text(e: dict) -> tuple[str, str]:
+    """(what the judge reads, why it reads nothing): source spans by their resolver, notes never."""
+    if e.get("type") != "source":
+        return (e.get("text") or ""), ""
+    from ..sources import resolve
+
+    if e.get("state") == "lost":
+        return "", _REASONS["lost"]
+    resolver = resolve.for_kind(e["kind"])
+    if not resolver.judged:
+        return "", _REASONS["people"]
+    loc = e.get("locator") or {}
+    out = resolver.judge_text(resolve.Span(e.get("selector") or "", e.get("text") or "", loc, "", ""))
+    return ("", _REASONS["long"]) if len(out) > MAX_ITEM_CHARS else (out, "")
+
+
 def _decisive(ev: dict, quote: str | None = None) -> dict:
     loc = ev.get("locator") or {}
+    quote = quote if quote is not None else ev.get("text")
+    if ev.get("type") == "source":
+        return {"address": ev["address"], "source_id": str(ev["source_id"]), "source_key": ev["source_key"],
+                "selector": ev.get("selector"), "kind": ev.get("kind"), "title": ev.get("name"),
+                "locator": loc, "quote": quote}
     return {"address": ev["address"], "paper_id": str(ev["paper_id"]), "paper_ref": ev["paper_ref"],
             "item_key": ev["item_key"], "title": ev.get("title"), "page": loc.get("page"),
-            "rects": loc.get("rects") or [], "quote": quote if quote is not None else ev.get("text")}
+            "rects": loc.get("rects") or [], "quote": quote}
+
+
+def _no_usable(items: list[dict], listed: list[dict]) -> str:
+    reasons = {i.get("reason") for i in listed}
+    if not items:
+        return "No evidence is linked."
+    if reasons == {NOTES_BY_PEOPLE}:
+        return "The evidence is notes only; notes are verified by people."
+    if _REASONS["lost"] in reasons:
+        return "Cited source spans are lost; re-attach them to the current version."
+    return "The linked evidence has no text to compare."
+
+
+def _usable(items: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(items the judge reads, keyed E1…; every item listed with the reason it is not read)."""
+    usable, listed = [], []
+    for n, e in enumerate(items, 1):
+        read, reason = _judge_text(e)
+        listed.append({"address": e["address"], "relevant": False, **({"reason": reason} if reason else {})})
+        if read.strip():
+            usable.append({**e, "key": f"E{n}", "judge_text": read})
+    return usable, listed
 
 
 def judge(text: str, items: list[dict], background: bool = False) -> dict:
     """``{verdict, contradicted, rationale, decisive, items}`` for a sentence and its evidence."""
-    usable = [{**e, "key": f"E{n}"} for n, e in enumerate(items, 1) if (e.get("text") or "").strip()]
-    listed = [{"address": e["address"], "relevant": False} for e in items]
+    usable, listed = _usable(items)
     if not text.strip():
         return {"verdict": "cannot_judge", "rationale": "The sentence is empty.", "decisive": None,
                 "items": listed}
     if not usable:
-        why = "No evidence is linked." if not items else "The linked evidence has no text to compare."
-        return {"verdict": "cannot_judge", "rationale": why, "decisive": None, "items": listed}
+        return {"verdict": "cannot_judge", "rationale": _no_usable(items, listed), "decisive": None,
+                "items": listed}
     if background:
         llm_priority.yield_to_turns()
     raw = llm.chat_completion(_prompt(text, usable), model=settings.llm_model, json_object=True,
@@ -82,12 +144,12 @@ def judge(text: str, items: list[dict], background: bool = False) -> dict:
     by_key = {e["key"]: e for e in usable}
     verdict = verify.parse_verdict(raw, set(by_key))
     chosen = [by_key[k] for k in verdict["evidence"]]
-    verdict = verify.apply_number_check(verdict, text, " ".join(e["text"] for e in chosen))
+    verdict = verify.apply_number_check(verdict, text, " ".join(e.get("text") or "" for e in chosen))
     relevant = {e["address"] for e in chosen}
     return {"verdict": _LABEL.get(verdict["label"], "does_not_support"),
             "contradicted": verdict["label"] == "refuted", "rationale": verdict.get("rationale") or "",
             "decisive": _decisive(chosen[0]) if chosen else None,
-            "items": [{"address": e["address"], "relevant": e["address"] in relevant} for e in items]}
+            "items": [{**i, "relevant": i["address"] in relevant} for i in listed]}
 
 
 def _cited_papers(conn, project_id: str, row: dict) -> list[dict]:
@@ -245,8 +307,10 @@ def due_claims(conn, project_id: str) -> list[str]:
 def check_project(project_id: str, claim_ids: list[str] | None = None, *, background: bool = True) -> dict:
     """Check the given claims (always) or every due claim of the project, then classify the
     sentences agents wrote (``statements``)."""
+    from ..sources import project_files
     from . import statements
 
+    project_files.snapshot_project(project_id)  # cited project files edited since: new versions follow
     with db.connection() as conn:
         todo = list(dict.fromkeys(claim_ids)) if claim_ids else due_claims(conn, project_id)
     # In phases, so the run's model requests come grouped by model: all judgements (chat), then the

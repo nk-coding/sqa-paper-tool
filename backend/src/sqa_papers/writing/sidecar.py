@@ -7,7 +7,8 @@ Format (version 1, stable: claims sorted by id, keys sorted, two-space indent, t
                  "note": "...",
                  "anchor": {"path": "main.tex", "quote": "...", "prefix": "...", "suffix": "...",
                             "pos_hint": 123},
-                 "evidence": [{"address": "arxiv:2401.01234#s:12", "note": ""}],
+                 "evidence": [{"address": "arxiv:2401.01234#s:12", "note": ""},
+                              {"address": "src:eval-py@3f2a9c1b04de#L10-L42", "note": ""}],
                  "group": "RQ1"}],
      "deleted": []}
 
@@ -26,9 +27,11 @@ Import rules (a push that changed the file):
 - ``status`` is export-only: verdicts come from verification, never from a pushed file.
 - A claim missing from the file is **kept**. Only ids listed in ``deleted`` are deleted.
 
-Confidential papers never leave the platform: the export omits their evidence, and an import never
-removes it (it was not in the file). Pushers are external (every git login is an agent token or a
-share link), so a pushed file cannot attach evidence of a confidential paper either.
+Confidential papers and sources never leave the platform: the export omits their evidence, and an
+import never removes it (it was not in the file). Pushers are external (every git login is an agent
+token or a share link), so a pushed file cannot attach evidence of a confidential paper or source
+either. Source evidence follows its source's head version, so an exported ``src:`` address may name an
+older version on import; it is attached there and follows to the head.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ import json
 import logging
 
 from ..access.common import AccessError
+from ..sources.address import is_source_address
 from . import anchored, claims, evidence, groups, latex
 from . import project as P
 
@@ -94,23 +98,31 @@ def _anchor_moved(conn, claim: dict, anchor: dict) -> bool:
     return not current or current["quote"] != anchor.get("quote") or current["path"] != anchor.get("path")
 
 
+def _attach(conn, project_id: str, claim_id: str, item: dict, external: bool) -> tuple | None:
+    """One evidence entry of the file (paper ``ref#key`` or source ``src:…``); its identity, or None
+    when it names nothing the pusher may link."""
+    addr, note = str(item.get("address") or ""), str(item.get("note") or "")
+    try:
+        with conn.transaction():
+            if is_source_address(addr):
+                return evidence.ident(evidence.attach(conn, claim_id, addr, None, note=note,
+                                                      external=external, keep_note=True, via="git"))
+            paper, it = evidence.resolve_item(conn, project_id, addr, None, external=external)
+            evidence.attach(conn, claim_id, str(paper["id"]), it["key"], note=note, external=external,
+                            keep_note=True)
+            return "paper", str(paper["id"]), it["key"]
+    except AccessError as exc:
+        log.info("sidecar evidence %s skipped: %s", addr, exc.detail)
+        return None
+
+
 def _sync_evidence(conn, project_id: str, claim_id: str, items: list[dict], external: bool) -> None:
     """Evidence follows the file; confidential evidence (never exported) is left alone."""
-    wanted = set()
-    for item in items:
-        try:
-            paper, it = evidence.resolve_item(conn, project_id, str(item.get("address") or ""), None,
-                                              external=external)
-        except AccessError as exc:
-            log.info("sidecar evidence %s skipped: %s", item.get("address"), exc.detail)
-            continue
-        evidence.attach(conn, claim_id, str(paper["id"]), it["key"], note=str(item.get("note") or ""),
-                        external=external, keep_note=True)
-        wanted.add((str(paper["id"]), it["key"]))
+    wanted = {found for item in items if (found := _attach(conn, project_id, claim_id, item, external))}
     shown = evidence.for_claims(conn, [claim_id], with_text=False, hide_confidential=True)
     for e in shown.get(claim_id, []):
-        if (str(e["paper_id"]), e["item_key"]) not in wanted:
-            evidence.detach(conn, claim_id, str(e["paper_id"]), e["item_key"])
+        if evidence.ident(e) not in wanted:
+            evidence.detach_item(conn, claim_id, e)
 
 
 def _claim_fields(item: dict) -> tuple[str, list[str], str]:

@@ -11,6 +11,10 @@
 - The reuse lookup (another project adding the same paper) only ever offers papers that some
   project holds non-confidentially (:func:`reusable_sql`), never which project.
 
+Project sources (ADR 2) follow the same rules through the ``source_*`` twins below: members see all,
+agent tokens all (confidential ones only as capped, budgeted excerpts: :func:`whole_source_allowed`),
+share-link guests only open ones (:func:`source_visible`).
+
 A viewer is anything with ``user_id``, ``project_id``, ``external`` and, for tokens, ``token_id``
 (attributes or dict keys): :class:`~.common.Viewer`, a ``ProjectViewer``-derived viewer, or
 ``{"user_id": …, …}``. An external viewer without ``token_id`` is treated as a guest (the safe side).
@@ -117,6 +121,25 @@ def project_paper(conn, project_id: str, paper_id: str) -> dict | None:
         " FROM project_papers WHERE project_id = %s AND paper_id = %s",
         (str(project_id), str(paper_id)),
     ).fetchone()
+
+
+# ── project sources (the twins of the paper rules above) ────────────────────────────────
+
+
+def source_visible(viewer: Any, source: dict) -> bool:
+    """The source exists for ``viewer``: not removed, and not confidential for guests (who must not
+    learn that it exists: their lookups answer not_found)."""
+    if source.get("removed_at"):
+        return False
+    return not (source.get("confidential") and hides_confidential(viewer))
+
+
+def whole_source_allowed(viewer: Any, source: dict) -> bool:
+    """May ``viewer`` get this source whole (all text, raw bytes, no caps or budget)? Internal viewers:
+    yes; agent tokens and guests: open sources only (guests never see confidential ones at all)."""
+    if not _get(viewer, "external", False):
+        return True
+    return source_visible(viewer, source) and not source.get("confidential")
 
 
 # ── reuse across projects ──────────────────────────────────────────────────────────

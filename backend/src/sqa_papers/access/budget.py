@@ -10,6 +10,9 @@ any 24 h window, summed from ``audit_log.chars_returned``. Evidence quotes of
 ``verify_claim`` are charged too; figures, table cells and verdicts are not (decision §10).
 Check and charge happen under a per-user advisory lock (:func:`lock_user`), so parallel
 calls cannot overrun the budget. Internal viewers are never capped.
+
+Confidential project sources (ADR 2) get the same caps per call and their own per-user per-source
+24 h budget of the same size (``audit_log.source_id``): :func:`source_caps_for`.
 """
 
 from __future__ import annotations
@@ -73,6 +76,29 @@ def caps_for(conn, viewer: Viewer, paper_id: str) -> Caps:
             429,
         )
     return Caps(settings.external_max_sentences, settings.external_max_chars, remaining)
+
+
+def used_source_chars(conn, user_id: str, source_id: str) -> int:
+    """Source text handed to *any* token of ``user_id`` in the last 24 h."""
+    row = conn.execute(
+        "SELECT coalesce(sum(chars_returned), 0) AS used FROM audit_log "
+        "WHERE user_id = %s AND token_id IS NOT NULL AND source_id = %s AND at > now() - interval '24 hours'",
+        (user_id, str(source_id))).fetchone()
+    return int(row["used"])
+
+
+def source_caps_for(conn, viewer: Viewer, source: dict) -> Caps:
+    """Caps for reading ``source``: none for internal viewers and open sources, else the excerpt caps
+    with what is left of the source's 24 h budget (429 when it is used up)."""
+    from .visibility import whole_source_allowed
+
+    if whole_source_allowed(viewer, source):
+        return UNCAPPED
+    left = settings.external_budget_chars_per_paper - used_source_chars(conn, viewer.user_id, source["id"])
+    if left <= 0:
+        raise AccessError("Text budget for this source is used up for 24 h; ask the user to check the rest "
+                          "in the source viewer.", "budget_exhausted", 429)
+    return Caps(settings.external_max_sentences, settings.external_max_chars, left)
 
 
 def apply_caps(pieces: list[dict], caps: Caps, text_key: str = "text") -> tuple[list[dict], bool, int]:

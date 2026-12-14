@@ -12,7 +12,7 @@ UPLOADS_PER_HOUR = 120
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # decoded size of one base64 upload through a tool
 
 UPLOAD_ACTIONS = (
-    "upload_project_file", "upload_paper_pdf",
+    "upload_project_file", "upload_paper_pdf", "upload_source",
     "project:POST /projects/{project_id}/files/upload",  # REST routes, as projects.access audits them
     "project:POST /projects/{project_id}/papers/upload",
 )

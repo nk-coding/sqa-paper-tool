@@ -24,6 +24,9 @@ router = APIRouter(prefix="/projects/{project_id}/claims", tags=["writing"])
 
 
 class EvidenceRef(BaseModel):
+    """A paper item (``paper`` = ref or id, ``item_key``; or the address ``ref#key``) or a source span
+    (``paper`` = ``src:<key>[@<version>][#<selector>]`` or ``file:<path>#<selector>``)."""
+
     paper: str = Field(min_length=1, max_length=1000)
     item_key: str | None = Field(default=None, max_length=200)
     note: str = Field(default="", max_length=2000)
@@ -102,6 +105,14 @@ def add_evidence(claim_id: UUID, body: EvidenceRef, who: Who = Depends(COMMENTER
     with access_errors(), db.connection() as conn:
         claims.add_evidence(conn, who, str(claim_id), body.paper, body.item_key, body.note)
         return claims.get_claim(conn, who.project_id, str(claim_id), **claims.views(who))
+
+
+@router.delete("/{claim_id}/evidence", status_code=204)
+def remove_evidence_by_address(claim_id: UUID, address: str = Query(min_length=1, max_length=1000),
+                               who: Who = Depends(COMMENTER)) -> None:
+    """Remove the evidence item ``address`` names: ``ref#key`` or a source address (any version)."""
+    with access_errors(), db.connection() as conn:
+        claims.remove_evidence_item(conn, who, str(claim_id), address)
 
 
 @router.delete("/{claim_id}/evidence/{paper_id}/{item_key}", status_code=204)

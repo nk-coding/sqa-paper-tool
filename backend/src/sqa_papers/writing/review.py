@@ -3,7 +3,8 @@
 A claim links a sentence of the manuscript to evidence items. A person checks the link and marks it
 ``verified`` or ``rejected`` (with a note agents can read to fix it) or resets it to ``unverified``.
 The state is shared by the project. With it the claim stores the **fingerprint** of what was
-reviewed: the normalised sentence text plus the sorted evidence item keys. When the current
+reviewed: the normalised sentence text plus the sorted evidence item keys (for source evidence the
+hash of the cited span, so a new source version that changes it shows too). When the current
 fingerprint differs (the sentence was rewritten, evidence added or removed), the claim is
 ``changed`` since its review — derived on every read, never stored. A claim whose sentence was
 deleted (anchor orphaned) has no fingerprint and the derived status ``orphaned``: it is not counted
@@ -36,13 +37,18 @@ def normalise(quote: str) -> str:
 
 
 def fingerprint(quote: str, evidence_keys: list[str]) -> str:
-    """sha256 over the normalised sentence and the sorted evidence keys (``<paper id>#<item key>``)."""
+    """sha256 over the normalised sentence and the sorted evidence keys (``<paper id>#<item key>``;
+    source evidence ``src:<source id>=<span sha256>`` or ``src:<source id>#<selector>=lost``)."""
     body = normalise(quote) + "\n" + "\n".join(sorted(set(evidence_keys)))
     return hashlib.sha256(body.encode()).hexdigest()[:32]
 
 
 def evidence_keys(conn, claim_ids: list[str]) -> dict[str, list[str]]:
-    """claim id → every evidence key, confidential ones included (the fingerprint covers all)."""
+    """claim id → every evidence key, confidential ones included (the fingerprint covers all). Paper
+    keys are exactly as before sources existed, so a claim with paper evidence only keeps its
+    fingerprint (guard ``test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py``)."""
+    from ..sources import evidence as source_evidence
+
     if not claim_ids:
         return {}
     rows = conn.execute("SELECT claim_id, paper_id, item_key FROM claim_evidence "
@@ -50,6 +56,8 @@ def evidence_keys(conn, claim_ids: list[str]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for r in rows:
         out.setdefault(str(r["claim_id"]), []).append(f"{r['paper_id']}#{r['item_key']}")
+    for claim_id, keys in source_evidence.keys(conn, claim_ids).items():
+        out.setdefault(claim_id, []).extend(keys)
     return out
 
 

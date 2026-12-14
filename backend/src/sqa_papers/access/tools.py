@@ -33,6 +33,7 @@ class Result:
     data: dict
     image: bytes | None = None
     charges: list[tuple[str | None, int]] = field(default_factory=list)  # (paper_id, chars)
+    source_charges: list[tuple[str, int]] = field(default_factory=list)  # (source_id, chars)
     item_key: str | None = None
     # Slow follow-up work (LLM calls) run by ``call`` after the pooled connection is returned;
     # its dict is merged into ``data``.
@@ -84,16 +85,22 @@ def call(name: str, viewer: Viewer, **args) -> Result:
             audit.record(conn, viewer, name, status=exc.code, project_id=viewer.project_id,
                          detail={"args": _short(args), "error": exc.detail})
         else:
-            for paper_id, chars in result.charges or [(result.data.get("paper_id"), 0)]:
-                audit.record(conn, viewer, name, paper_id=paper_id, item_key=result.item_key, chars=chars,
-                             project_id=viewer.project_id,
-                             detail={"args": _short(args), "paper_ref": result.data.get("paper")})
+            _audit(conn, viewer, name, args, result)
     if refusal is not None:
         raise refusal
     if result.defer is not None:
         result.data = jsonable({**result.data, **result.defer()})
         result.defer = None
     return result
+
+
+def _audit(conn, viewer: Viewer, name: str, args: dict, result: Result) -> None:
+    """One row per paper (and per source) the call returned text of, else one row for the call."""
+    rows = [(p, None, c) for p, c in result.charges] + [(None, s, c) for s, c in result.source_charges]
+    for paper_id, source_id, chars in rows or [(result.data.get("paper_id"), None, 0)]:
+        audit.record(conn, viewer, name, paper_id=paper_id, item_key=result.item_key, chars=chars,
+                     project_id=viewer.project_id, source_id=source_id,
+                     detail={"args": _short(args), "paper_ref": result.data.get("paper")})
 
 
 def _short(args: dict) -> dict:
@@ -619,7 +626,8 @@ def list_project_claims(conn, viewer: Viewer) -> Result:
 
 
 @tool("add_claim_evidence", "projects:write",
-      "Link an item of a project paper (address ref#key, or paper + item_key) as evidence to a claim. "
+      "Link an item of a project paper (address ref#key, or paper + item_key) or a span of a project source "
+      "(src:<key>[@<version>]#<selector>, file:<path>#L10-L42) as evidence to a claim. "
       "Link every sentence about the literature; link_evidence does it by sentence text.")
 def add_claim_evidence(conn, viewer: Viewer, claim: str, paper: str,
                        item_key: str | None = None, note: str = "") -> Result:
@@ -629,7 +637,7 @@ def add_claim_evidence(conn, viewer: Viewer, claim: str, paper: str,
     added = claims.add_evidence(conn, who, claim, paper, item_key, note,
                                 external=visibility.hides_confidential(viewer))
     result = _project_result(who, {"claim": claim, **added})
-    result.item_key = added["item_key"]
+    result.item_key = added.get("item_key")
     return result
 
 

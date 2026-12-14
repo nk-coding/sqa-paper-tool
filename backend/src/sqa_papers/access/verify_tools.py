@@ -10,6 +10,7 @@ asks for a new check. There is deliberately no tool that sets a review state: on
 
 from __future__ import annotations
 
+from ..sources.address import is_source_address
 from .common import AccessError, Viewer
 from .tools import Result, _project, _project_result, tool
 from .visibility import hides_confidential
@@ -22,9 +23,9 @@ MAX_EVIDENCE = 12
 def _addresses(evidence: list[str] | str | None) -> list[str]:
     items = [evidence] if isinstance(evidence, str) else list(evidence or [])
     out = [str(a).strip() for a in items if str(a).strip()]
-    if not out or any("#" not in a for a in out):
-        raise AccessError("evidence: one or more item addresses ref#key (e.g. arxiv:2401.01234#s:12)",
-                          "invalid", 422)
+    if not out or any("#" not in a and not is_source_address(a) for a in out):
+        raise AccessError("evidence: one or more item addresses ref#key (e.g. arxiv:2401.01234#s:12) or "
+                          "source addresses (src:<key>#L10-L42, file:<path>#L10-L42)", "invalid", 422)
     if len(out) > MAX_EVIDENCE:
         raise AccessError(f"at most {MAX_EVIDENCE} evidence items per call", "invalid", 422)
     return list(dict.fromkeys(out))
@@ -59,7 +60,8 @@ def _brief_claim(conn, who, claim_id: str) -> dict:
 @tool("link_evidence", "projects:write",
       "Link a sentence of a .tex file to its evidence: `quote` = the sentence's exact text, unique in the "
       "file (or `start`/`end` offsets), `evidence` = item addresses ref#key from the project's papers (find "
-      "them with search_papers / search_paper / find_statement). Creates the claim (or adds to the claim "
+      "them with search_papers / search_paper / find_statement) or source spans src:<key>#L10-L42 / "
+      "file:<path>#L10-L42 (code, notes: list_sources, read_source). Creates the claim (or adds to the claim "
       "already covering the text) and queues the checker. " + LINK_RULE
       + " Returns the claim with its review state.")
 def link_evidence(conn, viewer: Viewer, path: str, evidence: list[str], quote: str | None = None,
@@ -136,36 +138,34 @@ def request_claim_check(conn, viewer: Viewer, claims: list[str] | None = None) -
 
 
 @tool("replace_claim_evidence", "projects:write",
-      "Set a claim's evidence to exactly these item addresses (ref#key): missing ones are linked, others "
-      "removed. Use it to fix a rejected or does_not_support link; the claim then shows as changed for the "
-      "people who reviewed it and the checker runs again.")
+      "Set a claim's evidence to exactly these addresses (ref#key, src:<key>#<selector>, file:<path>#…): "
+      "missing ones are linked, others removed. Use it to fix a rejected or does_not_support link; the claim "
+      "then shows as changed for the people who reviewed it and the checker runs again.")
 def replace_claim_evidence(conn, viewer: Viewer, claim: str, evidence: list[str]) -> Result:
     from ..writing import claims
+    from ..writing.evidence import detach_item, ident
 
     _row, who = _project(conn, viewer, "editor", manuscript=False)
-    wanted = _addresses(evidence)
-    current = claims.get_claim(conn, who.project_id, claim, **claims.views(who))["evidence"]
     keep = set()
-    for ref in wanted:
-        added = claims.add_evidence(conn, who, claim, ref, None, external=hides_confidential(viewer))
-        keep.add((str(added["paper_id"]), added["item_key"]))
+    for ref in _addresses(evidence):
+        keep.add(ident(claims.add_evidence(conn, who, claim, ref, None, external=hides_confidential(viewer))))
+    current = claims.get_claim(conn, who.project_id, claim, **claims.views(who))["evidence"]
     for e in current:
-        if (str(e["paper_id"]), e["item_key"]) not in keep:
-            claims.remove_evidence(conn, who, claim, str(e["paper_id"]), e["item_key"])
+        if ident(e) not in keep:
+            detach_item(conn, claim, e, external=who.hides_confidential)
+    claims.changed(conn, who.project_id, claim)
     return _project_result(who, _brief_claim(conn, who, claim))
 
 
 @tool("remove_claim_evidence", "projects:write",
-      "Remove one evidence item (address ref#key) from a claim.")
+      "Remove one evidence item from a claim: a paper address ref#key or a source address "
+      "(src:<key>#<selector>, any version; file:<path>#<selector>).")
 def remove_claim_evidence(conn, viewer: Viewer, claim: str, address: str) -> Result:
     from ..writing import claims
 
     _row, who = _project(conn, viewer, "editor", manuscript=False)
-    hit = [e for e in claims.get_claim(conn, who.project_id, claim, **claims.views(who))["evidence"]
-           if e["address"] == address.strip()]
-    if not hit:
-        raise AccessError("This claim has no such evidence", "not_found", 404)
-    claims.remove_evidence(conn, who, claim, str(hit[0]["paper_id"]), hit[0]["item_key"])
+    claims.claim_row(conn, who.project_id, claim)
+    claims.remove_evidence_item(conn, who, claim, address)
     return _project_result(who, _brief_claim(conn, who, claim))
 
 

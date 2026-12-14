@@ -11,5 +11,6 @@
 - Client configs for Claude Code, Codex, Cursor, OpenCode, Pi and others: [Connect your agent](connect);
   Claude Code in a VM next to the code a paper is about: [Claude Code in a VM](claude-code).
 - What is deliberately left to people, and why: [Agent parity](../develop/agent-parity).
-- How people review the claims agents link: [Verifying claims](../guide/verifying-claims).
+- How people review the claims agents link: [Verifying claims](../guide/verifying-claims); how source
+  evidence (code, notes) is versioned, followed and judged: [Claim verification → Sources](../develop/claim-verification#sources).
 - Caps, budget and audit in detail: [Agent API and exposure limits](../develop/agent-api).

@@ -218,6 +218,20 @@ def remove_evidence(conn, who: Who, claim_id: str, paper_id: str, item_key: str)
     changed(conn, who.project_id, claim_id)
 
 
+def remove_evidence_item(conn, who: Who, claim_id: str, address: str) -> dict:
+    """Remove the evidence item an address names (paper ``ref#key`` or source ``src:…``/``file:…``,
+    any version) from the claim; the item as it was."""
+    who.require("commenter")
+    claim_row(conn, who.project_id, claim_id)
+    items = evidence.for_claims(conn, [str(claim_id)], with_text=False,
+                                hide_confidential=who.hides_confidential).get(str(claim_id), [])
+    hit = evidence.find(items, address)
+    if hit is None or not evidence.detach_item(conn, claim_id, hit, external=who.hides_confidential):
+        raise AccessError("This claim has no such evidence", "not_found", 404)
+    changed(conn, who.project_id, claim_id)
+    return hit
+
+
 def changed(conn, project_id: str, claim_id) -> None:
     """Announce the change and make the project's claims due for the debounced link check."""
     conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (str(project_id),))

@@ -69,12 +69,10 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 - **Owner things stay with people**: members, share links, tokens and their call log, archiving,
   deleting and copying the project. The internal chat and its reports are not for tokens (uncapped,
   confidential text); an external agent is its own agent.
-- **Diagrams render in the browser.** A HyLiMo diagram (`.hyl`) or a draw.io diagram (`.drawio`,
-  uncompressed XML) is text and fully agent-editable; only writing its PDF is excluded
-  (`files.diagram_pdf`): both render in JavaScript (draw.io in a browser window) and the backend has
-  no JavaScript runtime. A member's browser re-renders stale PDFs on its own, or the agent renders
-  with `@hylimo/cli` or draw.io desktop and uploads ([HyLiMo diagrams](./hylimo#agents),
-  [draw.io diagrams](./drawio#agents)).
+- **Diagrams render in the browser.** A HyLiMo diagram (`.hyl`) is text and fully agent-editable;
+  only writing its PDF is excluded (`files.diagram_pdf`): HyLiMo is JavaScript and the backend has no
+  JavaScript runtime. A member's browser re-renders stale PDFs on its own, or the agent renders with
+  `@hylimo/cli` and uploads ([HyLiMo diagrams](./hylimo#agents)).
 - **Git or tools.** Bulk file work (many files, binaries, refactorings) is easiest through git with a
   `git`-scoped token: a push is merged three-way into the live documents. Literature, claims,
   comments, compiling and SyncTeX are tools.
@@ -126,12 +124,21 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Open a paper's PDF | tool | read | `get_paper_pdf` | Non-confidential papers only (decision 2026-12-11); a confidential paper never leaves whole. |
 | Literature | Search the literature / find evidence for a sentence | tool | read | `search_papers` | Hybrid search over the project's papers; excerpts of confidential ones are capped and budgeted. |
 | Literature | Check a statement against one paper | tool | verify | `verify_claim`, `verify_status` | LLM verdict with evidence quotes (capped); not the human verification of a claim. |
+| Sources | Sources list, versions, citing evidence | tool | projects:read | `list_sources`, `get_source` | Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap). |
+| Sources | Open a source in its viewer (a version, a selection) | tool | projects:read | `read_source` | By selector; open sources whole (raw bytes as base64 too), confidential ones as capped, budgeted excerpts, never raw. |
+| Sources | Upload code (a new source or a new version) | tool | projects:write | `upload_source` | Base64 through the tool; rate-limited like other uploads. |
+| Sources | Cite a project file as a source | tool | projects:write | `add_source` | Also implicit through file:<path>#… addresses. |
+| Sources | Write notes | tool | projects:write | `write_source_note` | Project text; the checker never judges notes. |
+| Sources | Remove a source | tool | projects:write | `remove_source` | Key stays reserved; citing evidence becomes lost (claims changed). |
+| Sources | Mark a source confidential | excluded | – | – | Decides what agents get whole and what guests see, so only members set it (like papers). |
+| Sources | Add a web link, refetch it | in progress | – | `refetch_source` | Only the URL leaves the house; fetched by the worker under the SSRF rules. |
+| Sources | Publish an HTML artefact | in progress | – | `publish_artefact` | Self-contained page, shown sandboxed without network. |
 | References | References tab: keys and the managed sqa-refs.bib | tool | projects:read, read | `list_project_papers`, `read_project_file` | Keys come with the literature list; the file reads like any other (without confidential entries). |
 | References | Unresolved \cite keys and their quick fix | tool | projects:read, projects:write | `list_unresolved_citations`, `assign_citation_key` | List the sites, then give a paper exactly that key. |
 | Claims | Drop evidence into the text: \cite + claim with evidence | tool | projects:write | `cite_item` | One call: key, cite and claim. |
 | Claims | Claims overview, cite sites | tool | projects:read | `list_project_claims` | Confidential evidence as address and locator only; open papers' items with text. |
 | Claims | Create, edit, delete and re-attach claims | tool | projects:write | `link_evidence`, `update_claim`, `delete_claim`, `reattach_claim` | link_evidence creates the claim on a sentence. |
-| Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper, confidential ones included (share-link guests: never confidential). |
+| Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper or span of a project source (src:/file: addresses), confidential ones included (share-link guests: never confidential). |
 | Claims | Check links (verdicts), verify queue, review states | tool | projects:read, projects:write | `request_claim_check`, `list_claim_reviews` | Agents request checks and read verdicts and the people's review states. |
 | Claims | Verify a claim (verified / rejected with a note) | excluded | – | – | Only humans verify: agents never set a review state or dismiss an unsupported statement (no tool; the routes refuse tokens). |
 | Validation | Validation groups, their progress and sign-off log | tool | projects:read | `list_validation_groups` | Counts as in Verify; the sign-off status (none, signed, changed) is derived for every reader. |
@@ -167,5 +174,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-78 → tool: 60, REST only: 6, git: 1, excluded: 11, in progress: 0
+87 → tool: 66, REST only: 6, git: 1, excluded: 12, in progress: 2
 <!-- parity:end -->

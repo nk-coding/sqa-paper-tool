@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 
 from ..access.common import AccessError
+from ..sources.address import is_source_address
 from . import claims, statements
 from .project import Who
 
@@ -22,12 +23,13 @@ MAX_LINKS = 30
 
 
 def validate(replacement: str, links: list[dict] | None) -> list[dict]:
-    """``[{sentence, address}]`` whose sentences occur in the replacement and addresses look like ref#key."""
+    """``[{sentence, address}]`` whose sentences occur in the replacement and addresses look like ref#key
+    (or a source address ``src:…`` / ``file:…``)."""
     out = []
     for link in (links or [])[:MAX_LINKS]:
         sentence = str((link or {}).get("sentence") or "").strip()
         address = str((link or {}).get("address") or "").strip()
-        if not sentence or "#" not in address:
+        if not sentence or ("#" not in address and not is_source_address(address)):
             raise AccessError("evidence entries need `sentence` (text of the replacement) and `address` "
                               "(ref#key)", "invalid", 422)
         if sentence not in (replacement or ""):

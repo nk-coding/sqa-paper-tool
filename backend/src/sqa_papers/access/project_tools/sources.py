@@ -1,0 +1,114 @@
+"""Project sources for agents (ADR 2 §10): list, read, upload code, cite project files, write notes,
+remove. Evidence tools (``link_evidence``, ``add_claim_evidence``, ``replace_claim_evidence``,
+``remove_claim_evidence``) take source addresses ``src:<key>[@<version>]#<selector>`` and
+``file:<path>#<selector>`` without new parameters.
+
+Open sources come whole (text, and the raw bytes on request); confidential ones only as capped excerpts
+charged against the per-user per-source 24 h budget, never raw (``access.budget.source_caps_for``).
+Every call that returns source content is audited with its ``source_id`` and characters. Agents never
+mark a source confidential (parity: excluded).
+"""
+
+from __future__ import annotations
+
+import base64
+
+from ...sources import resolve, service
+from .. import budget, visibility
+from ..common import AccessError, Viewer
+from . import limits
+from .common import Result, decode_b64, project, result, tool
+
+MAX_RAW_BYTES = 25 * 1024 * 1024
+
+
+@tool("list_sources", "projects:read",
+      "The project's sources (evidence beyond papers: code, notes; later data, web links, images, HTML): "
+      "key, kind, name, project file path, head version (`version` = sha prefix, `seq` = v<n>), how many "
+      "claims cite it (current / lost), and `confidential` (capped excerpts only).")
+def list_sources(conn, viewer: Viewer) -> Result:
+    _row, who = project(conn, viewer, manuscript=False)
+    return result(who, {"sources": service.list_sources(conn, who), "kinds": resolve.kinds()})
+
+
+@tool("get_source", "projects:read",
+      "One source by key: its versions (newest first) and every evidence row citing it (claim, address, "
+      "state current | lost, the previous version and selector when the cited span changed).")
+def get_source(conn, viewer: Viewer, source: str) -> Result:
+    _row, who = project(conn, viewer, manuscript=False)
+    return result(who, {"source": service.detail(conn, who, source)})
+
+
+def _capped(conn, viewer: Viewer, row: dict, out: dict) -> tuple[list[dict], bool, int]:
+    if visibility.whole_source_allowed(viewer, row):
+        return out["pieces"], False, len(out["text"] or "")
+    kept, truncated, chars = budget.apply_caps(out["pieces"], budget.source_caps_for(conn, viewer, row))
+    return kept, truncated, chars
+
+
+@tool("read_source", "projects:read",
+      "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2) of "
+      "`version` (sha prefix or v<n>; default the head). Returns numbered `lines` and the `address` to cite "
+      "(src:<key>@<version>#<selector>). Open sources come whole (`include_raw`: the bytes as base64); "
+      "confidential ones as capped excerpts against a 24 h budget, never raw.")
+def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, version: str | None = None,
+                include_raw: bool = False) -> Result:
+    _row, who = project(conn, viewer, manuscript=False)
+    row = service.get(conn, who, source)
+    out = service.read(conn, who, source, version=version, selector=selector)
+    lines, truncated, chars = _capped(conn, viewer, row, out)
+    data = {k: v for k, v in out.items() if k not in ("pieces", "text")}
+    data.update(lines=lines, truncated=truncated)
+    if truncated and viewer.external:
+        data["note"] = "Excerpt capped (confidential source); narrow the selector."
+    if include_raw:
+        if not visibility.whole_source_allowed(viewer, row):
+            raise AccessError("A confidential source never leaves whole: no raw bytes.", "forbidden", 403)
+        _r, ver, raw = service.raw(conn, who, source, version)
+        if len(raw) > MAX_RAW_BYTES:
+            raise AccessError("the version is larger than 25 MB", "too_large", 413)
+        data["raw_base64"] = base64.b64encode(raw).decode()
+        chars += len(raw)
+    res = result(who, data)
+    res.source_charges = [(str(row["id"]), chars)]
+    return res
+
+
+@tool("upload_source", "projects:write",
+      "Upload a code file (`filename`, UTF-8 text ≤ 2 MB as base64) as a source. With the `key` of an "
+      "uploaded source it becomes that source's new version (evidence follows it: unchanged spans move, "
+      "changed ones make their claims `changed`); otherwise a new source. Project files: use add_source "
+      "or file:<path>#L… addresses instead.")
+def upload_source(conn, viewer: Viewer, filename: str, content_base64: str, key: str | None = None) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    data = decode_b64(content_base64)
+    if viewer.external:
+        limits.check_uploads(conn, viewer.user_id, logged_already=False)
+    return result(who, {"source": service.upload(conn, who, filename, data, key=key)})
+
+
+@tool("add_source", "projects:write",
+      "Make a project file (`project_file`: its path, a text file such as code/eval.py) a source, "
+      "snapshotted now; later edits become new versions when it is cited again or the checker runs. Citing "
+      "file:<path>#L10-L42 does the same implicitly.")
+def add_source(conn, viewer: Viewer, project_file: str) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    return result(who, {"source": service.add_project_file(conn, who, project_file)})
+
+
+@tool("write_source_note", "projects:write",
+      "Write a note (`text`: Markdown ≤ 200 kB, a decision or a rationale; `title`) as a source; with "
+      "`source` (a note's key) it becomes that note's new version. Cite it by lines (L3-L5) or paragraphs "
+      "(p:2). Notes are verified by people only: the checker never judges them.")
+def write_source_note(conn, viewer: Viewer, text: str, title: str | None = None,
+                      source: str | None = None) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    return result(who, {"source": service.write_note(conn, who, text, name=title, ident=source)})
+
+
+@tool("remove_source", "projects:write",
+      "Remove a source. Its key stays reserved; evidence citing it becomes lost, so those claims show as "
+      "changed to the people who reviewed them.")
+def remove_source(conn, viewer: Viewer, source: str) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    return result(who, service.remove(conn, who, source))

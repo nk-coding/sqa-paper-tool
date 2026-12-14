@@ -16,10 +16,11 @@ from __future__ import annotations
 
 from .. import db
 from ..access.common import AccessError
+from ..sources.address import is_source_address, join
 from ..writing import agent, claims, evidence
 from ..writing import project as P
 from . import scope as S
-from . import sources
+from . import source_tools, sources
 from .tools import _DISPATCH, MAIN_TOOLS, SCHEMAS, ToolContext, ToolError, ToolResult, _cap, _fn, _int
 
 READ_LINES_DEFAULT = 200
@@ -39,11 +40,12 @@ SCHEMAS.update({
     "list_claims": _fn("list_claims", "The project's claims: status, cite keys, evidence addresses.", {}),
     "attach_evidence": _fn(
         "attach_evidence",
-        "Link evidence (a paper item such as s:12 or fig:3) to a claim: give `claim` (id) or `path` + "
-        "`quote` (exact unique text of the project; a claim is created there if none covers it).",
+        "Link evidence (a paper item such as s:12 or fig:3, or a source span) to a claim: give `claim` (id) "
+        "or `path` + `quote` (exact unique text of the project; a claim is created there if none covers it).",
         {"claim": {"type": "string"}, "path": _PATH, "quote": {"type": "string"},
-         "paper": {"type": "string", "description": "P<n>, paper ref or id"}, "item_key": {"type": "string"},
-         "note": {"type": "string"}}, ["paper", "item_key"]),
+         "paper": {"type": "string", "description": "P<n>, paper ref or id; or a source: src:<key> "
+                                                    "(item_key = its selector, e.g. L10-L42)"},
+         "item_key": {"type": "string"}, "note": {"type": "string"}}, ["paper", "item_key"]),
     "propose_edit": _fn(
         "propose_edit",
         "Propose an edit for the user to accept or reject (never applied directly). `find` must be the "
@@ -63,8 +65,10 @@ PROJECT_TOOLS = ["list_project_files", "read_project_file", "search_project", "g
 
 
 def tool_names(manuscript: bool) -> list[str]:
-    """The chat's tools: the paper tools always, the project tools when the project has a manuscript."""
-    return MAIN_TOOLS + PROJECT_TOOLS if manuscript else MAIN_TOOLS
+    """The chat's tools: the paper and source tools always, the project tools when the project has a
+    manuscript."""
+    base = MAIN_TOOLS + source_tools.SOURCE_TOOLS
+    return base + PROJECT_TOOLS if manuscript else base
 
 
 def has_manuscript(project_id: str | None) -> bool:
@@ -174,8 +178,9 @@ def _scope_paper(ctx: ToolContext, value) -> str:
 
 
 def tool_attach_evidence(ctx: ToolContext, args: dict) -> ToolResult:
-    paper = _scope_paper(ctx, args.get("paper"))
     key = str(args.get("item_key") or "").strip()
+    raw = str(args.get("paper") or "").strip()
+    paper = raw if is_source_address(raw) else _scope_paper(ctx, raw)
 
     def run(conn, who: P.Who) -> tuple[str, dict]:
         claim_id = str(args.get("claim") or "").strip()
@@ -185,12 +190,17 @@ def tool_attach_evidence(ctx: ToolContext, args: dict) -> ToolResult:
                 raise ToolError("give `claim` or `path` + `quote`")
             claim_id = agent.claim_at(conn, who, path, quote)
         added = claims.add_evidence(conn, who, claim_id, paper, key, str(args.get("note") or ""))
+        if added.get("type") == "source":
+            return claim_id, added
         _, item = evidence.resolve_item(conn, who.project_id, added["paper_id"], added["item_key"])
         return claim_id, {**added, "item": item}
 
     claim_id, added = _run(ctx, "commenter", run)
-    it = S.norm_item(added["item"], {"id": added["paper_id"], "ref": added["paper_ref"]})
-    n = sources.register(ctx.reg, {**it, "quote": it.get("text") or ""})
+    if added.get("type") == "source":
+        n = source_tools.read_address(ctx, added["address"])
+    else:
+        it = S.norm_item(added["item"], {"id": added["paper_id"], "ref": added["paper_ref"]})
+        n = sources.register(ctx.reg, {**it, "quote": it.get("text") or ""})
     text = f"Evidence {added['address']} attached to claim {claim_id} [Source {n}]."
     return ToolResult(text, added["address"])
 
@@ -203,10 +213,10 @@ def _evidence_links(ctx: ToolContext, raw) -> list[dict]:
             continue
         paper, _, key = str(link.get("address") or "").partition("#")
         try:
-            paper = str(ctx.scope.resolve(paper)["ref"])
+            paper = paper if is_source_address(paper) else str(ctx.scope.resolve(paper)["ref"])
         except LookupError:
             pass
-        address = f"{paper}#{key}" if key else paper
+        address = join(paper, key)
         out.append({"sentence": str(link.get("sentence") or ""), "address": address})
     return out
 

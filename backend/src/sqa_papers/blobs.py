@@ -1,4 +1,9 @@
-"""Content-addressed PDF storage: ``<DATA_DIR>/blobs/<sha[:2]>/<sha>.pdf``."""
+"""Content-addressed storage of any bytes: ``<DATA_DIR>/blobs/<sha[:2]>/<sha>.pdf``.
+
+Paper PDFs, build outputs and logs, binary project files and source versions (``sources``) share it;
+identical bytes are stored once. The ``.pdf`` suffix is historical (the store began with PDFs) and
+says nothing about the content type: callers keep that next to the hash (``mime`` columns).
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,7 @@ def blob_dir() -> Path:
 
 
 def path_for(sha256: str) -> Path:
-    """Path of a stored PDF (may not exist). Refuses anything that is not a hex digest."""
+    """Path of a stored blob (may not exist). Refuses anything that is not a hex digest."""
     if not _SHA_RE.fullmatch(sha256 or ""):
         raise ValueError(f"invalid blob id: {sha256!r}")
     return blob_dir() / sha256[:2] / f"{sha256}.pdf"
@@ -39,6 +44,11 @@ def put(data: bytes) -> str:
 
 def exists(sha256: str) -> bool:
     return path_for(sha256).exists()
+
+
+def read(sha256: str) -> bytes:
+    """The stored bytes (``FileNotFoundError`` when the blob is missing)."""
+    return path_for(sha256).read_bytes()
 
 
 def parse_range(header: str | None, size: int) -> tuple[int, int] | None:

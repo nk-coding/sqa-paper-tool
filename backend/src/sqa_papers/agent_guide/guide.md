@@ -66,13 +66,16 @@ settings).
   (`EXTERNAL_BUDGET_CHARS_PER_PAPER`); when it is used up, calls return `budget_exhausted` (HTTP 429);
   figures, tables, outlines and verdicts are not charged; `get_paper_text` / `get_paper_pdf` answer
   `confidential` (HTTP 403). Every call is audited either way.
+- **Sources follow the same rule.** The project's sources (code, notes; see "The project's sources")
+  start open and come whole; a source a member marks confidential comes only as capped excerpts against
+  a per-user, per-source 24 h budget, never raw.
 - **Only the project's papers exist.** Papers of other projects — even of the same user — are
   `not_found`, even if another project holds the same paper openly.
 - **Papers must be analysed.** Otherwise tools return `not_ready` (HTTP 409) with a hint;
   `paper_status` tells the state.
 - **Cite by address.** Every piece has an `address` such as `arxiv:2401.01234#fig:3` and a `link`
   that opens the project's reader with the item highlighted; hand the link to the user.
-- **People decide.** Only people verify claims, mark papers confidential, manage members, share
+- **People decide.** Only people verify claims, mark papers or sources confidential, manage members, share
   links and tokens, or archive the project; no tool does that.
 
 ## Getting started
@@ -120,7 +123,7 @@ applied **directly** to the live document (no review step), attributed to the to
 Project text is the user's own writing and is not charged against the paper budget; claim
 evidence is returned as addresses only (no paper text, no evidence notes: those are internal), and
 confidential papers stay out of `sqa-refs.bib` as `read_project_file` and a git clone return it.
-Evidence can only name items of the project's papers.
+Evidence can only name items of the project's papers or spans of its sources (`src:…`, `file:…`).
 
 | Tool | Scope | Arguments | Returns |
 |---|---|---|---|
@@ -138,7 +141,7 @@ Evidence can only name items of the project's papers.
 | `set_project_main_file` | projects:write | `path` | makes a root document the project's main file (editor role) |
 | `get_project_word_count` | projects:read | `main_path` | texcount of the main file or `main_path` with its includes |
 | `list_project_claims` | projects:read | – | claims: anchored passage (path, quote), kind, cite keys, status, evidence addresses |
-| `add_claim_evidence` | projects:write | `claim`, `paper`, `item_key`, `note` | links an item of a project paper (`arxiv:…#s:12`, or `paper` + `item_key`) to a claim |
+| `add_claim_evidence` | projects:write | `claim`, `paper`, `item_key`, `note` | links an item of a project paper (`arxiv:…#s:12`, or `paper` + `item_key`) or a source span (`src:eval-py#L10-L42`, `file:code/eval.py#L10-L42`) to a claim |
 | `get_paper_bibtex` | projects:read | `paper` | the paper's BibTeX entry exactly as in `sqa-refs.bib` (`mode` managed), or its entry in a user .bib (`mode` user, `bib_path`, `line`, read-only); `key`, `overridden`, `cited` |
 | `set_paper_bibtex` | projects:write | `paper`, `bibtex`, `rename_citations` | replaces the entry for this project (exactly one entry; `invalid_bibtex` with `Line N:`); a new key must be free (`key_taken`); a cited key needs `rename_citations=true`, which rewrites its `\cite`s in every .tex file (else `key_cited`, nothing changes) |
 | `reset_paper_bibtex` | projects:write | `paper` | drops the project's entry: generated from the paper's metadata again, same key |
@@ -146,8 +149,8 @@ Evidence can only name items of the project's papers.
 | `link_evidence` | projects:write | `path`, `quote` (or `start`/`end`), `evidence` (list of addresses), `note` | links a sentence you wrote to its evidence: `quote` is the sentence's exact text, unique in the file; creates the claim (or adds to the claim already covering it) and queues the checker. Returns the claim with its `review` and `check` |
 | `list_claim_reviews` | projects:read | `filter`, `path`, `group` | the Verify queue in reading order: per claim the sentence, evidence addresses, the people's `review` (`unverified`, `verified`, `rejected`, `changed` = edited since the review, `orphaned` = its sentence was deleted, never counted as verified until you `reattach_claim` it; `note`, who, when), the checker's verdict (`supports`, `partly`, `does_not_support`, `cannot_judge`, decisive address) and its `group_id`; plus unsupported statements. `filter`: `open` (default), `unverified`, `changed`, `orphaned`, `rejected`, `verified`, `disagrees`, `unsupported`, `all`; `group` (a validation group's id or name, or `none`) limits items and counts to one group |
 | `request_claim_check` | projects:write | `claims` | queues the checker for these claims (empty: every claim whose sentence or evidence changed); read the verdicts with `list_claim_reviews` |
-| `replace_claim_evidence` | projects:write | `claim`, `evidence` | sets the claim's evidence to exactly these addresses |
-| `remove_claim_evidence` | projects:write | `claim`, `address` | removes one evidence item |
+| `replace_claim_evidence` | projects:write | `claim`, `evidence` | sets the claim's evidence to exactly these addresses (papers and sources) |
+| `remove_claim_evidence` | projects:write | `claim`, `address` | removes one evidence item (a source address matches whatever version it is at now) |
 | `update_claim` | projects:write | `claim`, `kind`, `cite_keys`, `note` | changes kind, cite keys or note |
 | `delete_claim` | projects:write | `claim` | deletes the claim (the text stays) |
 | `reattach_claim` | projects:write | `claim`, `path`, `quote` | moves the claim to the sentence `quote` (exact, unique); it keeps its evidence |
@@ -189,8 +192,34 @@ Help them:
    verified; a sign-off shows `changed` when a member changes afterwards. You can never sign off.
 
 Evidence of confidential papers can be linked and cited too; claim views show it as address and
-page position (its text only through the capped paper tools). Verdict labels and evidence addresses
+page position (its text only through the capped paper tools).
+
+Sentences that rest on the project's own code or on a recorded decision get **source evidence** the
+same way: `link_evidence` with `src:<key>#L10-L42` (code, notes) or `file:<path>#L10-L42` (a project
+file; it becomes a source when first cited). The checker judges code by what the cited lines do (with
+their line numbers); notes are verified by people only (`cannot_judge` "notes are verified by people").
+When a source gets a new version, its evidence follows: a span that only moved advances silently, a
+changed span makes the claim `changed` (re-review), a span whose lines are gone is `lost` (re-attach it). Verdict labels and evidence addresses
 are always shown; the checker's rationale only for claims whose evidence is all non-confidential.
+
+## The project's sources
+
+Sources are evidence beyond papers: **code** (an upload, or a project file such as `code/eval.py`)
+and **notes** (Markdown written in the tool; data, web links, images and HTML artefacts follow). Each
+is stored as immutable versions named by their content hash; evidence cites a span of a version,
+`src:<key>@<version>#<selector>` (`<version>` = 12 hex digits; input may leave it out for the head or
+say `@v3`). Selectors: `L10` / `L10-L42` (lines), for notes also `p:2` (paragraphs); none = the whole
+source. Writes need the editor role; uploads count against the upload allowance.
+
+| Tool | Scope | Arguments | Returns |
+|---|---|---|---|
+| `list_sources` | projects:read | – | sources: key, kind, name, `path` (project file), head version (`version`, `seq`), citing claims (`current`, `lost`), `confidential` |
+| `get_source` | projects:read | `source` | one source with its versions (newest first) and the evidence citing it (claim, address, `state`, `prev_version` / `prev_selector` when the span changed) |
+| `read_source` | projects:read | `source`, `selector`, `version`, `include_raw` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; `include_raw`: the bytes as base64 (open sources only). Confidential sources: capped excerpts (`truncated`), budgeted, never raw |
+| `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB) as a new source, or with `key` a new version of that upload (identical bytes make no version) |
+| `add_source` | projects:write | `project_file` | makes a project text file a source (snapshotted now; edits become versions when it is cited again or the checker runs) |
+| `write_source_note` | projects:write | `text`, `title`, `source` | a note (Markdown ≤ 200 kB) as a new source, or with `source` a new version of that note |
+| `remove_source` | projects:write | `source` | removes the source; its key stays reserved and its evidence becomes `lost` (claims show `changed`) |
 
 ## Files, review, history and settings
 

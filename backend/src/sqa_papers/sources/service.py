@@ -1,0 +1,200 @@
+"""Source operations for the REST routes, the agent tools and the project chat (one place each).
+
+Who may do what (ADR 2 §8, decisions 2026-12-14):
+
+- reading: members everything; agent tokens every source (confidential ones only as capped, budgeted
+  excerpts — the tools apply :mod:`sqa_papers.access.budget`); share-link guests open sources only
+  (confidential ones answer 404, like papers);
+- writing (upload, cite a project file, notes, remove): the editor role, people and agent tokens, never
+  share-link guests;
+- the confidential flag: people with the editor role only (agent parity: excluded).
+
+Every new source starts open. Shapes are the ones ADR 2 names for the frontend (``brief``, ``detail``,
+``read``).
+"""
+
+from __future__ import annotations
+
+from ..access import visibility
+from ..access.common import AccessError, jsonable
+from ..writing import evidence as paper_evidence
+from ..writing.project import Who
+from . import address, follow, model, project_files, resolve
+
+MAX_NOTE_NAME = 120
+
+
+def viewer_of(who: Who) -> dict:
+    """The ``access.visibility`` view of a :class:`Who` (members, tokens, guests)."""
+    return {"user_id": who.user_id, "project_id": who.project_id, "external": who.is_external,
+            "token_id": who.token_id}
+
+
+def _hidden(who: Who) -> bool:
+    return visibility.hides_confidential(viewer_of(who))
+
+
+def _writer(who: Who) -> None:
+    if who.user_id is None:
+        raise AccessError("share-link guests cannot change sources", "forbidden", 403)
+    who.require("editor")
+
+
+def _citations(conn, source_ids: list[str]) -> dict[str, dict]:
+    rows = conn.execute(
+        "SELECT source_id, count(*) FILTER (WHERE state = 'current') AS current, "
+        "count(*) FILTER (WHERE state = 'lost') AS lost, count(DISTINCT claim_id) AS claims "
+        "FROM claim_source_evidence WHERE source_id = ANY(%s::uuid[]) GROUP BY source_id",
+        (source_ids,)).fetchall()
+    return {str(r["source_id"]): {"current": r["current"], "lost": r["lost"], "claims": r["claims"]}
+            for r in rows}
+
+
+def brief(row: dict, citations: dict | None = None) -> dict:
+    """The list shape of a source."""
+    head = None
+    if row.get("head_version_id"):
+        head = {"id": row["head_version_id"], "version": row["head_sha256"][:address.VERSION_HEX],
+                "seq": row["head_seq"], "size": row["head_size"], "created_at": row["head_at"]}
+    return jsonable({
+        "id": row["id"], "key": row["key"], "kind": row["kind"], "format": row["format"], "name": row["name"],
+        "origin": row["origin"], "path": row.get("file_path"), "url": row.get("url"),
+        "confidential": bool(row["confidential"]), "confidential_locked": row["origin"] == "project_file",
+        "head": head, "address": (address.format_address(row["key"], row["head_sha256"])
+                                  if row.get("head_sha256") else f"src:{row['key']}"),
+        "citations": citations or {"current": 0, "lost": 0, "claims": 0},
+        "created_via": row["created_via"], "created_at": row["created_at"], "updated_at": row["updated_at"]})
+
+
+def list_sources(conn, who: Who) -> list[dict]:
+    rows = model.list_rows(conn, who.project_id, hide_confidential=_hidden(who))
+    counts = _citations(conn, [str(r["id"]) for r in rows])
+    return [brief(r, counts.get(str(r["id"]))) for r in rows]
+
+
+def get(conn, who: Who, ident: str) -> dict:
+    return model.get(conn, who.project_id, ident, hide_confidential=_hidden(who))
+
+
+def _evidence_of(conn, source_id: str) -> list[dict]:
+    rows = conn.execute(
+        "SELECT e.claim_id, e.selector, e.state, e.prev_selector, e.added_via, e.added_at, v.sha256, "
+        "pv.sha256 AS prev_sha256, s.key FROM claim_source_evidence e JOIN sources s ON s.id = e.source_id "
+        "JOIN source_versions v ON v.id = e.version_id "
+        "LEFT JOIN source_versions pv ON pv.id = e.prev_version_id "
+        "WHERE e.source_id = %s ORDER BY e.added_at", (source_id,)).fetchall()
+    return [{"claim_id": r["claim_id"],
+             "address": address.format_address(r["key"], r["sha256"], r["selector"]),
+             "selector": r["selector"], "state": r["state"], "version": r["sha256"][:address.VERSION_HEX],
+             "prev_version": (r["prev_sha256"] or "")[:address.VERSION_HEX] or None,
+             "prev_selector": r["prev_selector"], "added_via": r["added_via"], "added_at": r["added_at"]}
+            for r in rows]
+
+
+def detail(conn, who: Who, ident: str) -> dict:
+    """A source with its versions and the evidence that cites it."""
+    row = get(conn, who, ident)
+    head = str(row["head_version_id"])
+    versions = [{"id": v.id, "version": v.short, "seq": v.seq, "size": v.size, "mime": v.mime, "meta": v.meta,
+                 "created_at": v.created_at, "created_via": v.created_via, "head": v.id == head}
+                for v in reversed(model.versions(conn, str(row["id"])))]
+    out = brief(row, _citations(conn, [str(row["id"])]).get(str(row["id"])))
+    return jsonable({**out, "versions": versions, "evidence": _evidence_of(conn, str(row["id"]))})
+
+
+def read(conn, who: Who, ident: str, *, version: str | None = None, selector: str | None = None) -> dict:
+    """The cited span (or the whole source) of a version (default: the head) as text and numbered pieces.
+    Callers that cap (agent tools on confidential sources) cut ``pieces`` and rebuild ``text``."""
+    row = get(conn, who, ident)
+    ver = model.version(conn, row, version)
+    resolver = resolve.for_kind(row["kind"])
+    span = resolver.resolve(ver, address.canonical(selector))
+    return jsonable({
+        "source": brief(row), "version": ver.short, "seq": ver.seq,
+        "head": ver.id == str(row["head_version_id"]),
+        "address": address.format_address(row["key"], ver.sha256, span.selector), "selector": span.selector,
+        "label": span.label, "locator": span.locator, "text": span.text, "pieces": resolver.pieces(span),
+        "meta": ver.meta, "mime": ver.mime, "truncated": False})
+
+
+def raw(conn, who: Who, ident: str, version: str | None) -> tuple[dict, model.Version, bytes]:
+    row = get(conn, who, ident)
+    ver = model.version(conn, row, version)
+    return row, ver, ver.data
+
+
+def _new_head(conn, who: Who, source: dict, data: bytes) -> dict:
+    _ver, changed = model.add_version(conn, source, data, created_by=who.user_id,
+                                      created_via=paper_evidence.via_of(who))
+    fresh = model.get(conn, who.project_id, str(source["id"]))
+    if changed:
+        follow.follow_source(conn, fresh)
+    return {**brief(fresh), "new_version": changed}
+
+
+def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) -> dict:
+    """A code upload: a new source, or a new version of the upload source ``key``."""
+    _writer(who)
+    name = str(name or "").strip().rsplit("/", 1)[-1]
+    if not name:
+        raise AccessError("a file name is required", "invalid", 422)
+    if key:
+        try:
+            source = model.get(conn, who.project_id, key)
+        except AccessError:
+            source = None
+        if source is not None:
+            if source["origin"] != "upload":
+                raise AccessError(f"source {source['key']!r} is not an upload ({source['origin']})",
+                                  "conflict", 409)
+            return _new_head(conn, who, source, data)
+    resolve.for_kind("code").prepare(data, name)  # refuse bad bytes before a source exists
+    source = model.create(conn, who.project_id, kind="code", name=name, origin="upload", key=key,
+                          created_by=who.user_id, created_via=paper_evidence.via_of(who))
+    return _new_head(conn, who, source, data)
+
+
+def add_project_file(conn, who: Who, path: str) -> dict:
+    """Cite a project file: its source (created once), snapshotted now."""
+    _writer(who)
+    row = project_files.ensure(conn, who.project_id, path, user_id=who.user_id,
+                               via=paper_evidence.via_of(who))
+    return brief(row)
+
+
+def write_note(conn, who: Who, text: str, *, name: str | None = None, ident: str | None = None) -> dict:
+    """A new note, or a new version of the note ``ident``."""
+    _writer(who)
+    data = str(text or "").encode("utf-8")
+    if ident:
+        source = model.get(conn, who.project_id, ident)
+        if source["kind"] != "note":
+            raise AccessError(f"source {source['key']!r} is not a note", "conflict", 409)
+        if name and name.strip() and name.strip() != source["name"]:
+            conn.execute("UPDATE sources SET name = %s WHERE id = %s",
+                         (name.strip()[:MAX_NOTE_NAME], source["id"]))
+        return _new_head(conn, who, source, data)
+    resolve.for_kind("note").prepare(data, name or "note")
+    title = (name or "").strip()[:MAX_NOTE_NAME] or "Note"
+    source = model.create(conn, who.project_id, kind="note", name=title, origin="note",
+                          created_by=who.user_id, created_via=paper_evidence.via_of(who), fmt="markdown")
+    return _new_head(conn, who, source, data)
+
+
+def remove(conn, who: Who, ident: str) -> dict:
+    """Hide a source; its key stays reserved and the evidence citing it is lost (claims ``changed``)."""
+    _writer(who)
+    source = get(conn, who, ident)
+    model.remove(conn, source)
+    lost = follow.lose_all(conn, source)
+    return {"key": source["key"], "removed": True, "claims_changed": sorted(lost)}
+
+
+def set_confidential(conn, who: Who, ident: str, confidential: bool) -> dict:
+    """People only (agent parity: excluded): the flag decides what tokens get whole and guests see."""
+    if who.token_id or who.user_id is None:
+        raise AccessError("only members mark a source confidential", "forbidden", 403)
+    who.require("editor")
+    source = get(conn, who, ident)
+    model.set_confidential(conn, source, confidential)
+    return brief(model.get(conn, who.project_id, str(source["id"])))

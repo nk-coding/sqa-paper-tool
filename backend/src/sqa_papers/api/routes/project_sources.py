@@ -1,0 +1,140 @@
+"""Project sources (ADR 2): the browser's routes. ``{source}`` is a source's key or id.
+
+Reads: members, and share-link guests for open sources (confidential ones answer 404). Writes (upload,
+cite a project file, notes, remove): members with the editor role. The confidential flag: members
+with the editor role. Agent tokens use the tools (``list_sources``, ``read_source``, ``upload_source``,
+``add_source``, ``write_source_note``, ``remove_source``; docs/develop/agent-parity.md), which apply
+the caps and budget for confidential sources, so these routes are closed to them.
+
+The raw route answers inert: ``text/plain`` attachments with ``nosniff`` and a sandbox CSP, whatever
+the bytes are, so nothing a source holds ever runs as the app origin.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from ... import db
+from ...projects.access import ProjectViewer, project_viewer
+from ...sources import service
+from ...writing.deps import access_errors
+from ...writing.project import Who
+from ..errors import api_error
+
+router = APIRouter(prefix="/projects/{project_id}/sources", tags=["sources"])
+
+READER = project_viewer("viewer", tokens_ok=False)
+WRITER = project_viewer("editor", tokens_ok=False, guests_ok=False)
+MAX_UPLOAD = 25 * 1024 * 1024
+_CHUNK = 1024 * 1024
+RAW_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'",
+               "Cache-Control": "private, max-age=31536000, immutable"}
+
+
+class AddSource(BaseModel):
+    project_file: str = Field(min_length=1, max_length=1000)
+
+
+class NoteBody(BaseModel):
+    text: str = Field(max_length=210_000)
+    name: str | None = Field(default=None, max_length=200)
+
+
+class SourcePatch(BaseModel):
+    confidential: bool
+
+
+def _who(viewer: ProjectViewer) -> Who:
+    return Who.of(viewer)
+
+
+@router.get("")
+def list_sources(viewer: ProjectViewer = Depends(READER)) -> list[dict]:
+    with access_errors(), db.connection() as conn:
+        return service.list_sources(conn, _who(viewer))
+
+
+@router.post("", status_code=201)
+def add_source(body: AddSource, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """Cite a project file as a source (created once, snapshotted now)."""
+    with access_errors(), db.connection() as conn:
+        return service.add_project_file(conn, _who(viewer), body.project_file)
+
+
+async def _read_limited(file: UploadFile) -> bytes:
+    if file.size is not None and file.size > MAX_UPLOAD:
+        raise api_error(413, "file too large")
+    buf = bytearray()
+    while chunk := await file.read(_CHUNK):
+        buf += chunk
+        if len(buf) > MAX_UPLOAD:
+            raise api_error(413, "file too large")
+    return bytes(buf)
+
+
+@router.post("/upload", status_code=201)
+async def upload_source(file: Annotated[UploadFile, File()], key: Annotated[str | None, Form()] = None,
+                        viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """Upload a code file: a new source, or a new version of the uploaded source ``key``."""
+    data = await _read_limited(file)
+    with access_errors(), db.connection() as conn:
+        return service.upload(conn, _who(viewer), file.filename or "", data, key=key or None)
+
+
+@router.post("/notes", status_code=201)
+def create_note(body: NoteBody, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return service.write_note(conn, _who(viewer), body.text, name=body.name)
+
+
+@router.put("/{source}/note")
+def save_note(source: str, body: NoteBody, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """A new version of a note (the editor saves debounced; identical text makes no version)."""
+    with access_errors(), db.connection() as conn:
+        return service.write_note(conn, _who(viewer), body.text, name=body.name, ident=source)
+
+
+@router.get("/{source}")
+def get_source(source: str, viewer: ProjectViewer = Depends(READER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return service.detail(conn, _who(viewer), source)
+
+
+@router.get("/{source}/content")
+def source_content(source: str, version: Annotated[str | None, Query(max_length=64)] = None,
+                   selector: Annotated[str | None, Query(max_length=500)] = None,
+                   viewer: ProjectViewer = Depends(READER)) -> dict:
+    """The text of a version (default: the head) or of the span ``selector`` names, with its locator
+    and the address to cite."""
+    with access_errors(), db.connection() as conn:
+        out = service.read(conn, _who(viewer), source, version=version, selector=selector)
+    return {k: v for k, v in out.items() if k != "pieces"}
+
+
+@router.get("/{source}/versions/{version}/raw")
+def source_raw(source: str, version: str, viewer: ProjectViewer = Depends(READER)) -> Response:
+    """The bytes of a version as an inert attachment (never rendered or run by the browser)."""
+    with access_errors(), db.connection() as conn:
+        row, ver, data = service.raw(conn, _who(viewer), source, version)
+    name = f"{row['key']}-{ver.short}.txt"
+    headers = {**RAW_HEADERS, "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+               "ETag": f'"{ver.sha256}"'}
+    return Response(data, media_type="text/plain; charset=utf-8", headers=headers)
+
+
+@router.patch("/{source}")
+def patch_source(source: str, body: SourcePatch, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """Mark a source confidential or open again (people only; project files stay open)."""
+    with access_errors(), db.connection() as conn:
+        return service.set_confidential(conn, _who(viewer), source, body.confidential)
+
+
+@router.delete("/{source}")
+def remove_source(source: str, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return service.remove(conn, _who(viewer), source)

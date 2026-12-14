@@ -104,6 +104,8 @@ def system_prompt(state: dict) -> str:
     )
     if state.get("manuscript"):
         text += prompts.project_section(_project_title(state["project_id"]))
+    if state.get("project_id"):
+        text += prompts.sources_section()
     return text
 
 
