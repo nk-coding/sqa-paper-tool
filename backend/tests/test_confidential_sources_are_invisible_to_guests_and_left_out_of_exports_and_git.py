@@ -1,6 +1,8 @@
 """Guard (ADR 2 §8): share-link guests see open sources read-only and never a confidential one: it is
 not listed, its key, content and raw routes answer 404, its evidence is missing from their claim views,
-and the git sidecar ``.sqa/claims.json`` leaves its evidence out while open source evidence goes in.
+the git sidecar ``.sqa/claims.json`` leaves its evidence out while open source evidence goes in, and
+the validation report (every format) shows open code evidence with its lines and counts the confidential
+item as withheld.
 Guests cannot change sources, whatever their link's role. The raw route answers inert attachments."""
 # ruff: noqa: F811
 
@@ -9,7 +11,7 @@ from sources_support import CODE, claim, claim_on_sentence, guest, setup, upload
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
-from sqa_papers.writing import sidecar
+from sqa_papers.writing import report_formats, sidecar, validation_report
 
 
 def _setup(app, fakes):
@@ -45,6 +47,24 @@ def test_the_git_sidecar_carries_open_source_evidence_only(app, fakes):
     with db.connection() as conn:
         exported = sidecar.export_claims(conn, s["pid"]).decode()
     assert "src:open-py@" in exported and "secret-py" not in exported
+
+
+def test_the_validation_report_shows_open_code_and_withholds_the_confidential_source(app, fakes):
+    s = setup(app, fakes)
+    upload(s["member"], s["pid"], CODE, name="open.py")
+    upload(s["member"], s["pid"], CODE.replace("evaluation", "secret"), name="secret.py")
+    s["member"].patch(f"/api/projects/{s['pid']}/sources/secret-py", json={"confidential": True})
+    claim_on_sentence(s, ["src:open-py#L2-L3", "src:secret-py#L2"])
+    with db.connection() as conn:
+        report = validation_report.collect(conn, s["pid"])
+    [entry] = [c for g in report["groups"] for c in g["claims"]]
+    [item] = entry["evidence"]
+    assert entry["withheld"] == 1 and item["type"] == "source" and item["lines"] == "L2-L3"
+    assert item["version"] == "v1" and item["excerpt"].splitlines() == CODE.splitlines()[1:3]
+    for fmt in ("md", "tex", "html"):
+        text = report_formats.render(report, fmt).decode()
+        assert "line 3 of the evaluation script" in text and "secret" not in text, fmt
+    assert "> line 2 of the evaluation script\n    > line 3" in report_formats.render(report, "md").decode()
 
 
 def test_raw_versions_are_inert_attachments(app, fakes):

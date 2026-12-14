@@ -178,8 +178,9 @@ def unsupported(conn, project_id: str) -> list[dict]:
                         "ORDER BY created_at", (str(project_id),)).fetchall()
     if not rows:
         return []
-    claims = conn.execute("SELECT c.anchor_id FROM claims c WHERE c.project_id = %s AND EXISTS "
-                          "(SELECT 1 FROM claim_evidence e WHERE e.claim_id = c.id)",
+    claims = conn.execute("SELECT c.anchor_id FROM claims c WHERE c.project_id = %s AND (EXISTS "
+                          "(SELECT 1 FROM claim_evidence e WHERE e.claim_id = c.id) OR EXISTS "
+                          "(SELECT 1 FROM claim_source_evidence s WHERE s.claim_id = c.id))",
                           (str(project_id),)).fetchall()
     ids = [str(r["anchor_id"]) for r in rows] + [str(c["anchor_id"]) for c in claims]
     anchors = anchored.as_json(conn, project_id, ids)

@@ -7,10 +7,9 @@ HTML or a zip with the cited excerpts under ``evidence/``. Per group: name, desc
 address and version, kind, title, BibTeX key (papers) and the cited excerpt.
 
 A report is made to leave the house (reviewers, a replication package), so it follows the external
-rules whoever exports it: evidence of confidential papers (and, once sources land, confidential
-sources) is **left out** and counted as withheld; the checker's rationale appears only for claims
-whose evidence is all open and whose check is current (the rule for agent tokens). Reviewers appear
-by display name. Share-link guests get no export.
+rules whoever exports it: evidence of confidential papers and confidential sources is **left out** and
+counted as withheld; the checker's rationale appears only for claims whose evidence is all open and
+whose check is current (the rule for agent tokens). Reviewers appear by display name. Share-link guests get no export.
 """
 
 from __future__ import annotations
@@ -47,18 +46,28 @@ def paper_entry(e: dict, keys: dict[str, str]) -> dict:
     return {"type": "paper", "address": e["address"], "kind": e.get("kind"), "name": e.get("title"),
             "ref": e.get("paper_ref"), "version": e.get("file_version"),
             "bibtex_key": keys.get(str(e.get("paper_id"))), "page": _page(e.get("locator")),
-            "url": None, "fetched_at": None, "state": "current", "excerpt": _excerpt(e.get("text"))}
+            "url": None, "fetched_at": None, "state": "current", "lines": None,
+            "excerpt": _excerpt(e.get("text"))}
+
+
+def _source_excerpt(e: dict) -> str:
+    """Code keeps its line breaks (the cited lines, cut at a line end); other kinds read as prose."""
+    text = str(e.get("text") or "").rstrip()
+    if e.get("kind") != "code":
+        return _excerpt(text)
+    return text if len(text) <= MAX_EXCERPT else text[:MAX_EXCERPT].rsplit("\n", 1)[0] + "\n…"
 
 
 def source_entry(e: dict) -> dict:
-    """Hook for source evidence (``src:<key>@<version>#<selector>``, ADR 2 §2): the one evidence shape of
-    ``evidence.for_claims`` (``source_key``, ``version``, ``name``, ``url``, ``fetched_at``, ``text``,
-    ``state``). Sources are built separately; this renders whatever of those fields an item carries."""
+    """Source evidence (``src:<key>@<version>#<selector>``, ADR 2 §2) as ``evidence.for_claims`` gives it:
+    the project path or name, version ``v<seq>`` (the address carries the hash), the selector as
+    ``lines`` and the cited span. Web fields (``url``, ``fetched_at``) arrive with the web kind."""
+    seq = e.get("version_seq")
     return {"type": "source", "address": e["address"], "kind": e.get("kind"),
-            "name": e.get("name") or e.get("source_key"), "ref": e.get("source_key"),
-            "version": e.get("version"), "bibtex_key": None, "page": None, "url": e.get("url"),
-            "fetched_at": e.get("fetched_at"), "state": e.get("state") or "current",
-            "excerpt": _excerpt(e.get("text"))}
+            "name": e.get("path") or e.get("name") or e.get("source_key"), "ref": e.get("source_key"),
+            "version": f"v{seq}" if seq else e.get("version"), "bibtex_key": None, "page": None,
+            "url": e.get("url"), "fetched_at": e.get("fetched_at"), "state": e.get("state") or "current",
+            "lines": e.get("selector") or None, "excerpt": _source_excerpt(e)}
 
 
 def evidence_entry(e: dict, keys: dict[str, str]) -> dict:

@@ -2,12 +2,15 @@
 head. A cited span that only moved advances silently (new version and selector, same fingerprint, the
 review stays ``verified``); a cited span whose content changed advances too, keeps the previous
 version and selector for the diff, and the claim shows ``changed``. Identical bytes make no version.
+The review log keeps the source key the decision saw (``claim_review_log.evidence``).
 Notes follow by lines and paragraphs the same way."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401
 from sources_support import CODE, claim, claim_on_sentence, setup, upload, verify
 from writing_fakes import fakes  # noqa: F401
+
+from sqa_papers import db
 
 INSERTED = "# a header line\n# another one\n" + CODE
 
@@ -28,6 +31,9 @@ def test_a_moved_span_follows_silently_and_a_changed_one_shows_changed(app, fake
     assert item["locator"] == {"kind": "lines", "start": 3, "end": 4}
     verify(s, cid)
     fingerprint = claim(s["member"], s, cid)["fingerprint"]
+    with db.connection() as conn:
+        seen = conn.execute("SELECT evidence FROM claim_review_log WHERE claim_id = %s", (cid,)).fetchone()
+    assert [k.split("=")[0] for k in seen["evidence"]] == [f"src:{item['source_id']}"]
 
     again = upload(s["member"], s["pid"], CODE, key="eval-py")
     assert again.status_code == 201 and again.json()["new_version"] is False

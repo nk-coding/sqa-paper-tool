@@ -66,6 +66,8 @@ def evidence_facts(e: dict) -> list[str]:
         facts.append(f"version {e['version']}")
     if e["page"]:
         facts.append(f"p. {e['page']}")
+    if e.get("lines"):
+        facts.append(e["lines"])
     if e["url"]:
         facts.append(f"{e['url']}" + (f" (fetched {_day(e['fetched_at'])})" if e["fetched_at"] else ""))
     if e["state"] != "current":
@@ -93,8 +95,7 @@ def _md_claim(n: int, c: dict) -> list[str]:
     out.append("- Evidence:" if c["evidence"] or c["withheld"] else "- Evidence: none")
     for e in c["evidence"]:
         out.append(f"  - `{e['address']}` ({', '.join(evidence_facts(e))})")
-        if e["excerpt"]:
-            out.append(f"    > {e['excerpt']}")
+        out += [f"    > {line}" for line in e["excerpt"].splitlines()]
     if c["withheld"]:
         out.append(f"  - {withheld_text(c['withheld'])}")
     return [*out, ""]
@@ -135,7 +136,8 @@ def _tex_evidence(e: dict) -> str:
     line = f"\\item \\texttt{{{_tex(e['address'])}}} ({_tex(', '.join(evidence_facts(e)))})"
     if e["url"]:
         line = line.replace(_tex(e["url"]), f"\\url{{{_tex_url(e['url'])}}}")
-    return line + (f"\\\\\n  \\emph{{{_tex(e['excerpt'])}}}" if e["excerpt"] else "")
+    excerpt = " \\newline ".join(_tex(row) or "~" for row in e["excerpt"].splitlines())
+    return line + (f"\\\\\n  \\emph{{{excerpt}}}" if e["excerpt"] else "")
 
 
 def _tex_url(url: str) -> str:
@@ -191,7 +193,8 @@ _CSS = ("body{font:14px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem aut
         "color:#1f2328}"
         "h1{font-size:1.5rem}h2{font-size:1.2rem;margin-top:2.5rem;border-bottom:1px solid #d0d7de}"
         "h3{font-size:1rem;margin-bottom:.25rem}blockquote{margin:.25rem 0;padding-left:.75rem;"
-        "border-left:3px solid #d0d7de;color:#424a53}code{font-size:12px}table{border-collapse:collapse}"
+        "border-left:3px solid #d0d7de;color:#424a53}.code{white-space:pre-wrap;font:12px monospace}"
+        "code{font-size:12px}table{border-collapse:collapse}"
         "td,th{padding:.2rem .6rem;border:1px solid #d0d7de;text-align:right}.muted{color:#59636e}"
         ".pill{display:inline-block;padding:0 .5rem;border-radius:999px;background:#eef1f4;font-size:12px}")
 
@@ -201,7 +204,8 @@ def _h(text) -> str:
 
 
 def _html_evidence(e: dict) -> str:
-    excerpt = f"<blockquote>{_h(e['excerpt'])}</blockquote>" if e["excerpt"] else ""
+    pre = " class=code" if "\n" in e["excerpt"] else ""
+    excerpt = f"<blockquote{pre}>{_h(e['excerpt'])}</blockquote>" if e["excerpt"] else ""
     facts = _h(", ".join(evidence_facts(e)))
     return f"<li><code>{_h(e['address'])}</code> <span class=muted>({facts})</span>{excerpt}</li>"
 
