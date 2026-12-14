@@ -86,6 +86,21 @@ token and userinfo endpoints behind `httpx.MockTransport`).
   Keycloak session too; otherwise "Sign in with SQA" signs straight back in while Keycloak still
   knows the browser.
 - `GET /api/auth/config` (public) tells the login page what to show: `{oidc, local, emergency}`.
+- **Straight to the provider** (`frontend/src/lib/autoSignIn.ts`, guard
+  `loginGoesStraightToTheProviderWhenItIsTheOnlyWayIn.test.ts`): when OIDC is the only method
+  (`oidc` and neither `local` nor `emergency`), `/login` shows no lone button but replaces itself
+  with `/api/auth/oidc/login?next=<next>` (`location.replace`, so Back does not land on a bouncing
+  page; `next` as for the button). It shows the button instead when a redirect could loop:
+  - `?error=…` in the URL (every callback failure comes back as `/login?error=oidc_<code>`);
+  - an explicit sign-out in this tab: `auth.logout()` sets a sessionStorage mark before it calls the
+    API, so it holds both for the in-app push to `/login` and for the provider's logout page that
+    returns to `<PUBLIC_BASE_URL>/login` (`OIDC_LOGOUT`); clicking the button clears it;
+  - an automatic redirect from this tab less than two minutes ago (sessionStorage time stamp), so
+    a callback that succeeds without a usable session (e.g. a dropped cookie) cannot loop;
+  - no sessionStorage at all (the marks cannot be kept, so the page stays).
+
+  A session that simply ran out (401 → `/login?next=…`) does go straight back to the provider,
+  which usually signs the user in again without a prompt.
 
 ### Keycloak client
 

@@ -10,6 +10,10 @@ export const STORAGE_KEYS = {
     verifySentenceView: "sqa-papers-verify-sentence-view",
     /** Project settings → Agent tokens: the agent client whose connection snippet is shown (lib/agentClients.ts). */
     agentClient: "sqa-papers-agent-client",
+    /** sessionStorage: set by an explicit sign-out, so /login shows its button instead of signing straight back in. */
+    signedOut: "sqa-papers-signed-out",
+    /** sessionStorage: when /login last sent this tab to the OIDC provider on its own (lib/autoSignIn.ts). */
+    autoSignInAt: "sqa-papers-auto-sign-in-at",
     /** Side rail: "labels" / "icons" once the user chose; unset = automatic (icons in the editor and on narrow windows). */
 } as const;
 

@@ -5,6 +5,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { api, ApiError } from "@/lib/api";
+import { markSignedOut } from "@/lib/autoSignIn";
 import type { User } from "@/types";
 
 export const useAuthStore = defineStore("auth", () => {
@@ -32,8 +33,10 @@ export const useAuthStore = defineStore("auth", () => {
         return me.value;
     }
 
-    /** Ends the session; with OIDC_LOGOUT the browser then leaves for the provider's logout page. */
+    /** Ends the session; with OIDC_LOGOUT the browser then leaves for the provider's logout page.
+     *  The sign-out mark keeps /login from signing straight back in (lib/autoSignIn.ts). */
     async function logout(): Promise<void> {
+        markSignedOut();
         try {
             const out = await api.auth.logout();
             if (out?.logout_url) window.location.assign(out.logout_url);

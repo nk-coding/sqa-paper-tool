@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError, errorText, oidcLoginUrl, type AuthConfig } from "@/lib/api";
+import { clearSignedOut, goToProvider, shouldAutoSignIn, storedMarks } from "@/lib/autoSignIn";
 import { useAuthStore } from "@/stores/auth";
 
 const { t, te } = useI18n();
@@ -20,6 +21,8 @@ const error = ref<string | null>(null);
 const busy = ref(false);
 /** null while loading; if the probe fails the password form shows (the server still decides). */
 const methods = ref<AuthConfig | null>(null);
+/** OIDC is the only way in: the browser is on its way to the provider (lib/autoSignIn.ts). */
+const redirecting = ref(false);
 
 const next = computed(() => {
     const raw = route.query.next;
@@ -40,6 +43,11 @@ onMounted(async () => {
         methods.value = await api.auth.config();
     } catch {
         methods.value = { oidc: false, local: true, emergency: false };
+    }
+    const now = Date.now();
+    if (shouldAutoSignIn({ config: methods.value, error: route.query.error, now, ...storedMarks() })) {
+        redirecting.value = true;
+        goToProvider(ssoHref.value, now);
     }
 });
 
@@ -68,8 +76,9 @@ async function submit() {
                     <p class="text-xs text-muted-foreground">{{ t("auth.subtitle") }}</p>
                 </div>
             </div>
-            <template v-if="methods?.oidc">
-                <Button as="a" :href="ssoHref" class="w-full" data-testid="sso-sign-in">
+            <p v-if="redirecting" class="text-xs text-muted-foreground" data-testid="sso-redirecting">{{ t("auth.sso.redirecting") }}</p>
+            <template v-else-if="methods?.oidc">
+                <Button as="a" :href="ssoHref" class="w-full" data-testid="sso-sign-in" @click="clearSignedOut">
                     <LogIn class="size-4" />
                     {{ t("auth.sso.button") }}
                 </Button>

@@ -10,6 +10,7 @@ export default {
     localDisabled: "Die Anmeldung mit Passwort ist abgeschaltet. Bitte „Mit SQA anmelden“ verwenden.",
     sso: {
         button: "Mit SQA anmelden",
+        redirecting: "Weiterleitung zur SQA-Anmeldung …",
         errors: {
             state: "Die Anmeldung ist abgelaufen oder wurde in einem anderen Browser begonnen. Bitte erneut versuchen.",
             denied: "Die SQA-Anmeldung wurde abgebrochen oder abgelehnt.",
