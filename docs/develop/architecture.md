@@ -162,7 +162,10 @@ and the active search hit stay mounted wherever the reader is (their component r
 has scrolled to them). A mounted page still rasterises only near the view and gives the raster
 back when it leaves (IntersectionObserver, 150 %). The search index (the text of every page) is
 built when search is first opened (`ensureText`), not at load. pdf.js has no cheaper source of
-all page sizes than one `getPage` per page, so sizes arrive with the pages instead.
+all page sizes than one `getPage` per page, so sizes arrive with the pages instead. Every page has
+one gap around it (`PAGE_GAP`, the column's padding too): a fitted page has one at each side, a
+document opens with page 1 one gap below the toolbar (scroll 0), and a page jump keeps one gap above
+its page instead of aligning the page's edge flush with the toolbar.
 
 **Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected margin item
 or Verify sentence and a citation's evidence are brought into view in two steps that repeat until

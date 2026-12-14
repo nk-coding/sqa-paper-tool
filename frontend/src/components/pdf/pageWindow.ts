@@ -10,14 +10,21 @@
  */
 import type { PageSize } from "./usePdfDocument";
 
-/** Padding of the page column and gap between pages (px); the template uses the same numbers. */
-export const COLUMN_PAD = 12;
+/** Gap between pages (px), and the column's padding: one gap on every side of every page, the first
+ *  page's top included (a page jump keeps one gap above the page, a fitted page one at each side).
+ *  The template uses the same numbers. */
 export const PAGE_GAP = 12;
+export const COLUMN_PAD = PAGE_GAP;
 /** Mounted beyond the visible part, in viewport heights per side: more than the pages' own render
  *  margin (150 %, PdfPage), so a page is a component before its raster is wanted. */
 export const MOUNT_SCREENS = 2;
 /** Viewport height assumed while the viewer is hidden (it has none then). */
 const FALLBACK_VIEW = 1000;
+
+/** The zoom that fits a page of `pageWidth` (pt) into a column `columnWidth` px wide, padding included. */
+export function fitWidthScale(columnWidth: number, pageWidth: number): number {
+    return (columnWidth - 2 * COLUMN_PAD) / pageWidth;
+}
 
 /** The on-screen box of a page (px): what PdfPage reserves before and after its proxy arrives. */
 export function pageBox(size: PageSize, scale: number): { w: number; h: number } {

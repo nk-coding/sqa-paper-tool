@@ -50,4 +50,16 @@ describe("scrollIntoContainer", () => {
         scrollIntoContainer(target, { container: scroller });
         expect(scroller.scrollTop).toBe(420);
     });
+
+    it("keeps the margin between the element and the edge it is aligned to", () => {
+        const start = setup(420);
+        scrollIntoContainer(start.target, { margin: 12 });
+        expect(start.scroller.scrollTop).toBe(408);
+        const below = setup(300);
+        scrollIntoContainer(below.target, { block: "nearest", margin: 12 });
+        expect(below.scroller.scrollTop).toBe(300 - 200 + 20 + 12);
+        const atTop = setup(5);
+        scrollIntoContainer(atTop.target, { margin: 12 });
+        expect(atTop.scroller.scrollTop).toBe(0);
+    });
 });

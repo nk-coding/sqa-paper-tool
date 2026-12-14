@@ -28,7 +28,7 @@ import { createReveal, isScrollKey } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
 import { cleanPdfSelection, pagesOfRange, selectionEnds, type PdfSelection } from "./selection";
 import { CONTEXT_DRAG_MIME, useSelectionDrag, type SelectedPassage } from "./selectionDrag";
-import { COLUMN_PAD, PAGE_GAP } from "./pageWindow";
+import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
 import { usePageWindow } from "./usePageWindow";
 import { usePdfDocument } from "./usePdfDocument";
 
@@ -83,9 +83,10 @@ function pageEl(n: number): HTMLElement | null {
     return scrollRoot.value?.querySelector<HTMLElement>(`[data-page='${n}']`) ?? null;
 }
 
+/** Bring page `n` into view with one page gap above it, as page 1 has at the column's top. */
 function scrollToPage(n: number, block: ScrollLogicalPosition = "start") {
     const el = pageEl(n);
-    if (el) scrollIntoContainer(el, { block, container: scrollRoot.value });
+    if (el) scrollIntoContainer(el, { block, container: scrollRoot.value, margin: PAGE_GAP });
 }
 
 let ticking = false;
@@ -142,9 +143,6 @@ useEventListener(viewportHost, "pointermove", (e: PointerEvent) => {
     readerMoves();
 }, { passive: true });
 
-/** The page column's padding, plus a little breathing room. */
-const GUTTER = 28;
-
 /** Fitted to the column's width (the default) vs. a zoom somebody chose. A
  *  fitted page follows the column when it is resized; a chosen zoom stays. */
 let fitted = true;
@@ -159,7 +157,7 @@ function fitWidth() {
         return;
     }
     fittedTo = root.clientWidth;
-    pdf.setScale((fittedTo - GUTTER) / base.width);
+    pdf.setScale(fitWidthScale(fittedTo, base.width));
     fitted = true;
 }
 

@@ -22,6 +22,9 @@ export interface ScrollIntoContainerOptions {
     behavior?: ScrollBehavior;
     /** The box to scroll; default: the nearest scrolling ancestor. */
     container?: HTMLElement | null;
+    /** Room (px) kept between the element and the edge it is aligned to (start, end, nearest),
+     *  as CSS `scroll-margin`. Default 0. */
+    margin?: number;
 }
 
 /**
@@ -41,21 +44,22 @@ export function scrollIntoContainer(el: Element, opts: ScrollIntoContainerOption
     const x = r.left - viewLeft + box.scrollLeft;
     const h = box.clientHeight;
     const w = box.clientWidth;
+    const m = opts.margin ?? 0;
 
     let top = box.scrollTop;
     switch (opts.block ?? "start") {
         case "start":
-            top = y;
+            top = y - m;
             break;
         case "center":
             top = y - (h - r.height) / 2;
             break;
         case "end":
-            top = y - h + r.height;
+            top = y - h + r.height + m;
             break;
         case "nearest":
-            if (r.top < viewTop) top = y;
-            else if (r.bottom > viewTop + h) top = r.height > h ? y : y - h + r.height;
+            if (r.top < viewTop + m) top = y - m;
+            else if (r.bottom > viewTop + h - m) top = r.height > h - 2 * m ? y - m : y - h + r.height + m;
             break;
     }
     let left = box.scrollLeft;
