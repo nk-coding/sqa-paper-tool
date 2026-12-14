@@ -21,8 +21,12 @@ test("a project token shows its secret once, authenticates the agent API and see
     await dialog.getByRole("button", { name: "New token" }).click();
 
     await expect(dialog.getByText("Copy the secret now")).toBeVisible();
-    // One button copies everything the agent needs (addresses, token, scopes, snippets).
-    await expect(dialog.getByRole("button", { name: "Copy setup for agent" })).toBeVisible();
+    // One button next to the secret copies everything the agent needs (addresses, token, scopes,
+    // snippets). The new token's row has its own icon button, which copies the same text with a
+    // placeholder instead of the secret (docs/agents/connect.md).
+    const secretBox = dialog.getByTestId("token-secret");
+    await expect(secretBox.getByRole("button", { name: "Copy setup for agent", exact: true })).toBeVisible();
+    await expect(dialog.locator("li", { hasText: name }).getByTestId("copy-agent-setup")).toBeVisible();
     // The secret is url-safe base64 (may contain "-" and "_"): read the whole <code> element.
     const secret = (await page.locator("code", { hasText: "sqa_pat_" }).first().textContent())?.trim();
     expect(secret).toBeTruthy();
