@@ -192,7 +192,8 @@ ROWS: tuple[Row, ...] = (
        "By selector; open sources whole (raw bytes as base64 too), confidential ones as capped, budgeted "
        "excerpts, never raw.",
        tools=["read_source"],
-       routes=["GET /sources/{source}/content", "GET /sources/{source}/versions/{version}/raw"]),
+       routes=["GET /sources/{source}/content", "GET /sources/{source}/versions/{version}/raw",
+               "GET /sources/{source}/document"]),
     _r("sources.upload", "Sources", TOOL, "Upload code (a new source or a new version)",
        "Base64 through the tool; rate-limited like other uploads.",
        tools=["upload_source"], routes=["POST /sources/upload"]),
@@ -209,9 +210,9 @@ ROWS: tuple[Row, ...] = (
     _r("sources.web", "Sources", WIP, "Add a web link, refetch it",
        "Only the URL leaves the house; fetched by the worker under the SSRF rules.",
        tools=["refetch_source"], owner="ADR 2 stream S2 (web)"),
-    _r("sources.artefact", "Sources", WIP, "Publish an HTML artefact",
-       "Self-contained page, shown sandboxed without network.",
-       tools=["publish_artefact"], owner="ADR 2 stream S4 (HTML artefacts)"),
+    _r("sources.artefact", "Sources", TOOL, "Publish an HTML artefact (people upload a .html file)",
+       "Self-contained page, shown sandboxed without network; external references are listed as blocked.",
+       tools=["publish_artefact"]),
     # ── references ─────────────────────────────────────────────────────────────────────
     _r("refs.bib", "References", TOOL, "References tab: keys and the managed sqa-refs.bib",
        "Keys come with the literature list; the file reads like any other (without confidential entries).",

@@ -204,12 +204,13 @@ are always shown; the checker's rationale only for claims whose evidence is all 
 
 ## The project's sources
 
-Sources are evidence beyond papers: **code** (an upload, or a project file such as `code/eval.py`)
-and **notes** (Markdown written in the tool; data, web links, images and HTML artefacts follow). Each
+Sources are evidence beyond papers: **code** (an upload, or a project file such as `code/eval.py`),
+**notes** (Markdown written in the tool) and **HTML artefacts** (pages you publish; data, web links and
+images follow). Each
 is stored as immutable versions named by their content hash; evidence cites a span of a version,
 `src:<key>@<version>#<selector>` (`<version>` = 12 hex digits; input may leave it out for the head or
-say `@v3`). Selectors: `L10` / `L10-L42` (lines), for notes also `p:2` (paragraphs); none = the whole
-source. Writes need the editor role; uploads count against the upload allowance.
+say `@v3`). Selectors: `L10` / `L10-L42` (lines), for notes also `p:2` (paragraphs), for HTML artefacts
+`el:<id>` (an element); none = the whole source. Writes need the editor role; uploads count against the upload allowance.
 
 | Tool | Scope | Arguments | Returns |
 |---|---|---|---|
@@ -218,8 +219,17 @@ source. Writes need the editor role; uploads count against the upload allowance.
 | `read_source` | projects:read | `source`, `selector`, `version`, `include_raw` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; `include_raw`: the bytes as base64 (open sources only). Confidential sources: capped excerpts (`truncated`), budgeted, never raw |
 | `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB) as a new source, or with `key` a new version of that upload (identical bytes make no version) |
 | `add_source` | projects:write | `project_file` | makes a project text file a source (snapshotted now; edits become versions when it is cited again or the checker runs) |
+| `publish_artefact` | projects:write | `html`, `title`, `key` | one self-contained HTML document (UTF-8 ≤ 5 MB) as a new artefact, or with `key` a new version of that HTML source; returns the source, its citable `elements` (ids, or generated keys such as `p.3`, `tr.12`, with their static text) and `external_refs`, which are **blocked at view time** |
 | `write_source_note` | projects:write | `text`, `title`, `source` | a note (Markdown ≤ 200 kB) as a new source, or with `source` a new version of that note |
 | `remove_source` | projects:write | `source` | removes the source; its key stays reserved and its evidence becomes `lost` (claims show `changed`) |
+
+**HTML artefacts** are shown to people in a sandboxed frame without network: inline scripts and styles
+run, everything external (`src`/`href` to http(s), `@import`, `url(http…)`) is blocked, so embed images
+and fonts as `data:` URLs. The checker judges only an element's **static text** (the page as written,
+scripts and styles dropped); text your scripts render is `cannot_judge`, so put the numbers a sentence
+cites into the HTML itself and give that element an `id`. Evidence follows a new version by `id`
+(generated keys by position and text); an `id` that is gone makes the evidence `lost`. `read_source`
+on an artefact also lists its `elements`; `upload_source` with a `.html` file name makes one too.
 
 ## Files, review, history and settings
 

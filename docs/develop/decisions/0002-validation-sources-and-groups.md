@@ -449,6 +449,27 @@ built as described in [Claim verification → Sources](../claim-verification#sou
 | Chat search | the project chat has `search_sources` (all words, line by line, up to 20 hits); the agent tool `search_sources` stays for phase 3. |
 | Not yet | the frontend (F1), the kinds data, web, image, HTML (S1–S4; `source_vision` exists unused), copying sources with a project copy. |
 
+## Built: HTML artefacts (S4)
+
+The `html` kind, `publish_artefact` and the inert routes are built as described in
+[Claim verification → HTML artefacts](../claim-verification#html-artefacts) (no migration). The
+sandboxed viewer follows in phase 3; its rules and guard are written down there. Where the build
+differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Citable elements | every element with an `id` an address can carry, **plus generated keys** `<tag>.<n>` for headings, paragraphs, list items, table rows, figures and the like without an id, so a page without ids can still be cited. A generated key follows by a sequence match of tag and text (like lines in code); an id by the same id. At most 10 000 elements per version. |
+| Dropped before extraction | `script`, `style` as decided, also `template`, `noscript`, `head`, `iframe`, `object`, `embed` (none of them is static text a reader sees). |
+| Text layer | the static text is derived from the bytes on demand (cached by hash); `text_layer` stores the elements as offsets `{id, tag, start, end, generated?}` into it, not their text. The whole page's locator is `{kind: "document", chars}`. |
+| External references | besides `src`/`href` to http(s), `@import` and `url(http…)`: protocol-relative `//` URLs, `srcset`, `poster`, `data`, `action`, `ping`, … and a meta refresh. Listed (≤ 50, with the count) in the answer to `publish_artefact` and to an upload, and in the viewer's payload; the version's `meta` keeps only the count, so a confidential page's URLs do not reach tokens. |
+| Upload | a `.html` / `.htm` file name makes an `html` source (origin `upload`); a new version of an existing source keeps its kind. `upload_source` takes them too. `publish_artefact(html, title, key)` (the registry reserves `name`); with `key` of any html source it makes a new version. Publishing counts against the upload allowance. |
+| Viewer payload | `GET …/sources/{source}/document` (JSON, `nosniff`, sandbox CSP; people, guests for open sources, closed to tokens) carries `srcdoc` with the §9 policy **already inserted by the server** (after a leading doctype, so the page keeps standards mode), plus the elements and the blocked references. The viewer checks the policy before rendering instead of prepending it. |
+| Navigation | a `srcdoc` frame with `allow-scripts` can still navigate itself (link click, `location`), which no meta policy governs, and the app sends no policy of its own today ("inherits the app's own policy" above has nothing to inherit). The viewer's stream adds `Content-Security-Policy: frame-src 'self'` to the SPA document (nginx and Vite), checked by its guard. |
+| Checker | an element without static text is `cannot_judge` "no static text: text the page's scripts render is not judged" (generic resolver hook `empty_reason`), without asking the model. |
+| `read_source` | also `elements` (`key, selector, tag, generated, chars`, and `text` ≤ 300 characters only when the source comes whole). |
+| Report | the evidence line names `element #<key>, static text` (or `whole page, static text`); the excerpt keeps line breaks (table rows). |
+| Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1); the project chat's `search_sources` still searches code and notes only; `ARTEFACT_ORIGIN` (open question 11). |
+
 ## Build plan
 
 Phase 1 sets the shared seams. After it, the streams in phase 2 touch disjoint modules and can run in

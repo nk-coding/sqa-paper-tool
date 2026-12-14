@@ -9,9 +9,10 @@ sentence — as its own change (``claim_evidence.added_via = 'checker'``, no use
 evidence, and it never touches a link a person verified (it records its doubt there).
 
 Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers (each item at
-most ``MAX_ITEM_CHARS``); notes never reach the judge (people verify them) and lost spans have nothing
-to judge. Before a project's run the cited project files are snapshotted, so a file edited since makes
-a new version whose changed spans make their claims due.
+most ``MAX_ITEM_CHARS``), HTML artefacts by the static text of the cited element (an element only the
+page's scripts fill is ``cannot_judge``); notes never reach the judge (people verify them) and lost
+spans have nothing to judge. Before a project's run the cited project files are snapshotted, so a file
+edited since makes a new version whose changed spans make their claims due.
 
 The result goes to ``claims.check_result`` with the fingerprint it judged (``review.fingerprint``);
 the claim's ``status`` follows it. Checks run debounced in the worker (``check_worker``: sweeper →
@@ -47,9 +48,9 @@ _RANK = ("supports", "partly", "does_not_support", "cannot_judge")
 SYSTEM_PROMPT = """VERIFY_JUDGE
 You check one link in a scientific manuscript: a sentence the author wrote and the evidence items
 (sentences, figure or table captions of the cited papers; spans of the project's code with line
-numbers) linked to it as its support. Use ONLY these items, no outside knowledge. For code, judge
-what the code does as written; comments and names are not evidence of behaviour. Answer with one
-JSON object and nothing else:
+numbers; the static text of elements of HTML pages) linked to it as its support. Use ONLY these items,
+no outside knowledge. For code, judge what the code does as written;
+comments and names are not evidence of behaviour. Answer with one JSON object and nothing else:
 {"label": "supported" | "partially" | "refuted" | "not_found",
  "evidence": ["<item key>", ...],
  "rationale": "<one or two sentences: what the items say and what is missing>"}
@@ -91,6 +92,8 @@ def _judge_text(e: dict) -> tuple[str, str]:
         return "", _REASONS["people"]
     loc = e.get("locator") or {}
     out = resolver.judge_text(resolve.Span(e.get("selector") or "", e.get("text") or "", loc, "", ""))
+    if not out.strip() and resolver.empty_reason:
+        return "", resolver.empty_reason  # e.g. an HTML element its page's scripts fill
     return ("", _REASONS["long"]) if len(out) > MAX_ITEM_CHARS else (out, "")
 
 

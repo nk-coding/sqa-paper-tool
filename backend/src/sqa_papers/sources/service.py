@@ -133,7 +133,8 @@ def _new_head(conn, who: Who, source: dict, data: bytes) -> dict:
 
 
 def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) -> dict:
-    """A code upload: a new source, or a new version of the upload source ``key``."""
+    """An upload: a new source of the kind its name says (``.html`` → html, else code), or a new
+    version of the uploaded source ``key`` (its kind stays). HTML artefacts take uploads too."""
     _writer(who)
     name = str(name or "").strip().rsplit("/", 1)[-1]
     if not name:
@@ -144,14 +145,20 @@ def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) ->
         except AccessError:
             source = None
         if source is not None:
-            if source["origin"] != "upload":
+            if source["origin"] not in ("upload", "artefact"):
                 raise AccessError(f"source {source['key']!r} is not an upload ({source['origin']})",
                                   "conflict", 409)
-            return _new_head(conn, who, source, data)
-    resolve.for_kind("code").prepare(data, name)  # refuse bad bytes before a source exists
-    source = model.create(conn, who.project_id, kind="code", name=name, origin="upload", key=key,
+            return new_version(conn, who, source, data)
+    kind = resolve.kind_for_name(name)
+    resolve.for_kind(kind).prepare(data, name)  # refuse bad bytes before a source exists
+    source = model.create(conn, who.project_id, kind=kind, name=name, origin="upload", key=key,
                           created_by=who.user_id, created_via=paper_evidence.via_of(who))
-    return _new_head(conn, who, source, data)
+    return new_version(conn, who, source, data)
+
+
+def new_version(conn, who: Who, source: dict, data: bytes) -> dict:
+    """``data`` as the source's head, answered with what the kind reports about it."""
+    return {**_new_head(conn, who, source, data), **resolve.for_kind(source["kind"]).report(data)}
 
 
 def add_project_file(conn, who: Who, path: str) -> dict:

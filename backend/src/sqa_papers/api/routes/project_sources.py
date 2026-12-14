@@ -3,11 +3,14 @@
 Reads: members, and share-link guests for open sources (confidential ones answer 404). Writes (upload,
 cite a project file, notes, remove): members with the editor role. The confidential flag: members
 with the editor role. Agent tokens use the tools (``list_sources``, ``read_source``, ``upload_source``,
-``add_source``, ``write_source_note``, ``remove_source``; docs/develop/agent-parity.md), which apply
-the caps and budget for confidential sources, so these routes are closed to them.
+``add_source``, ``write_source_note``, ``publish_artefact``, ``remove_source``;
+docs/develop/agent-parity.md), which apply the caps and budget for confidential sources, so these routes
+are closed to them.
 
 The raw route answers inert: ``text/plain`` attachments with ``nosniff`` and a sandbox CSP, whatever
-the bytes are, so nothing a source holds ever runs as the app origin.
+the bytes are (HTML artefacts included), so nothing a source holds ever runs as the app origin. An HTML
+artefact reaches the browser only as JSON from ``/document`` (``srcdoc`` with the no-network policy in
+front, for the sandboxed frame; ``sources.artefacts``).
 """
 
 from __future__ import annotations
@@ -16,12 +19,12 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from ... import db
 from ...projects.access import ProjectViewer, project_viewer
-from ...sources import service
+from ...sources import artefacts, service
 from ...writing.deps import access_errors
 from ...writing.project import Who
 from ..errors import api_error
@@ -114,6 +117,18 @@ def source_content(source: str, version: Annotated[str | None, Query(max_length=
     with access_errors(), db.connection() as conn:
         out = service.read(conn, _who(viewer), source, version=version, selector=selector)
     return {k: v for k, v in out.items() if k != "pieces"}
+
+
+@router.get("/{source}/document")
+def source_document(source: str, version: Annotated[str | None, Query(max_length=64)] = None,
+                    viewer: ProjectViewer = Depends(READER)) -> Response:
+    """An HTML artefact for the sandboxed viewer: ``srcdoc`` (the page behind the no-network policy) and
+    its citable elements with their static text. JSON only, never ``text/html``."""
+    with access_errors(), db.connection() as conn:
+        out = artefacts.document(conn, _who(viewer), source, version)
+    return JSONResponse(out, headers={"X-Content-Type-Options": "nosniff",
+                                      "Content-Security-Policy": "sandbox; default-src 'none'",
+                                      "Cache-Control": "private, no-cache"})
 
 
 @router.get("/{source}/versions/{version}/raw")

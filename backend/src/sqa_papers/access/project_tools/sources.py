@@ -1,7 +1,7 @@
 """Project sources for agents (ADR 2 §10): list, read, upload code, cite project files, write notes,
-remove. Evidence tools (``link_evidence``, ``add_claim_evidence``, ``replace_claim_evidence``,
-``remove_claim_evidence``) take source addresses ``src:<key>[@<version>]#<selector>`` and
-``file:<path>#<selector>`` without new parameters.
+publish HTML artefacts, remove. Evidence tools (``link_evidence``, ``add_claim_evidence``,
+``replace_claim_evidence``, ``remove_claim_evidence``) take source addresses
+``src:<key>[@<version>]#<selector>`` and ``file:<path>#<selector>`` without new parameters.
 
 Open sources come whole (text, and the raw bytes on request); confidential ones only as capped excerpts
 charged against the per-user per-source 24 h budget, never raw (``access.budget.source_caps_for``).
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import base64
 
-from ...sources import resolve, service
+from ...sources import artefacts, model, resolve, service
 from .. import budget, visibility
 from ..common import AccessError, Viewer
 from . import limits
@@ -47,10 +47,11 @@ def _capped(conn, viewer: Viewer, row: dict, out: dict) -> tuple[list[dict], boo
 
 
 @tool("read_source", "projects:read",
-      "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2) of "
-      "`version` (sha prefix or v<n>; default the head). Returns numbered `lines` and the `address` to cite "
-      "(src:<key>@<version>#<selector>). Open sources come whole (`include_raw`: the bytes as base64); "
-      "confidential ones as capped excerpts against a 24 h budget, never raw.")
+      "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2; HTML "
+      "artefacts: el:<id>) of `version` (sha prefix or v<n>; default the head). Returns numbered `lines` and "
+      "the `address` to cite (src:<key>@<version>#<selector>); HTML artefacts also their citable `elements` "
+      "(static text, what the checker judges). Open sources come whole (`include_raw`: the bytes as "
+      "base64); confidential ones as capped excerpts against a 24 h budget, never raw.")
 def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, version: str | None = None,
                 include_raw: bool = False) -> Result:
     _row, who = project(conn, viewer, manuscript=False)
@@ -59,6 +60,8 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
     lines, truncated, chars = _capped(conn, viewer, row, out)
     data = {k: v for k, v in out.items() if k not in ("pieces", "text")}
     data.update(lines=lines, truncated=truncated)
+    data.update(resolve.for_kind(row["kind"]).extras(model.version(conn, row, version),
+                                                     whole=visibility.whole_source_allowed(viewer, row)))
     if truncated and viewer.external:
         data["note"] = "Excerpt capped (confidential source); narrow the selector."
     if include_raw:
@@ -75,7 +78,8 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
 
 
 @tool("upload_source", "projects:write",
-      "Upload a code file (`filename`, UTF-8 text ≤ 2 MB as base64) as a source. With the `key` of an "
+      "Upload a code file (`filename`, UTF-8 text ≤ 2 MB as base64; a `.html` name makes an HTML artefact, "
+      "see publish_artefact) as a source. With the `key` of an "
       "uploaded source it becomes that source's new version (evidence follows it: unchanged spans move, "
       "changed ones make their claims `changed`); otherwise a new source. Project files: use add_source "
       "or file:<path>#L… addresses instead.")
@@ -85,6 +89,21 @@ def upload_source(conn, viewer: Viewer, filename: str, content_base64: str, key:
     if viewer.external:
         limits.check_uploads(conn, viewer.user_id, logged_already=False)
     return result(who, {"source": service.upload(conn, who, filename, data, key=key)})
+
+
+@tool("publish_artefact", "projects:write",
+      "Publish an HTML artefact (`html`: one self-contained UTF-8 HTML document ≤ 5 MB, e.g. an interactive "
+      "result page; `title`). With the `key` of an HTML source it becomes that source's new version "
+      "(evidence follows by element id). People view it in a sandboxed frame without network: inline "
+      "scripts and styles run, but every external reference (listed in `external_refs`) is blocked, so "
+      "embed images and fonts as data: URLs. Cite elements as src:<key>#el:<id>; the checker judges only "
+      "their static text (text your scripts render cannot be judged), so give cited numbers an `id`.")
+def publish_artefact(conn, viewer: Viewer, html: str, title: str | None = None,
+                     key: str | None = None) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    if viewer.external:
+        limits.check_uploads(conn, viewer.user_id, logged_already=False)
+    return result(who, {"source": artefacts.publish(conn, who, html, title=title, key=key)})
 
 
 @tool("add_source", "projects:write",

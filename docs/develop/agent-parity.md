@@ -132,7 +132,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Sources | Remove a source | tool | projects:write | `remove_source` | Key stays reserved; citing evidence becomes lost (claims changed). |
 | Sources | Mark a source confidential | excluded | – | – | Decides what agents get whole and what guests see, so only members set it (like papers). |
 | Sources | Add a web link, refetch it | in progress | – | `refetch_source` | Only the URL leaves the house; fetched by the worker under the SSRF rules. |
-| Sources | Publish an HTML artefact | in progress | – | `publish_artefact` | Self-contained page, shown sandboxed without network. |
+| Sources | Publish an HTML artefact (people upload a .html file) | tool | projects:write | `publish_artefact` | Self-contained page, shown sandboxed without network; external references are listed as blocked. |
 | References | References tab: keys and the managed sqa-refs.bib | tool | projects:read, read | `list_project_papers`, `read_project_file` | Keys come with the literature list; the file reads like any other (without confidential entries). |
 | References | Unresolved \cite keys and their quick fix | tool | projects:read, projects:write | `list_unresolved_citations`, `assign_citation_key` | List the sites, then give a paper exactly that key. |
 | Claims | Drop evidence into the text: \cite + claim with evidence | tool | projects:write | `cite_item` | One call: key, cite and claim. |
@@ -174,5 +174,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-87 → tool: 66, REST only: 6, git: 1, excluded: 12, in progress: 2
+87 → tool: 67, REST only: 6, git: 1, excluded: 12, in progress: 1
 <!-- parity:end -->

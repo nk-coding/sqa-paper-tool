@@ -6,8 +6,8 @@ resolves selectors (:meth:`Resolver.resolve` → :class:`Span` with ``text``, ``
 (:meth:`Resolver.follow`; ``None`` = the span is lost) and says what the checker reads
 (:meth:`Resolver.judge_text`; ``judged = False`` kinds are verified by people only).
 
-Phase 1 registers ``code`` and ``note``; data, web, image and HTML resolvers register themselves the
-same way (``register``) when their streams land. Resolvers never fetch, execute or import anything:
+Phase 1 registers ``code`` and ``note``, S4 ``html``; data, web and image resolvers register themselves
+the same way (``register``) when their streams land. Resolvers never fetch, execute or import anything:
 they read the immutable bytes of a version.
 """
 
@@ -53,6 +53,8 @@ class Resolver:
     selectors: tuple[str, ...] = ()   # parse_selector kinds accepted besides 'whole'
     judged = True                     # False: the checker answers cannot_judge (people verify)
     max_bytes = 0
+    extensions: tuple[str, ...] = ()  # file names an upload of this kind ends with (kind_for_name)
+    empty_reason = ""                 # the checker's reason when a span has no text to judge
 
     def prepare(self, data: bytes, name: str) -> Prepared:
         raise NotImplementedError
@@ -69,6 +71,14 @@ class Resolver:
     def pieces(self, span: Span) -> list[dict]:
         """The span as numbered pieces ``{no, text}``: what a capped excerpt counts and cuts."""
         return [{"no": 1, "text": span.text}] if span.text else []
+
+    def report(self, data: bytes) -> dict:
+        """Extra fields for the answer to whoever added a version (HTML: blocked external references)."""
+        return {}
+
+    def extras(self, version, *, whole: bool) -> dict:
+        """Extra fields for ``read_source`` (``whole``: the caller may get the source whole)."""
+        return {}
 
     def check_selector(self, selector: str) -> dict:
         parsed = address.parse_selector(selector)
@@ -98,4 +108,10 @@ def kinds() -> list[str]:
     return sorted(_RESOLVERS)
 
 
-from . import code, note  # noqa: E402, F401 - registers the phase 1 kinds
+def kind_for_name(name: str, default: str = "code") -> str:
+    """The kind an uploaded file becomes, by its name's ending (``report.html`` → ``html``)."""
+    low = (name or "").lower()
+    return next((r.kind for r in _RESOLVERS.values() if r.extensions and low.endswith(r.extensions)), default)
+
+
+from . import code, html, note  # noqa: E402, F401 - registers the kinds

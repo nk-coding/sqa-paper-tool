@@ -52,9 +52,10 @@ def paper_entry(e: dict, keys: dict[str, str]) -> dict:
 
 
 def _source_excerpt(e: dict) -> str:
-    """Code keeps its line breaks (the cited lines, cut at a line end); other kinds read as prose."""
+    """Code and HTML static text (table rows) keep their line breaks (cut at a line end); other kinds
+    read as prose."""
     text = str(e.get("text") or "").rstrip()
-    if e.get("kind") != "code":
+    if e.get("kind") not in ("code", "html"):
         return _excerpt(text)
     return text if len(text) <= MAX_EXCERPT else text[:MAX_EXCERPT].rsplit("\n", 1)[0] + "\n…"
 
@@ -68,7 +69,16 @@ def source_entry(e: dict) -> dict:
             "name": e.get("path") or e.get("name") or e.get("source_key"), "ref": e.get("source_key"),
             "version": f"v{seq}" if seq else e.get("version"), "bibtex_key": None, "page": None,
             "url": e.get("url"), "fetched_at": e.get("fetched_at"), "state": e.get("state") or "current",
-            "lines": e.get("selector") or None, "excerpt": _source_excerpt(e)}
+            "lines": _where(e), "excerpt": _source_excerpt(e)}
+
+
+def _where(e: dict) -> str | None:
+    """Where in the source: the selector; for HTML artefacts the element, and that only its static text
+    was cited (what a reader sees before the page's scripts run)."""
+    selector = e.get("selector") or None
+    if e.get("kind") != "html":
+        return selector
+    return f"element #{selector[3:]}, static text" if selector else "whole page, static text"
 
 
 def evidence_entry(e: dict, keys: dict[str, str]) -> dict:

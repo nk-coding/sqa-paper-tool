@@ -230,8 +230,8 @@ breaks in every format. A review's `claim_review_log.evidence` lists the source 
 
 ## Sources
 
-Evidence beyond papers (ADR 2; built: code and notes). Code in `backend/src/sqa_papers/sources/`,
-migration `018_sources.sql`.
+Evidence beyond papers (ADR 2; built: code, notes and HTML artefacts). Code in
+`backend/src/sqa_papers/sources/`, migration `018_sources.sql`.
 
 - **Model.** `sources` (per project: `key` unique and never reused, `kind`, `format`, `origin` `upload` |
   `project_file` | `note`, `name`, `project_file_id`, `confidential` default false, `head_version_id`,
@@ -251,7 +251,11 @@ migration `018_sources.sql`.
   `span_sha256`, label), `follow(old, new, selector)` maps a selector onto a newer version (or
   `None`), `judge_text` / `pieces` render it for the judge and for reading, `judged` says whether
   the checker may judge it. `code` (UTF-8 text ≤ 2 MB, line selectors) and `note` (Markdown ≤ 200 kB,
-  lines and paragraphs `p:2`, `judged = False`) are built; data, web, image and HTML plug in the same way.
+  lines and paragraphs `p:2`, `judged = False`) and `html` (see [HTML artefacts](#html-artefacts)) are
+  built; data, web and image plug in the same way. Optional hooks: `extensions` (an upload's file name
+  picks the kind, `resolve.kind_for_name`), `empty_reason` (the checker's reason for a span without
+  text), `report(bytes)` (extra fields for whoever added a version) and `extras(version, whole)` (extra
+  fields for `read_source`).
 - **Follow the latest version.** A new version of a source moves every current evidence row onto it in
   the same transaction (`sources/follow.py`): lines are mapped with `difflib` (equal blocks, and
   replaced blocks of equal length line by line, so editing the cited lines in place still maps); a
@@ -271,11 +275,13 @@ migration `018_sources.sql`.
   `POST ""` `{project_file}`, `POST /upload` (multipart `file`, optional `key` = new version),
   `POST /notes` `{text, name}`, `PUT /{source}/note` `{text}`, `GET /{source}` (versions, citations),
   `GET /{source}/content?version=&selector=`, `GET /{source}/versions/{version}/raw` (always
-  `text/plain`, attachment, `nosniff`, CSP sandbox), `PATCH /{source}` `{confidential}`,
+  `text/plain`, attachment, `nosniff`, CSP sandbox), `GET /{source}/document?version=` (HTML artefacts:
+  the sandboxed viewer's JSON), `PATCH /{source}` `{confidential}`,
   `DELETE /{source}`; reads from the viewer role, writes from the editor role, guests read only. A
   claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`.
 - **Agent tools** (`access/project_tools/sources.py`): `list_sources`, `get_source`, `read_source`,
-  `upload_source`, `add_source`, `write_source_note`, `remove_source`; the evidence tools
+  `upload_source`, `add_source`, `write_source_note`, `publish_artefact`, `remove_source`; the evidence
+  tools
   (`link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence`, `cite_item`
   aside) accept `src:` and `file:` addresses. Parity rows `sources.*` in [Agent parity](./agent-parity).
 - **Project chat** (`chat/source_tools.py`): `list_sources`, `read_source`, `search_sources` (line
@@ -283,6 +289,103 @@ migration `018_sources.sql`.
   citation registry so `attach_evidence` and `propose_edit` can cite `src:` addresses.
 - **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
   attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
+
+### HTML artefacts
+
+Self-contained pages an agent publishes (`publish_artefact`) or a person uploads (a `.html` / `.htm`
+file name). Kind `html`, origin `artefact` or `upload`; resolver `sources/resolve/html.py`, service
+`sources/artefacts.py`.
+
+- **Accepted**: one UTF-8 document ≤ 5 MB, parsed with `lxml.html` (libxml2's HTML parser: no network,
+  comments and processing instructions removed, nothing executed). An empty or undecodable page is 422.
+  `publish_artefact(html, title, key)`: with the `key` of an html source a new version of it (its title
+  renamed when given), otherwise a new source named by `title` or the page's `<title>`. Publishing
+  counts against the upload allowance.
+- **External references** (`src`, `href`, `srcset`, `poster`, `data`, `action`, `formaction`,
+  `background`, `cite`, `longdesc`, `manifest`, `ping`, `xlink:href` to `http(s)://` or `//`; CSS
+  `url(…)` and `@import` in `<style>` and `style=`; a meta refresh) are listed in the answer to whoever
+  publishes or uploads (`external_refs` ≤ 50, `external_ref_count`, `blocked` = "blocked at view
+  time") and in the viewer's payload. Only the count goes into the version's `meta`, so a confidential
+  page's URLs do not reach tokens through `get_source`.
+- **Static text** (what the checker judges and the viewer lists): `script`, `style`, `template`,
+  `noscript`, `head`, `iframe`, `object` and `embed` are dropped; blocks (`p`, `div`, `li`, `tr`,
+  headings, …) start a new line, table cells are joined with ` | `, `pre` keeps its line breaks, other
+  whitespace collapses. Version `meta`: `title`, `chars`, `elements`, `ids`, `scripts`,
+  `external_refs` (count), `elements_truncated`.
+- **Citable elements** (`el:<key>`, at most 10 000 per version): every element whose `id` an address can
+  carry (`[A-Za-z][\w:.-]*`, the first of duplicates), key = the id; every other `h1`–`h6`, `p`, `li`,
+  `blockquote`, `pre`, `figure`, `figcaption`, `table`, `caption`, `tr`, `dt`, `dd`, `summary` with
+  text gets a generated key `<tag>.<n>` (n-th of its tag in document order; a clash with a real id
+  appends `-g`). An element's text is a slice of the static text; `text_layer` stores
+  `{id, tag, start, end, generated?}`. Locator: `{kind: "element", id, tag, generated, start, end}`
+  (offsets into the static text); the whole page: `{kind: "document", chars}`, label `whole page`.
+  The span hash is over the element's text with whitespace collapsed.
+- **Following**: an id follows to the same id (gone: `lost`); a generated key follows through a
+  `difflib` match of the generated elements of both versions by tag and text (equal runs map, replaced
+  runs of equal length map pairwise when the tags agree), so a paragraph inserted before a cited one
+  moves it silently (`p.2` → `p.3`) and an edited one shows `changed`.
+- **Checker**: the element's static text, like a passage; an element without static text (a chart or
+  number a script fills) is `cannot_judge`, reason "no static text: text the page's scripts render is
+  not judged", without asking the model. Open question 10 (agent-supplied text per element) stays open.
+- **Reading**: `read_source` answers numbered `lines` of the static text plus `elements`
+  (`{key, selector, tag, generated, chars, text ≤ 300, truncated}`; for a confidential source without
+  `text`, the excerpt itself stays capped) and `raw_base64` for open sources only. The validation
+  report names `element #<key>, static text` (or `whole page, static text`) and keeps the excerpt's
+  line breaks (table rows).
+- **Inert everywhere**: the raw route answers `text/plain; charset=utf-8`, `Content-Disposition:
+  attachment` (`<key>-<sha12>.txt`), `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`
+  for every kind. The page reaches a browser only as a JSON string from `GET …/sources/{source}/document`
+  (people; guests for open sources; closed to tokens, which use `read_source`), answered with `nosniff`
+  and the same sandbox CSP:
+
+  ```json
+  {"source": {…brief…}, "version": "3f2a9c1b04de", "seq": 2, "head": true,
+   "address": "src:rq1-explorer@3f2a9c1b04de", "title": "RQ1 explorer",
+   "srcdoc": "<!DOCTYPE html><meta http-equiv=\"Content-Security-Policy\" content=\"…\"><html>…",
+   "frame_csp": "default-src 'none'; script-src 'unsafe-inline'; …; base-uri 'none'",
+   "elements": [{"key": "intro", "selector": "el:intro", "tag": "p", "generated": false, "chars": 18,
+                 "text": "Precision is 0.87.", "truncated": false}],
+   "elements_truncated": false, "text_chars": 912, "scripts": 1,
+   "external_refs": [{"element": "img", "attribute": "src", "url": "https://…"}],
+   "external_ref_count": 1, "blocked": "External references are blocked at view time: …"}
+  ```
+
+  `srcdoc` is the page with `<meta http-equiv="Content-Security-Policy" content="<frame_csp>">` inserted
+  right after a leading doctype (else first), so the page keeps standards mode and the parser puts the
+  policy into `head` before anything the page says; a meta policy only adds restrictions.
+
+#### The sandboxed viewer (phase 3, on top of F1)
+
+What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
+`htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` checks every point:
+
+1. **One way in.** Load `GET …/sources/{source}/document?version=` and render
+   `<iframe sandbox="allow-scripts" :srcdoc="doc.srcdoc" referrerpolicy="no-referrer" allow="">`.
+   `sandbox` is a static attribute in the template, exactly `allow-scripts` and nothing else: never
+   `allow-same-origin` (scripts plus same origin escape the sandbox), `allow-top-navigation*`,
+   `allow-popups*`, `allow-forms`, `allow-modals`, `allow-downloads`, `allow-pointer-lock`,
+   `allow-presentation` or `allow-storage-access-by-user-activation`. No `src`; never the raw route,
+   `v-html`/`innerHTML`, a `blob:` or `data:` URL of the page (an app-made `blob:` URL carries the app's
+   origin) or `document.write` into a frame.
+2. **Check before rendering.** The frontend holds the ADR policy as a constant (the literal string of
+   §9 "No network"). Render the frame only when `doc.frame_csp` equals that constant and `doc.srcdoc`
+   starts, after an optional leading doctype (and comments), with
+   `<meta http-equiv="Content-Security-Policy" content="<constant>">`; otherwise show an error and no
+   frame.
+3. **No channel back.** No `message` listener for the frame; the element choice comes from the
+   *Elements* list (`doc.elements`), never from anything the frame sends. Selecting an element gives
+   the selector `el:<key>` and the address `src:<source key>@<version>#el:<key>` (pick mode: *Attach*).
+4. **Elements list** (rows, not cards): key, tag, a `generated` pill for generated keys, the static
+   text (what the checker judges); an element with `chars == 0` says that its text comes from scripts
+   and cannot be judged. `elements_truncated` shows that the page has more than 10 000.
+5. **Blocked references**: when `external_ref_count > 0`, a notice "n external references blocked"
+   listing `external_refs`.
+6. **No navigation away** (found while building S4): a sandboxed frame with `allow-scripts` may still
+   navigate *itself* (a link click, `location = …`), and a meta CSP does not govern navigation. The
+   app therefore sends `Content-Security-Policy: frame-src 'self'` with the SPA document (nginx
+   `location /` in `infra/nginx/default.conf.template`, and the Vite dev server's headers): `srcdoc`
+   frames and the same-origin draw.io frame keep working, a frame navigating to another host is
+   refused. The guard reads the nginx template for that header.
 
 
 ## Frontend
@@ -330,7 +433,10 @@ migration `018_sources.sql`.
 `test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`,
 `test_agents_upload_read_and_cite_sources_with_the_evidence_tools.py`,
 `test_the_project_chat_reads_searches_and_cites_sources.py`,
-`test_every_evidence_reader_goes_through_for_claims.py`, vitest
+`test_every_evidence_reader_goes_through_for_claims.py`,
+`test_html_artefacts_are_served_only_as_inert_attachments.py`,
+`test_html_artefact_evidence_is_static_element_text_and_follows_by_id.py`, vitest
+`htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (with the viewer, phase 3), vitest
 `verifyGroupsClaimsUnderHeaderRowsAndSignsOffOnlyVerifiedGroups.test.ts`,
 `test_verify_an_orphaned_claim_is_never_counted_as_verified.py`, vitest
 `anOrphanedClaimIsReattachedNotVerified.test.ts`,
