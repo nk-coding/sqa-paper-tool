@@ -1,5 +1,5 @@
 import { fileURLToPath, URL } from "node:url";
-import { loadEnv, type Plugin } from "vite";
+import { loadEnv, type Connect, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
@@ -7,16 +7,19 @@ import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
 import { BACKEND_PATHS, DRAWIO_PATHS } from "./src/pwa/backendPaths.ts";
 import { APP_FRAME_POLICY, OWN_POLICY_PREFIXES } from "./src/lib/security/framePolicy.ts";
 
-/** The dev server sends the app's frame policy like nginx does (src/lib/security/framePolicy.ts). */
+/**
+ * The dev server and `vite preview` (the e2e suite's web server) send the app's frame policy like nginx
+ * does (src/lib/security/framePolicy.ts).
+ */
 function appFramePolicy(): Plugin {
+    const policy: Connect.NextHandleFunction = (req, res, next) => {
+        if (!OWN_POLICY_PREFIXES.some((p) => req.url?.startsWith(p))) res.setHeader("Content-Security-Policy", APP_FRAME_POLICY);
+        next();
+    };
     return {
         name: "app-frame-policy",
-        configureServer(server) {
-            server.middlewares.use((req, res, next) => {
-                if (!OWN_POLICY_PREFIXES.some((p) => req.url?.startsWith(p))) res.setHeader("Content-Security-Policy", APP_FRAME_POLICY);
-                next();
-            });
-        },
+        configureServer: (server) => void server.middlewares.use(policy),
+        configurePreviewServer: (server) => void server.middlewares.use(policy),
     };
 }
 

@@ -508,8 +508,9 @@ the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/
 6. **No navigation away** (found while building S4): a sandboxed frame with `allow-scripts` may still
    navigate *itself* (a link click, `location = …`), and a meta CSP does not govern navigation. The
    app therefore sends `Content-Security-Policy: frame-src 'self'` with the SPA document (nginx
-   `location /` in `infra/nginx/default.conf.template`, and the Vite dev server through `appFramePolicy`;
-   the value lives in `frontend/src/lib/security/framePolicy.ts`, `/drawio/` keeps its own policy): `srcdoc`
+   `location /` in `infra/nginx/default.conf.template`, and the Vite dev and preview servers, the latter
+   being the e2e suite's web server, through `appFramePolicy`; the value lives in
+   `frontend/src/lib/security/framePolicy.ts`, `/drawio/` keeps its own policy): `srcdoc`
    frames and the same-origin draw.io frame keep working, a frame navigating to another host is
    refused. Guard: `theAppDocumentLetsFramesShowOnlyItsOwnOrigin.test.ts` (reads the nginx template
    and the Vite config). Checked in Chromium: a link click and `location = …` inside an artefact are

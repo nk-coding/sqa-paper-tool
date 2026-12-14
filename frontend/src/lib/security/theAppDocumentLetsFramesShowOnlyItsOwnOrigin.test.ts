@@ -14,8 +14,10 @@ describe("the app document lets frames show only its own origin", () => {
         expect(spaLocation(nginx)).toContain(`add_header Content-Security-Policy "${APP_FRAME_POLICY}"`);
     });
 
-    it("the Vite dev server sends it too", () => {
+    it("the Vite dev and preview servers send it too", () => {
         expect(viteConfig).toMatch(/plugins: \[[^\]]*appFramePolicy\(\)/);
+        expect(viteConfig).toMatch(/configureServer: \(server\) => void server\.middlewares\.use\(policy\)/);
+        expect(viteConfig).toMatch(/configurePreviewServer: \(server\) => void server\.middlewares\.use\(policy\)/);
         expect(APP_FRAME_POLICY).toBe("frame-src 'self'");
     });
 });

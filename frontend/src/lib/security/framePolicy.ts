@@ -3,7 +3,8 @@
  * draw.io) or a srcdoc page. An HTML artefact's sandboxed frame runs scripts and could otherwise
  * navigate itself to any address; its own meta policy does not cover navigation
  * (docs/develop/claim-verification.md, "The sandboxed viewer"). nginx sends the same header for
- * `location /` (infra/nginx/default.conf.template), Vite through `appFramePolicy` in vite.config.ts.
+ * `location /` (infra/nginx/default.conf.template), the Vite dev and preview servers through
+ * `appFramePolicy` in vite.config.ts.
  */
 export const APP_FRAME_POLICY = "frame-src 'self'";
 
