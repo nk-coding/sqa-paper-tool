@@ -140,7 +140,10 @@ and the wheel scrolls the page instead of changing a focused box), `Checkbox`, `
 draws itself in the OS look and ignores the theme. `Select` has no empty value, so a "no filter"
 choice is a value of its own (`*`). Triggers and number boxes share sizes: default h-9, `sm` h-8,
 `xs` h-7. The only native `<input>` left is the hidden file picker
-(`noPlainBrowserFormControlsOutsideTheUiKit.test.ts`).
+(`noPlainBrowserFormControlsOutsideTheUiKit.test.ts`). reka's `SelectValue` shows the selected
+item's text as it was when the item first rendered, so a select whose item labels hold a value (a
+count such as "All statuses (23)", loaded after the first render) renders the trigger's label itself:
+`<SelectValue>{{ label }}</SelectValue>` (`selectTriggersRenderLabelsThatChangeThemselves.test.ts`).
 
 ## Long PDFs and margins
 

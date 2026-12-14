@@ -6,7 +6,7 @@ import { Button, TooltipButton } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { scanToClaimBody, unlinkedSites } from "@/lib/annotations/scan";
 import { statusCounts } from "@/lib/annotations/status";
-import { CLAIM_STATUSES, type Claim, type ScanSite } from "@/lib/annotations/types";
+import { CLAIM_STATUSES, type Claim, type ClaimStatus, type ScanSite } from "@/lib/annotations/types";
 import { useClaimActions } from "./claimActions";
 import { relRange } from "./editor/rel";
 import ClaimRow from "./parts/ClaimRow.vue";
@@ -40,6 +40,10 @@ const root = ref<HTMLElement | null>(null);
 scrollToFocus("claim", root);
 
 const counts = computed(() => statusCounts(store.claims));
+/** The trigger's label is rendered here: reka's SelectValue keeps the item text of its first render ("(0)"). */
+const statusLabel = computed(() => status.value === ALL
+    ? t("annotations.claims.allStatuses", { n: store.claims.length })
+    : `${t(`annotations.status.${status.value}`)} (${counts.value[status.value as ClaimStatus] ?? 0})`);
 const files = computed(() => {
     const ids = new Set(store.claims.map((c) => c.anchor.file_id).filter((id): id is string => !!id));
     return [...ids].map((id) => ({ id, path: pathOf(id) || id })).sort((x, y) => x.path.localeCompare(y.path));
@@ -71,7 +75,7 @@ const SECTION = "flex items-center border-y border-border bg-panel-header px-3 p
     <div ref="root" class="flex h-full min-h-0 flex-col" data-claims-overview>
         <PanelBar>
             <Select v-model="status">
-                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.claims.filterStatus')"><SelectValue /></SelectTrigger>
+                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.claims.filterStatus')"><SelectValue>{{ statusLabel }}</SelectValue></SelectTrigger>
                 <SelectContent>
                     <SelectItem :value="ALL" class="text-xs">{{ t("annotations.claims.allStatuses", { n: store.claims.length }) }}</SelectItem>
                     <SelectItem v-for="s in CLAIM_STATUSES" :key="s" :value="s" class="text-xs">{{ t(`annotations.status.${s}`) }} ({{ counts[s] }})</SelectItem>
