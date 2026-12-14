@@ -220,6 +220,7 @@ F references / comments / claims / suggestions:
 - Re-attach / confirm an anchor (same id, state `ok`, confidence 1; body like creation: `{file_id, start, end}` and/or `{rel_start, rel_end}`): `PUT …/threads/{tid}/anchor` (commenter), `PUT …/claims/{cid}/anchor` (editor; citation keys follow the new passage, changed text → `unchecked`), `PUT …/suggestions/{sid}/anchor` (editor; pending or stale → pending, `original` = new text). `anchors.reattach` / `reattach_from_client` (B, additive)
 - `GET /api/projects/{id}/suggestions?status=pending` → `[{id, anchor, original, replacement, rationale, author_kind, chat_id, turn_id, created_by, status, created_at}]` (`rationale` null for agent suggestions when the caller is external: it may quote library text)
 - `POST /api/projects/{id}/suggestions` `{file_id, start, end, replacement, rationale?}` (user suggest mode) · `POST …/{sid}/accept|reject`
+- Track changes (docs/develop/track-changes.md): `POST …/suggestions` takes `tracked`; `PATCH …/{sid}` `{replacement, file_id?, start?, end?, rel_start?, rel_end?}` and `DELETE …/{sid}` (author only) · `POST …/suggestions/decide-all` `{decision, file_id?, author?}` (editor)
 - Project chat: existing `/api/chats` with `project_id` (F extends `POST /api/chats` to accept it). *Superseded → [REORG.md](REORG.md) §4: chats and reports live under `/api/projects/{id}/chats…` and `/api/projects/{id}/reports…`; the global routes are removed.*
 - Every change publishes a project event (`comments`, `claims`, `suggestions`, `refs`).
 

@@ -73,6 +73,10 @@ lookup keeps the socket; the next check decides.
 **Undo** uses a `Y.UndoManager` that tracks only this editor's origin
 (`frontend/src/components/editor/monaco/undo.ts`), so it undoes only your own changes.
 
+**Track changes** sits between Monaco and y-monaco: while it is on, typing never reaches the
+Y.Text and becomes the person's own pending suggestions instead, so the Y.Text keeps holding only
+accepted text ([Track changes](./track-changes)).
+
 **Never waits on a compile.** Opening a file (room load), persisting an edit (append, which also
 updates the project row's `sources_changed_at`) and opening a project (the build list's
 `request_if_stale`) must finish while a compile of the same project runs. So no transaction is

@@ -74,7 +74,8 @@ two places:
 - **The project agent** in the project's [chat](./chat), which can only suggest, never edit.
 
 In the text a suggestion shows as a tracked change: the old words struck through, the new ones
-next to them. Its card shows the word-level diff and who proposed it. Editors *Accept* or
+next to them, in the colour of its author. Typing with [track changes](#track-changes) on makes
+suggestions too. Its card shows the word-level diff and who proposed it. Editors *Accept* or
 *Reject* it on the card or right in the text; the focused card also offers *Accept all* for the
 whole group (for example everything one chat answer proposed), which applies them in order and
 stops at the first one that no longer fits.
@@ -89,6 +90,28 @@ that text (editors).
 The project agent's reason for a suggestion may quote papers, so share-link guests and agent
 tokens see its suggestions without the reason; reasons people write themselves stay visible to
 everyone.
+
+## Track changes
+
+With **Track changes** on (the pen button in the editor toolbar, *Tracking* while it is on), what
+you type does not change the text for anybody. It becomes your own suggestion, a **tracked change**:
+inserted text appears in your colour where you typed it, deleted text stays in place struck through.
+Keep typing at the same place and it stays one change; Backspace takes your own inserted text back
+first; *Undo* (Ctrl/Cmd+Z) steps back through your tracked typing. A change that ends up changing
+nothing disappears by itself. Others see your changes appear as you type; the compiled PDF, the git
+history and downloads contain only accepted text.
+
+- **Who tracks**: editors switch it on or off for themselves (remembered per project in this
+  browser). *Track changes for everyone* in Project settings → Manuscript locks it on for all
+  members. Commenters always type tracked changes — that is how they can propose wording. Share-link
+  guests cannot track changes; when everyone tracks, a guest's editor is read-only.
+- **Reviewing**: tracked changes are suggestions with a pen icon on their card. Editors accept or
+  reject one on its card, in its hover card or with the buttons next to the focused change, and all
+  at once with the *Accept or reject all* menu at the top of the review margin: everything in this
+  file, everything of one author in this file, or everything in the project. Changes whose passage
+  someone else changed meanwhile turn stale and are skipped.
+- Your own inserted text is edited from its end (typing, Backspace, Undo); to rewrite it in the
+  middle, reject it or let an editor do so and type again.
 
 ## The project agent
 

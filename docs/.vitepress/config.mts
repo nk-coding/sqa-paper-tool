@@ -38,6 +38,7 @@ const SECTIONS: Section[] = [
       { path: 'llm-calls', title: 'Model calls and switches' },
       { path: 'agent-api', title: 'Agent API and exposure limits' },
       { path: 'live-editing', title: 'Live editing' },
+      { path: 'track-changes', title: 'Track changes' },
       { path: 'navigation-history', title: 'Navigation history' },
       { path: 'anchors', title: 'Anchors' },
       { path: 'claim-verification', title: 'Claim verification' },

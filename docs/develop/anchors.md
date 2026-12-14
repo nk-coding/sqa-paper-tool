@@ -60,7 +60,8 @@ but a fully rewritten paragraph has nothing in common), and the new wording does
 the old quote. Edits in the browser almost never orphan an anchor unless the anchored text
 itself is deleted. There is no "re-attach" action yet: re-create the annotation on the new text.
 
-**Suggestions** may anchor an empty range (an insertion). Accepting one resolves the anchor and
+**Suggestions** may anchor an empty range (an insertion). A [tracked change](./track-changes)
+re-attaches its anchor whenever its author's typing grows it (`PATCH /suggestions/{id}`). Accepting one resolves the anchor and
 applies the replacement with `expect = {start: original}`; an orphaned anchor or a changed
 original marks the suggestion `stale`.
 
