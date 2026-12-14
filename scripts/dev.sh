@@ -51,6 +51,10 @@ fi
 # leaves everything else working; .drawio files then open, but their editor does not load.
 "$ROOT/infra/drawio/fetch.sh" "$ROOT/frontend/public/drawio" \
   || echo "[dev] draw.io web app not fetched (offline?); .drawio files will not open in the diagram editor" >&2
+# The spell check's Hunspell dictionaries (scripts/spell-dicts.sh): fetched once into the backend's
+# first SPELL_DICT_DIRS folder; without them the editor's spell check answers 503.
+"$ROOT/scripts/spell-dicts.sh" --if-missing >/dev/null \
+  || echo "[dev] spell-check dictionaries not fetched (offline?); the editor's spell check stays off" >&2
 
 echo "[dev] applying migrations ..."
 (cd "$ROOT/backend" && uv run sqa-papers migrate)

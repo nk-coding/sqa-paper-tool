@@ -524,7 +524,7 @@ original are listed in the module docstring.
   (MPL-2.0, pure-Python Hunspell) and the Hunspell dictionaries `en_US` and `de_DE_frami`
   (GPL/LGPL data, server-side only; the image installs `hunspell-en-us` and
   `hunspell-de-de-frami`, `SPELL_DICT_DIRS` points elsewhere, `scripts/spell-dicts.sh` fetches
-  them into `DATA_DIR/hunspell` for development). At most 2000 words per request; verdicts are
+  them into `DATA_DIR/hunspell` for development, and `scripts/dev.sh` runs it on first start). At most 2000 words per request; verdicts are
   cached per process; suggestions (slow for unknown words) get 1.5 s per request and are asked
   for again per word when the quick fix opens. The project dictionary is `settings.spell_words`
   (`POST …/spellcheck/words`, editors).
