@@ -70,7 +70,7 @@ async function save() {
         <label v-if="context?.source === 'sentence'" class="flex items-center gap-1.5 text-xs"><Switch v-model="wholeSentence" />{{ t("annotations.claims.wholeSentence") }}</label>
         <div class="flex items-center gap-1.5">
             <Select v-model="kind">
-                <SelectTrigger size="xs" class="text-xs" :aria-label="t('annotations.claims.kind')"><SelectValue /></SelectTrigger>
+                <SelectTrigger size="xs" class="text-xs" :aria-label="t('annotations.claims.kind')" :data-claim-kind="kind"><SelectValue /></SelectTrigger>
                 <SelectContent>
                     <SelectItem v-for="k in KINDS" :key="k" :value="k" class="text-xs">{{ t(`annotations.claims.kinds.${k}`) }}</SelectItem>
                 </SelectContent>

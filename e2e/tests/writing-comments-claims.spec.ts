@@ -56,7 +56,8 @@ test("comments and claims live in the review margin, which opens by itself for a
 
     // Link a free claim: its card shows up in the margin, unchecked.
     await selectLineAndPick(page, CLAIMED, "Link claim…");
-    await expect(margin(page).getByRole("combobox", { name: "Kind" })).toHaveValue("free");
+    // The kind is a ui-kit Select (no native value): its trigger carries the chosen kind.
+    await expect(margin(page).getByRole("combobox", { name: "Kind" })).toHaveAttribute("data-claim-kind", "free");
     await margin(page).getByRole("button", { name: "Save", exact: true }).click();
     await expect(margin(page).locator("[data-margin-card]", { hasText: "unchecked" })).toBeVisible();
     const listed = await (await api.get(`/api/projects/${id}/claims`)).json();
