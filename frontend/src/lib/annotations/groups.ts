@@ -22,6 +22,13 @@ export function inScope(item: VerifyItem | Claim, scope: string): boolean {
     return scope === UNGROUPED ? gid === null : gid === scope;
 }
 
+/** A group switch's label for `scope`, with live progress (a select's trigger renders it itself). */
+export function scopeLabel(scope: string, groups: readonly ValidationGroup[], t: (key: string) => string): string {
+    if (scope === UNGROUPED) return t("annotations.groups.ungrouped");
+    const g = groups.find((x) => x.id === scope);
+    return g ? `${g.name} (${g.progress.verified}/${g.progress.total})` : t("annotations.groups.all");
+}
+
 export type QueueRow =
     | { kind: "group"; id: string; group: ValidationGroup | null; count: number; collapsed: boolean }
     | { kind: "item"; id: string; item: VerifyItem };

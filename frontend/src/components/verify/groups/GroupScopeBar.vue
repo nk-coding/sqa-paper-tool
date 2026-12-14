@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { ListTree, Settings2 } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ALL_GROUPS, UNGROUPED } from "@/lib/annotations/groups";
+import { ALL_GROUPS, scopeLabel, UNGROUPED } from "@/lib/annotations/groups";
 import type { ReportFormat } from "@/lib/annotations/types";
 import ReportMenu from "./ReportMenu.vue";
 import type { useValidationGroups } from "./useValidationGroups";
@@ -25,7 +25,7 @@ const exportHint = computed(() => (scoped.value ? `${t("annotations.groups.expor
 <template>
     <div class="flex h-9 shrink-0 items-center gap-0.5 bg-panel-header px-2" data-verify-groups-bar>
         <Select v-model="scope">
-            <SelectTrigger size="xs" class="min-w-0 flex-1 text-xs" :aria-label="t('annotations.groups.filter')" data-verify-group-scope><SelectValue /></SelectTrigger>
+            <SelectTrigger size="xs" class="min-w-0 flex-1 text-xs" :aria-label="t('annotations.groups.filter')" data-verify-group-scope><SelectValue>{{ scopeLabel(scope, vg.store.groups, t) }}</SelectValue></SelectTrigger>
             <SelectContent>
                 <SelectItem :value="ALL_GROUPS" class="text-xs">{{ t("annotations.groups.all") }}</SelectItem>
                 <SelectSeparator v-if="vg.store.groups.length" />

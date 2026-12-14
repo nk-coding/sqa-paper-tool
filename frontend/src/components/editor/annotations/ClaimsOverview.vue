@@ -14,7 +14,7 @@ import PanelBar from "./parts/PanelBar.vue";
 import QuoteText from "./parts/QuoteText.vue";
 import { useAnnotations } from "./useAnnotations";
 import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
-import { ALL_GROUPS, inScope, UNGROUPED } from "@/lib/annotations/groups";
+import { ALL_GROUPS, inScope, scopeLabel, UNGROUPED } from "@/lib/annotations/groups";
 
 /**
  * All claims of the project (a tab of Related work): filter by status and file, status pills,
@@ -89,7 +89,7 @@ const SECTION = "flex items-center border-y border-border bg-panel-header px-3 p
                 </SelectContent>
             </Select>
             <Select v-if="vg.store.groups.length" v-model="groupFilter">
-                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.groups.filter')" data-claims-group-filter><SelectValue /></SelectTrigger>
+                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.groups.filter')" data-claims-group-filter><SelectValue>{{ scopeLabel(groupFilter, vg.store.groups, t) }}</SelectValue></SelectTrigger>
                 <SelectContent>
                     <SelectItem :value="ALL_GROUPS" class="text-xs">{{ t("annotations.groups.all") }}</SelectItem>
                     <SelectItem v-for="g in vg.store.groups" :key="g.id" :value="g.id" class="text-xs">{{ g.name }} ({{ g.progress.verified }}/{{ g.progress.total }})</SelectItem>
