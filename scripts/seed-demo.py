@@ -1540,12 +1540,114 @@ def seed_diagrams(ctx: Ctx) -> None:
         snapshot(ctx, "approach diagram")
 
 
+# ── draw.io diagram ────────────────────────────────────────────────────────────────────────────
+
+DRAWIO_PATH = "figures/related-work-map.drawio"
+DRAWIO_PDF = "figures/related-work-map.pdf"
+DRAWIO_XML = """<!-- export: figures/related-work-map.pdf -->
+<mxfile>
+  <diagram id="map" name="Related work">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="root" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#334155;fontStyle=1;" value="Unit test generation" vertex="1">
+          <mxGeometry x="400" y="20" width="180" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ccfbf1;strokeColor=#14b8a6;fontStyle=1;" value="LLM-based" vertex="1">
+          <mxGeometry x="85" y="120" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="sbst" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ccfbf1;strokeColor=#14b8a6;fontStyle=1;" value="Search-based" vertex="1">
+          <mxGeometry x="445" y="120" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="bug" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ccfbf1;strokeColor=#14b8a6;fontStyle=1;" value="Bug reproduction" vertex="1">
+          <mxGeometry x="720" y="120" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tp" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b6cf6;" value="TestPilot (npm)" vertex="1">
+          <mxGeometry x="0" y="210" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="ct" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b6cf6;" value="ChatTester (Java)" vertex="1">
+          <mxGeometry x="170" y="210" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tg" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b6cf6;" value="TestGen-LLM (Meta)" vertex="1">
+          <mxGeometry x="85" y="290" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="es" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b6cf6;" value="EvoSuite (Java)" vertex="1">
+          <mxGeometry x="360" y="210" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="py" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b6cf6;" value="Pynguin (Python)" vertex="1">
+          <mxGeometry x="530" y="210" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="li" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b6cf6;" value="LIBRO" vertex="1">
+          <mxGeometry x="720" y="210" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" parent="1" source="root" target="llm" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" parent="1" source="root" target="sbst" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" parent="1" source="root" target="bug" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" parent="1" source="llm" target="tp" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" parent="1" source="llm" target="ct" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" parent="1" source="llm" target="tg" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" parent="1" source="sbst" target="es" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" parent="1" source="sbst" target="py" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" parent="1" source="bug" target="li" style="endArrow=block;html=1;rounded=0;strokeColor=#64748b;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+"""
+DRAWIO_FIGURE = r"""
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/related-work-map.pdf}
+  \caption{Map of the related work: LLM-based and search-based generators and bug reproduction.}
+  \label{fig:related-map}
+\end{figure}
+"""
+
+
+def seed_drawio(ctx: Ctx) -> None:
+    """A draw.io map of the related work (figures/related-work-map.drawio). Its PDF is drawn only in a
+    browser (draw.io's SVG export, docs/develop/drawio.md): opening the project as a member renders it
+    (the diagram sweep). Once the PDF exists, a re-run adds the figure to sections/related-work.tex."""
+    log("drawio")
+    have = files_by_path(ctx)
+    if DRAWIO_PATH not in have:
+        ctx.admin.post(ctx.p("/files"), {"path": DRAWIO_PATH, "content": DRAWIO_XML})
+        have = files_by_path(ctx)
+    if DRAWIO_PDF not in have:
+        ctx.note(f"{DRAWIO_PDF} is drawn by the browser: open the project once, then re-run --only drawio")
+        return
+    related = file_text(ctx, "sections/related-work.tex")
+    if DRAWIO_PDF not in related:
+        write_file(ctx, ctx.agent("admin"), "sections/related-work.tex", related.rstrip("\n") + "\n" + DRAWIO_FIGURE)
+        snapshot(ctx, "related-work map")
+
+
 # ── driver ─────────────────────────────────────────────────────────────────────────────────────
 
 SECTIONS = {
     "papers": seed_papers,
     "manuscript": seed_manuscript,
     "diagrams": seed_diagrams,
+    "drawio": seed_drawio,
     "compile": seed_compile,
     "comments": seed_comments,
     "suggestions": seed_suggestions,
