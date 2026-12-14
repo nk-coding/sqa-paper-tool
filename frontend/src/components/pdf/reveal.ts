@@ -32,6 +32,9 @@ export const SETTLE_CHECKS_MS = [450, 900, 1600];
 /** How far (px) a revealed goal may drift from where it was put before it is put there again. */
 export const DRIFT_PX = 48;
 
+/** When a page jump is aligned once more (ms), after the sizes of the pages above it arrived. */
+export const JUMP_REALIGN_MS = 200;
+
 /** A goal this close (px) to the viewport's edge counts as not shown yet. */
 const EDGE_PX = 40;
 
@@ -94,5 +97,17 @@ export function createReveal(host: RevealHost) {
         },
         /** A goal is being settled (a page jump's own re-alignment must not undo it). */
         settling: () => active !== null,
+        /**
+         * A page jump was just scrolled to: `realign` puts it there again after JUMP_REALIGN_MS (pages
+         * above it may have changed size meanwhile), unless a goal is being settled (it knows better)
+         * or the reader scrolled since (their place wins: a reader scrolling right after a document
+         * opened was thrown back to page 1).
+         */
+        jumped(realign: () => void) {
+            const at = host.now();
+            host.later(() => {
+                if (active === null && readerAt < at) realign();
+            }, JUMP_REALIGN_MS);
+        },
     };
 }

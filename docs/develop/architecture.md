@@ -178,8 +178,10 @@ scrolled to; it is checked again after 0.45, 0.9 and 1.6 s and whenever page siz
 change, and put back if the layout moved it more than 48 px. A mark at the very edge of the view
 counts as not shown. Only the reader's own wheel, touch, drag (a pointer that moved, not a click)
 or scroll key stops this; Verify's queue keys (V/R/S/←/→ while the PDF has the focus) and the
-viewer's own scrolling do not. A page jump's late re-alignment yields to a settling reveal, and a
-rebuild checks the mark again unless the reader has scrolled since.
+viewer's own scrolling do not. A page jump's late re-alignment (0.2 s after it, `reveal.jumped`)
+yields to a settling reveal and to the reader scrolling meanwhile (a reader who scrolled right after a
+document opened was thrown back to page 1), and a rebuild checks the mark again unless the reader has
+scrolled since.
 
 **Review margin** (`ReviewMargin.vue`, `lib/annotations/marginWindow.ts`). The layout of all items
 stays (it is pure and cheap, and a card far down still pushes the ones after it), but only the

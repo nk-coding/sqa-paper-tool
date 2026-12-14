@@ -328,10 +328,10 @@ function jumpTo(page: number) {
     scrollToPage(p);
     // Pages of a size other than page 1's settle a little after this (each
     // reserves the document's box until its own proxy arrives): re-align once,
-    // unless a mark or a citation is being brought into view (it knows better).
-    window.setTimeout(() => {
-        if (shownFocus.value?.page !== p && !reveal.settling()) scrollToPage(p);
-    }, 200);
+    // unless a mark or a citation is being brought into view or the reader scrolled.
+    reveal.jumped(() => {
+        if (shownFocus.value?.page !== p) scrollToPage(p);
+    });
 }
 
 /** Perform a pending jump if the viewer can (shown and loaded). */

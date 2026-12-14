@@ -70,8 +70,11 @@ test("a 400-page PDF mounts only the pages near the view, from the first page to
     await expect(column.locator("[data-page='1'] span", { hasText: "Page 1 of" }).first()).toBeAttached({ timeout: 30_000 });
     expect(await mountedPages(column).count()).toBeLessThanOrEqual(20);
 
-    // To the end: the window moves along, the last page is rendered, still a handful mounted.
-    await column.locator("xpath=..").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    // To the end with the wheel, as a reader (the viewer re-aligns its opening jump to page 1 once,
+    // unless the reader scrolled): the window moves along, the last page is rendered, still a handful mounted.
+    const scroller = column.locator("xpath=..");
+    await scroller.hover();
+    await page.mouse.wheel(0, await scroller.evaluate((el) => el.scrollHeight));
     await expect(column.locator(`[data-page='${PAGES}'] span`, { hasText: `Page ${PAGES} of` }).first()).toBeAttached({ timeout: 30_000 });
     expect(await mountedPages(column).count()).toBeLessThanOrEqual(20);
     await expect(column.locator("[data-page='1'][data-page-placeholder]")).toHaveCount(1);
