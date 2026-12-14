@@ -42,11 +42,12 @@ no rendering), Poppler (GPL, separate programs, no gain), a commercial MuPDF lic
 
 ## Compiler image
 
-The TeX Live medium base image brings Ghostscript with `libgs`, jbig2dec, the URW base35 fonts and
-poppler-data (AGPL-3), and the collections the image adds bring about 20 niche CTAN packages that
-list the AGPL in their catalogue licence (`codehighlight`, `tikz-umld`, …). They stay: Ghostscript
+The TeX Live full base image brings Ghostscript with `libgs`, jbig2dec, the URW base35 fonts and
+poppler-data (AGPL-3) from Debian, and about 20 niche CTAN packages that list the AGPL in their
+catalogue licence (`codehighlight`, `tikz-umld`, …). They stay: Ghostscript
 converts EPS and PostScript figures, and every TeX package a document may load is there. Each is
 used unmodified, and the image's `THIRD-PARTY-NOTICES.md` lists it with its version and source:
 `https://snapshot.debian.org/package/<source>/<version>/` for the Debian packages, the package's
-archive in the dated TeX Live snapshot (`TL_REPOSITORY` in the Dockerfile) for TeX packages.
+archive in the dated TeX Live snapshot the base image was installed from (`TL_REPOSITORY` in the
+Dockerfile; the build checks its revision against the image's) for TeX packages.
 Read it with `docker run --rm --entrypoint cat <image> /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md`.

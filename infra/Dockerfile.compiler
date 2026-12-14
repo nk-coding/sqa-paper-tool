@@ -1,7 +1,12 @@
-# LaTeX compile service: TeX Live 2026 medium (pinned by digest, pulled 2026-12-12 = latest-medium of
-# 2026-12-06; Debian sid with python3, bubblewrap, latexmk, synctex, texcount, biber) plus the
-# collections and fonts below, plus the stdlib-only Python service in compiler/sqa_compiler. One image
-# for every mode (dev, Compose, Kubernetes). Build context: compiler/.
+# LaTeX compile service: TeX Live 2026 full (pinned by digest, pulled 2026-12-14 = latest-full of
+# 2026-12-13; Debian sid with python3, bubblewrap, Ghostscript, latexmk, biber, synctex, texcount)
+# plus the stdlib-only Python service in compiler/sqa_compiler. One image for every mode (dev,
+# Compose, Kubernetes). Build context: compiler/.
+#
+# Why full: the scheme holds every TeX Live collection, so no document waits for a package list, and
+# the image adds no TeX layer of its own. The base layers stay identical from release to release and
+# a release pushes only the small layers below (docs/develop/compile.md says what is guaranteed).
+# The base image already linked every TeX Live command into /usr/bin (`tlmgr path add`).
 #
 # The service runs as uid 10002 and needs nothing writable but /var/lib/compiler (warm project
 # directories; an emptyDir/volume is fine, everything in it can be rebuilt). Each run is sandboxed
@@ -10,53 +15,7 @@
 # 503 and every compile is refused. Only an explicit COMPILER_SANDBOX=none (single-tenant dev) runs
 # TeX with prlimit + paranoid kpathsea + restricted shell escape (latexminted only) alone (and without lualatex).
 # No BuildKit syntax, so kaniko can build it as well as buildx.
-FROM texlive/texlive@sha256:30fe2ba10175996c10d72832a65e40efab83e97b622b2dec9a6bd769928b4608
-
-# Packages come from the dated TeX Live snapshot the base image was built from (revision 81442), so
-# a rebuild installs the same versions and they match what medium already has. Override with a CTAN
-# mirror (https://mirror.ctan.org/systems/texlive/tlnet) only together with a newer base image.
-ARG TL_REPOSITORY=https://texlive.info/tlnet-archive/2026/12/06/tlnet
-
-# What real papers need on top of medium (docs/develop/compile.md lists what is guaranteed; the
-# documents in backend/tests/fixtures/tex-coverage check it). Coverage over minimality:
-#   collection-latexextra   cleveref, todonotes, glossaries, acronym, tcolorbox, mdframed, lipsum,
-#                           standalone, beamer theme metropolis, orcidlink, fontawesome5, ...
-#   collection-pictures     pgfplots, pgfgantt, tikz-cd, forest, circuitikz, pgf-umlsd, qrcode
-#   collection-bibtexextra  biblatex styles (ieee, ...), natbib/bibtex styles, din1505
-#   collection-publishers   acmart, IEEEtran, llncs, elsarticle, revtex, ...: every member but
-#                           yb-book, the one package that pulls in collection-fontsextra (2.2 GB)
-# and single font packages from collection-fontsextra:
-#   libertine inconsolata newtx newtxtt   acmart (Libertine, zi4, newtxmath), Times-like newtx
-#   libertinus libertinus-fonts           Libertinus: libertinus is a bare wrapper, -fonts the
-#   libertinus-type1 libertinus-otf       OpenType files, -type1 pdflatex, -otf fontspec;
-#   libertinust1math                      its math for pdflatex
-#   fira sansmathaccent                   beamer: metropolis's Fira, sans-serif math accents
-#   sourcesans sourceserif sourcecodepro  Source Pro fonts
-#   newpx                                 Palatino-like text and math
-#   stix2-otf stix2-type1                 STIX 2 (journal styles, unicode-math)
-#   bbm bbm-macros doublestroke           \mathbbm, \mathds (dsfont)
-#   ccicons                               Creative Commons icons
-#
-# Licences (docs/develop/licensing.md): the service's own code is Apache-2.0; everything else here is
-# third-party software used unmodified as separate programs, fonts and TeX packages, which keeps
-# its own licence. That includes AGPL components: Ghostscript with libgs, jbig2dec, the URW base35
-# fonts and poppler-data from the base image (EPS/PostScript conversion, xdvipdfmx), and a few
-# niche CTAN packages the collections bring. third-party-notice.sh lists each AGPL component with
-# its version and the address of its source in /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md.
-RUN publishers="$(tlmgr --repository "$TL_REPOSITORY" info --data depends collection-publishers \
-      | cut -d, -f2 | tr ':' '\n' | grep -vx yb-book)" \
- && test -n "$publishers" \
- && tlmgr --repository "$TL_REPOSITORY" install \
-      collection-latexextra collection-pictures collection-bibtexextra $publishers \
-      libertine inconsolata newtx newtxtt libertinus libertinus-fonts libertinus-type1 \
-      libertinus-otf libertinust1math fira sansmathaccent \
-      sourcesans sourceserif sourcecodepro newpx stix2-otf stix2-type1 bbm bbm-macros doublestroke \
-      ccicons \
- && rm -rf "$(kpsewhich -var-value SELFAUTOPARENT)/tlpkg/backups" /root/.texlive*
-
-# Links in /usr/bin for the commands the installed packages bring (the base image linked only its
-# own: without this, e.g. the glossaries scripts and pdfcrop's siblings would not be found).
-RUN tlmgr path add
+FROM texlive/texlive@sha256:4817e449593b3a0ae547200910a337721633926d5dbcd3116ec718e3be1f988d
 
 RUN groupadd --gid 10002 compiler \
  && useradd --uid 10002 --gid 10002 --home-dir /var/lib/compiler --no-create-home \
@@ -83,16 +42,30 @@ RUN mkdir -p /usr/local/share/sqa-compiler \
  && ! grep -nE 'open\(FH, *\$filename\)' /usr/local/share/sqa-compiler/texcount.pl \
  && chmod 644 /usr/local/share/sqa-compiler/texcount.pl
 
-# The service's fixed latexmk rules (glossaries and nomenclature through makeindex, no shell); under
-# /usr so the sandbox's read-only /usr has it, like texcount.pl. latexmk reads it with -r after -norc.
-# The notice of third-party components (see the licence note above), generated from what is installed.
+# Licences (docs/develop/licensing.md): the service's own code is Apache-2.0; everything else here is
+# third-party software used unmodified as separate programs, fonts and TeX packages, which keeps its
+# own licence. That includes AGPL components: Ghostscript with libgs, jbig2dec, the URW base35 fonts
+# and poppler-data from Debian (EPS/PostScript conversion, xdvipdfmx), and a few niche CTAN packages.
+# third-party-notice.sh lists each AGPL component with its version and the address of its source in
+# /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md, generated from what is installed.
+#
+# The dated TeX Live snapshot the base image was installed from (every package revision equal;
+# newest revision 81540). The third-party notice points at its archive for sources; the build
+# fails if a new base image is pinned without moving these two along.
+ARG TL_REPOSITORY=https://texlive.info/tlnet-archive/2026/12/13/tlnet
+ARG TL_REVISION=81540
 COPY third-party-notice.sh /usr/local/share/sqa-compiler/third-party-notice.sh
-RUN mkdir -p /usr/share/doc/sqa-paper-tool \
+RUN tlpdb="$(kpsewhich -var-value SELFAUTOPARENT)/tlpkg/texlive.tlpdb" \
+ && test "$(awk '/^revision /{if ($2 > m) m = $2} END {print m}' "$tlpdb")" = "$TL_REVISION" \
+ && mkdir -p /usr/share/doc/sqa-paper-tool \
  && sh /usr/local/share/sqa-compiler/third-party-notice.sh "$TL_REPOSITORY" \
       /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md
 
+# The service's fixed latexmk rules (glossaries and nomenclature through makeindex, no shell); under
+# /usr so the sandbox's read-only /usr has it, like texcount.pl. latexmk reads it with -r after -norc.
 COPY latexmkrc /usr/local/share/sqa-compiler/latexmkrc
 
+# Last, as it changes most often.
 COPY sqa_compiler /opt/compiler/sqa_compiler
 
 ENV PYTHONUNBUFFERED=1 \

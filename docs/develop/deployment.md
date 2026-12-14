@@ -92,7 +92,9 @@ Size it by concurrent compiles: more than `compiler.maxParallel` per replica nev
 service runs at most that many builds at once; `0` creates every build pod on demand. Build pods
 take `buildResources` as requests, a memory limit from the service's own limit, and an emptyDir of
 `workSizeLimit` (default 2 Gi) for the project; a run that outgrows it is evicted and reported as
-an error. `nodeSelector` and `tolerations` place them; every such node pulls the compiler image.
+an error. `nodeSelector` and `tolerations` place them; every such node pulls the compiler image
+(TeX Live full: ~2.6 GiB download, ~9 GB of the node's disk with containerd, which keeps the
+compressed layers beside the unpacked ~6.5 GB), so place them on nodes with room.
 
 **Private registries.** Build pods pull the same image as the compiler pod with the same
 `image.pullPolicy`; the service puts the names from the chart's `imagePullSecrets` on each build
@@ -195,7 +197,9 @@ fail-closed guards). On a `vX.Y.Z` tag additionally:
    compiler packages and the frontend name the tag;
 2. the three images, built with buildx and pushed to `ghcr.io/<owner>/<repo>/{backend,frontend,compiler}`
    as `vX.Y.Z` and `latest` (the runner frees disk space first: the backend with torch and the
-   Docling models and the ~3 GB TeX Live image would not fit otherwise);
+   Docling models and the ~6.5 GB TeX Live full image would not fit otherwise). The compiler's TeX
+   Live layers come from the pinned base image and are identical in every release, so the registry
+   already has them and a release uploads only its own few megabytes;
 3. each pushed image is run: the backend migrates twice, answers `/api/health`, imports Docling,
    PDFium and FastMCP and holds no GPL or AGPL distribution (`python -m sqa_papers.licenses`); the
    frontend renders its nginx config at `/` and under `BASE_PATH=/paper` and refuses a trailing

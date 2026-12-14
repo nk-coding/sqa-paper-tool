@@ -3,6 +3,12 @@
 Status: accepted (2026-12-12), with the [decisions](#settled-questions) on the Helm default, the image
 and a pod pool.
 
+Amended 2026-12-14: the image is TeX Live **full** again, pinned by digest, so that a release pushes
+only the image's own small layers instead of a rebuilt `tlmgr install` layer every time
+([Compile service](../compile#the-service-compiler)). Every node that runs builds now has to hold
+~6.5 GB unpacked plus 2.6 GiB compressed (~9 GB with containerd), more than the 5.3–8.6 GB free
+measured on cluster6 below: such nodes need more disk (or `nodeSelector` on nodes that have it) before mode `k8s` runs there.
+
 On Kubernetes the compile service can run each TeX run in a short-lived pod of its own, and that pod
 is the sandbox. This lands as a third sandbox mode, `COMPILER_SANDBOX=k8s`, beside `bwrap` and
 `none`. It needs no change to the nodes, and the build pods meet the `restricted` Pod Security
@@ -226,7 +232,8 @@ not change; only the start-up is paid in advance.
    clusters whose nodes carry the profile, Compose keeps `bwrap` (production) and `none`
    (development).
 2. **Image:** one TeX Live medium image for every mode, not full for `bwrap` and medium for `k8s`.
-   One thing to build, verify and keep in step.
+   One thing to build, verify and keep in step. (Amended 2026-12-14: still one image, now TeX Live full; see
+   the status note.)
 3. **Latency:** the pod pool is built now, with mode `k8s` itself, rather than after a measurement.
 
 ## Order of work and guards

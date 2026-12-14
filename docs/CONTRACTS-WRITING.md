@@ -28,7 +28,7 @@ commands, language, legacy-modes, autocomplete, lint, search), `@lezer/highlight
 `projects:write`, `git` exist. Routes `/w`, `/w/:id`, `/s/:token` exist in `router.ts`.
 i18n namespaces `editor` (E1), `latex` (E2), `annotations` (G) exist (empty catalogues).
 Vite proxies `/api` (with websockets) and `/git`. Stubs exist for the frontend cross-stream
-modules listed below. TeX Live image `texlive/texlive@sha256:eab4fd9417b9cbbdf2bc4e74cba339b8430c74efe35232ec95eb648119ca5064`
+modules listed below. TeX Live image `texlive/texlive@sha256:4817e449593b3a0ae547200910a337721633926d5dbcd3116ec718e3be1f988d`
 is pulled locally (has python3, bwrap, latexmk, synctex, texcount, biber).
 
 ## Ownership

@@ -5,7 +5,7 @@
 # under their own licences, as separate works the service runs or TeX reads, unmodified. For the
 # components under the GNU AGPL the notice names each one with its exact version and where its
 # complete corresponding source is: Debian's snapshot archive, and the dated TeX Live snapshot the
-# image installs from. It is generated from what is installed, so it cannot miss one; the build
+# image was installed from. It is generated from what is installed, so it cannot miss one; the build
 # fails if the notice comes out empty or without a source address for an entry.
 #
 # Usage: third-party-notice.sh <TeX Live repository URL> <output file>

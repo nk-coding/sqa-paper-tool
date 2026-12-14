@@ -43,7 +43,7 @@ With automatic compilation on, the server builds the main file and every other r
 someone compiled or viewed in the last 24 hours after each change. Each version compiles in its
 own work directory, so their auxiliary files never mix.
 
-Builds run `latexmk` on TeX Live 2026 (medium plus the publisher classes and the usual packages), so BibTeX or Biber, makeindex and reruns happen as
+Builds run `latexmk` on TeX Live 2026 (the full distribution: every package and font in it), so BibTeX or Biber, makeindex and reruns happen as
 needed. Every build starts in the same per-project work directory, so auxiliary files survive
 and later builds are faster. Some things are switched off for safety:
 

@@ -149,7 +149,7 @@ compiler:
   #         the chart adds a ServiceAccount with a namespaced Role (pods, pods/log), RuntimeDefault
   #         seccomp, and two NetworkPolicies (compiler: API server only; build pods: nothing but the
   #         callback to the compiler on 8061). Settings under `k8s:` below. Every node that may run
-  #         build pods pulls the compiler image.
+  #         build pods pulls the compiler image (TeX Live full, ~9 GB of node disk: k8s.nodeSelector).
   #   bwrap every run is wrapped in bubblewrap inside the compiler pod. REQUIRES the AppArmor profile
   #         infra/apparmor/sqa-compiler loaded on every node (Ubuntu >= 23.10) and Unconfined seccomp
   #         (the bwrap-only settings below); the pod is then "privileged" under Pod Security.

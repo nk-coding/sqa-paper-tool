@@ -9,7 +9,7 @@
 #   NO_WORKER=1 scripts/dev.sh without the ingest worker (Docling is heavy)
 #   NO_DOCKER=1 scripts/dev.sh Postgres/GROBID already running elsewhere (DATABASE_URL/GROBID_URL in .env)
 #   NO_COMPILER=1 scripts/dev.sh without the compiler container (its first start builds it on top
-#                            of the ~9 GB TeX Live image); compiles then end as "error" builds
+#                            of the ~6.5 GB TeX Live image); compiles then end as "error" builds
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

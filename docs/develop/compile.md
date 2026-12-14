@@ -7,7 +7,7 @@ LaTeX runs in a separate container, never in the API process. Code: `compiler/sq
 
 ```
  POST /api/projects/{id}/compile ─▶ builds.service ── tar of changed files ──▶ compiler :8060
-   materialise live sources            ◀── tar: result.json, output.pdf,        (TeX Live medium,
+   materialise live sources            ◀── tar: result.json, output.pdf,        (TeX Live full,
    project_builds row, blobs                output.synctex.gz, .log, .blg,         sandboxed)
                                             output.sqapos of a position build)
 ```
@@ -315,15 +315,19 @@ namespace `privileged` or use a Localhost seccomp profile that allows `unshare`/
 and `pivot_root`). The `compile` network is `internal` (no route outside); only the backend and
 worker share it.
 
-The image is TeX Live 2026 **medium** pinned by digest, plus a reviewed `tlmgr install` list in
-`infra/Dockerfile.compiler` (one image for dev, Compose and Kubernetes; ~2.9 GB unpacked, ~1.3 GB
-compressed, against 9 GB / 2.6 GB for TeX Live full): the collections `latexextra`, `pictures`,
-`bibtexextra` and `publishers` (every member but `yb-book`, the one package that pulls in the 2.2 GB
-`fontsextra`), and single font packages from `fontsextra` (Libertine, Libertinus, Inconsolata,
-newtx, newpx, Fira, Source Serif/Sans/Code, STIX 2, bbm, dsfont, ccicons). They come from the dated
-TeX Live snapshot the base image was built from, so a rebuild installs the same versions. Ghostscript
-and the CTAN packages under the AGPL stay in, as separate works listed with their sources in the
-image's `THIRD-PARTY-NOTICES.md` ([Licensing](./licensing#compiler-image)).
+The image is TeX Live 2026 **full** pinned by digest (`infra/Dockerfile.compiler`; one image for
+dev, Compose and Kubernetes; ~6.5 GB unpacked, ~2.6 GiB compressed; a containerd node keeps both,
+~9 GB). Full is every TeX Live
+collection, so the image adds no TeX packages of its own: no `tlmgr` step, nothing fetched at build
+time, and the base layers stay byte-identical from release to release, so a release pushes only the
+image's own layers (~2 MB: user, font-cache seed, patched texcount, notice, latexmk rules, service
+code, in that order so the service code changes last). The price is size: the medium scheme plus a
+reviewed package list (2026-12-12 to 2026-12-14) was ~3.2 GB / 1.3 GB, but its `tlmgr install`
+layer (~850 MB) was rebuilt and pushed again with every release. Ghostscript and the CTAN packages
+under the AGPL stay in, as separate works listed with their sources in the image's
+`THIRD-PARTY-NOTICES.md` ([Licensing](./licensing#compiler-image)); the dated TeX Live snapshot the
+base image was installed from (`TL_REPOSITORY`, `TL_REVISION`) is where their sources are, and the
+build fails if a new base image is pinned without moving those along.
 
 **Guaranteed** is what the documents in `backend/tests/fixtures/tex-coverage/` use, each with the
 engines its first line names; the guard
@@ -337,9 +341,10 @@ dirtree, qrcode, booktabs, multirow, makecell, tabularx, longtable, threeparttab
 siunitx, cleveref, hyperref, subcaption, wrapfig, enumitem, pdfpages, microtype, babel (English,
 German) and polyglossia, csquotes, fontspec with unicode-math (xelatex, lualatex), natbib with
 bibtex, biblatex with biber (numeric, authoryear, ieee, ACM), todonotes, acronym, glossaries,
-imakeidx, tcolorbox, mdframed, tocloft/etoc/minitoc, and the fonts above plus Times/Helvetica,
-mathptmx and Latin Modern. The switch from full was validated with these documents and every
-project template: all compiled with both images and gave the same PDF text.
+imakeidx, tcolorbox, mdframed, tocloft/etoc/minitoc, and the fonts Libertine, Libertinus,
+Inconsolata, newtx, newpx, Fira, Source Serif/Sans/Code, STIX 2, bbm, dsfont, ccicons, Times/Helvetica,
+mathptmx and Latin Modern. Everything else in TeX Live is there too (every collection, every font);
+the documents are the part a change of the base image must not break.
 
 **Not available:** classes outside TeX Live (Springer `svjour3`/`sn-jnl`, LIPIcs, EasyChair, the
 robotics conferences' `ieeeconf.cls`; upload the `.cls`/`.bst` into the project), programs other
@@ -347,9 +352,12 @@ than `latexminted` started through shell escape (e.g. `\write18`-based packages 
 or `svg`'s Inkscape conversion; convert such figures beforehand), and glossaries built with `xindy` (`\makeglossaries` with the default `makeindex` works
 through the service's rules, as does nomencl).
 
-**Adding a package:** put it (or its collection) on the list with the reason, extend or add a
-coverage document that uses it, rebuild, and run the guard; a package under the AGPL is listed in the image's third-party notice
-automatically.
+**Updating TeX Live:** pin the new `texlive/texlive:latest-full` index digest (`docker buildx
+imagetools inspect`), set `TL_REVISION` to the newest `revision` in the image's
+`tlpkg/texlive.tlpdb` and `TL_REPOSITORY` to the `texlive.info/tlnet-archive/<date>/tlnet` snapshot
+with the same revisions (usually the image's build date), rebuild and run the guard. Each such
+update pushes the TeX layers once; releases in between do not. A package under the AGPL is listed
+in the image's third-party notice automatically.
 
 A luaotfload/font cache built at image build time seeds each project's `TEXMFVAR`, so the first
 `lualatex` run does not spend ~10 s on it.

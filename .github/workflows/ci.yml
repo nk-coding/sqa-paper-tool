@@ -2,8 +2,9 @@
 #
 # Three images come out of infra/: `backend` (infra/Dockerfile.backend, context backend/; runs as
 # serve, worker and migrate), `frontend` (infra/Dockerfile.frontend, context repo root) and
-# `compiler` (infra/Dockerfile.compiler, context compiler/; TeX Live medium plus collections,
-# ~3 GB), plus the Helm chart infra/helm/sqa-paper-tool. All go to the GitHub Container Registry:
+# `compiler` (infra/Dockerfile.compiler, context compiler/; TeX Live full pinned by digest, ~6.5 GB,
+# of which a release pushes only its own few MB: the base layers never change), plus the Helm chart
+# infra/helm/sqa-paper-tool. All go to the GitHub Container Registry:
 #
 #   ghcr.io/<owner>/<repo>/backend:vX.Y.Z    + :latest
 #   ghcr.io/<owner>/<repo>/frontend:vX.Y.Z   + :latest
@@ -133,12 +134,12 @@ jobs:
             context: backend
           - component: frontend
             context: .
-          # FROM TeX Live medium pinned by digest plus collections (~3 GB unpacked); see the disk step.
+          # FROM TeX Live full pinned by digest (~6.5 GB unpacked, ~2.6 GiB compressed); see the disk step.
           - component: compiler
             context: compiler
     steps:
-      # A hosted runner has ~14 GB free; the backend (torch, Docling models) needs more (the compiler,
-      # ~3 GB unpacked, would fit without this). These preinstalled toolchains are not used here.
+      # A hosted runner has ~14 GB free; the backend (torch, Docling models) and the compiler (TeX Live
+      # full, ~6.5 GB unpacked) need more. These preinstalled toolchains are not used here.
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
