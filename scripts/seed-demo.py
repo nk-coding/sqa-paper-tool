@@ -1417,7 +1417,8 @@ def group_fill(ctx: Ctx, spec: dict, claims: list[dict]) -> None:
     group = groups_by_name(ctx).get(spec["name"])
     agent = spec["by"].startswith("agent:")
     ids = group_claim_ids(claims, spec["members"])
-    todo = [c["id"] for c in claims if c["id"] in ids and c.get("group_id") != (group or {}).get("id")]
+    gid = (group or {}).get("id")  # a new group: every member is still to move
+    todo = [c["id"] for c in claims if c["id"] in ids and (gid is None or c.get("group_id") != gid)]
     if group is not None and not todo:
         return
     client = user_client(ctx, spec["by"])
@@ -1491,6 +1492,497 @@ def seed_groups(ctx: Ctx) -> None:
     for g in ctx.admin.get(ctx.p("/validation-groups"))["groups"]:
         pr = g["progress"]
         log(f"  {g['name']}: {pr['verified']} of {pr['total']} verified, sign-off {g['signoff']['status']}")
+
+
+# ── project sources (section sources, ADR 2) ───────────────────────────────────────────────────
+
+COVERAGE_EVAL_PY = r'''"""Median line coverage per tool family over the pilot subjects (data/coverage.csv -> data/results.json)."""
+
+import csv
+import json
+import statistics
+import sys
+
+LLM = {"llm-gen"}
+SBST = {"evosuite", "pynguin"}
+
+
+def read_rows(path):
+    with open(path, newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def median_line_coverage(rows, tools):
+    """The median of the per-project line coverage of one tool family."""
+    values = [float(row["line_coverage"]) for row in rows if row["tool"] in tools]
+    return round(statistics.median(values), 1)
+
+
+def main(csv_path="data/coverage.csv", out_path="data/results.json"):
+    rows = read_rows(csv_path)
+    with open(out_path) as handle:
+        results = json.load(handle)
+    results["rq1"]["median_line_coverage"] = {"llm-gen": median_line_coverage(rows, LLM),
+                                              "sbst": median_line_coverage(rows, SBST)}
+    with open(out_path, "w") as handle:
+        json.dump(results, handle, indent=2)
+        handle.write("\n")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
+'''
+# drift: prepended later, so the cited lines move without changing (the claim stays verified)
+COVERAGE_EVAL_HEADER = """#!/usr/bin/env python3
+# Usage: python3 code/coverage_eval.py [data/coverage.csv] [data/results.json]
+# Re-run after every pilot run: sections/evaluation.tex quotes its output.
+"""
+RUN_PILOT_WARMUP = """# Warm up the build cache with one untimed compile, so the first subject is not slower.
+for subject in $SUBJECTS; do
+  ./tools/build.sh "$subject" --quiet >/dev/null
+done
+
+"""
+RUN_PILOT_SH = """#!/bin/sh
+# Pilot run: generate tests per subject, keep those that compile and pass, rerun them to find flaky ones.
+set -eu
+RUNS=10
+SUBJECTS="commons-lang jsoup httpie flask"
+
+""" + RUN_PILOT_WARMUP + """for subject in $SUBJECTS; do
+  ./tools/generate.sh "$subject" --out "out/$subject"
+  ./tools/keep-passing.sh "out/$subject"
+  # Rerun every kept test RUNS times, each run in a fresh process with a shuffled test order.
+  for run in $(seq 1 "$RUNS"); do
+    ./tools/run-tests.sh "out/$subject/kept" --fresh-process --shuffle --seed "$run" \\
+      >"logs/$subject-run-$run.log"
+  done
+done
+python3 code/coverage_eval.py data/coverage.csv data/results.json
+"""
+# Projects x tools; the generated tests' column matches the pilot table (62, 70, 48, 81 %) and the chart.
+COVERAGE_CSV = """project,language,tool,classes,line_coverage,branch_coverage
+commons-lang,Java,llm-gen,112,62.4,51.0
+commons-lang,Java,evosuite,112,78.9,69.3
+jsoup,Java,llm-gen,86,70.2,58.7
+jsoup,Java,evosuite,86,74.5,63.1
+httpie,Python,llm-gen,41,48.3,39.9
+httpie,Python,pynguin,41,55.1,44.0
+flask,Python,llm-gen,57,81.0,72.4
+flask,Python,pynguin,57,66.8,52.5
+"""
+
+
+def results_json(version: int) -> str:
+    """data/results.json; version 2 (the drift) is a rerun: /rq1 changed (its claim turns `changed`), /rq3
+    did not (its claim stays verified)."""
+    doc = {"pilot": {"date": "2026-11-21" if version == 1 else "2026-11-28", "runs": 10, "seed": 42,
+                     "subjects": ["commons-lang", "jsoup", "httpie", "flask"]},
+           "rq1": {"median_line_coverage": {"llm-gen": 66.3 if version == 1 else 65.9, "sbst": 70.7}},
+           "rq3": {"kept_tests": 1912, "flaky_tests": 141, "flaky_share": 0.074}}
+    return json.dumps(doc, indent=2) + "\n"
+
+
+def flaky_log() -> str:
+    """logs/flaky-run.log: ten reruns of jsoup's kept tests, testParseDate fails in three of them."""
+    def at(s: int) -> str:
+        return f"2026-11-21 {s // 3600:02}:{s % 3600 // 60:02}:{s % 60:02}"
+    t, lines = 35883, ["2026-11-21 09:58:02 INFO  pilot subject=jsoup kept=518 runs=10 order=shuffled"]
+    for run in range(1, 11):
+        fail = run in (3, 6, 9)
+        lines.append(f"{at(t)} INFO  run {run}/10 start fresh-jvm seed={run}")
+        t += 187 + 3 * run
+        if fail:
+            lines.append(f"{at(t)} WARN  run {run}/10 FAIL org.jsoup.helper.DateParserTest.testParseDate "
+                         f"expected:<{at(t - 1)[11:]}> but was:<{at(t)[11:]}>")
+        lines.append(f"{at(t)} INFO  run {run}/10 done passed={518 - fail} failed={int(fail)}")
+        t += 1
+    lines.append(f"{at(t)} INFO  summary subject=jsoup flaky=1 test=DateParserTest.testParseDate "
+                 "failed=3/10 cause=compares-with-system-clock")
+    return "\n".join(lines) + "\n"
+
+
+def partner_log(version: int) -> str:
+    """An uploaded, confidential CI export of an (invented) industry partner; version 2 appends nights
+    after the summary the claim cites, so the claim stays put."""
+    failing = {3: "OrderServiceTest.testRetryTimeout", 6: "CartTest.testExpiry", 9: "OrderServiceTest.testRetryTimeout",
+               11: "InvoiceTest.testRounding", 13: "SessionTest.testIdleLogout"}
+    lines = ["# Nightly CI of the partner, generated tests only (partner export, confidential)"]
+    nights = range(1, 15) if version == 1 else range(1, 18)
+    for n in nights:
+        if n == 15:
+            lines.append("summary 2026-11-17..2026-11-30 nights=14 kept=52 intermittent=4")
+        test = failing.get(n)
+        lines.append(f"2026-{11 if n <= 14 else 12}-{(16 + n) if n <= 14 else n - 14:02} nightly #{310 + n} "
+                     f"kept=52 failed={1 if test else 0}" + (f" test={test}" if test else ""))
+    if version == 1:
+        lines.append("summary 2026-11-17..2026-11-30 nights=14 kept=52 intermittent=4")
+    return "\n".join(lines) + "\n"
+
+
+LAB_NOTE_TITLE = "Pilot run decisions"
+LAB_NOTE = """# Pilot run decisions
+
+Subjects: commons-lang, jsoup, httpie and flask, as planned in Table 1 of the paper.
+
+We excluded the integration tests of httpie (tests/test_ssl.py, tests/test_downloads.py) from the pilot
+because they need network access, which the pilot sandbox does not have.
+
+Flaky tests stay in the suites; the pilot reports them per project instead of deleting them.
+
+Decided in the group meeting on 2026-11-20 (Alice, Bob).
+"""
+
+ARTEFACT_TITLE = "RQ1 results explorer"
+ARTEFACT_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RQ1 results explorer</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; color: #1e293b; }
+  table { border-collapse: collapse; margin: 12px 0; }
+  th, td { padding: 4px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  th { cursor: pointer; user-select: none; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.win td { background: #ccfbf1; }
+  #hint { color: #64748b; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1 id="title">RQ1 results explorer (pilot)</h1>
+<p id="summary">Median line coverage of the generated tests: 66.3 %; search-based tools: 70.7 %.</p>
+<table id="coverage-table">
+  <thead><tr><th>Project</th><th>Language</th><th>Generated tests (%)</th><th>Search-based tool (%)</th><th>Tool</th></tr></thead>
+  <tbody>
+    <tr id="row-commons-lang"><td>commons-lang</td><td>Java</td><td class="num">62.4</td><td class="num">78.9</td><td>EvoSuite</td></tr>
+    <tr id="row-jsoup"><td>jsoup</td><td>Java</td><td class="num">70.2</td><td class="num">74.5</td><td>EvoSuite</td></tr>
+    <tr id="row-httpie"><td>httpie</td><td>Python</td><td class="num">48.3</td><td class="num">55.1</td><td>Pynguin</td></tr>
+    <tr id="row-flask" class="win"><td>flask</td><td>Python</td><td class="num">81.0</td><td class="num">66.8</td><td>Pynguin</td></tr>
+  </tbody>
+</table>
+<p id="hint">Click a column header to sort. The chart below is drawn by a script: its numbers are not static text, so the checker cannot judge them.</p>
+<canvas id="chart" width="520" height="220" aria-label="Line coverage per project"></canvas>
+<script>
+  const table = document.getElementById('coverage-table');
+  const body = table.tBodies[0];
+  let sortedBy = null, ascending = true;
+  function cellValue(row, index) {
+    const text = row.cells[index].textContent.trim();
+    const number = parseFloat(text);
+    return Number.isNaN(number) ? text : number;
+  }
+  table.tHead.addEventListener('click', (event) => {
+    const th = event.target.closest('th');
+    if (!th) return;
+    ascending = sortedBy === th.cellIndex ? !ascending : true;
+    sortedBy = th.cellIndex;
+    const rows = Array.from(body.rows).sort((a, b) => {
+      const x = cellValue(a, sortedBy), y = cellValue(b, sortedBy);
+      return (x > y ? 1 : x < y ? -1 : 0) * (ascending ? 1 : -1);
+    });
+    rows.forEach((row) => body.appendChild(row));
+    draw();
+  });
+  function draw() {
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '12px system-ui, sans-serif';
+    Array.from(body.rows).forEach((row, i) => {
+      const x = 40 + i * 120;
+      [[2, '#3b6cf6'], [3, '#94a3b8']].forEach(([col, colour], j) => {
+        const value = cellValue(row, col), left = x + j * 26;
+        ctx.fillStyle = colour;
+        ctx.fillRect(left, 190 - value * 1.6, 22, value * 1.6);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(value.toFixed(1), left - 2, 186 - value * 1.6);
+      });
+      ctx.fillText(cellValue(row, 0), x - 4, 206);
+    });
+  }
+  draw();
+</script>
+</body>
+</html>
+"""
+WEB_URL = "https://www.evosuite.org/"
+PARTNER_LOG = "partner-ci.log"
+
+# Project files: path -> (writer, content). The agents write them, as if pushed by a pipeline.
+SOURCE_FILES = {
+    "code/coverage_eval.py": ("agent:admin", COVERAGE_EVAL_PY),
+    "code/run_pilot.sh": ("agent:admin", RUN_PILOT_SH),
+    "data/coverage.csv": ("agent:alice", COVERAGE_CSV),
+    "data/results.json": ("agent:alice", results_json(1)),
+    "logs/flaky-run.log": ("agent:alice", flaky_log()),
+}
+
+SRC_HEADING = "\\paragraph{Pilot artefacts.}"
+# what the main text of evosuite.org says (its news post); a page that changed leaves the claim out
+SRC_WEB_SENTENCE = ("According to its project page, the fitness landscape EvoSuite faces is challenging, and "
+                    "recent work improves the guidance of its search.")
+# The sentences alice types after the coverage figure of sections/evaluation.tex, each cited by one claim.
+# Evidence: (prefix, source, selector): prefix "file" (file:<path>#…, the source is made on first use) or
+# "src" (the source found by path, name or URL); selector literal, (first, last) = the lines holding
+# those markers in the head version, or ("p", marker) = the paragraph (note, web page) holding it.
+# by: a person (claim route) or "agent:<user>" (link_evidence); review (state, reviewer, note) or None.
+SOURCE_CLAIMS = [
+    {"quote": "The evaluation script computes the median line coverage of each tool family over the subject projects.",
+     "by": "agent:admin", "evidence": ("file", "code/coverage_eval.py", ("def median_line_coverage", "return round(")),
+     "review": ("verified", "bob", "median_line_coverage() takes the median per family; main() calls it for both.")},
+    {"quote": "Every kept test is rerun ten times, each run in a fresh process with a shuffled test order.",
+     "by": "alice", "evidence": ("src", "code/run_pilot.sh", ("# Rerun every kept test", ">\"logs/")),
+     "review": ("verified", "admin", None)},
+    {"quote": "Before measuring, the pilot script warms up the build cache with one untimed compile per subject.",
+     "by": "alice", "evidence": ("src", "code/run_pilot.sh", ("# Warm up", "done")),
+     "review": ("verified", "bob", "The warm-up loop runs before the first subject.")},
+    {"quote": "On jsoup, the generated tests reached 70.2\\% line coverage, close to the 74.5\\% of EvoSuite.",
+     "by": "admin", "evidence": ("src", "data/coverage.csv", "row:3-4"),
+     "review": ("verified", "alice", "Rows 3 and 4 of the coverage table.")},
+    {"quote": "On flask, the generated tests covered 81.0\\% of the lines.",
+     "by": "bob", "evidence": ("src", "data/coverage.csv", "cell:7:line_coverage"),
+     "review": ("verified", "admin", None)},
+    # the number check: 58.1 is not in the row (55.1); the mock judge says supported, the check caps it
+    {"quote": "On httpie, Pynguin reached 58.1\\% line coverage.",
+     "by": "agent:admin", "evidence": ("src", "data/coverage.csv", "row:6"), "review": None},
+    {"quote": "Across the four subjects, the median line coverage of the generated tests was 66.3\\%, against 70.7\\% for the search-based tools.",
+     "by": "admin", "evidence": ("src", "data/results.json", "key:/rq1/median_line_coverage"),
+     "review": ("verified", "alice", "Matches results.json of the pilot run.")},
+    {"quote": "Of 1,912 kept tests, 141 (7.4\\%) failed in at least one of the ten reruns.",
+     "by": "agent:alice", "evidence": ("src", "data/results.json", "key:/rq3"),
+     "review": ("verified", "bob", None)},
+    {"quote": "In the logged flaky run, testParseDate of jsoup failed in 3 of 10 reruns because it compares against the system clock.",
+     "by": "alice", "evidence": ("file", "logs/flaky-run.log", ("FAIL org.jsoup", "summary subject=jsoup")),
+     "review": None},
+    {"quote": "In Figure~\\ref{fig:coverage}, flask has the highest pilot coverage of the four subjects.",
+     "by": "admin", "evidence": ("src", "figures/coverage.png", "rect:360,60,440,252"),
+     "review": ("verified", "bob", "The rightmost bar (flask) is the tallest.")},
+    {"quote": "We excluded the integration tests of httpie from the pilot because they need network access.",
+     "by": "alice", "evidence": ("src", LAB_NOTE_TITLE, ("p", "integration tests of httpie")),
+     "review": ("verified", "admin", "As decided in the group meeting (lab note).")},
+    {"quote": "Only on flask did the generated tests beat the search-based tool, with 81.0\\% against 66.8\\%.",
+     "by": "agent:admin", "evidence": ("src", ARTEFACT_TITLE, "el:row-flask"), "review": None},
+    {"quote": "In the nightly CI of our industry partner, 4 of 52 kept generated tests failed intermittently within two weeks.",
+     "by": "admin", "evidence": ("src", PARTNER_LOG, ("summary ", "summary ")),
+     "review": ("verified", "alice", "Checked against the partner's export (confidential source).")},
+]
+SRC_WEB_CLAIM = {"quote": SRC_WEB_SENTENCE, "by": "alice", "evidence": ("src", WEB_URL, ("p", "fitness landscape faced by EvoSuite")),
+                 "review": None}
+# Groups: the coverage numbers join the existing RQ1 group, the rest a new group made by alice's agent.
+SRC_RQ1 = ["On jsoup, the generated", "On flask, the generated tests covered", "On httpie, Pynguin reached",
+           "Across the four subjects", "In Figure~\\ref{fig:coverage}, flask", "Only on flask did"]
+SRC_ARTEFACTS = {"name": "Artefacts", "by": "agent:alice",
+                 "description": "Statements about our pilot that rest on its artefacts rather than papers: the "
+                                "scripts, data and logs in the tree, the lab note, the partner's CI export "
+                                "(confidential) and the EvoSuite web page.",
+                 "members": ["The evaluation script computes", "Every kept test is rerun", "Before measuring, the pilot",
+                             "Of 1,912 kept tests", "In the logged flaky run", "We excluded the integration tests",
+                             "In the nightly CI of our industry partner", SRC_WEB_SENTENCE[:40]]}
+
+
+def sources_by(ctx: Ctx) -> list[dict]:
+    return ctx.admin.get(ctx.p("/sources"))
+
+
+def source_of(ctx: Ctx, ref: str) -> dict | None:
+    """A live source by project file path, name or URL."""
+    return next((s for s in sources_by(ctx) if ref in (s.get("path"), s.get("name"), s.get("url"))), None)
+
+
+def source_text(ctx: Ctx, src: dict) -> str:
+    raw = ctx.admin.get(ctx.p(f"/sources/{src['key']}/versions/{src['head']['version']}/raw"), raw=True)
+    return raw.decode("utf-8")
+
+
+def line_range(text: str, first: str, last: str) -> str:
+    """``L<a>-L<b>``: the first line holding ``first`` up to the next line (from there) holding ``last``."""
+    lines = text.split("\n")
+    a = next(i for i, ln in enumerate(lines) if first in ln)
+    b = next(i for i, ln in enumerate(lines) if i >= a and last in ln)
+    return f"L{a + 1}" if a == b else f"L{a + 1}-L{b + 1}"
+
+
+def unit_holding(ctx: Ctx, src: dict, marker: str, most: int = 40) -> str | None:
+    """The first paragraph ``p:<n>`` of a note or web page whose text holds ``marker``."""
+    for n in range(1, most + 1):
+        try:
+            got = ctx.admin.get(ctx.p(f"/sources/{src['key']}/content?selector=p:{n}"))
+        except ApiError:
+            return None
+        if marker in (got.get("text") or ""):
+            return f"p:{n}"
+    return None
+
+
+def source_address(ctx: Ctx, evidence: tuple) -> str | None:
+    """The evidence address of a SOURCE_CLAIMS entry, resolved against the head of its source."""
+    prefix, ref, sel = evidence
+    if prefix == "file":
+        text = file_text(ctx, ref)
+        return f"file:{ref}#{line_range(text, *sel) if isinstance(sel, tuple) else sel}"
+    src = source_of(ctx, ref)
+    if src is None or not src.get("head"):
+        return None
+    if isinstance(sel, tuple):
+        sel = unit_holding(ctx, src, sel[1]) if sel[0] == "p" else line_range(source_text(ctx, src), *sel)
+    return f"src:{src['key']}#{sel}" if sel else None
+
+
+def src_files(ctx: Ctx) -> None:
+    """Scripts, data and a log in the project tree (written by the agent tokens, as a pipeline would)."""
+    have = files_by_path(ctx)
+    for path, (writer, content) in SOURCE_FILES.items():
+        if path not in have:
+            user_client(ctx, writer).tool("write_project_file", path=path, content=content)
+            log(f"  {writer} wrote {path}")
+
+
+def src_add(ctx: Ctx) -> None:
+    """Sources by reference and by upload, each the way a member or an agent adds them."""
+    if source_of(ctx, "code/run_pilot.sh") is None:
+        ctx.agent("admin").tool("add_source", project_file="code/run_pilot.sh")
+        log("  admin's agent added code/run_pilot.sh (add_source)")
+    for path, who in (("data/coverage.csv", "alice"), ("data/results.json", "alice"),
+                      ("figures/coverage.png", "admin")):
+        if source_of(ctx, path) is None:
+            user_client(ctx, who).post(ctx.p("/sources"), {"project_file": path})
+            log(f"  {who} added {path} as a source")
+    csv_src = source_of(ctx, "data/coverage.csv")
+    if not (csv_src.get("settings") or {}).get("row_key"):
+        ctx.users["alice"].put(ctx.p(f"/sources/{csv_src['key']}/settings"), {"row_key": ["project", "tool"]})
+        log("  alice set the row key project + tool on coverage.csv")
+    if source_of(ctx, LAB_NOTE_TITLE) is None:
+        ctx.users["alice"].post(ctx.p("/sources/notes"), {"text": LAB_NOTE, "name": LAB_NOTE_TITLE})
+        log("  alice wrote the lab note")
+    if source_of(ctx, ARTEFACT_TITLE) is None:
+        made = ctx.agent("admin").tool("publish_artefact", html=ARTEFACT_HTML, title=ARTEFACT_TITLE)["source"]
+        log(f"  admin's agent published the HTML artefact {made['key']!r}")
+    src_confidential(ctx)
+    if source_of(ctx, WEB_URL) is None:
+        made = ctx.users["alice"].post(ctx.p("/sources/links"), {"url": WEB_URL})
+        log(f"  alice added the link {WEB_URL} (fetch {(made.get('fetch') or {}).get('state')})")
+
+
+def src_confidential(ctx: Ctx) -> None:
+    """admin uploads the partner's CI export and marks it confidential (people only)."""
+    src = source_of(ctx, PARTNER_LOG)
+    if src is None:
+        src = ctx.admin.upload(ctx.p("/sources/upload"), {}, PARTNER_LOG, partner_log(1).encode(), "text/plain")
+        log(f"  admin uploaded {PARTNER_LOG}")
+    if not src.get("confidential"):
+        ctx.admin.patch(ctx.p(f"/sources/{src['key']}"), {"confidential": True})
+        log(f"  admin marked {PARTNER_LOG} confidential")
+
+
+def src_text(ctx: Ctx) -> None:
+    """alice types the paragraph after the coverage figure (and the web sentence once the page is there)."""
+    text = file_text(ctx, EVAL)
+    if SRC_HEADING not in text:
+        rich_insert(ctx, EVAL, "\\end{figure}", "alice", ["", SRC_HEADING] + [s["quote"] for s in SOURCE_CLAIMS])
+        return
+    for before, spec in zip(SOURCE_CLAIMS, SOURCE_CLAIMS[1:], strict=False):  # sentences added later
+        if spec["quote"] not in text and rich_find(ctx, spec) is None and before["quote"] in text:
+            rich_insert(ctx, EVAL, before["quote"], "alice", [spec["quote"]])
+            text = file_text(ctx, EVAL)
+
+
+def src_make(ctx: Ctx, spec: dict) -> bool:
+    """One claim citing a source span; False when its source is not ready."""
+    address = source_address(ctx, spec["evidence"])
+    if address is None:
+        ctx.note(f"sources: no evidence yet for {spec['quote'][:50]!r} ({spec['evidence'][1]})")
+        return False
+    if spec["by"].startswith("agent:"):
+        user_client(ctx, spec["by"]).tool("link_evidence", path=EVAL, quote=spec["quote"], evidence=[address])
+    else:
+        user_client(ctx, spec["by"]).post(ctx.p("/claims"), {**span(ctx, EVAL, spec["quote"]),
+                                                             "evidence": [{"paper": address}]})
+    log(f"  claim by {spec['by']} on {address}")
+    return True
+
+
+def src_web(ctx: Ctx) -> list[dict]:
+    """The web claim, once the worker fetched the page (no internet: the source shows a failed fetch)."""
+    def fetched():
+        state = ((source_of(ctx, WEB_URL) or {}).get("fetch") or {}).get("state")
+        return state if state in ("done", "failed") else None
+    try:
+        state = wait_for("the web link fetch", fetched, 60)
+    except TimeoutError:
+        state = "pending"
+    if state != "done":
+        fetch = (source_of(ctx, WEB_URL) or {}).get("fetch") or {}
+        ctx.note(f"sources: {WEB_URL} not fetched ({state}: {fetch.get('error') or fetch.get('code')}); "
+                 "no web claim. Refetch it in the Sources panel, then re-run --only sources")
+        return []
+    if SRC_WEB_SENTENCE not in file_text(ctx, EVAL):
+        rich_insert(ctx, EVAL, SOURCE_CLAIMS[-1]["quote"], "alice", [SRC_WEB_SENTENCE])
+    return [SRC_WEB_CLAIM]
+
+
+def src_drift(ctx: Ctx) -> None:
+    """New versions after the reviews: the cited span of results.json changes (`changed`, the diff in
+    Verify), coverage_eval.py gains a header (cited lines move, the claim stays), the warm-up block of
+    run_pilot.sh goes (lost), and the partner log gets newer nights after the cited summary (stays)."""
+    if COVERAGE_EVAL_HEADER not in file_text(ctx, "code/coverage_eval.py"):
+        ctx.agent("admin").tool("write_project_file", path="code/coverage_eval.py",
+                   content=COVERAGE_EVAL_HEADER + file_text(ctx, "code/coverage_eval.py"))
+        log("  admin's agent added a header to coverage_eval.py (cited lines move)")
+    if RUN_PILOT_WARMUP in file_text(ctx, "code/run_pilot.sh"):
+        ctx.agent("admin").tool("edit_project_file", path="code/run_pilot.sh", find=RUN_PILOT_WARMUP, replace="")
+        log("  admin's agent removed the warm-up from run_pilot.sh (its citation is lost)")
+    if '"2026-11-28"' not in file_text(ctx, "data/results.json"):
+        ctx.agent("alice").tool("write_project_file", path="data/results.json", content=results_json(2))
+        log("  alice's agent wrote the rerun's results.json (/rq1 changed, /rq3 not)")
+    for path in ("code/coverage_eval.py", "code/run_pilot.sh", "data/results.json"):
+        ctx.admin.post(ctx.p("/sources"), {"project_file": path})  # snapshot now (else: next checker run)
+    partner = source_of(ctx, PARTNER_LOG)
+    if partner and partner["head"]["seq"] < 2:
+        ctx.admin.upload(ctx.p("/sources/upload"), {"key": partner["key"]}, PARTNER_LOG,
+                         partner_log(2).encode(), "text/plain")
+        log(f"  admin uploaded version 2 of {PARTNER_LOG} (nights appended after the cited summary)")
+
+
+def src_groups(ctx: Ctx) -> None:
+    """The coverage numbers join RQ1, the other claims the new group *Artefacts*."""
+    claims = ctx.admin.get(ctx.p("/claims"))
+    have = [p for p in SRC_RQ1 + SRC_ARTEFACTS["members"]
+            if any(p in ((c.get("anchor") or {}).get("quote") or "") for c in claims)]
+    group_fill(ctx, {"name": "RQ1 Coverage numbers", "by": "admin", "description": "",
+                     "members": [p for p in SRC_RQ1 if p in have]}, claims)
+    group_fill(ctx, {**SRC_ARTEFACTS, "members": [p for p in SRC_ARTEFACTS["members"] if p in have]},
+               ctx.admin.get(ctx.p("/claims")))
+
+
+def seed_sources(ctx: Ctx) -> None:
+    """Evidence beyond papers (ADR 2): code and data in the tree (file: addresses, add_source, a CSV row
+    key), the coverage figure as an image, a lab note, an HTML artefact published by an agent, a web link,
+    a confidential upload; 13 claims on a new paragraph of the evaluation (one with a number the data
+    does not hold), reviewed, then new versions that change, move and lose cited spans; grouped."""
+    log("sources")
+    src_files(ctx)
+    src_add(ctx)
+    src_text(ctx)
+    specs = SOURCE_CLAIMS + src_web(ctx)
+    for spec in specs:
+        if rich_find(ctx, spec) is None:
+            src_make(ctx, spec)
+    ctx.admin.post(ctx.p("/verify/check"))
+    wait_for_checker(ctx)
+    for spec in specs:
+        claim = rich_find(ctx, spec)
+        if claim and spec["review"] and claim["review"]["state"] == "unverified":
+            review_claim(ctx, claim, spec)
+    src_drift(ctx)
+    src_groups(ctx)
+    ctx.admin.post(ctx.p("/verify/check"))
+    for s in sources_by(ctx):
+        c = s["citations"]
+        log(f"  {s['kind']:<5} {s['key']:<22} v{(s.get('head') or {}).get('seq', '-')} "
+            f"{c['claims']} claim(s), {c['changed']} changed, {c['lost']} lost"
+            + (" [confidential]" if s["confidential"] else ""))
+    snapshot(ctx, "pilot artefacts")
 
 
 # ── sharing, tokens ────────────────────────────────────────────────────────────────────────────
@@ -1794,14 +2286,15 @@ SECTIONS = {
     "claims": seed_claims,
     "claims_rich": seed_claims_rich,
     "groups": seed_groups,
+    "sources": seed_sources,
     "share": seed_share_links,
     "tokens": seed_tokens,
     "git": seed_git_push,
     "chat": seed_chat,
     "others": seed_other_projects,
 }
-# Later features plug in here as further sections (e.g. "track-changes", "sources"): a function
-# taking Ctx, added to SECTIONS in the order it needs.
+# Later features plug in here as further sections (e.g. "track-changes"): a function taking Ctx, added
+# to SECTIONS in the order it needs.
 
 
 def reset(ctx: Ctx) -> None:

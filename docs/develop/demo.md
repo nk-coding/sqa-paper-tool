@@ -19,7 +19,7 @@ cd backend && uv run python ../scripts/seed-demo.py \
 | `--user-password` | `demo-pass-1` | password of `alice`, `bob`, `carol` |
 | `--cache-dir` | `~/.cache/sqa-seed-demo` | downloaded arXiv PDFs |
 | `--db-url` | – | lets the seed backdate one share link (no API sets a past expiry) |
-| `--only` | all | comma-separated sections, e.g. `claims,share`, or `claims_rich` / `groups` on an existing demo |
+| `--only` | all | comma-separated sections, e.g. `claims,share`, or `claims_rich` / `groups` / `sources` on an existing demo |
 | `--reset` | – | deletes the three demo projects first, then seeds from scratch |
 
 The script is **idempotent**: each section looks for what it would create and skips it, so a re-run
@@ -112,6 +112,39 @@ spell check English with a project dictionary, auto-compile on.
   - *RQ2 Correctness and readability*: alice's sign-off attempt is refused (409, five claims are not
     verified); nothing is stored. *RQ1* and *Bug reproduction* are in mixed progress.
   - Left **ungrouped**: *The share of flaky tests ranged…* and the orphaned *The repair edge…*.
+- **Sources** (section `sources`, after `groups`; ADR 2, [Claim verification → Sources](./claim-verification#sources)):
+  ten sources of every kind and 14 claims on a new paragraph *Pilot artefacts* that alice typed after
+  the coverage figure of `sections/evaluation.tex`.
+  - *Code* in the tree, written by admin's agent: `code/coverage_eval.py`, cited by its agent as
+    `file:code/coverage_eval.py#L…` (the source is made on first use), and `code/run_pilot.sh`, added
+    with `add_source` and cited by alice (two line ranges).
+  - *Data* in the tree, written by alice's agent: `data/coverage.csv` (projects × tools, line and branch
+    coverage; the generated tests' column matches the pilot table and the chart), added by alice with
+    the **row key** `project` + `tool`, cited as a row range (`row:3-4`), a cell (`cell:7:line_coverage`)
+    and a row (`row:6`) whose claim says 58.1 % where the row says 55.1: the mock judge finds the words
+    and says *supported*, the **number check** caps it at *partly* (*Not in the cited data: 58.1%
+    (closest cited value: 55.1)*). `data/results.json` cited by JSON pointers (`key:/rq1/…`, `key:/rq3`);
+    `logs/flaky-run.log` by a line range through `file:`.
+  - *Image*: the existing `figures/coverage.png` as an image source, cited with `rect:360,60,440,252`
+    (the flask bar); judged by people (no vision model).
+  - *Note*: alice's lab note *Pilot run decisions*, cited by paragraph (`p:3`); people only.
+  - *HTML*: *RQ1 results explorer*, published by admin's agent with `publish_artefact`: a sortable
+    table and a canvas chart drawn by inline JS, ids on the rows; a claim cites `el:row-flask`.
+  - *Web*: alice's link `https://www.evosuite.org/` (only the URL leaves the house); a claim cites the
+    paragraph of its main text that the sentence paraphrases. Without internet the fetch fails, the
+    panel shows that, the sentence and its claim are left out, and the seed says so (*Refetch*, then
+    re-run `--only sources`).
+  - *Confidential*: admin uploaded `partner-ci.log` (an invented partner's nightly CI export) and
+    marked it confidential; agents get capped excerpts only, guests do not see it.
+  - *Drift* after the reviews: `results.json` v2 changes `/rq1` (its verified claim turns **changed**,
+    Verify shows the diff and the number check now misses 66.3) but not `/rq3` (its claim stays
+    verified); `coverage_eval.py` v2 gains a header, so the cited lines **move** (`L17-L20` →
+    `L20-L23`) and the claim stays verified; `run_pilot.sh` v2 drops the warm-up loop, so that
+    citation is **lost** (claim *changed*, the evidence pinned to v1); `partner-ci.log` v2 (an upload
+    with its key) appends nights after the cited summary line, so its claim stays put.
+  - *Groups*: the coverage numbers (rows, cell, pointer, image, HTML) join *RQ1 Coverage numbers*; the
+    others go into the new group *Artefacts*, made by alice's agent. Reviews: verified by admin, alice
+    and bob; four left unverified (the 58.1 % row, the log, the HTML element and the web page).
 - **Share links**: view, comment and edit links with labels and expiry, one revoked and one expired
   (the latter only with `--db-url`).
 - **Agent tokens**: *Claude Code (demo)* with every scope (secret printed once) and alice's
@@ -136,8 +169,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       references; copy an item address; *BibTeX* of the internal report (hand-edited entry).
 - [ ] Literature overview: *Search in papers*, **Claims** tab (claims, unlinked citations),
       **References** tab (managed keys, `refs.bib` matches, unresolved `fraser2013whole` → quick fix).
-- [ ] **Files**: tree with `sections/`, `figures/`, `drafts/`, `notes/`; outline; open
-      `figures/coverage.png`; `sqa-refs.bib` is read-only.
+- [ ] **Files**: tree with `sections/`, `figures/`, `drafts/`, `notes/` (and `code/`, `data/`, `logs/`
+      from `sources`); outline; open `figures/coverage.png`; `sqa-refs.bib` is read-only.
 - [ ] **Editor**: spell check marks *neccessary* (Ctrl+. offers fixes), hover a `\cite` key, KaTeX
       preview on the equation, autocompletion of cite keys.
 - [ ] **Review margin** (toolbar button): comment threads with replies, the resolved one behind the
@@ -181,6 +214,27 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] Editor, review margin: the group filter under the margin's header (each group's progress,
         *Signed off*, *Changed since sign-off*); pick *Related work: tool facts* to see only its
         cards (the counts follow); each claim card shows its group pill and *Move to group*.
+- [ ] **Sources** (paperclip in the rail; section `sources`):
+  - [ ] The panel lists ten sources with kind icons, `v1`/`v2` pills, *changed* on `results.json`,
+        *lost* on `run_pilot.sh`, *confidential* on `partner-ci.log`; the web link shows its page title
+        (or a failed fetch offline).
+  - [ ] `results.json`: pick *v1 → v2* (compare button) for the diff, the header chips name the two
+        cited pointers, the changed one marked. `run_pilot.sh` at `v1` shows the lost warm-up lines;
+        `coverage_eval.py` v2 the header that moved the cited lines.
+  - [ ] `coverage.csv` (row key `project` + `tool`), `flaky-run.log`, the note *Pilot run decisions*
+        (editable, saves a new version), *RQ1 results explorer* and `coverage.png`: CSV, JSON, HTML and
+        images still open in the read-only text viewer (their own viewers, the sandboxed HTML frame and
+        the image viewer are phase 3), so the HTML shows its static text and the image nothing.
+  - [ ] **Verify claims**, *All*, paragraph *Pilot artefacts* (`sections/evaluation.tex`): the evidence
+        pane shows each source span in its viewer. *Across the four subjects…* (*Changed since
+        review*): *A newer version changed the cited span*, the diff v1 → v2 with *Now* beside it.
+        *Before measuring…*: the lost span at v1 and the hint to re-attach it. *On httpie, Pynguin
+        reached 58.1 %…*: the number check's rationale. *In Figure~\ref{fig:coverage}…* and *We excluded…*: *cannot
+        judge*, images and notes are verified by people. *In the nightly CI…* cites the confidential log.
+  - [ ] The progress reads *18 of 37 verified*; *Group by group* shows *RQ1 Coverage numbers* 6/12
+        and *Artefacts* 5/8.
+  - [ ] Agent side: `list_sources`, `read_source` on `partner-ci-log` (capped excerpt, no raw bytes)
+        and on `coverage-csv` with `row:3-4`.
 - [ ] **Git & history**: commits by different authors with diffs, versions *Outline* and *First
       full draft*, restore a file; clone URL.
 - [ ] **Share & members**: four members with roles; share links of each role, revoked and expired
@@ -198,6 +252,6 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 ## Extending it
 
 Each feature is one function `seed_<name>(ctx)` registered in `SECTIONS`, in the order it needs
-(papers before claims, manuscript before review). Features that are still being built — hylimo
-diagrams (`.hyl` files), track changes and validation sources — get their own section once
-their API exists.
+(papers before claims, manuscript before review, groups before sources). Features that are still being
+built, such as track changes, get their own section once their API exists; the source viewers of phase 3
+need no seed change, the `sources` section already holds every kind.
