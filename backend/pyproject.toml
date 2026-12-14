@@ -1,6 +1,6 @@
 [project]
 name = "sqa-papers"
-version = "0.1.1"
+version = "0.1.2"
 description = "SQA Paper Tool backend: papers, analysis pipeline, agent API (REST + MCP) and research chat"
 requires-python = ">=3.12"
 dependencies = [

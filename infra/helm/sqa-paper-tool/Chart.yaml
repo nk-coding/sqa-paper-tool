@@ -3,5 +3,5 @@ name: sqa-paper-tool
 description: SQA Paper Tool — related-work analysis in projects, with an MCP/REST interface for agents
 type: application
 # Released together with the images: the tag pipeline checks that v<appVersion> is the git tag.
-version: 0.1.1
-appVersion: "0.1.1"
+version: 0.1.2
+appVersion: "0.1.2"
