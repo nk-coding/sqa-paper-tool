@@ -58,6 +58,11 @@ export default {
         paper: "Search this project’s papers…",
         item: "Search sentences (empty: figures and tables)",
     },
+    hoverCard: {
+        open: "Show in review margin",
+        suggestion: "suggested change",
+        noChange: "no change",
+    },
     comments: {
         new: "New comment",
         placeholder: "Write a comment (Ctrl+Enter saves)",

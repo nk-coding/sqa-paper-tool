@@ -28,6 +28,12 @@ moved card to its line.
   a card and its passage is highlighted. The focused card shows everything (all replies, the
   reply box, evidence, the reason of a suggestion) and sits exactly on its line; the other
   cards make room. Click the empty margin to unfocus.
+- **Hover**: with the margin hidden, the highlights stay in the text; rest the mouse on a
+  comment or a suggestion to read it in a small card: author, date and text (the first comment
+  and the latest replies), or for a suggestion what it would change and why. Its links show it in
+  the margin, resolve the comment or accept / reject the suggestion (as far as your role allows).
+  Claims have their own hover (review state and evidence). With the margin open there is no card;
+  hovering a highlight marks its card in the margin instead.
 - **In the PDF**: the focused comment, claim or suggestion is also marked in the compiled PDF,
   over the words of its passage like a text selection, and the PDF scrolls there if the passage
   is off-screen (not while you are scrolling the PDF yourself). Unfocusing clears the mark; in the

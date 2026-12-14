@@ -19,6 +19,7 @@ import { hoverMarkdown, REVIEW_COMMANDS } from "@/lib/annotations/review";
 import { rightsOf } from "@/lib/annotations/roles";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import { toMonacoRange } from "./editor/decorations";
+import { itemHovers, registerHoverCommands } from "./editor/hover";
 import { annotationLayer } from "./editor/layer";
 import { selectionMenu } from "./editor/menu";
 import { relRange } from "./editor/rel";
@@ -100,6 +101,7 @@ export const annotationContribution: EditorContribution = (args) => {
         return { ...own, ask: !ctx.shareToken };
     };
     registerReviewCommands(args.monaco, store);
+    registerHoverCommands(args.monaco, store);
     // Only people verify: signed-in members from commenter up, never share-link guests.
     const canReview = () => rights().comment && !ctx.shareToken;
     const layer = annotationLayer(args, store, {
@@ -110,6 +112,7 @@ export const annotationContribution: EditorContribution = (args) => {
             if (!claims.length) return undefined;
             return { value: claims.map((c) => hoverMarkdown(c, t, canReview())).join("\n\n---\n\n"), isTrusted: true };
         },
+        itemHover: itemHovers(store, rights),
     });
     const menu = selectionMenu(args.monaco, args.editor, {
         rights,

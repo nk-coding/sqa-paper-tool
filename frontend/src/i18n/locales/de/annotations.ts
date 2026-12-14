@@ -58,6 +58,11 @@ export default {
         paper: "Paper dieses Projekts durchsuchen …",
         item: "Sätze suchen (leer: Abbildungen und Tabellen)",
     },
+    hoverCard: {
+        open: "Im Review-Rand zeigen",
+        suggestion: "Änderungsvorschlag",
+        noChange: "keine Änderung",
+    },
     comments: {
         new: "Neuer Kommentar",
         placeholder: "Kommentar schreiben (Strg+Enter speichert)",

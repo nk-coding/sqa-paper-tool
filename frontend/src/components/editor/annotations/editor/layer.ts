@@ -4,15 +4,18 @@
  * after edits (local or remote — both reach the model; Monaco moves the decorations
  * meanwhile), mirrors the focused item, reports live ranges back so panels reveal moved
  * text, and turns clicks on highlights, gutter dots and accept/reject buttons into store
- * actions. Owner: M3.
+ * actions. Threads and suggestions get hover cards while the review margin is closed and mark
+ * their card while it is open (hover.ts). Owner: M3.
  */
 import type * as Monaco from "monaco-editor";
 import { effectScope, watch } from "vue";
 import type { ContributionArgs } from "@/components/editor/monaco/types";
 import { decodeRel } from "@/lib/collab/relpos";
+import { reviewMargin } from "@/lib/annotations/margin";
 import { pickAt, placementsFor, type Placed } from "@/lib/annotations/ranges";
 import type { useAnnotationsStore } from "@/lib/annotations/store";
 import { layerDecorations, refOf, type ClaimHover, type Decision } from "./decorations";
+import { hoverTracker, withItemHovers, type ItemHover } from "./hover";
 
 type Store = ReturnType<typeof useAnnotationsStore>;
 
@@ -21,6 +24,8 @@ export interface LayerHooks {
     decide(id: string, decision: Decision): void;
     /** Hover of claims (review state, evidence, verify/reject links). */
     hover?: ClaimHover;
+    /** Hover cards of threads and suggestions (hover.ts). */
+    itemHover?: ItemHover;
 }
 
 /** Quiet time after an edit before positions are re-read from the CRDT. */
@@ -62,7 +67,7 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
 
     const draw = () => {
         const active = store.focus?.id ?? null;
-        const built = layerDecorations(placed, active, hooks.canDecide(), (o) => model.getPositionAt(o), k, hooks.hover);
+        const built = withItemHovers(layerDecorations(placed, active, hooks.canDecide(), (o) => model.getPositionAt(o), k, hooks.hover), placed, hooks.itemHover);
         main = built.main;
         deco.set(built.decorations);
     };
@@ -88,12 +93,13 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
     const scope = effectScope(true);
     scope.run(() => {
         watch(() => [store.threads, store.claims, store.suggestions], () => queueMicrotask(place));
-        watch(() => [store.focus, args.ctx.role.value], () => queueMicrotask(() => alive && draw()));
+        watch(() => [store.focus, args.ctx.role.value, reviewMargin.open], () => queueMicrotask(() => alive && draw()));
     });
     queueMicrotask(place);
     return [
         model.onDidChangeContent(follow),
         clickHandler(args, store, hooks, () => placed),
+        ...hoverTracker(args, () => placed),
         {
             dispose() {
                 alive = false;

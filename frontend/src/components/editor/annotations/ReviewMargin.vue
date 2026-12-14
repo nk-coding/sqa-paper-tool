@@ -8,6 +8,7 @@ import { cardsInBand, marginBand, sameItems, samePlacements } from "@/lib/annota
 import { inDocumentOrder, navPosition, stepEntry } from "@/lib/annotations/marginNav";
 import { useAuthStore } from "@/stores/auth";
 import { useClaimActions } from "./claimActions";
+import { hoveredItem } from "./editor/hover";
 import DraftCard from "./margin/DraftCard.vue";
 import { suggestionHandlers, threadHandlers, groupOf } from "./margin/handlers";
 import MarginFilterBar from "./margin/MarginFilterBar.vue";
@@ -26,8 +27,8 @@ import { useAnnotations } from "./useAnnotations";
  * comment thread, claim and pending suggestion, each level with the line of its anchor and
  * scrolling with the editor. Overlapping cards stack downward with a connector to their line;
  * the focused card expands and sits on its line while the others make room. Clicking a card
- * focuses it (and its highlight); clicking a highlight focuses the card. The selection menu's
- * drafts open as a card at the selection's line. Orphaned items are pinned at the top. A paper item
+ * focuses it (and its highlight); clicking a highlight focuses the card, hovering it marks the
+ * card (editor/hover.ts). The selection menu's drafts open as a card at the selection's line. Orphaned items are pinned at the top. A paper item
  * dragged from the literature onto a claim card joins its evidence.
  * Every item is laid out, but only the cards within a screen of the view are rendered (plus the
  * focused one, the draft and the one being re-attached; lib/annotations/marginWindow.ts).
@@ -197,7 +198,8 @@ const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor +
                     :ref="(el) => track(heightKey(p.id, p.id === focusKey), el)"
                     :data-margin-card="p.id"
                     :data-focused="p.id === focusKey || undefined"
-                    class="margin-card absolute top-0 right-2 left-3 rounded-md border-l-2 bg-background p-2 text-xs shadow-xs ring-1 [&_:is(input,textarea)]:cursor-text"
+                    :data-hovered="p.id === hoveredItem || undefined"
+                    class="margin-card absolute top-0 right-2 left-3 rounded-md border-l-2 bg-background p-2 text-xs shadow-xs ring-1 data-hovered:ring-ring [&_:is(input,textarea)]:cursor-text"
                     :class="[BAR[kindOf(p.id)], p.id === focusKey ? 'z-10 shadow-sm ring-ring/60' : 'cursor-pointer ring-border/70', cardDrop.over.value === p.id && 'ring-2 ring-primary']"
                     :style="{ translate: `0 ${p.top}px` }"
                     :data-evidence-drop="cardDrop.over.value === p.id || undefined"
