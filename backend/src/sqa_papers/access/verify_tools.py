@@ -80,9 +80,9 @@ def link_evidence(conn, viewer: Viewer, path: str, evidence: list[str], quote: s
       "sentence was deleted, never counted as verified: reattach_claim or delete_claim) and note, and the "
       "checker's verdict (supports | partly | does_not_support | cannot_judge, decisive evidence), plus "
       "unsupported statements (literature sentences an agent wrote without evidence). `filter`: open "
-      "(default) | unverified | changed | orphaned | rejected | verified | disagrees | unsupported | all; `ids` limits "
-      "the items (not the counts) to these claims/statements; `group` (a validation group's id or name, or "
-      "'none' = ungrouped) limits items and counts to one group. Fix rejected "
+      "(default) | unverified | changed | orphaned | rejected | verified | disagrees | unsupported | all; "
+      "`ids` limits the items (not the counts) to these claims/statements; `group` (a validation group's id "
+      "or name, or 'none' = ungrouped) limits items and counts to one group. Fix rejected "
       "ones as their note says (rewrite the sentence or replace_claim_evidence). " + LINK_RULE)
 def list_claim_reviews(conn, viewer: Viewer, filter: str = "open", path: str | None = None,
                        ids: list[str] | None = None, group: str | None = None) -> Result:
