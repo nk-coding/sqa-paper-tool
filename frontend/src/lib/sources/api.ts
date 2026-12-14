@@ -45,7 +45,9 @@ export function sourcesApi(projectId: string, auth: ShareAuth | null = null) {
         /** Cite a project file (created once, snapshotted now). */
         addProjectFile: (path: string) => req<SourceBrief>("", { body: { project_file: path } }),
         /** A web link (only once the server resolves `web`; the worker fetches it). */
-        addLink: (url: string) => req<SourceBrief>("", { body: { url } }),
+        addLink: (url: string) => req<SourceBrief & { existing: boolean }>("/links", { body: { url } }),
+        /** Fetch a web link again (queued for the worker; the brief's `fetch` shows its state). */
+        refetch: (source: string) => req<SourceBrief>(`${one(source)}/refetch`, { body: {} }),
         createNote: (text: string, name?: string) => req<SourceWritten>("/notes", { body: { text, name } }),
         /** A new version of a note (identical text makes none). */
         saveNote: (source: string, text: string, name?: string) =>

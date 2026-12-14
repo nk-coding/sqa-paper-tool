@@ -42,9 +42,25 @@ export interface SourceBrief {
     head: SourceHead | null;
     address: string;
     citations: SourceCitations;
+    /** A web link's fetch (null for every other kind); poll the source while queued or fetching. */
+    fetch: SourceFetch | null;
     created_via: string;
     created_at: string;
     updated_at: string;
+}
+
+export interface SourceFetch {
+    state: "queued" | "fetching" | "done" | "failed";
+    job_id: number | null;
+    requested_at: string | null;
+    requested_via: "user" | "token" | null;
+    started_at: string | null;
+    finished_at: string | null;
+    error: string | null;
+    code: "refused" | "pdf" | "unsupported" | "too_large" | "timeout" | "http" | "failed" | "disabled" | null;
+    new_version: boolean | null;
+    version: string | null;
+    seq: number | null;
 }
 
 export interface SourceVersion {
