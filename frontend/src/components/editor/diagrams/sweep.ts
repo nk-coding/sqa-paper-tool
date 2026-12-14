@@ -1,19 +1,22 @@
 /**
  * Keeps diagram PDFs in step with their sources when the diagram is not open in this browser:
- * an agent edited the `.hyl` with the file tools, a collaborator closed the tab before the PDF was
+ * an agent edited the source with the file tools, a collaborator closed the tab before the PDF was
  * written, a push changed it. The shell runs a pass when the project opens, after build events
  * (the server builds a few seconds after any change) and before a compile started here; a pass
- * renders every `.hyl` whose PDF is missing or older than the source (`isExportStale`).
+ * renders every diagram whose PDF is missing or older than the source (`isExportStale`).
  *
  * Only members who may edit run it. Two open browsers could both render the same change: each
  * waits a random moment first and checks again right before the upload, and the later one finds
  * the PDF fresh. A source that does not render is not retried until it changes.
  *
- * Light on purpose (the shell imports it): HyLiMo itself loads only when a PDF is actually stale.
+ * Every diagram language of `lib/diagrams/formats.ts` takes part. Light on purpose (the shell imports
+ * it): a diagram engine loads only when one of its PDFs is actually stale.
  */
 import type { Ref } from "vue";
-import { exportTargetOf, isExportStale, isHylimoPath } from "@/lib/hylimo/diagrams";
+import { isExportStale } from "@/lib/diagrams/exportTarget";
+import { exportTargetOf, isDiagramPath } from "@/lib/diagrams/formats";
 import type { EditorFile } from "@/lib/writing/types";
+import { exportWithoutEditor } from "./export";
 
 export interface SweepDeps {
     canEdit: Readonly<Ref<boolean>>;
@@ -30,7 +33,7 @@ export interface StaleDiagram {
 const key = (f: EditorFile) => `${f.id}@${f.updated_at}`;
 
 function isDiagram(f: EditorFile): boolean {
-    return f.kind === "text" && !f.generated && isHylimoPath(f.path);
+    return f.kind === "text" && !f.generated && isDiagramPath(f.path);
 }
 
 /** The diagrams of `files` whose PDF has to be rendered again, with their source (`skip`: by key). */
@@ -68,7 +71,6 @@ export function createDiagramSweep(deps: SweepDeps) {
         if (!files.some(isDiagram)) return;
         const stale = await staleDiagrams(files, read, failed);
         if (!stale.length) return;
-        const { exportWithoutEditor } = await import("./exporter");
         for (const d of stale) {
             const outcome = await exportWithoutEditor(deps, d.file.path, d.source, () => stillStale(d));
             if (outcome.status === "failed") failed.add(key(d.file));

@@ -7,6 +7,7 @@ import { ConfigNotification, UpdateEditorConfigNotification, type EditorConfig }
 import type * as Monaco from "monaco-editor";
 import type * as Y from "yjs";
 import { onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef } from "vue";
+import type { ExportableDiagram } from "../diagrams/useDiagramExport";
 import { loadMonaco } from "../monaco/loader";
 import type { MonacoApi } from "../monaco/types";
 import { useSession } from "../shell/inject";
@@ -27,6 +28,21 @@ export interface BoundDiagram {
     editor: Monaco.editor.IStandaloneCodeEditor;
     ytext: Y.Text;
     monaco: MonacoApi;
+}
+
+/** The bound diagram as the generic PDF export sees it (`diagrams/useDiagramExport.ts`). */
+export function exportable(b: BoundDiagram): ExportableDiagram {
+    return {
+        ytext: b.ytext,
+        renderPdf: (source) => b.server.renderPdf(source),
+        applyEdit(edit, origin) {
+            const model = b.editor.getModel();
+            if (!model) return;
+            const [from, to] = [model.getPositionAt(edit.from), model.getPositionAt(edit.to)];
+            const range = { startLineNumber: from.lineNumber, startColumn: from.column, endLineNumber: to.lineNumber, endColumn: to.column };
+            b.editor.executeEdits(origin, [{ range, text: edit.text }]); // through the editor: undoable, into the Y.Text
+        },
+    };
 }
 
 export function useDiagramServer(fileId: string) {

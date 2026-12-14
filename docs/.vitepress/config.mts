@@ -44,6 +44,7 @@ const SECTIONS: Section[] = [
       { path: 'anchors', title: 'Anchors' },
       { path: 'claim-verification', title: 'Claim verification' },
       { path: 'compile', title: 'Compile service' },
+      { path: 'diagrams', title: 'Diagrams and their PDFs' },
       { path: 'hylimo', title: 'HyLiMo diagrams' },
       { path: 'git-bridge', title: 'Git bridge' },
       { path: 'writing-agents', title: 'Writing: references and agents' },

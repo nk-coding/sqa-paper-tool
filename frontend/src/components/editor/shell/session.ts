@@ -20,7 +20,7 @@ import { router } from "@/router";
 import { useNavHistory } from "@/stores/navHistory";
 import { setSpellLanguage } from "../latex/spellLang";
 import { setProjectTracking } from "@/lib/trackChanges/mode";
-import { createDiagramSweep } from "../hylimo/sweep";
+import { createDiagramSweep } from "../diagrams/sweep";
 import { useBuilds } from "./builds";
 import { EditorRegistry, type OpenEditor } from "./registry";
 import { applyReveal, revealFromPdfText } from "./reveal";
@@ -237,7 +237,7 @@ function useLiveFeeds(events: ProjectEvents, registry: EditorRegistry) {
     return { gitConflict, listen };
 }
 
-/** Re-renders HyLiMo diagram PDFs that are older than their source (`hylimo/sweep.ts`). */
+/** Re-renders diagram PDFs that are older than their source (`diagrams/sweep.ts`). */
 function useDiagramSweep(api: ProjectApi, registry: EditorRegistry, canEdit: Ref<boolean>) {
     return createDiagramSweep({
         canEdit,

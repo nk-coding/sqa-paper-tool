@@ -142,10 +142,9 @@ export default {
         deleteFile: "„{path}“ wird gelöscht.",
         deleteFolder: "Der Ordner „{path}“ wird mit allem darin gelöscht.",
     },
-    hylimo: {
+    diagramExport: {
         target: "PDF",
         targetLabel: "Diagramm als PDF exportieren nach",
-        targetHint: "Projektpfad, in den das PDF geschrieben wird, z. B. für \\includegraphics. Steht als Zeile „// export:“ oben im Diagramm; „none“ schaltet den Export ab.",
         invalidTarget: "Kein Projektpfad, der auf .pdf endet",
         export: "PDF jetzt schreiben",
         exporting: "PDF wird geschrieben …",
@@ -153,9 +152,11 @@ export default {
         off: "Export aus",
         failed: "PDF nicht geschrieben: {detail}",
         hasErrors: "das Diagramm enthält Fehler",
+    },
+    hylimo: {
+        targetHint: "Projektpfad, in den das PDF geschrieben wird, z. B. für \\includegraphics. Steht als Zeile „// export:“ oben im Diagramm; „none“ schaltet den Export ab.",
         starting: "Diagramm-Engine startet …",
         engineFailed: "Die Diagramm-Engine ist nicht gestartet: {detail}",
-        diagram: "Diagramm",
     },
     pdf: {
         none: "Noch kein PDF",

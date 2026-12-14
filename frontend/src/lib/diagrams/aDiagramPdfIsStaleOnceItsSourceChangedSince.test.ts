@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExportStale } from "./diagrams";
+import { isExportStale } from "./exportTarget";
 
 /** Before a compile the browser renders the diagrams whose PDF is missing or older than the source. */
 describe("stale diagram PDFs", () => {
