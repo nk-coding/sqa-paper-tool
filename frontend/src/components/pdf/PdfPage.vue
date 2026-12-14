@@ -15,6 +15,7 @@ import type { Box } from "./passageMatch";
 import type { LooseMatch } from "./looseMatch";
 import { pageBox } from "./pageWindow";
 import { findMatches, joinTextItems, matchItemRanges } from "./pdfSearch";
+import { useTextLayerSelecting } from "./textLayerEnd";
 import type { PageSize } from "./usePdfDocument";
 
 const props = defineProps<{
@@ -53,6 +54,7 @@ const emit = defineEmits<{ size: [size: PageSize] }>();
 const rootEl = ref<HTMLElement | null>(null);
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const textLayerEl = ref<HTMLElement | null>(null);
+const textLayerEnd = useTextLayerSelecting(textLayerEl);
 const highlightEl = ref<HTMLElement | null>(null);
 
 const page = shallowRef<PDFPageProxy | null>(null);
@@ -192,6 +194,7 @@ async function renderPage() {
         return; // cancelled (zoom re-render, released, unmounted): AbortException
     }
     if (textLayer !== tl) return;
+    textLayerEnd.appendEnd();
 
     const itemsStr = tl.textContentItemsStr;
     textInfo = { ...joinTextItems(itemsStr), divs: tl.textDivs };
@@ -500,8 +503,20 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
     --rotate: 0deg;
     transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
+.pdf-text-layer > .endOfContent {
+    display: block;
+    position: absolute;
+    inset: 100% 0 0;
+    z-index: 0;
+    transform: none;
+    cursor: default;
+    user-select: none;
+}
+.pdf-text-layer.selecting > .endOfContent {
+    top: 0;
+}
 .pdf-text-layer ::selection {
-    background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+    background: var(--paper-selection);
 }
 .pdf-cite {
     position: absolute;

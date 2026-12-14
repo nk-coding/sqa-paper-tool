@@ -93,3 +93,31 @@ export function selectionEnds(range: Range, scale: number): { start: PagePoint |
         end: pagePoint(range.endContainer, b.right - 1, (b.top + b.bottom) / 2, scale),
     };
 }
+
+type Box = { top: number; bottom: number; left: number; right: number };
+
+/** Room (px) between the selection bar and the selected lines, and kept to the stage's edges. */
+export const SELECTION_BAR_GAP = 6;
+
+/**
+ * Where the selection bar goes, in the stage's coordinates (its left/top), and the side of the
+ * selection it is on: above the first selected line when it fits there, otherwise below the last
+ * one — never over the lines that are selected or the line right under them. Centred on the
+ * selection, clamped into the stage. `rects` are the selection's line boxes relative to the stage.
+ */
+export function selectionBarPlace(
+    rects: Box[],
+    stage: { width: number; height: number },
+    bar: { width: number; height: number },
+): { x: number; y: number; side: "top" | "bottom" } {
+    const g = SELECTION_BAR_GAP;
+    const first = rects[0];
+    const last = rects[rects.length - 1];
+    const left = Math.min(...rects.map((r) => r.left));
+    const right = Math.max(...rects.map((r) => r.right));
+    const x = Math.max(g, Math.min((left + right) / 2 - bar.width / 2, stage.width - bar.width - g));
+    const above = first.top - g - bar.height;
+    if (above >= g) return { x, y: above, side: "top" };
+    const below = last.bottom + g;
+    return { x, y: Math.max(g, Math.min(below, stage.height - bar.height - g)), side: "bottom" };
+}

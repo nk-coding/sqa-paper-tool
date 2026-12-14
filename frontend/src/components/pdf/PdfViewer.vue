@@ -26,7 +26,7 @@ import SelectionPopover from "./SelectionPopover.vue";
 import { firstSpan, type PdfMark } from "./mark";
 import { createReveal, isScrollKey } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
-import { cleanPdfSelection, pagesOfRange, selectionEnds, type PdfSelection } from "./selection";
+import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionEnds, type PdfSelection } from "./selection";
 import { CONTEXT_DRAG_MIME, useSelectionDrag, type SelectedPassage } from "./selectionDrag";
 import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
 import { usePageWindow } from "./usePageWindow";
@@ -487,7 +487,7 @@ interface LiveSel {
     range: Range;
 }
 const selection = ref<LiveSel | null>(null);
-const popoverPos = ref({ x: 0, y: 0 });
+const popoverPos = ref<{ x: number; y: number; side: "top" | "bottom" }>({ x: 0, y: 0, side: "bottom" });
 const popover = ref<InstanceType<typeof SelectionPopover> | null>(null);
 let pointerDown = false;
 
@@ -503,25 +503,23 @@ function readSelection(): LiveSel | null {
     return { text, from, to, range };
 }
 
-const POPOVER_W = 290;
+/** The bar's size before it has been measured (its first frame). */
+const POPOVER_SIZE = { width: 290, height: 32 };
 function placeSelection() {
     const s = selection.value;
     const stage = stageEl.value;
     if (!s || !stage) return;
-    const rects = Array.from(s.range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
-    const last = rects[rects.length - 1] ?? s.range.getBoundingClientRect();
     const base = stage.getBoundingClientRect();
-    const width = (popover.value?.$el as HTMLElement | undefined)?.offsetWidth || POPOVER_W;
-    let x = last.right - base.left - width / 2;
-    let y = last.bottom - base.top + 6;
-    x = Math.max(6, Math.min(x, base.width - width - 6));
-    // No room below → above the first line of the selection.
-    if (y > base.height - 40) {
-        const first = rects[0] ?? last;
-        y = first.top - base.top - 36;
-    }
-    y = Math.max(4, Math.min(y, base.height - 36));
-    popoverPos.value = { x, y };
+    const lines = Array.from(s.range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+    const rects = (lines.length ? lines : [s.range.getBoundingClientRect()]).map((r) => ({
+        top: r.top - base.top,
+        bottom: r.bottom - base.top,
+        left: r.left - base.left,
+        right: r.right - base.left,
+    }));
+    const el = popover.value?.$el as HTMLElement | undefined;
+    const bar = el?.offsetWidth ? { width: el.offsetWidth, height: el.offsetHeight } : POPOVER_SIZE;
+    popoverPos.value = selectionBarPlace(rects, base, bar);
 }
 
 function updateSelection() {
@@ -691,6 +689,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale });
                     ref="popover"
                     :x="popoverPos.x"
                     :y="popoverPos.y"
+                    :side="popoverPos.side"
                     :can-add="false"
                     @add="addSelectionToChat"
                     @copy="copySelection"

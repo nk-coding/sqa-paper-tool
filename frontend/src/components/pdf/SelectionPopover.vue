@@ -16,10 +16,12 @@ withDefaults(
         /** Left/top of the bar inside the viewer, px. */
         x: number;
         y: number;
+        /** The side of the selection the bar is on (the direction it grows out of). */
+        side?: "top" | "bottom";
         /** Offer "Zum Chat hinzufügen" (not for staff users without the chat, §10). */
         canAdd?: boolean;
     }>(),
-    { canAdd: true },
+    { canAdd: true, side: "bottom" },
 );
 
 const emit = defineEmits<{
@@ -40,7 +42,7 @@ function onCopy() {
 <template>
     <div
         data-selection-popover
-        data-side="bottom"
+        :data-side="side"
         class="motion-anchored absolute z-20 flex items-center gap-0.5 rounded-md border bg-popover p-0.5 text-popover-foreground shadow-md"
         :style="{ left: `${x}px`, top: `${y}px` }"
         @mousedown.prevent
