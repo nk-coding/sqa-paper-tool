@@ -148,6 +148,8 @@ export default {
         note: "Note for the authors and agents (optional)",
         notePlaceholder: "What is wrong or what should change?",
         confirmReject: "Reject",
+        numbersMissing: "Not in the cited data: {numbers}",
+        numbersMatched: "Found in the cited data: {numbers}",
         by: "{name}, {when}",
         moreEvidence: "+{n} more evidence items",
         decisive: "Decisive evidence",

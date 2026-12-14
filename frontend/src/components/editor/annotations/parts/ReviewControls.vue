@@ -23,6 +23,11 @@ const rejecting = ref(false);
 const note = ref("");
 const noteEl = ref<InstanceType<typeof Textarea> | null>(null);
 const state = computed(() => markerState(props.claim));
+/** The number check's result, shown only while it is current (a stale one spoke of older data). */
+const numbers = computed(() => {
+    const n = props.claim.check?.numbers;
+    return n && !props.claim.check?.stale && (n.missing.length || n.matched.length) ? n : null;
+});
 const review = computed(() => props.claim.review);
 const who = computed(() => {
     const r = review.value;
@@ -59,6 +64,10 @@ defineExpose({ startReject, confirmReject, rejecting });
         </div>
         <p v-if="review?.note && !rejecting" class="rounded-md bg-destructive/5 px-2 py-1 text-xs whitespace-pre-wrap" data-review-note>{{ review.note }}</p>
         <p v-if="showRationale && claim.check?.rationale" class="text-xs text-muted-foreground">{{ claim.check.rationale }}</p>
+        <p v-if="showRationale && numbers" class="flex flex-wrap gap-x-3 text-xs" data-check-numbers>
+            <span v-if="numbers.missing.length" class="text-destructive">{{ t("annotations.verification.numbersMissing", { numbers: numbers.missing.join(", ") }) }}</span>
+            <span v-if="numbers.matched.length" class="text-muted-foreground">{{ t("annotations.verification.numbersMatched", { numbers: numbers.matched.join(", ") }) }}</span>
+        </p>
         <form v-if="rejecting" class="space-y-1.5" @submit.prevent="confirmReject">
             <label class="block text-[11px] text-muted-foreground">{{ t("annotations.verification.note") }}</label>
             <Textarea ref="noteEl" v-model="note" rows="2" class="min-h-0 text-xs" :placeholder="t('annotations.verification.notePlaceholder')" data-review-note-input

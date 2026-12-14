@@ -35,6 +35,11 @@ and the sentence cites papers of the project, the checker looks for a better pas
 links it itself (shown as *linked by the checker*). It never removes evidence and never changes a
 link a person has verified. *Check now* runs it again on demand.
 
+When a claim cites data (a CSV, JSON or log source) and its sentence states numbers, a fixed
+**number check** compares them with the cited values (rounding and `70.2%` = `0.702` allowed).
+Below the rationale it lists the numbers *not in the cited data* (in red) and those *found*; a
+missing number holds the verdict at *partly supports* at best.
+
 The checker also reads the sentences agents wrote: a sentence that reads like a statement about
 other work but has no evidence is listed as an **unsupported statement**.
 

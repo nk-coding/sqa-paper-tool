@@ -148,6 +148,8 @@ export default {
         note: "Notiz für Autor:innen und Agenten (optional)",
         notePlaceholder: "Was stimmt nicht, was soll sich ändern?",
         confirmReject: "Ablehnen",
+        numbersMissing: "Nicht in den zitierten Daten: {numbers}",
+        numbersMatched: "In den zitierten Daten gefunden: {numbers}",
         by: "{name}, {when}",
         moreEvidence: "+{n} weitere Belege",
         decisive: "Entscheidender Beleg",
