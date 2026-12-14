@@ -7,6 +7,8 @@ and restored afterwards. Tests skip when Postgres is unreachable.
 
 from __future__ import annotations
 
+import re
+import time
 import uuid
 from contextlib import contextmanager
 
@@ -45,13 +47,34 @@ def _reachable(url: str) -> bool:
         return False
 
 
+STALE_AFTER_S = 6 * 3600  # no test session runs this long; a full suite takes minutes
+_TEMP_NAME = re.compile(r"^sqa_test_(\d{10})_[0-9a-f]{6}$")
+
+
+def temp_db_name() -> str:
+    """``sqa_test_<unix seconds>_<hex>``: the creation time lets a later session spot leftovers."""
+    return f"sqa_test_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+
+
+def drop_stale_temp_dbs(admin: psycopg.Connection) -> None:
+    """Drop throw-away databases of sessions that were killed before their teardown (a timeout, a
+    kill, a full disk): each one would stay forever. Only names older than ``STALE_AFTER_S``, so
+    sessions running in parallel keep theirs."""
+    rows = admin.execute("SELECT datname FROM pg_database WHERE datname LIKE 'sqa_test_%'").fetchall()
+    for (name,) in rows:
+        m = _TEMP_NAME.match(name)
+        if m and time.time() - int(m.group(1)) > STALE_AFTER_S:
+            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
 @pytest.fixture(scope="session")
 def temp_db(tmp_path_factory):
     base = settings.database_url
     if not _reachable(base):
         pytest.skip("DATABASE_URL not reachable")
-    name = f"sqa_test_{uuid.uuid4().hex[:10]}"
+    name = temp_db_name()
     with psycopg.connect(base, autocommit=True) as admin:
+        drop_stale_temp_dbs(admin)
         admin.execute(f'CREATE DATABASE "{name}"')
     url = make_conninfo(base, dbname=name)
     db.close_pool()

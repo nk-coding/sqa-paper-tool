@@ -8,7 +8,7 @@ import uuid
 
 import psycopg
 import pytest
-from db_fixtures import app, override, temp_db  # noqa: F401
+from db_fixtures import app, override, temp_db, temp_db_name  # noqa: F401
 from oidc_fake_provider import claims_for, fake_keycloak, sign_in
 from psycopg.conninfo import make_conninfo
 
@@ -21,7 +21,7 @@ def fresh_db(temp_db):
     """A database of its own: "the first OIDC account" needs one that has none yet."""
     from sqa_papers.config import settings
 
-    name = f"sqa_test_{uuid.uuid4().hex[:10]}"
+    name = temp_db_name()
     with psycopg.connect(temp_db, autocommit=True) as admin:
         admin.execute(f'CREATE DATABASE "{name}"')
     db.close_pool()
