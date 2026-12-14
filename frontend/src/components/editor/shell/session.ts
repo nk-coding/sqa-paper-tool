@@ -19,6 +19,7 @@ import type { EditorFile, Project, ProjectPatch } from "@/lib/writing/types";
 import { router } from "@/router";
 import { useNavHistory } from "@/stores/navHistory";
 import { setSpellLanguage } from "../latex/spellLang";
+import { setProjectTracking } from "@/lib/trackChanges/mode";
 import { useBuilds } from "./builds";
 import { EditorRegistry, type OpenEditor } from "./registry";
 import { applyReveal, revealFromPdfText } from "./reveal";
@@ -278,6 +279,7 @@ export function createEditorSession(opts: SessionOptions) {
     };
 
     watch(() => state.project.value?.settings?.spell_lang, (lang) => setSpellLanguage(ctx, lang ?? "off"), { immediate: true });
+    watch(() => state.project.value?.settings?.track_changes, (on) => setProjectTracking(ctx, on), { immediate: true });
 
     async function start(): Promise<void> {
         if (!(await state.loadProject())) return;

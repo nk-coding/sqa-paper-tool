@@ -14,21 +14,32 @@
  * - `reattaching`: an orphaned/fuzzy annotation waiting for a new passage; while it is set the
  *   editors report their selection as `picked` (instead of opening the selection menu) and
  *   the margin shows old and new text side by side until the user confirms.
+ * - Own tracked changes: each editor that tracks typing publishes its changes as a local layer
+ *   (`setLocal`) over the server's list (`remote`), so `suggestions` shows them at once; deciding
+ *   one first lets its editor save it (`localSync`). docs/develop/track-changes.md.
  */
 import { defineStore } from "pinia";
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, triggerRef } from "vue";
 import { errorText } from "@/lib/api";
 import { createAnnotationsApi, type AnnotationsApi, type ProjectAuthSource } from "./api";
 import type { AnnotKind, Placed, Range } from "./ranges";
 import { reviewMargin } from "./margin";
 import { confirmBody, type PickedPassage, type Reattach } from "./reattach";
-import type { Anchor, Claim, RangeBody, Suggestion, Thread } from "./types";
+import { mergeLocal, type LocalLayer } from "@/lib/trackChanges/overlay";
+import type { Anchor, Claim, DecideAllResult, RangeBody, Suggestion, Thread } from "./types";
 
 export type DraftKind = "comment" | "claim" | "suggest";
 export type DataKind = "threads" | "claims" | "suggestions";
 
 export interface AttachSource extends ProjectAuthSource {
     onEvent(type: string, fn: (e: { type: string; data: Record<string, unknown> }) => void): () => void;
+}
+
+/** An editor that tracks typing: saves its unsaved changes and names the server id of a local one. */
+export interface LocalSync {
+    flush(): Promise<void>;
+    /** The server id of `id` after saving (null: not this editor's, or gone). */
+    resolve(id: string): string | null;
 }
 
 export interface Draft {
@@ -46,7 +57,10 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     const projectId = ref<string | null>(null);
     const threads = shallowRef<Thread[]>([]);
     const claims = shallowRef<Claim[]>([]);
-    const suggestions = shallowRef<Suggestion[]>([]);
+    const remote = shallowRef<Suggestion[]>([]);
+    const layers = shallowRef(new Map<string, LocalLayer>());
+    const syncs = new Map<string, LocalSync>();
+    const suggestions = computed(() => mergeLocal(remote.value, layers.value.values()));
     const error = ref<string | null>(null);
     const focus = ref<{ kind: AnnotKind; id: string; nonce: number } | null>(null);
     const draft = ref<Draft | null>(null);
@@ -64,7 +78,7 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     const loaders: Record<DataKind, () => Promise<void>> = {
         threads: async () => void (threads.value = await api().threads.list()),
         claims: async () => void (claims.value = await api().claims.list()),
-        suggestions: async () => void (suggestions.value = await api().suggestions.list("pending")),
+        suggestions: async () => void (remote.value = await api().suggestions.list("pending")),
     };
 
     function api(): AnnotationsApi {
@@ -95,7 +109,9 @@ export const useAnnotationsStore = defineStore("annotations", () => {
         live.clear();
         threads.value = [];
         claims.value = [];
-        suggestions.value = [];
+        remote.value = [];
+        layers.value = new Map();
+        syncs.clear();
         focus.value = null;
         draft.value = null;
         reattaching.value = null;
@@ -147,14 +163,50 @@ export const useAnnotationsStore = defineStore("annotations", () => {
 
     const liveRange = (id: string): Range | null => live.get(id) ?? null;
 
+    /** An editor's own tracked changes (null: none any more). */
+    function setLocal(owner: string, layer: LocalLayer | null, sync?: LocalSync): void {
+        const next = layers.value;
+        if (layer) next.set(owner, layer);
+        else next.delete(owner);
+        if (sync) syncs.set(owner, sync);
+        else if (!layer) syncs.delete(owner);
+        triggerRef(layers);
+    }
+
+    /** Save what the editors still hold; the server id of `id` (itself if no editor knows it). */
+    async function flushLocal(id?: string): Promise<string | null> {
+        await Promise.all([...syncs.values()].map((s) => s.flush()));
+        if (!id) return null;
+        for (const s of syncs.values()) {
+            const real = s.resolve(id);
+            if (real !== null) return real;
+        }
+        return id.startsWith("local:") ? null : id;
+    }
+
     /** Accept or reject a pending suggestion (editors); the list refreshes either way. */
     async function decide(id: string, verdict: "accept" | "reject"): Promise<boolean> {
         try {
-            await api().suggestions[verdict](id);
+            const real = await flushLocal(id);
+            if (!real) return false;
+            await api().suggestions[verdict](real);
             return true;
         } catch (err) {
             error.value = errorText(err);
             return false;
+        } finally {
+            await reload("suggestions");
+        }
+    }
+
+    /** Accept or reject all pending suggestions (of a file / an author) after saving own typing. */
+    async function decideAll(verdict: "accept" | "reject", scope: { file_id?: string; author?: string } = {}): Promise<DecideAllResult | null> {
+        try {
+            await flushLocal();
+            return await api().suggestions.decideAll(verdict, scope);
+        } catch (err) {
+            error.value = errorText(err);
+            return null;
         } finally {
             await reload("suggestions");
         }
@@ -209,8 +261,8 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     }
 
     return {
-        projectId, threads, claims, suggestions, pending, error, focus, draft, reattaching, picked,
-        api, attach, reload, schedule, decide, focusItem, clearFocus, startDraft, setLive, liveRange,
+        projectId, threads, claims, suggestions, remote, pending, error, focus, draft, reattaching, picked,
+        api, attach, reload, schedule, decide, decideAll, setLocal, flushLocal, focusItem, clearFocus, startDraft, setLive, liveRange,
         startReattach, cancelReattach, pick, confirmReattach, confirmPosition,
     };
 });

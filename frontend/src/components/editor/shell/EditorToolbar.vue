@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The slim bar on top of the editor and PDF: compile (+ auto-compile), build status, first error,
- * presence, word count, layout switch and downloads — the main area's part of the workbench's top bar
+ * track changes, presence, word count, layout switch and downloads — the main area's part of the workbench's top bar
  * (WorkbenchBar adds the project name and the chat toggle). The review margin toggle sits in the
  * editor's tab strip. Members, share links, history and project settings
  * live in the project rail (docs/REORG.md §6).
@@ -19,6 +19,7 @@ import PresenceAvatars from "./PresenceAvatars.vue";
 import Segmented from "./Segmented.vue";
 import WordCount from "./WordCount.vue";
 import WorkbenchBar from "./WorkbenchBar.vue";
+import { TrackChangesToggle } from "../trackChanges";
 import { useSession } from "./inject";
 
 const { t } = useI18n();
@@ -42,6 +43,7 @@ function gotoFirstError() {
         <TooltipButton v-if="errors" variant="ghost" size="icon-sm" class="size-7" side="bottom" :tooltip="t('editor.problems.firstError')" @click="gotoFirstError">
             <CircleAlert class="size-4 text-destructive" />
         </TooltipButton>
+        <TrackChangesToggle />
         <span v-if="!ctx.canEdit.value" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
             {{ t(`editor.role.${ctx.role.value}`) }}
         </span>

@@ -2,7 +2,8 @@
  * Undo/redo of one editor over the shared Y.Text: a Y.UndoManager that tracks only this
  * binding's own changes, so Ctrl/Cmd+Z never takes back what a collaborator typed (Monaco's own
  * stack would, and its offsets go stale under remote edits). The cursor returns to where the
- * undone change was.
+ * undone change was. While track changes is on, typing never reaches the Y.Text: `tracked` then
+ * takes undo/redo over (the own tracked changes' history, trackChanges/tracker.ts).
  */
 import * as Y from "yjs";
 import type * as Monaco from "monaco-editor";
@@ -12,8 +13,14 @@ type Editor = Monaco.editor.IStandaloneCodeEditor;
 
 const CURSOR = "cursor";
 
+export interface TrackedUndo {
+    active(): boolean;
+    undo(): void;
+    redo(): void;
+}
+
 export function yUndo(
-    monaco: MonacoApi, editor: Editor, ytext: Y.Text, origin: unknown, labels: { undo: string; redo: string },
+    monaco: MonacoApi, editor: Editor, ytext: Y.Text, origin: unknown, labels: { undo: string; redo: string }, tracked?: TrackedUndo,
 ): Monaco.IDisposable {
     const um = new Y.UndoManager(ytext, { trackedOrigins: new Set([origin]) });
     const doc = ytext.doc!;
@@ -44,12 +51,12 @@ export function yUndo(
     const actions = [
         editor.addAction({
             id: "sqa.undo", label: labels.undo, keybindings: [KeyMod.CtrlCmd | KeyCode.KeyZ],
-            run: () => void (readOnly() || um.undo()),
+            run: () => void (tracked?.active() ? tracked.undo() : readOnly() || um.undo()),
         }),
         editor.addAction({
             id: "sqa.redo", label: labels.redo,
             keybindings: [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyZ, KeyMod.CtrlCmd | KeyCode.KeyY],
-            run: () => void (readOnly() || um.redo()),
+            run: () => void (tracked?.active() ? tracked.redo() : readOnly() || um.redo()),
         }),
     ];
 

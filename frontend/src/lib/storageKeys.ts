@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
     signedOut: "sqa-papers-signed-out",
     /** sessionStorage: when /login last sent this tab to the OIDC provider on its own (lib/autoSignIn.ts). */
     autoSignInAt: "sqa-papers-auto-sign-in-at",
+    /** Editor: "Track changes" switched on by this person, per project (+ project id; lib/trackChanges/mode.ts). */
+    trackChangesPrefix: "sqa-papers-track-changes-",
     /** Side rail: "labels" / "icons" once the user chose; unset = automatic (icons in the editor and on narrow windows). */
 } as const;
 

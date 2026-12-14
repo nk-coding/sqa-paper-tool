@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Project settings, manuscript part: engine, main file, auto-compile and spell-check language
- * (shared by all members; editors change them) — or, in a related-work-only project, adding a
+ * Project settings, manuscript part: engine, main file, auto-compile, spell-check language and
+ * "everyone tracks changes" (shared by all members; editors change them) — or, in a related-work-only project, adding a
  * manuscript from a template.
  */
 import { computed, ref } from "vue";
@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { setSpellLanguage } from "@/components/editor/latex/spellLang";
+import { setProjectTracking } from "@/lib/trackChanges/mode";
 import TemplatePicker from "@/components/editor/shell/TemplatePicker.vue";
 import { useProjectShell } from "@/components/layout/projectShell";
 import { ENGINES, SPELL_LANGS, type Engine, type ProjectStart, type SpellLang } from "@/lib/writing/types";
@@ -37,6 +38,11 @@ function setSpell(lang: unknown) {
     if (typeof lang !== "string") return;
     setSpellLanguage(session.value.ctx, lang as SpellLang);
     void session.value.updateProject({ settings: { spell_lang: lang as SpellLang } });
+}
+
+function setTracking(on: boolean) {
+    setProjectTracking(session.value.ctx, on);
+    void session.value.updateProject({ settings: { track_changes: on } });
 }
 
 async function addManuscript() {
@@ -78,6 +84,11 @@ async function addManuscript() {
                     <SelectItem v-for="l in SPELL_LANGS" :key="l" :value="l" class="text-xs">{{ t(`editor.build.spellLang.${l}`) }}</SelectItem>
                 </SelectContent>
             </Select>
+            <Label class="text-xs" for="track-everyone">{{ t("trackChanges.settings.everyone") }}</Label>
+            <div class="flex items-center gap-2">
+                <Switch id="track-everyone" :model-value="project.settings?.track_changes === true" :disabled="disabled" @update:model-value="setTracking" />
+                <span class="text-[11px] text-muted-foreground">{{ t("trackChanges.settings.everyoneHint") }}</span>
+            </div>
         </div>
     </section>
     <section v-else-if="project" class="space-y-3" data-testid="manuscript-add">

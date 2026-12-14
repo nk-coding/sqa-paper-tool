@@ -8,7 +8,7 @@ import { apiUrl, normaliseStructure, type RawStructure, type RequestOptions } fr
 import { writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { Item, Page, Paper } from "@/types";
 import type {
-    BibEntry, Claim, ClaimContext, ClaimKind, EvidenceCandidate, RangeBody, ReviewEntry, ReviewState, ScanSite,
+    BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, RangeBody, ReviewEntry, ReviewState, ScanSite,
     Suggestion, SuggestionStatus, Thread, UnresolvedKey, VerifyFilter, VerifyQueue,
 } from "./types";
 
@@ -86,8 +86,15 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
         },
         suggestions: {
             list: (status: SuggestionStatus | "" = "pending") => call<Suggestion[]>("/suggestions", { query: { status } }),
-            create: (range: RangeBody, replacement: string, rationale?: string) =>
-                post<Suggestion>("/suggestions", { ...range, replacement, rationale }),
+            create: (range: RangeBody, replacement: string, rationale?: string, tracked?: boolean) =>
+                post<Suggestion>("/suggestions", { ...range, replacement, rationale, tracked }),
+            /** The author's new version of their pending change (a no-op revision withdraws it). */
+            revise: (id: string, replacement: string, range?: RangeBody) =>
+                call<Suggestion | { id: string; status: "withdrawn" }>(`/suggestions/${enc(id)}`, { method: "PATCH", body: { replacement, ...range } }),
+            withdraw: (id: string) => del(`/suggestions/${enc(id)}`),
+            /** Accept or reject every pending suggestion (of one file / one author: a user id or "agent"). */
+            decideAll: (decision: "accept" | "reject", scope: { file_id?: string; author?: string } = {}) =>
+                post<DecideAllResult>("/suggestions/decide-all", { decision, ...scope }),
             accept: (id: string) => post<Suggestion>(`/suggestions/${enc(id)}/accept`),
             reject: (id: string) => post<Suggestion>(`/suggestions/${enc(id)}/reject`),
             reanchor: (id: string, range: RangeBody) => put<Suggestion>(`/suggestions/${enc(id)}/anchor`, range),

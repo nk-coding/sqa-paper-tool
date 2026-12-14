@@ -72,7 +72,7 @@ describe("annotation decorations", () => {
     it("draws comments, struck-out suggestions, the replacement and decide buttons", () => {
         const { decorations, main } = layerDecorations(placed, null, true, at, K);
         expect(decorations.map(classes)).toEqual([
-            "annot-comment annot-ref-t", "annot-del annot-ref-s", "annot-ins annot-ref-s",
+            "annot-comment annot-ref-t", "annot-del annot-tone-a0 annot-ref-s", "annot-ins annot-tone-a0 annot-ref-s",
             "annot-btn annot-accept annot-ref-s", "annot-btn annot-reject annot-ref-s",
             "annot-dot is-thread", "annot-dot is-suggestion",
         ]);

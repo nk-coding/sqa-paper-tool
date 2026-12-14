@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { Check, CheckCheck, X } from "@lucide/vue";
+import { Check, CheckCheck, FilePenLine, X } from "@lucide/vue";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { authorLabel } from "@/lib/annotations/display";
 import type { Suggestion } from "@/lib/annotations/types";
@@ -11,7 +12,8 @@ import AnchorState from "../parts/AnchorState.vue";
 import DiffPreview from "../parts/DiffPreview.vue";
 
 /**
- * A pending suggestion as a margin card: who and when, accept/reject, the word diff. Expanded:
+ * A pending suggestion as a margin card: who (a pen marks a tracked change) and when, accept/reject,
+ * the word diff. Expanded:
  * the rationale, the anchor state and "accept all" of the chat turn (or author) that proposed
  * it when that turn proposed more than this one (`group`).
  */
@@ -26,8 +28,14 @@ const me = computed(() => (auth.me ? { id: auth.me.id, name: auth.me.display_nam
     <div class="space-y-1">
         <div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <span class="min-w-0 truncate font-medium text-foreground">
-                {{ suggestion.author_kind === "agent" ? t("annotations.review.agent") : authorLabel(suggestion.created_by, me, t("annotations.review.member")) }}
+                {{ suggestion.author_kind === "agent" ? t("annotations.review.agent") : authorLabel(suggestion.author ?? suggestion.created_by, me, t("annotations.review.member")) }}
             </span>
+            <Tooltip v-if="suggestion.tracked">
+                <TooltipTrigger as-child>
+                    <FilePenLine class="size-3 shrink-0" :aria-label="t('trackChanges.label')" data-tracked-change />
+                </TooltipTrigger>
+                <TooltipContent>{{ t("trackChanges.label") }}</TooltipContent>
+            </Tooltip>
             <span class="shrink-0">{{ formatShortDate(suggestion.created_at, locale) }}</span>
             <span v-if="canDecide" class="ml-auto flex shrink-0">
                 <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.review.accept')" @click.stop="emit('accept')"><Check /></TooltipButton>

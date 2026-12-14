@@ -6,6 +6,7 @@
  * follow every edit), else from the server's last resolved `start`/`end`.
  */
 import { markerState, type MarkerState } from "./review";
+import { authorTone } from "@/lib/trackChanges/overlay";
 import type { Anchor, Claim, ClaimStatus, Suggestion, Thread } from "./types";
 
 export type AnnotKind = "thread" | "claim" | "suggestion";
@@ -25,6 +26,10 @@ export interface Placed extends Range {
     fuzzy?: boolean;
     /** Claims: the review marker (people's state, or that the checker disagrees). */
     marker?: MarkerState;
+    /** Suggestions: the author's colour (`authorTone`), typed with track changes on, the own caret at its end. */
+    tone?: number;
+    tracked?: boolean;
+    caret?: boolean;
 }
 
 export type Decode = (b64: string) => number | null;
@@ -57,7 +62,9 @@ export function placementsFor(fileId: string, data: AnnotationData, decode: Deco
     for (const t of data.threads) if (!t.resolved_at) place(t.anchor, { kind: "thread", id: t.id });
     for (const c of data.claims) place(c.anchor, { kind: "claim", id: c.id, status: c.status, marker: markerState(c) });
     for (const s of data.suggestions) {
-        if (s.status === "pending") place(s.anchor, { kind: "suggestion", id: s.id, replacement: s.replacement });
+        if (s.status !== "pending") continue;
+        const own = { tone: authorTone(s), ...(s.tracked ? { tracked: true } : {}), ...(s.caret ? { caret: true } : {}) };
+        place(s.anchor, { kind: "suggestion", id: s.id, replacement: s.replacement, ...own });
     }
     return out.sort((a, b) => a.from - b.from || a.to - b.to);
 }

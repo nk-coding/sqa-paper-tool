@@ -3,7 +3,8 @@
  * One open text file: a Monaco editor on its own model (`sqa:/<projectId>/<path>`), bound to the
  * file's live Y.Text by y-monaco (remote cursors named on hover, undo over Yjs that skips other
  * people's edits), read-only for viewers/commenters and generated files, the last build's
- * diagnostics as markers, compile and forward-search actions, and the LaTeX (M2) and annotation
+ * diagnostics as markers, compile and forward-search actions, track changes (typing kept out of the
+ * shared text as the person's own pending changes, trackChanges/), and the LaTeX (M2) and annotation
  * (M3) contributions. Registers itself in the shell's registry so the context can reach it.
  *
  * The editor fills its pane edge to edge: the pane is the sheet, there is no inner input frame.
@@ -29,6 +30,7 @@ import { useNavHistory } from "@/stores/navHistory";
 import type { ContributionArgs, EditorContribution, MonacoApi } from "./monaco/types";
 import { yUndo } from "./monaco/undo";
 import { useSession } from "./shell/inject";
+import { trackChanges } from "./trackChanges";
 
 const props = defineProps<{ file: EditorFile; readOnly: boolean; diagnostics: Diagnostic[]; active: boolean }>();
 
@@ -92,9 +94,12 @@ function createEditor(kit: EditorKit, h: Handle): void {
     model.updateOptions({ bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false } });
     editor = api.editor.create(host.value!, { ...editorOptions(appMonoFont(), props.readOnly, t("editor.file.readOnly")), model });
     binding = new kit.MonacoBinding(h.ytext, model, new Set([editor]), h.awareness);
+    const args: ContributionArgs = { monaco: api, editor, model, ctx, file: props.file, ytext: h.ytext, readOnly: props.readOnly };
+    const tracked = trackChanges(args, binding);
     disposables.push(
+        ...tracked.disposables,
         remoteCursorStyles(h.awareness),
-        yUndo(api, editor, h.ytext, binding, { undo: t("editor.monaco.undo"), redo: t("editor.monaco.redo") }),
+        yUndo(api, editor, h.ytext, binding, { undo: t("editor.monaco.undo"), redo: t("editor.monaco.redo") }, tracked.undo),
         ...shellActions(api, editor, {
             compile: () => void ctx.compile(),
             showInPdf: (line, column) => ctx.revealInPdf(props.file.path, line, column - 1),
@@ -105,7 +110,7 @@ function createEditor(kit: EditorKit, h: Handle): void {
             active: () => props.active, labels: { back: t("shell.navHistory.back"), forward: t("shell.navHistory.forward") }, mac: IS_MAC,
         }),
     );
-    applyContributions(kit, { monaco: api, editor, model, ctx, file: props.file, ytext: h.ytext, readOnly: props.readOnly });
+    applyContributions(kit, args);
     session.registry.register(props.file.id, { editor, ytext: h.ytext, awareness: h.awareness, synced: h.synced });
 }
 

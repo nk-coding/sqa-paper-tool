@@ -73,6 +73,8 @@ const chip = (on: boolean) =>
             <span class="min-w-8 text-center text-[11px] text-muted-foreground tabular-nums @max-[19rem]/marginbar:hidden" data-margin-position>{{ position.n ? position.n : "–" }}/{{ position.total }}</span>
             <TooltipButton variant="ghost" size="icon-xs" class="size-5" :disabled="!position.total" :tooltip="`${t('annotations.margin.next')} (Alt+F9)`" data-margin-next @click="emit('step', 1)"><ChevronDown /></TooltipButton>
         </span>
+        <!-- Extra actions of the margin's owner (track changes: review all). -->
+        <slot />
         <TooltipButton
             variant="ghost"
             size="icon-xs"

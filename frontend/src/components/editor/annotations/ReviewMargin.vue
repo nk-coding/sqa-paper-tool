@@ -12,6 +12,7 @@ import { hoveredItem } from "./editor/hover";
 import DraftCard from "./margin/DraftCard.vue";
 import { suggestionHandlers, threadHandlers, groupOf } from "./margin/handlers";
 import MarginFilterBar from "./margin/MarginFilterBar.vue";
+import ReviewAllMenu from "@/components/editor/trackChanges/ReviewAllMenu.vue";
 import OrphanedSection from "./margin/OrphanedSection.vue";
 import SuggestionCard from "./margin/SuggestionCard.vue";
 import ThreadCard from "./margin/ThreadCard.vue";
@@ -171,7 +172,9 @@ const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor +
 
 <template>
     <aside v-show="reviewMargin.open" data-review-margin class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden" :aria-label="t('annotations.margin.title')">
-        <MarginFilterBar :counts="counts" :resolved="resolved" :position="position" @step="step" />
+        <MarginFilterBar :counts="counts" :resolved="resolved" :position="position" @step="step">
+            <ReviewAllMenu v-if="rights.decide" :file-id="fileId" />
+        </MarginFilterBar>
         <p v-if="notice || store.error" class="shrink-0 px-2 py-1 text-xs text-destructive">{{ notice || store.error }}</p>
         <OrphanedSection :items="orphans" :can-fix="canFix" @focus="focusOrphan" @reattach="reattachOrphan" />
         <div v-if="reattachPinned && store.reattaching" class="shrink-0 border-b border-border p-2">

@@ -34,6 +34,8 @@ export interface ProjectSettings {
     auto_compile?: boolean;
     /** Spell check language of the editor (LaTeX stream); absent = off. */
     spell_lang?: SpellLang;
+    /** Everyone types with track changes on (docs/develop/track-changes.md). */
+    track_changes?: boolean;
     [key: string]: unknown;
 }
 

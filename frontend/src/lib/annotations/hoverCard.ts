@@ -146,8 +146,9 @@ export function diffMd(before: string, after: string): string {
 export function suggestionHoverMd(s: Suggestion, ctx: HoverContext, canDecide: boolean): string {
     const who = s.author_kind === "agent"
         ? ctx.t("annotations.review.agent")
-        : author(s.created_by, null, ctx, ctx.t("annotations.review.member"));
-    const parts = [header(who, s.created_at, ctx, `*${literal(ctx.t("annotations.hoverCard.suggestion"))}*`)];
+        : author(s.author ?? s.created_by, null, ctx, ctx.t("annotations.review.member"));
+    const kind = ctx.t(s.tracked ? "trackChanges.label" : "annotations.hoverCard.suggestion");
+    const parts = [header(who, s.created_at, ctx, `*${literal(kind)}*`)];
     parts.push(diffMd(s.anchor.quote, s.replacement) || `*${literal(ctx.t("annotations.hoverCard.noChange"))}*`);
     if (s.rationale) parts.push(`> ${plainMd(s.rationale, BODY_MAX).replace(/\n/g, "\n> ")}`);
     const links = [link(ctx.t("annotations.hoverCard.open"), HOVER_COMMANDS.openSuggestion, s.id)];

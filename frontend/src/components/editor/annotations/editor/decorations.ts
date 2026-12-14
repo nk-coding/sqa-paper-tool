@@ -5,8 +5,10 @@
  * - comment threads: tinted background (`annot-comment`), the focused one stronger;
  * - claims: underline in the status colour (`annot-claim annot-tone-<status>`);
  * - pending suggestions: the replaced text struck through (`annot-del`) and the replacement
- *   injected after it (`annot-ins`), followed by accept/reject buttons for editors — a
- *   tracked change;
+ *   injected after it (`annot-ins`), both in the author's colour (`annot-tone-a<n>`), followed by
+ *   accept/reject buttons for editors — a tracked change. Changes typed with track changes on show
+ *   their buttons only while focused (the hover card has them too), and the own change the caret
+ *   sits at draws the caret after its text (`annot-caret`; docs/develop/track-changes.md);
  * - fuzzy anchors (found again by similarity, not yet confirmed): dashed (`annot-fuzzy`);
  * - one dot per line in the line-decorations gutter, coloured by the kinds starting there;
  * - claims: one review mark per line in the glyph margin, its icon (shape) and colour by the most
@@ -64,11 +66,11 @@ export function refOf(el: Element | null | undefined): { id: string; decision: D
 }
 
 function markClass(p: Placed, active: boolean): string {
-    const base = p.kind === "thread" ? "annot-comment" : p.kind === "claim" ? `annot-claim annot-tone-${p.status ?? "unchecked"} annot-rv-${p.marker ?? "unverified"}` : "annot-del";
+    const base = p.kind === "thread" ? "annot-comment" : p.kind === "claim" ? `annot-claim annot-tone-${p.status ?? "unchecked"} annot-rv-${p.marker ?? "unverified"}` : `annot-del annot-tone-a${p.tone ?? 0}`;
     return `${base} ${refClass(p.id)}${active ? " annot-active" : ""}${p.fuzzy ? " annot-fuzzy" : ""}`;
 }
 
-function suggestionTail(p: Placed, at: Monaco.IRange, decide: boolean, k: LayerConstants): Monaco.editor.IModelDeltaDecoration[] {
+function suggestionTail(p: Placed, at: Monaco.IRange, decide: boolean, active: boolean, k: LayerConstants): Monaco.editor.IModelDeltaDecoration[] {
     const end = { startLineNumber: at.endLineNumber, startColumn: at.endColumn, endLineNumber: at.endLineNumber, endColumn: at.endColumn };
     const inject = (content: string, cls: string): Monaco.editor.IModelDeltaDecoration => ({
         range: end,
@@ -77,9 +79,10 @@ function suggestionTail(p: Placed, at: Monaco.IRange, decide: boolean, k: LayerC
     const out: Monaco.editor.IModelDeltaDecoration[] = [];
     // Injected text is a single line: show line breaks of the replacement as ⏎.
     const text = (p.replacement ?? "").replace(/\r?\n/g, " ⏎ ");
-    if (text) out.push(inject(text, "annot-ins"));
+    const look = `annot-ins annot-tone-a${p.tone ?? 0}${p.caret ? " annot-caret" : ""}`;
+    if (text) out.push(inject(text, look));
     // No-break spaces give the icon buttons their width.
-    if (decide) for (const b of BUTTONS) out.push(inject("\u00a0\u00a0", `annot-btn annot-${b}`));
+    if (decide && (!p.tracked || active)) for (const b of BUTTONS) out.push(inject("\u00a0\u00a0", `annot-btn annot-${b}`));
     return out;
 }
 
@@ -117,7 +120,7 @@ export function layerDecorations(
         main.push(i);
         const message = p.kind === "claim" ? hover?.([p.id]) : undefined;
         decorations.push({ range, options: { stickiness: k.stickiness, showIfCollapsed: true, inlineClassName: markClass(p, p.id === active), ...(message ? { hoverMessage: message } : {}) } });
-        if (p.kind === "suggestion") for (const d of suggestionTail(p, range, decide, k)) (decorations.push(d), main.push(-1));
+        if (p.kind === "suggestion") for (const d of suggestionTail(p, range, decide, p.id === active, k)) (decorations.push(d), main.push(-1));
     });
     for (const d of gutterDots(placed, positionAt)) (decorations.push(d), main.push(-1));
     for (const d of reviewMarks(placed, positionAt, hover)) (decorations.push(d), main.push(-1));

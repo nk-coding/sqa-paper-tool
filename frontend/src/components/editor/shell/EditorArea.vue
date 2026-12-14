@@ -19,6 +19,7 @@ import ProblemsPanel from "../problems/ProblemsPanel.vue";
 import ProblemsBar from "../problems/ProblemsBar.vue";
 import EditorTabs from "./EditorTabs.vue";
 import { useSession } from "./inject";
+import { trackMode } from "@/lib/trackChanges/mode";
 
 const { t } = useI18n();
 const session = useSession();
@@ -43,8 +44,10 @@ const marginShown = computed(() => {
 const marginMounted = ref(false);
 watch(marginShown, (v) => v && (marginMounted.value = true), { immediate: true });
 
+/** Typing is possible directly (editors) or as tracked changes (lib/trackChanges/mode.ts). */
+const tracking = trackMode(ctx);
 function readOnly(f: EditorFile): boolean {
-    return !ctx.canEdit.value || !!f.generated;
+    return !tracking.state.value.writable || !!f.generated;
 }
 </script>
 

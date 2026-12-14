@@ -199,8 +199,25 @@ export interface Suggestion {
     /** Optional: the chat turn that proposed it (groups "accept all of this turn"). */
     turn_id?: string | null;
     created_by: Person | string | null;
+    /** The author as a user object (newer payloads; `created_by` keeps the bare id). */
+    author?: Person | null;
+    /** Typed with track changes on (docs/develop/track-changes.md). */
+    tracked?: boolean;
+    /** Last revision by its author. */
+    updated_at?: string | null;
     status: SuggestionStatus;
     created_at: string;
+    /** Browser only: the own tracked change the caret sits at the end of (drawn after its text). */
+    caret?: boolean;
+}
+
+/** POST /suggestions/decide-all: outcomes and the ids per outcome. */
+export interface DecideAllResult {
+    accepted: number;
+    rejected: number;
+    stale: number;
+    failed: number;
+    ids: Record<"accepted" | "rejected" | "stale" | "failed", string[]>;
 }
 
 export interface BibEntry {
