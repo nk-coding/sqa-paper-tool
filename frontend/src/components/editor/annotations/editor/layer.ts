@@ -6,6 +6,11 @@
  * text, and turns clicks on highlights, gutter dots and accept/reject buttons into store
  * actions. Threads and suggestions get hover cards while the review margin is closed and mark
  * their card while it is open (hover.ts). Owner: M3.
+ *
+ * Nothing is placed before the file's text has synced (`args.synced`): the model starts empty,
+ * every anchor would clamp to offset 0, and the arriving text — one insert — would stretch those
+ * decorations over the whole file (a dot on every line, the card at the last line) until the next
+ * re-read. Once synced, the sticky positions decode against the real text.
  */
 import type * as Monaco from "monaco-editor";
 import { effectScope, watch } from "vue";
@@ -53,17 +58,25 @@ function clickHandler(args: ContributionArgs, store: Store, hooks: LayerHooks, p
     });
 }
 
+/** Re-place when the data changes, redraw when focus, role or the margin's state do; returns stop. */
+function watchStore(args: ContributionArgs, store: Store, place: () => void, draw: () => void): () => void {
+    const scope = effectScope(true);
+    scope.run(() => {
+        watch(() => [store.threads, store.claims, store.suggestions], () => queueMicrotask(place));
+        watch(() => [store.focus, args.ctx.role.value, reviewMargin.open], () => queueMicrotask(draw));
+    });
+    return () => scope.stop();
+}
+
 export function annotationLayer(args: ContributionArgs, store: Store, hooks: LayerHooks): Monaco.IDisposable[] {
     const { monaco, editor, model, file, ytext } = args;
     const deco = editor.createDecorationsCollection();
-    const k = {
-        stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-        noCursorStop: monaco.editor.InjectedTextCursorStops.None,
-    };
+    const k = { stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges, noCursorStop: monaco.editor.InjectedTextCursorStops.None };
     let placed: Placed[] = [];
     let main: number[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
+    let synced = false;
 
     const draw = () => {
         const active = store.focus?.id ?? null;
@@ -72,30 +85,30 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
         deco.set(built.decorations);
     };
     const place = () => {
-        if (!alive || model.isDisposed()) return;
+        if (!alive || !synced || model.isDisposed()) return;
         const decode = (b64: string) => (ytext.doc ? decodeRel(ytext.doc, b64) : null);
         placed = placementsFor(file.id, store, decode, model.getValueLength());
         draw();
-        store.setLive(placed);
+        store.setLive(file.id, placed);
     };
     /** Read the ranges Monaco moved through an edit back into `placed`. */
     const follow = () => {
+        if (!synced) return; // the initial text arriving: nothing placed yet
         const ranges = deco.getRanges();
         main.forEach((i, d) => {
             if (i < 0 || !ranges[d] || !placed[i]) return;
             placed[i] = { ...placed[i], from: model.getOffsetAt(ranges[d].getStartPosition()), to: model.getOffsetAt(ranges[d].getEndPosition()) };
         });
-        store.setLive(placed);
+        store.setLive(file.id, placed);
         clearTimeout(timer);
         timer = setTimeout(place, RESOLVE_DELAY_MS);
     };
 
-    const scope = effectScope(true);
-    scope.run(() => {
-        watch(() => [store.threads, store.claims, store.suggestions], () => queueMicrotask(place));
-        watch(() => [store.focus, args.ctx.role.value, reviewMargin.open], () => queueMicrotask(() => alive && draw()));
-    });
-    queueMicrotask(place);
+    const unwatch = watchStore(args, store, place, () => alive && draw());
+    args.synced.then(() => {
+        synced = true;
+        place();
+    }, () => undefined);
     return [
         model.onDidChangeContent(follow),
         clickHandler(args, store, hooks, () => placed),
@@ -104,8 +117,9 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
             dispose() {
                 alive = false;
                 clearTimeout(timer);
-                scope.stop();
+                unwatch();
                 deco.clear();
+                store.dropLive(file.id);
             },
         },
     ];

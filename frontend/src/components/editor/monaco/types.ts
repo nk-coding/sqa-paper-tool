@@ -21,6 +21,9 @@ export interface ContributionArgs {
     ctx: EditorContext;
     file: EditorFile;
     ytext: Y.Text;
+    /** Resolves once `ytext` (and so the model) holds the server's text; until then the model is empty
+     *  and positions decoded from the CRDT mean nothing. */
+    synced: Promise<void>;
     /** True when the user may not change the text (role, generated file). */
     readOnly: boolean;
 }

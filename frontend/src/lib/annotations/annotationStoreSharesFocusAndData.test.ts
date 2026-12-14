@@ -85,7 +85,7 @@ describe("annotations store", () => {
 
     it("remembers where editors draw annotations", () => {
         const store = useAnnotationsStore();
-        store.setLive([{ kind: "thread", id: "t1", from: 3, to: 9 }]);
+        store.setLive("f1", [{ kind: "thread", id: "t1", from: 3, to: 9 }]);
         expect(store.liveRange("t1")).toEqual({ from: 3, to: 9 });
         expect(store.liveRange("nope")).toBeNull();
     });

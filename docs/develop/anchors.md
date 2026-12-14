@@ -20,6 +20,13 @@ body, base64), so it never has to agree with the server on numeric offsets. Serv
 suggestion carries `{id, file_id, path, start, end, quote, state, confidence, rel_start, rel_end}`;
 browsers place highlights from `rel_start`/`rel_end`, the offsets are for server-side use.
 
+The editor decodes those positions only once the file's text has synced (`ContributionArgs.synced`;
+`components/editor/annotations/editor/layer.ts`). A Monaco model starts empty and the synced text
+arrives as one insert: anchors placed before it clamp to offset 0 and are stretched over the whole
+file by that insert. Until then no highlight, gutter mark or margin card is drawn (the margin waits
+for `placedIn(file)` of the annotations store), and line markers never grow with inserted text
+(`annotationsWaitForTheSyncedTextBeforeTheyAreDrawn.test.ts`).
+
 ## Resolving
 
 1. **Sticky**: decode the relative positions. If the text between them still holds the stored

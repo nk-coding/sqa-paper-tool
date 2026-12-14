@@ -76,7 +76,8 @@ function marginItems(): MarginItem[] {
         const h = heights.get(heightKey(id, id === focusKey.value)) ?? heights.get(id) ?? guess;
         if (top != null) items.push({ id, anchor: top, height: h });
     };
-    for (const e of entries.value.placed) add(e.key, posOf(e), 56);
+    // Until the editor has placed them against its synced text, the cards have no line yet.
+    if (store.placedIn(props.fileId)) for (const e of entries.value.placed) add(e.key, posOf(e), 56);
     if (draft.value) add(DRAFT, draft.value.range.start, 140);
     return items;
 }

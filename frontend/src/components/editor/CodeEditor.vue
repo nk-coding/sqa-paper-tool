@@ -94,7 +94,7 @@ function createEditor(kit: EditorKit, h: Handle): void {
     model.updateOptions({ bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false } });
     editor = api.editor.create(host.value!, { ...editorOptions(appMonoFont(), props.readOnly, t("editor.file.readOnly")), model });
     binding = new kit.MonacoBinding(h.ytext, model, new Set([editor]), h.awareness);
-    const args: ContributionArgs = { monaco: api, editor, model, ctx, file: props.file, ytext: h.ytext, readOnly: props.readOnly };
+    const args: ContributionArgs = { monaco: api, editor, model, ctx, file: props.file, ytext: h.ytext, synced: h.synced, readOnly: props.readOnly };
     const tracked = trackChanges(args, binding);
     disposables.push(
         ...tracked.disposables,

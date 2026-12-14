@@ -10,7 +10,9 @@
  * - `draft`: a selection turned into "new comment / claim / suggestion"; the margin opens and
  *   shows the form at the selection's line.
  * - Live ranges: where each open editor currently draws an annotation (not reactive), so a
- *   card can reveal the moved text instead of the anchor's last saved offsets.
+ *   card can reveal the moved text instead of the anchor's last saved offsets. `placedIn(file)`
+ *   (reactive) says an editor has placed that file's annotations against its synced text; until
+ *   then the margin lays out no cards (an empty, unsynced model would put them all on line 1).
  * - `reattaching`: an orphaned/fuzzy annotation waiting for a new passage; while it is set the
  *   editors report their selection as `picked` (instead of opening the selection menu) and
  *   the margin shows old and new text side by side until the user confirms.
@@ -74,6 +76,7 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     let nonce = 0;
     const timers = new Map<DataKind, ReturnType<typeof setTimeout>>();
     const live = new Map<string, Range>();
+    const placedFiles = shallowRef<ReadonlySet<string>>(new Set());
 
     const loaders: Record<DataKind, () => Promise<void>> = {
         threads: async () => void (threads.value = await api().threads.list()),
@@ -107,6 +110,7 @@ export const useAnnotationsStore = defineStore("annotations", () => {
         timers.forEach((t) => clearTimeout(t));
         timers.clear();
         live.clear();
+        placedFiles.value = new Set();
         threads.value = [];
         claims.value = [];
         remote.value = [];
@@ -156,12 +160,23 @@ export const useAnnotationsStore = defineStore("annotations", () => {
         reviewMargin.setOpen(true);
     }
 
-    /** An editor reports where it draws its file's annotations now. */
-    function setLive(placed: readonly Placed[]): void {
+    /** An editor reports where it draws its file's annotations now (only once its text is synced). */
+    function setLive(fileId: string, placed: readonly Placed[]): void {
         for (const p of placed) live.set(p.id, { from: p.from, to: p.to });
+        if (!placedFiles.value.has(fileId)) placedFiles.value = new Set([...placedFiles.value, fileId]);
+    }
+
+    /** The file's editor is gone: its positions are no longer live. */
+    function dropLive(fileId: string): void {
+        if (!placedFiles.value.has(fileId)) return;
+        const next = new Set(placedFiles.value);
+        next.delete(fileId);
+        placedFiles.value = next;
     }
 
     const liveRange = (id: string): Range | null => live.get(id) ?? null;
+    /** An editor has placed the file's annotations against its synced text (reactive). */
+    const placedIn = (fileId: string | null): boolean => !!fileId && placedFiles.value.has(fileId);
 
     /** An editor's own tracked changes (null: none any more). */
     function setLocal(owner: string, layer: LocalLayer | null, sync?: LocalSync): void {
@@ -262,7 +277,7 @@ export const useAnnotationsStore = defineStore("annotations", () => {
 
     return {
         projectId, threads, claims, suggestions, remote, pending, error, focus, draft, reattaching, picked,
-        api, attach, reload, schedule, decide, decideAll, setLocal, flushLocal, focusItem, clearFocus, startDraft, setLive, liveRange,
+        api, attach, reload, schedule, decide, decideAll, setLocal, flushLocal, focusItem, clearFocus, startDraft, setLive, dropLive, liveRange, placedIn,
         startReattach, cancelReattach, pick, confirmReattach, confirmPosition,
     };
 });

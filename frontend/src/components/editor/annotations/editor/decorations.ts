@@ -86,25 +86,29 @@ function suggestionTail(p: Placed, at: Monaco.IRange, decide: boolean, active: b
     return out;
 }
 
-function gutterDots(placed: readonly Placed[], positionAt: PositionAt): Monaco.editor.IModelDeltaDecoration[] {
+/** A line marker's range: collapsed at the line start and never growing, so text inserted there
+ *  (a pasted paragraph, a remote edit) moves the marker along instead of putting it on every line. */
+const lineMark = (line: number) => ({ startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 });
+
+function gutterDots(placed: readonly Placed[], positionAt: PositionAt, k: LayerConstants): Monaco.editor.IModelDeltaDecoration[] {
     const lines = groupByLine(placed, (pos) => positionAt(pos).lineNumber);
     return [...lines].map(([line, list]) => ({
-        range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
-        options: { linesDecorationsClassName: `annot-dot ${[...new Set(list.map((p) => `is-${p.kind}`))].sort().join(" ")}` },
+        range: lineMark(line),
+        options: { stickiness: k.stickiness, linesDecorationsClassName: `annot-dot ${[...new Set(list.map((p) => `is-${p.kind}`))].sort().join(" ")}` },
     }));
 }
 
 /** Hover text of the claims with these ids (trusted markdown with command links), if any. */
 export type ClaimHover = (ids: string[]) => Monaco.IMarkdownString | undefined;
 
-function reviewMarks(placed: readonly Placed[], positionAt: PositionAt, hover?: ClaimHover): Monaco.editor.IModelDeltaDecoration[] {
+function reviewMarks(placed: readonly Placed[], positionAt: PositionAt, k: LayerConstants, hover?: ClaimHover): Monaco.editor.IModelDeltaDecoration[] {
     const lines = groupByLine(placed.filter((p) => p.kind === "claim"), (pos) => positionAt(pos).lineNumber);
     return [...lines].map(([line, list]) => {
         const state: MarkerState = mostUrgent(list.map((p) => p.marker ?? "unverified"));
         const message = hover?.(list.map((p) => p.id));
         return {
-            range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
-            options: { glyphMarginClassName: `annot-vmark is-${state} ${refClass(list[0].id)}`, ...(message ? { glyphMarginHoverMessage: message } : {}) },
+            range: lineMark(line),
+            options: { stickiness: k.stickiness, glyphMarginClassName: `annot-vmark is-${state} ${refClass(list[0].id)}`, ...(message ? { glyphMarginHoverMessage: message } : {}) },
         };
     });
 }
@@ -122,7 +126,7 @@ export function layerDecorations(
         decorations.push({ range, options: { stickiness: k.stickiness, showIfCollapsed: true, inlineClassName: markClass(p, p.id === active), ...(message ? { hoverMessage: message } : {}) } });
         if (p.kind === "suggestion") for (const d of suggestionTail(p, range, decide, p.id === active, k)) (decorations.push(d), main.push(-1));
     });
-    for (const d of gutterDots(placed, positionAt)) (decorations.push(d), main.push(-1));
-    for (const d of reviewMarks(placed, positionAt, hover)) (decorations.push(d), main.push(-1));
+    for (const d of gutterDots(placed, positionAt, k)) (decorations.push(d), main.push(-1));
+    for (const d of reviewMarks(placed, positionAt, k, hover)) (decorations.push(d), main.push(-1));
     return { decorations, main };
 }
