@@ -33,8 +33,19 @@ dropped, `~` and whitespace runs collapsed — and the sorted evidence keys `<pa
 (`claims.list_claims` → `review.decorate`) the current fingerprint is computed from the resolved
 anchor; a reviewed claim whose fingerprint differs has the derived status **`changed`**. Nothing is
 stored for it, so it cannot go stale: rewording the sentence, re-attaching it to other text, adding
-or removing evidence all show, a reflow of the paragraph does not. An orphaned anchor has no
-fingerprint (no review possible until it is re-attached).
+or removing evidence all show, a reflow of the paragraph does not.
+
+An orphaned anchor (the sentence was deleted) has no fingerprint: the claim's derived status is
+**`orphaned`**, whatever its stored state. It is not counted as verified (`counts.done`), it matches
+only the filters `orphaned` and `open` (not `verified`, `disagrees` or `unsupported`: the only useful
+action is to re-attach it), `set_review` answers 409 for anything but `unverified`, and the views
+offer *Re-attach* instead of Verify/Reject (Verify mode, review margin, claims overview; location
+"text deleted"). The stored state is kept: re-attached to the same wording the old review holds
+again, to another one it shows as `changed`. Agents see `orphaned` with a hint to `reattach_claim`.
+Re-attach from the Verify mode switches to the editor and holds the annotations store until the
+file's editor has placed its annotations (`reattachInEditor.ts`), so the switch never drops the
+pending re-attach (guards `test_verify_an_orphaned_claim_is_never_counted_as_verified.py`,
+`anOrphanedClaimIsReattachedNotVerified.test.ts`).
 
 Why a fingerprint and not timestamps: `updated_at` changes for things that do not change what was
 reviewed (notes, checker runs, kind), and a sentence edit does not touch the claim row at all (the
@@ -128,8 +139,8 @@ cited paper) and the internal checker route stay members-only.
 `verify_queue.queue` merges claims and unsupported statements, sorts them in reading order
 (`doc_order`: the main file from the top, `\input`/`\include`/`\subfile` targets at their place,
 recursively; files never reached after it by path; orphans last) and adds a few source lines around
-each sentence. Filters (`open`, `unverified`, `changed`, `rejected`, `verified`, `disagrees`,
-`unsupported`, `all`) have the same rule on server and client (`lib/annotations/review.ts`
+each sentence. Filters (`open`, `unverified`, `changed`, `orphaned`, `rejected`, `verified`,
+`disagrees`, `unsupported`, `all`) have the same rule on server and client (`lib/annotations/review.ts`
 `matchesFilter`).
 
 ### Large queues
@@ -224,6 +235,8 @@ the hook the sources stream fills.
 `test_validation_report_lists_claims_evidence_and_reviewers_without_confidential_items.py`,
 `test_a_claims_validation_group_travels_through_git_by_name.py`, vitest
 `verifyGroupsClaimsUnderHeaderRowsAndSignsOffOnlyVerifiedGroups.test.ts`,
+`test_verify_an_orphaned_claim_is_never_counted_as_verified.py`, vitest
+`anOrphanedClaimIsReattachedNotVerified.test.ts`,
 `verifyModeMarksStatesAndWalksTheQueueByKeyboard.test.ts`,
 `verifyQueueRendersOnlyTheRowsInViewAndUpdatesItemsInPlace.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts` and

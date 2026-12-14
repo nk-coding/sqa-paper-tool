@@ -68,8 +68,11 @@ export type LinkVia = "user" | "guest" | "token" | "agent" | "checker" | "git";
 
 export const REVIEW_STATES = ["unverified", "verified", "rejected"] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];
-/** The stored state, or `changed`: reviewed, then the sentence or the evidence changed. */
-export type ReviewStatus = ReviewState | "changed";
+/**
+ * The stored state, or `changed`: reviewed, then the sentence or the evidence changed, or `orphaned`:
+ * the sentence was deleted (never counted as verified; re-attach it to review it again).
+ */
+export type ReviewStatus = ReviewState | "changed" | "orphaned";
 
 /** A person's verdict on a claim (shared by the project; only people set it). */
 export interface ClaimReview {
@@ -148,7 +151,7 @@ export type VerifyItem =
     | (Claim & { type: "claim"; context: ContextLines | null })
     | (UnsupportedStatement & { type: "statement"; context: ContextLines | null });
 
-export const VERIFY_FILTERS = ["open", "unverified", "changed", "rejected", "verified", "disagrees", "unsupported", "all"] as const;
+export const VERIFY_FILTERS = ["open", "unverified", "changed", "orphaned", "rejected", "verified", "disagrees", "unsupported", "all"] as const;
 export type VerifyFilter = (typeof VERIFY_FILTERS)[number];
 
 export interface VerifyQueue {

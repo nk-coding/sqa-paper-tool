@@ -13,7 +13,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useEventListener } from "@vueuse/core";
-import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Layers, Plus, SkipForward, X } from "@lucide/vue";
+import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Layers, Link2, Plus, SkipForward, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,6 +21,7 @@ import Segmented from "@/components/editor/shell/Segmented.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
 import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
+import { reattachInEditor } from "@/components/editor/annotations/reattachInEditor";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
 import QueueList from "@/components/verify/QueueList.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
@@ -35,7 +36,7 @@ import SignOffDialog from "@/components/verify/groups/SignOffDialog.vue";
 import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
 import { useProjectShell } from "@/components/layout/projectShell";
 import { citeCommand } from "@/lib/annotations/display";
-import { keyAction, type VerifyAction } from "@/lib/annotations/review";
+import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/review";
 import { VERIFY_FILTERS, type Evidence } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import type { Item, Paper } from "@/types";
@@ -52,6 +53,8 @@ const picking = ref(false);
 const controls = ref<InstanceType<typeof ReviewControls> | null>(null);
 const canReview = computed(() => !a.ctx.shareToken && a.rights.value.comment);
 const claim = computed(() => (q.current.value?.type === "claim" ? q.current.value : null));
+/** A claim whose sentence was deleted is re-attached, not verified or rejected. */
+const decidable = computed(() => !!claim.value && canDecide(claim.value));
 const sentenceView = useSentenceView();
 const VIEWS = computed(() => [
     { value: "latex" as const, label: t("annotations.verify.view.latex") },
@@ -65,14 +68,21 @@ function openEditor() {
     a.ctx.openFile(item.anchor.file_id, item.anchor.state === "orphaned" ? undefined : { from: item.anchor.start, to: item.anchor.end });
 }
 
+function reattach() {
+    const c = claim.value;
+    if (!c?.anchor.file_id || !shell) return;
+    const fix = a.anchorFixes("claim", c.id, c.anchor);
+    void reattachInEditor(a.store, a.ctx, c.anchor.file_id, () => router.push(shell.to("files")), fix.reattach);
+}
+
 function picked(paper: Paper, item: Item) {
     picking.value = false;
     void q.addEvidence(paper.ref, item.key);
 }
 
 const ACTIONS: Record<VerifyAction, () => void> = {
-    verify: () => canReview.value && void q.review("verified"),
-    reject: () => canReview.value && claim.value && void controls.value?.startReject(),
+    verify: () => canReview.value && decidable.value && void q.review("verified"),
+    reject: () => canReview.value && decidable.value && void controls.value?.startReject(),
     skip: () => q.go(1),
     next: () => q.go(1),
     prev: () => q.go(-1),
@@ -174,7 +184,8 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
                             <p v-if="q.error.value || a.notice.value" class="text-xs text-destructive">{{ q.error.value || a.notice.value }}</p>
                         </div>
                         <div v-if="canReview" class="flex shrink-0 flex-wrap items-center gap-1.5 bg-panel-header px-2 py-1.5" data-verify-actions>
-                            <template v-if="claim">
+                            <Button v-if="claim && !decidable" size="xs" variant="outline" :disabled="q.busy.value || !a.rights.value.claim" data-verify-action="reattach" @click="reattach()"><Link2 />{{ t("annotations.anchor.reattach") }}</Button>
+                            <template v-else-if="claim">
                                 <Button size="xs" :disabled="q.busy.value" data-verify-action="verify" @click="ACTIONS.verify()"><Check />{{ t("annotations.verification.verify") }}<kbd class="ml-1 opacity-70">V</kbd></Button>
                                 <Button size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="reject" @click="ACTIONS.reject()"><X />{{ t("annotations.verification.reject") }}<kbd class="ml-1 opacity-70">R</kbd></Button>
                             </template>

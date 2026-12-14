@@ -76,10 +76,11 @@ def link_evidence(conn, viewer: Viewer, path: str, evidence: list[str], quote: s
 
 @tool("list_claim_reviews", "projects:read",
       "The Verify queue in reading order: every claim (sentence ↔ evidence) with the people's review "
-      "state (unverified | verified | rejected | changed = edited since the review) and note, and the "
+      "state (unverified | verified | rejected | changed = edited since the review | orphaned = its "
+      "sentence was deleted, never counted as verified: reattach_claim or delete_claim) and note, and the "
       "checker's verdict (supports | partly | does_not_support | cannot_judge, decisive evidence), plus "
       "unsupported statements (literature sentences an agent wrote without evidence). `filter`: open "
-      "(default) | unverified | changed | rejected | verified | disagrees | unsupported | all; `ids` limits "
+      "(default) | unverified | changed | orphaned | rejected | verified | disagrees | unsupported | all; `ids` limits "
       "the items (not the counts) to these claims/statements; `group` (a validation group's id or name, or "
       "'none' = ungrouped) limits items and counts to one group. Fix rejected "
       "ones as their note says (rewrite the sentence or replace_claim_evidence). " + LINK_RULE)
@@ -113,9 +114,12 @@ def _compact(item: dict) -> dict:
     brief = {"verdict": check.get("verdict"), "stale": check.get("stale"),
              "rationale": check.get("rationale"),
              "decisive": (check.get("decisive") or {}).get("address"), "added": check.get("added")}
-    return {**base, "evidence": [e["address"] for e in item.get("evidence") or []], "review": item["review"],
-            "check": brief if check else None, "created_via": item.get("created_via"),
-            "group_id": item.get("group_id")}
+    out = {**base, "evidence": [e["address"] for e in item.get("evidence") or []], "review": item["review"],
+           "check": brief if check else None, "created_via": item.get("created_via"),
+           "group_id": item.get("group_id")}
+    if item["review"]["status"] == "orphaned":
+        out["hint"] = "its sentence was deleted: reattach_claim to where the text is now, or delete_claim"
+    return out
 
 
 @tool("request_claim_check", "projects:write",

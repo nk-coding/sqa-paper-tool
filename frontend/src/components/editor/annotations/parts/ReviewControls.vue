@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { Check, RotateCcw, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { checkState, markerState } from "@/lib/annotations/review";
+import { canDecide, checkState, markerState } from "@/lib/annotations/review";
 import { personName } from "@/lib/annotations/display";
 import { formatShortDate } from "@/lib/format";
 import type { Claim, ReviewState } from "@/lib/annotations/types";
@@ -50,8 +50,10 @@ defineExpose({ startReject, confirmReject, rejecting });
             <CheckPill :verdict="checkState(claim)" />
             <span v-if="who" class="text-[11px] text-muted-foreground">{{ who }}</span>
             <span v-if="canReview" class="ml-auto flex shrink-0 gap-0.5">
-                <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.verify')" data-review="verify" @click="emit('review', 'verified')"><Check /></TooltipButton>
-                <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.reject')" data-review="reject" @click="startReject"><X /></TooltipButton>
+                <template v-if="canDecide(claim)">
+                    <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.verify')" data-review="verify" @click="emit('review', 'verified')"><Check /></TooltipButton>
+                    <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.reject')" data-review="reject" @click="startReject"><X /></TooltipButton>
+                </template>
                 <TooltipButton v-if="review && review.state !== 'unverified'" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.reset')" @click="emit('review', 'unverified')"><RotateCcw /></TooltipButton>
             </span>
         </div>

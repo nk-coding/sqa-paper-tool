@@ -6,7 +6,7 @@ import ReviewPill from "@/components/editor/annotations/parts/ReviewPill.vue";
 import GroupHeaderRow from "@/components/verify/groups/GroupHeaderRow.vue";
 import GroupPill from "@/components/verify/groups/GroupPill.vue";
 import type { QueueRow } from "@/lib/annotations/groups";
-import { markerState } from "@/lib/annotations/review";
+import { markerState, queuePlace } from "@/lib/annotations/review";
 import type { GroupProgress, ReportFormat, ValidationGroup, VerifyItem } from "@/lib/annotations/types";
 import { focusRow, rowsOf, useRowListKeys } from "@/lib/rowList";
 import { useRowWindow } from "@/lib/rowWindow";
@@ -41,7 +41,7 @@ const list = computed<QueueRow[]>(() => props.rows ?? props.items.map((item) => 
 const view = useRowWindow(root, () => list.value.length, { rowHeight: 69, rowSelector: "[data-verify-row]", border: 1 });
 const shown = computed(() => list.value.slice(view.win.value.from, view.win.value.to));
 
-const place = (i: VerifyItem) => `${i.anchor.path ?? "?"}:${i.context?.line ?? "–"}`;
+const place = (i: VerifyItem) => queuePlace(i, t);
 const groupOfItem = (i: VerifyItem) => (i.type === "claim" && i.group_id && props.groupName ? props.groupName(i.group_id) : null);
 const mode = (e: MouseEvent) => (e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "one");
 

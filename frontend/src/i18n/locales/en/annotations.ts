@@ -134,7 +134,7 @@ export default {
         title: "Verification",
         marker: {
             unverified: "Unverified", verified: "Verified", rejected: "Rejected",
-            changed: "Changed since review", disagrees: "Checker disagrees",
+            changed: "Changed since review", orphaned: "Text deleted", disagrees: "Checker disagrees",
         },
         checker: "Checker",
         check: {
@@ -165,7 +165,7 @@ export default {
         noClaims: "No claims yet. Agents and people link sentences to evidence; they show up here.",
         progress: "{done} of {total} verified",
         filter: {
-            open: "To verify", unverified: "Unverified", changed: "Changed", rejected: "Rejected", verified: "Verified",
+            open: "To verify", unverified: "Unverified", changed: "Changed", orphaned: "Text deleted", rejected: "Rejected", verified: "Verified",
             disagrees: "Checker disagrees", unsupported: "Unsupported", all: "All",
         },
         position: "{n} of {total}",
@@ -186,6 +186,7 @@ export default {
         checkAll: "Check changed claims",
         checkQueued: "Check queued",
         orphaned: "The sentence was not found in the text any more; re-attach it in the editor.",
+        textDeleted: "Text deleted",
         rejectTitle: "Reject this link",
         view: {
             label: "Show the sentence as",

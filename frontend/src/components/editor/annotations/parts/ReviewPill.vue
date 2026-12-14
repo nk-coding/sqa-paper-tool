@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
-import { Circle, CircleCheck, CircleX, History, TriangleAlert } from "@lucide/vue";
+import { Circle, CircleCheck, CircleX, History, TriangleAlert, Unlink } from "@lucide/vue";
 import { markerLook, type MarkerState } from "@/lib/annotations/review";
 
 /** A claim's review state as a pill: icon (shape) + label + tint, never colour alone. */
 const props = defineProps<{ state: MarkerState; compact?: boolean }>();
 const { t } = useI18n();
-const ICONS: Record<MarkerState, Component> = { unverified: Circle, verified: CircleCheck, rejected: CircleX, changed: History, disagrees: TriangleAlert };
+const ICONS: Record<MarkerState, Component> = { unverified: Circle, verified: CircleCheck, rejected: CircleX, changed: History, orphaned: Unlink, disagrees: TriangleAlert };
 const icon = computed(() => ICONS[props.state]);
 </script>
 

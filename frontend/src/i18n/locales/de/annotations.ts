@@ -134,7 +134,7 @@ export default {
         title: "Prüfung",
         marker: {
             unverified: "Ungeprüft", verified: "Geprüft", rejected: "Abgelehnt",
-            changed: "Seit der Prüfung geändert", disagrees: "Prüfer widerspricht",
+            changed: "Seit der Prüfung geändert", orphaned: "Text gelöscht", disagrees: "Prüfer widerspricht",
         },
         checker: "Prüfer",
         check: {
@@ -165,7 +165,7 @@ export default {
         noClaims: "Noch keine Aussagen. Agenten und Personen verknüpfen Sätze mit Belegen; sie erscheinen hier.",
         progress: "{done} von {total} geprüft",
         filter: {
-            open: "Zu prüfen", unverified: "Ungeprüft", changed: "Geändert", rejected: "Abgelehnt", verified: "Geprüft",
+            open: "Zu prüfen", unverified: "Ungeprüft", changed: "Geändert", orphaned: "Text gelöscht", rejected: "Abgelehnt", verified: "Geprüft",
             disagrees: "Prüfer widerspricht", unsupported: "Ohne Beleg", all: "Alle",
         },
         position: "{n} von {total}",
@@ -186,6 +186,7 @@ export default {
         checkAll: "Geänderte Aussagen prüfen",
         checkQueued: "Prüfung eingereiht",
         orphaned: "Der Satz wurde im Text nicht mehr gefunden; im Editor neu verankern.",
+        textDeleted: "Text gelöscht",
         rejectTitle: "Diese Verknüpfung ablehnen",
         view: {
             label: "Satz zeigen als",

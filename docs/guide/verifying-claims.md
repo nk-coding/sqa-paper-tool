@@ -44,9 +44,9 @@ other work but has no evidence is listed as an **unsupported statement**.
 and unsupported statement in reading order (the main file from the top, `\input` files where they
 are included).
 
-- **Left**: the queue with a filter — *To verify* (unverified or changed), *Unverified*, *Changed*,
-  *Rejected*, *Verified*, *Checker disagrees*, *Unsupported* (no evidence, plus the unsupported
-  statements), *All* — and the progress (*12 of 40 verified*).
+- **Left**: the queue with a filter — *To verify* (unverified, changed or text deleted), *Unverified*,
+  *Changed*, *Text deleted*, *Rejected*, *Verified*, *Checker disagrees*, *Unsupported* (no evidence,
+  plus the unsupported statements), *All* — and the progress (*12 of 40 verified*).
 - **Middle**: the sentence in its source, a few lines around it with the sentence marked, file and
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
   *LaTeX | PDF* in the pane's header shows the sentence in the compiled manuscript instead, its
@@ -112,6 +112,13 @@ A review holds for exactly what you saw. With the decision the tool stores a fin
 sentence (whitespace aside) and of the evidence items. If the sentence is rewritten or evidence is
 added or removed afterwards, the claim shows as **changed since review** and is back in *To verify*.
 
+## Text deleted
+
+When the claim's sentence is deleted from the text, there is nothing left to verify: the claim shows
+as **text deleted** (whatever it was before), is not counted as verified, and offers *Re-attach*
+instead of *Verify* and *Reject*. Re-attach opens the file; select the sentence the claim belongs to
+now. Back on the same wording the earlier review holds again; on a different one it shows as changed.
+
 ## In the editor
 
 Each claim line has a mark in the gutter; its icon and colour show the state:
@@ -123,6 +130,7 @@ Each claim line has a mark in the gutter; its icon and colour show the state:
 | circle with a cross (red) | rejected (the claim's underline turns wavy) |
 | clock arrow (blue) | changed since review |
 | triangle (amber) | unverified, and the checker doubts the link |
+| broken link (grey) | text deleted (listed under *Orphaned* in the margin and the claims overview) |
 
 Hovering the mark or the claim shows the state, the checker's verdict and the evidence, with
 *Verify*, *Reject* and *Show card*. The claim cards in the review margin show the same state with

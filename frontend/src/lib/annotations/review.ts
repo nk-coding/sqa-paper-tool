@@ -7,7 +7,7 @@ import type { CheckVerdict, Claim, ReviewStatus, VerifyFilter, VerifyItem, Verif
 
 /** What a claim's marker shows: the people's state, or — while unverified — that the checker disagrees. */
 export type MarkerState = ReviewStatus | "disagrees";
-export const MARKER_STATES: MarkerState[] = ["unverified", "verified", "rejected", "changed", "disagrees"];
+export const MARKER_STATES: MarkerState[] = ["unverified", "verified", "rejected", "changed", "orphaned", "disagrees"];
 
 /** Lucide outline icon paths (24 × 24), shared by the Vue pills and the Monaco gutter marks. */
 export const ICON_PATHS: Record<MarkerState, string> = {
@@ -15,6 +15,7 @@ export const ICON_PATHS: Record<MarkerState, string> = {
     verified: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     rejected: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
     changed: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    orphaned: '<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="M17 20v2"/><path d="M2 7h2"/><path d="M20 17h2"/><path d="M7 2v2"/>',
     disagrees: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
 };
 
@@ -29,6 +30,7 @@ const MARKER_LOOK: Record<MarkerState, Look> = {
     verified: { pill: "bg-house-in/15 text-house-in", text: "text-house-in", cssVar: "var(--house-in)" },
     rejected: { pill: "bg-destructive/10 text-destructive", text: "text-destructive", cssVar: "var(--destructive)" },
     changed: { pill: "bg-accent-blue/15 text-accent-blue", text: "text-accent-blue", cssVar: "var(--accent-blue)" },
+    orphaned: { pill: "bg-muted text-foreground", text: "text-foreground", cssVar: "var(--foreground)" },
     disagrees: { pill: "bg-accent-amber/15 text-accent-amber", text: "text-accent-amber", cssVar: "var(--accent-amber)" },
 };
 
@@ -61,7 +63,7 @@ export function markerState(c: Pick<Claim, "review" | "check">): MarkerState {
 }
 
 /** The state that needs attention first, for a line with several claims. */
-const URGENCY: MarkerState[] = ["rejected", "changed", "disagrees", "unverified", "verified"];
+const URGENCY: MarkerState[] = ["rejected", "orphaned", "changed", "disagrees", "unverified", "verified"];
 export function mostUrgent(states: readonly MarkerState[]): MarkerState {
     return URGENCY.find((s) => states.includes(s)) ?? "unverified";
 }
@@ -77,10 +79,22 @@ export function matchesFilter(item: VerifyItem, f: VerifyFilter): boolean {
     if (f === "all") return true;
     if (item.type === "statement") return f === "open" || f === "unsupported";
     const status = item.review?.status ?? "unverified";
+    if (status === "orphaned") return f === "open" || f === "orphaned"; // only re-attaching helps
     if (f === "open") return status === "unverified" || status === "changed";
     if (f === "disagrees") return checkerDisagrees(item);
     if (f === "unsupported") return !item.evidence.length;
     return status === f;
+}
+
+type Translate = (key: string, named?: Record<string, unknown>) => string;
+
+/** Verify or reject make sense only while the sentence exists (an orphan is re-attached first). */
+export const canDecide = (c: Pick<Claim, "review">): boolean => c.review?.status !== "orphaned";
+
+/** Where a queue item stands: `file:line`, or that its text was deleted. */
+export function queuePlace(item: Pick<VerifyItem, "anchor" | "context">, t: Translate): string {
+    if (item.anchor.state === "orphaned") return t("annotations.verify.textDeleted");
+    return `${item.anchor.path ?? "?"}:${item.context?.line ?? "–"}`;
 }
 
 export type VerifyAction = "verify" | "reject" | "skip" | "prev" | "next" | "editor" | "add" | "dismiss" | "group";
@@ -112,8 +126,6 @@ export function nextAfter(items: readonly VerifyItem[], index: number, stillList
 /** Monaco command ids behind the hover links of a claim (registered once per page). */
 export const REVIEW_COMMANDS = { verify: "sqa.claim.verify", reject: "sqa.claim.reject", open: "sqa.claim.open" } as const;
 
-type Translate = (key: string, named?: Record<string, unknown>) => string;
-
 const commandLink = (label: string, id: string, claimId: string) =>
     `[${label}](command:${id}?${encodeURIComponent(JSON.stringify([claimId]))})`;
 
@@ -132,7 +144,7 @@ export function hoverMarkdown(c: Claim, t: Translate, canReview: boolean): strin
     lines.push(ev.length ? ev.join("\n") : t("annotations.claims.noEvidence"));
     if (c.evidence.length > 3) lines.push(t("annotations.verification.moreEvidence", { n: c.evidence.length - 3 }));
     const actions = [commandLink(t("annotations.verification.open"), REVIEW_COMMANDS.open, c.id)];
-    if (canReview) {
+    if (canReview && canDecide(c)) {
         actions.unshift(commandLink(t("annotations.verification.verify"), REVIEW_COMMANDS.verify, c.id),
             commandLink(t("annotations.verification.reject"), REVIEW_COMMANDS.reject, c.id));
     }

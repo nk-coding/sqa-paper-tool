@@ -14,7 +14,8 @@ from .review import DISAGREES
 AROUND = 3          # context lines before and after the sentence
 MAX_LINE = 600
 MAX_IDS = 200       # items one ``ids`` request may name
-FILTERS = ("open", "unverified", "changed", "rejected", "verified", "disagrees", "unsupported", "all")
+FILTERS = ("open", "unverified", "changed", "orphaned", "rejected", "verified", "disagrees", "unsupported",
+           "all")
 
 
 class _Lines:
@@ -47,6 +48,8 @@ def matches(item: dict, flt: str) -> bool:
         return flt in ("open", "unsupported")
     status = item["review"]["status"]
     check = item.get("check") or {}
+    if status == "orphaned":  # its sentence is gone: only re-attaching it helps
+        return flt in ("open", "orphaned")
     if flt == "open":
         return status in ("unverified", "changed")
     if flt == "disagrees":

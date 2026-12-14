@@ -5,7 +5,9 @@ A claim links a sentence of the manuscript to evidence items. A person checks th
 The state is shared by the project. With it the claim stores the **fingerprint** of what was
 reviewed: the normalised sentence text plus the sorted evidence item keys. When the current
 fingerprint differs (the sentence was rewritten, evidence added or removed), the claim is
-``changed`` since its review — derived on every read, never stored.
+``changed`` since its review — derived on every read, never stored. A claim whose sentence was
+deleted (anchor orphaned) has no fingerprint and the derived status ``orphaned``: it is not counted
+as verified and cannot be reviewed until it is re-attached (its stored state then applies again).
 
 Only people verify: agent tokens, share-link guests and the project chat agent can read the states
 and notes but never set them (guard ``test_verify_agents_can_read_but_never_set_verified.py``).
@@ -51,8 +53,11 @@ def evidence_keys(conn, claim_ids: list[str]) -> dict[str, list[str]]:
     return out
 
 
-def status_of(row: dict, current: str | None) -> str:
-    """``unverified`` | ``verified`` | ``rejected`` | ``changed`` (reviewed, then changed)."""
+def status_of(row: dict, current: str | None, orphaned: bool = False) -> str:
+    """``unverified`` | ``verified`` | ``rejected`` | ``changed`` (reviewed, then changed) |
+    ``orphaned`` (the sentence is gone: nothing to review until it is re-attached)."""
+    if orphaned:
+        return "orphaned"
     state = row.get("review_state") or "unverified"
     if state != "unverified" and current and row.get("review_fingerprint") != current:
         return "changed"
@@ -108,15 +113,15 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
     people = _people(conn, {r.get("reviewed_by") for r in rows})
     for row, claim in zip(rows, out, strict=True):
         anchor = claim.get("anchor") or {}
-        current = None if anchor.get("state") == "orphaned" else fingerprint(
-            anchor.get("quote") or "", keys.get(str(row["id"]), []))
+        orphaned = anchor.get("state") == "orphaned"
+        current = None if orphaned else fingerprint(anchor.get("quote") or "", keys.get(str(row["id"]), []))
         evidence = claim.get("evidence") or []
         visible = {e["address"] for e in evidence}
         text_ok = not guest and not any(e.get("confidential") for e in evidence)
         claim["fingerprint"] = current
         claim["created_via"] = row.get("created_via") or "user"
         claim["review"] = jsonable({
-            "state": row.get("review_state") or "unverified", "status": status_of(row, current),
+            "state": row.get("review_state") or "unverified", "status": status_of(row, current, orphaned),
             "note": row.get("review_note") or "", "by": people.get(str(row.get("reviewed_by"))),
             "at": row.get("reviewed_at")})
         claim["check"] = jsonable(_check_view(row, current, external, visible, text_ok))
