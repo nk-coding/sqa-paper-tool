@@ -4,7 +4,7 @@
 so it always includes the latest edits of everyone. A build runs at most 90 seconds by
 default; viewers may compile too, a build changes no sources. If nothing changed since the last
 finished build, that build is shown again instead of compiling anew, and a compile requested
-while another one of the project runs waits for it. Below the editor role (viewers, view links,
+while another one of the project runs waits for it. Below the editor role (viewers, view and comment links,
 read-only tokens) a project compiles at most every 10 seconds; a faster request is refused with
 "try again shortly".
 

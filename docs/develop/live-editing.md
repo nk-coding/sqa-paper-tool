@@ -54,8 +54,8 @@ clients carry on unchanged. Only a failure of the room itself (persisting) still
 its clients.
 
 **Roles.** The socket is authorised like REST (`projects.access.viewer_for_ws`: session cookie,
-`?share=` + `?guest=`, or a Bearer token). Viewers and commenters sync and share presence, but
-their document updates are dropped; generated files are read-only for every client. The server
+`?share=` + `?guest=`, or a Bearer token). Viewers and commenters (members, view and comment
+links) sync and share presence, but their document updates are dropped (`ydoc_ws.writable`); generated files are read-only for every client. The server
 accepts the socket and then closes with **4401** (no access), **4403** (an agent token or
 share-link guest asking for the generated `sqa-refs.bib`) or **4404** (not a text file of the
 project): browsers only see close codes after the handshake, and y-websocket stops reconnecting

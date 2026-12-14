@@ -62,7 +62,7 @@ class MemberBody(BaseModel):
 
 
 class ShareLinkBody(BaseModel):
-    role: Literal["viewer", "editor"]
+    role: Literal["viewer", "commenter", "editor"]
     label: str = Field(default="", max_length=200)
     expires_days: int | None = Field(default=None, ge=1, le=3650)
 

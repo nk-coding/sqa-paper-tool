@@ -56,6 +56,12 @@ ws_project_viewer.__auth_gate__ = True  # type: ignore[attr-defined]
 ws_project_viewer.__tokens_ok__ = True  # type: ignore[attr-defined] - tokens may join (not the bib room)
 
 
+def writable(viewer: Any, generated: bool) -> bool:
+    """Whether this socket's document updates are kept: editors and owners (members or edit links)
+    on non-generated files; viewers and commenters (comment links too) stay read-only."""
+    return viewer.can("editor") and not generated
+
+
 def _recheck_viewer(websocket: WebSocket, project_id: str) -> Any:
     """The viewer now (not audited), or None once access is gone."""
     from ...projects import access
@@ -73,7 +79,7 @@ async def _recheck(websocket: WebSocket, project_id: str, client: rooms.Client, 
     if viewer is None:
         client.kick(CLOSE_UNAUTHORIZED)
         return False
-    client.can_write = viewer.can("editor") and not generated
+    client.can_write = writable(viewer, generated)
     return True
 
 
@@ -142,7 +148,7 @@ async def ydoc_socket(websocket: WebSocket, project_id: str, file_id: str,
     if _hidden_from(viewer, file):
         await websocket.close(code=CLOSE_FORBIDDEN)
         return
-    can_write = viewer.can("editor") and not file["generated"]
+    can_write = writable(viewer, bool(file["generated"]))
     watch = access_watch(websocket, project_id, bool(file["generated"]))
     entry = presence.Presence(project_id, viewer.display_name) if hasattr(viewer, "display_name") else None
     await rooms.serve(websocket, lambda: _receive(websocket), str(file["id"]), viewer.actor(), can_write,

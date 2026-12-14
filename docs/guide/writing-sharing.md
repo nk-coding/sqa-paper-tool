@@ -8,7 +8,11 @@ owner role, the share links: links that work without an account:
 | Link | Guests may |
 |---|---|
 | **View** | read, compile, download PDF and ZIP, `git clone`/`fetch` |
-| **Edit** | also edit, comment, suggest and accept edits, `git push` |
+| **Comment** | also comment and reply, like a member with the commenter role; the text stays read-only |
+| **Edit** | also edit, suggest and accept edits, `git push` |
+
+A link gives a guest the rights of a member with the same role (viewer, commenter, editor), but
+never more than editor: managing members, share links and settings stays with members.
 
 Give a link a label (who gets it?) and optionally a number of days it stays valid. The link and
 its git clone URL are shown **once**; only a hash is stored. The list shows when each link was
@@ -52,8 +56,8 @@ Every project is also a git repository. You can clone it, work locally, and push
   [agent token](./agent-tokens) with the scope `git`. Editors and owners may push; viewers and
   commenters only fetch.
 - Share links: `https://<host>/git/s/<share token>/<slug>.git` needs no password; or use the
-  plain URL with user name `share` and the share token as password. View links fetch, edit
-  links push.
+  plain URL with user name `share` and the share token as password. View and comment links
+  fetch, edit links push.
 
 **Clones leave the platform.** Every git clone, by members too, contains `sqa-refs.bib` without
 the entries of confidential papers and `.sqa/claims.json` without their evidence. Pushing such a

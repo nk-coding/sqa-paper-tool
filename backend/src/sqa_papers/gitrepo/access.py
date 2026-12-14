@@ -3,7 +3,7 @@
 - HTTP Basic: user name + agent token (scope ``git``) of a project member, only for the token's own
   project; role = membership.
 - HTTP Basic with user name ``share`` + share token, or the share token in the URL path
-  (``/git/s/<token>/<slug>.git``); role = link role (``viewer`` → fetch, ``editor`` → push).
+  (``/git/s/<token>/<slug>.git``); role = link role (``viewer``/``commenter`` → fetch, ``editor`` → push).
 
 Tokens are never logged; ``sqa_papers.logscrub`` (re-exported here) redacts them in log records.
 """

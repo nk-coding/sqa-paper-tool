@@ -170,9 +170,9 @@ export default {
     share: {
         button: "Share",
         title: "Share",
-        intro: "Links work without an account. View links can read, download and clone; edit links can also edit, comment and push.",
+        intro: "Links work without an account. View links can read, download and clone; comment links can also comment; edit links can also edit, suggest and push.",
         roleLabel: "Link type",
-        role: { viewer: "View", editor: "Edit" },
+        role: { viewer: "View", commenter: "Comment", editor: "Edit" },
         label: "Label (who gets it?)",
         expires: "Days valid",
         create: "Create link",

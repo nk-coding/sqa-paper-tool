@@ -38,7 +38,7 @@ Only the smart endpoints (`info/refs`, `git-upload-pack`, `git-receive-pack`) ar
 
 Access (`access.py`): HTTP Basic with user name + agent token with scope `git` of a project
 member (role = membership), or user `share` + share token, or the share token in the path
-(role = link role). `receive-pack` is enabled per request (`http.receivepack` via
+(role = link role: viewer, commenter or editor). `receive-pack` is enabled per request (`http.receivepack` via
 `GIT_CONFIG_*`) only for editors and owners. Every service call is written to `audit_log`; share
 tokens in paths are scrubbed from the access log. A 401 carries `WWW-Authenticate` (except for
 path tokens) so git prompts.

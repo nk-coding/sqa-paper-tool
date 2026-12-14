@@ -1,4 +1,4 @@
-"""Comment threads anchored in project text (commenter role and up; guests via edit links)."""
+"""Comment threads anchored in project text (commenter role and up; guests via comment and edit links)."""
 
 from __future__ import annotations
 

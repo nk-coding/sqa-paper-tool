@@ -117,8 +117,9 @@ projects.store.create_text_file(conn, project_id, path, text, actor, generated=N
 projects.store.write_binary(conn, project_id, path, data, actor) -> dict
 projects.store.delete_file(conn, project_id, file_id) / rename(conn, project_id, file_id, new_path)
 ```
-Role order: viewer < commenter < editor < owner. Share link roles: `viewer` (read, download,
-clone) and `editor` (edit, comment, push). Comment needs `commenter`.
+Role order: viewer < commenter < editor < owner. Share link roles (`share.LINK_ROLES`, CHECK widened
+in migration 015): `viewer` (read, download, clone), `commenter` (also comment) and `editor` (also
+edit, push). Comment needs `commenter`.
 
 ### C — `sqa_papers.builds`
 ```python

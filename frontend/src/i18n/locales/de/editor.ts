@@ -170,9 +170,9 @@ export default {
     share: {
         button: "Teilen",
         title: "Teilen",
-        intro: "Links funktionieren ohne Konto. Leselinks dürfen lesen, herunterladen und klonen; Bearbeitungslinks auch bearbeiten, kommentieren und pushen.",
+        intro: "Links funktionieren ohne Konto. Leselinks dürfen lesen, herunterladen und klonen; Kommentarlinks auch kommentieren; Bearbeitungslinks auch bearbeiten, Änderungen vorschlagen und pushen.",
         roleLabel: "Linkart",
-        role: { viewer: "Lesen", editor: "Bearbeiten" },
+        role: { viewer: "Lesen", commenter: "Kommentieren", editor: "Bearbeiten" },
         label: "Bezeichnung (für wen?)",
         expires: "Tage gültig",
         create: "Link erzeugen",

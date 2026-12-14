@@ -14,7 +14,7 @@ from . import events
 from .errors import Invalid, NotFound
 
 SHARE_RE = re.compile(r"^sqa_share_([A-Za-z0-9]{12})_([A-Za-z0-9_-]{20,})$")
-LINK_ROLES = ("viewer", "editor")
+LINK_ROLES = ("viewer", "commenter", "editor")  # migration 015 widened the CHECK
 _ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 _COLS = "id, project_id, role, prefix, label, created_by, created_at, expires_at, revoked_at, last_used_at"
 
@@ -47,7 +47,7 @@ def create_link(conn, project_id: str, role: str, label: str, expires_days: int 
                 created_by: str | None) -> dict:
     """A new link; the response carries the full token and URL once (only the hash is stored)."""
     if role not in LINK_ROLES:
-        raise Invalid("role must be viewer or editor")
+        raise Invalid("role must be viewer, commenter or editor")
     if expires_days is not None and not 1 <= expires_days <= 3650:
         raise Invalid("expires_days must be between 1 and 3650")
     prefix, secret, token = new_token()

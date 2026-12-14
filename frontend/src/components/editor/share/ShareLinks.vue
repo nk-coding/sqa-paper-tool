@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Share links of the project (Share & members panel, editors): create view/edit links (the secret
+ * Share links of the project (Share & members panel, editors): create view/comment/edit links (the secret
  * is shown once, with its URL and git clone URL), list and revoke them.
  */
 import { computed, onMounted, ref } from "vue";
@@ -8,8 +8,9 @@ import { useI18n } from "vue-i18n";
 import { Link2 } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from "@/components/ui/number-field";
 import { errorText } from "@/lib/api";
-import type { GitInfo, ShareLink, ShareRole } from "@/lib/writing/types";
+import { SHARE_ROLES, type GitInfo, type ShareLink, type ShareRole } from "@/lib/writing/types";
 import Segmented from "../shell/Segmented.vue";
 import { useSession } from "../shell/inject";
 import CopyField from "./CopyField.vue";
@@ -23,11 +24,12 @@ const links = ref<ShareLink[]>([]);
 const error = ref<string | null>(null);
 const role = ref<ShareRole>("viewer");
 const label = ref("");
-const expires = ref<string | number>("");
+/** Days the link stays valid; empty = no expiry. */
+const expires = ref<number | undefined>();
 const created = ref<ShareLink | null>(null);
 const busy = ref(false);
 
-const roles = computed(() => (["viewer", "editor"] as ShareRole[]).map((v) => ({ value: v, label: t(`editor.share.role.${v}`) })));
+const roles = computed(() => SHARE_ROLES.map((v) => ({ value: v, label: t(`editor.share.role.${v}`) })));
 const shareClone = computed(() => {
     const hint = props.git?.clone_url_share_hint;
     return hint && created.value?.token ? hint.replace("<share-token>", created.value.token) : null;
@@ -45,8 +47,7 @@ async function create() {
     busy.value = true;
     error.value = null;
     try {
-        const days = Number(expires.value);
-        created.value = await session.api.createShareLink(role.value, label.value.trim(), days > 0 ? days : null);
+        created.value = await session.api.createShareLink(role.value, label.value.trim(), expires.value);
         label.value = "";
         await load();
     } catch (err) {
@@ -76,7 +77,13 @@ onMounted(load);
         <form class="flex flex-wrap items-center gap-2" @submit.prevent="create">
             <Segmented v-model="role" :options="roles" :label="t('editor.share.roleLabel')" />
             <Input v-model="label" :placeholder="t('editor.share.label')" class="h-8 min-w-36 flex-1 text-xs md:text-xs" />
-            <Input v-model="expires" type="number" min="1" :placeholder="t('editor.share.expires')" class="h-8 w-28 text-xs md:text-xs" />
+            <NumberField v-model="expires" :min="1" :max="3650" class="w-32">
+                <NumberFieldContent>
+                    <NumberFieldDecrement />
+                    <NumberFieldInput :placeholder="t('editor.share.expires')" :aria-label="t('editor.share.expires')" class="h-8 text-xs md:text-xs" />
+                    <NumberFieldIncrement />
+                </NumberFieldContent>
+            </NumberField>
             <Button type="submit" size="sm" :disabled="busy"><Link2 class="size-3.5" />{{ t("editor.share.create") }}</Button>
         </form>
 

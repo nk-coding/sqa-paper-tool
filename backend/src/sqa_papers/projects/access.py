@@ -7,7 +7,8 @@ Resolution order for one request:
    (viewer-level) or ``projects:write`` (its user's membership role); with only
    ``projects:read`` the role is capped at ``viewer``. No fallback to other credentials.
 2. Session cookie of a project member — the membership role.
-3. Share token (``X-Share-Token`` header or ``?share=``) — the link's role (``viewer``/``editor``);
+3. Share token (``X-Share-Token`` header or ``?share=``) — the link's role
+   (``viewer``/``commenter``/``editor``, ``share.LINK_ROLES``), with the same rights as a member of that role;
    the guest name comes URI-encoded in ``X-Guest-Name`` (``?guest=`` for websockets).
 
 Admins get **no** implicit access: like everybody else they see a project only as a member.

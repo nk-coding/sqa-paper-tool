@@ -93,7 +93,9 @@ export interface PresenceEntry {
     file_id: string | null;
 }
 
-export type ShareRole = "viewer" | "editor";
+/** Share link roles, lowest first (backend `share.LINK_ROLES`): a guest gets that member role's rights. */
+export const SHARE_ROLES = ["viewer", "commenter", "editor"] as const;
+export type ShareRole = (typeof SHARE_ROLES)[number];
 
 export interface ShareLink {
     id: string;
