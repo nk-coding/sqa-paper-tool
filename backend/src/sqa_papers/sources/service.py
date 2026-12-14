@@ -43,11 +43,12 @@ def _writer(who: Who) -> None:
 def _citations(conn, source_ids: list[str]) -> dict[str, dict]:
     rows = conn.execute(
         "SELECT source_id, count(*) FILTER (WHERE state = 'current') AS current, "
-        "count(*) FILTER (WHERE state = 'lost') AS lost, count(DISTINCT claim_id) AS claims "
+        "count(*) FILTER (WHERE state = 'lost') AS lost, count(DISTINCT claim_id) AS claims, "
+        "count(*) FILTER (WHERE state = 'current' AND prev_version_id IS NOT NULL) AS changed "
         "FROM claim_source_evidence WHERE source_id = ANY(%s::uuid[]) GROUP BY source_id",
         (source_ids,)).fetchall()
-    return {str(r["source_id"]): {"current": r["current"], "lost": r["lost"], "claims": r["claims"]}
-            for r in rows}
+    return {str(r["source_id"]): {"current": r["current"], "lost": r["lost"], "claims": r["claims"],
+                                  "changed": r["changed"]} for r in rows}
 
 
 def brief(row: dict, citations: dict | None = None) -> dict:
@@ -62,7 +63,7 @@ def brief(row: dict, citations: dict | None = None) -> dict:
         "confidential": bool(row["confidential"]), "confidential_locked": row["origin"] == "project_file",
         "head": head, "address": (address.format_address(row["key"], row["head_sha256"])
                                   if row.get("head_sha256") else f"src:{row['key']}"),
-        "citations": citations or {"current": 0, "lost": 0, "claims": 0},
+        "citations": citations or {"current": 0, "lost": 0, "claims": 0, "changed": 0},
         "fetch": (row.get("settings") or {}).get("fetch") if row["kind"] == "web" else None,
         "created_via": row["created_via"], "created_at": row["created_at"], "updated_at": row["updated_at"]})
 
