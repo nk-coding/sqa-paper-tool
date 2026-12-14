@@ -1353,6 +1353,146 @@ def seed_claims_rich(ctx: Ctx) -> None:
     snapshot(ctx, "richer claims")
 
 
+# ── validation groups (section groups) ─────────────────────────────────────────────────────────
+
+THREATS_EDIT = ("a noticeable share of the generated tests", "a considerable share of the generated tests")
+
+# In order. by: who creates and fills the group ("admin"/"alice" as a person, "agent:<user>" with that
+# user's token); members: probes of the claim sentences (substrings of the anchor quote). state: None
+# (mixed progress), "blocked" (alice's sign-off attempt is refused with 409, nothing changes), "signed"
+# (bob verifies the rest first, alice signs off), "changed" (alice signs off, then her agent rewords a
+# member: THREATS_EDIT). Left ungrouped: the flaky-share range and the orphaned repair-edge claim.
+GROUPS = [
+    {"name": "RQ1 Coverage numbers", "by": "admin", "state": None,
+     "description": "Coverage, build and pass rates the related work reports. RQ1 compares our generator "
+                    "against them, so every number must match its source exactly.",
+     "members": ["Schaefer et al.\\ evaluated TestPilot", "The generated tests reached a median statement",
+                 "median branch coverage of 52.8", "At Meta, 75\\%", "In Meta's test-a-thons",
+                 "Only 25\\% of the classes received"]},
+    {"name": "RQ2 Correctness and readability", "by": "agent:admin", "state": "blocked",
+     "description": "How often generated tests compile and pass, how tools repair failing ones, and what "
+                    "is said about readability: the background of RQ2.",
+     "members": ["Search-based tools such as EvoSuite", "Generators based on \\acp{LLM} promise",
+                 "Yuan et al.\\ report that tests written", "only 42.1\\% of the ChatGPT-generated tests",
+                 "ChatTester feeds compiler error messages", "When a generated test fails, TestPilot",
+                 "TestGen-LLM only recommends a test after"]},
+    {"name": "Related work: tool facts", "by": "agent:alice", "state": "signed",
+     "description": "What the cited tools are and how they work (no numbers), in the related work and "
+                    "where the approach builds on them.",
+     "members": ["Pynguin brings search-based unit test generation", "Its authors sum the tool up",
+                 "The filter follows TestGen-LLM"],
+     "verify": {"Pynguin brings search-based": "Its introduction lists the algorithms Pynguin implements.",
+                "Its authors sum the tool up": "The quotation is verbatim from the abstract."},
+     "note": "Every tool description checked against its paper; the Pynguin quotation is verbatim."},
+    {"name": "Bug reproduction", "by": "alice", "state": None,
+     "description": "LIBRO and reproducing bugs from reports: related, but a different goal than ours; "
+                    "keep it short and exact.",
+     "members": ["LIBRO turns bug reports into failing tests", "LIBRO injects each generated test",
+                 "Across Defects4J, LIBRO reproduced"]},
+    {"name": "Threats to validity", "by": "alice", "state": "changed",
+     "description": "Statements about flaky tests that rest on our internal pilot (confidential report): "
+                    "the report lists them without the report's text.",
+     "members": ["In our preliminary study,", "Most flaky tests in the pilot"],
+     "note": "Both statements match the internal flakiness report (v1)."},
+]
+
+
+def group_claim_ids(claims: list[dict], probes: list[str]) -> list[str]:
+    """Ids of the claims whose sentence contains a probe (each probe must hit exactly one claim)."""
+    ids = []
+    for probe in probes:
+        hits = [c["id"] for c in claims if probe in ((c.get("anchor") or {}).get("quote") or "")]
+        if len(hits) != 1:
+            raise RuntimeError(f"groups: {len(hits)} claims match {probe!r}")
+        ids.append(hits[0])
+    return ids
+
+
+def groups_by_name(ctx: Ctx) -> dict[str, dict]:
+    return {g["name"]: g for g in ctx.admin.get(ctx.p("/validation-groups"))["groups"]}
+
+
+def group_fill(ctx: Ctx, spec: dict, claims: list[dict]) -> None:
+    """Create the group the way ``by`` says (unless it exists) and move its missing members into it."""
+    group = groups_by_name(ctx).get(spec["name"])
+    agent = spec["by"].startswith("agent:")
+    ids = group_claim_ids(claims, spec["members"])
+    todo = [c["id"] for c in claims if c["id"] in ids and c.get("group_id") != (group or {}).get("id")]
+    if group is not None and not todo:
+        return
+    client = user_client(ctx, spec["by"])
+    if group is None:
+        if agent:
+            group = client.tool("create_validation_group", group=spec["name"],
+                                description=spec["description"])["group"]
+        else:
+            group = client.post(ctx.p("/validation-groups"), {"name": spec["name"],
+                                                             "description": spec["description"]})
+        log(f"  {spec['by']} created group {spec['name']!r}")
+    if todo and agent:
+        client.tool("assign_claims_to_group", claims=todo, group=spec["name"])
+    elif todo:
+        client.post(ctx.p("/validation-groups/assign"), {"claims": todo, "group_id": group["id"]})
+    if todo:
+        log(f"  {spec['by']} moved {len(todo)} claim(s) into {spec['name']!r}")
+
+
+def group_sign_off(ctx: Ctx, spec: dict) -> None:
+    """bob verifies what is left (people only, normal review route), then alice signs off."""
+    claims = ctx.admin.get(ctx.p("/claims"))
+    for probe, note in (spec.get("verify") or {}).items():
+        claim = next(c for c in claims if probe in ((c.get("anchor") or {}).get("quote") or ""))
+        if claim["review"]["status"] != "verified":
+            ctx.users["bob"].put(ctx.p(f"/claims/{claim['id']}/review"), {"state": "verified", "note": note})
+            log(f"  bob verified {probe!r}")
+    group = groups_by_name(ctx)[spec["name"]]
+    if group["signoff"]["status"] == "none":
+        ctx.users["alice"].put(ctx.p(f"/validation-groups/{group['id']}/signoff"), {"note": spec["note"]})
+        log(f"  alice signed off {spec['name']!r}")
+
+
+def group_blocked(ctx: Ctx, spec: dict) -> None:
+    """alice tries to sign off a group with unverified members: 409 names the blocking claims."""
+    group = groups_by_name(ctx)[spec["name"]]
+    path = ctx.p(f"/validation-groups/{group['id']}/signoff")
+    try:
+        ctx.users["alice"].put(path, {"note": "All checked?"})
+    except ApiError as exc:
+        if exc.status != 409:
+            raise
+        log(f"  alice's sign-off of {spec['name']!r} refused: "
+            f"{len(json.loads(exc.body).get('blocking') or [])} claims block it")
+        return
+    ctx.users["alice"].delete(path)  # should not happen: keep the group unsigned
+    ctx.note(f"groups: {spec['name']!r} could be signed off (revoked again)")
+
+
+def group_changed(ctx: Ctx, spec: dict) -> None:
+    """Signed off, then alice's agent rewords a member: the sign-off shows 'changed since sign-off'."""
+    old, new = THREATS_EDIT
+    if old not in file_text(ctx, EVAL):
+        return  # reworded on an earlier run
+    group_sign_off(ctx, spec)
+    ctx.agent("alice").tool("edit_project_file", path=EVAL, find=old, replace=new)
+    log(f"  alice's agent reworded a member of {spec['name']!r} after the sign-off")
+
+
+def seed_groups(ctx: Ctx) -> None:
+    """Five validation groups (made by admin and alice as people and by their agent tokens), every claim
+    but two in one; states: signed off, signed off and then changed, a sign-off refused with 409 because
+    of unverified members, mixed progress."""
+    log("validation groups")
+    for spec in GROUPS:
+        group_fill(ctx, spec, ctx.admin.get(ctx.p("/claims")))
+    steps = {"signed": group_sign_off, "blocked": group_blocked, "changed": group_changed}
+    for spec in GROUPS:
+        if spec["state"]:
+            steps[spec["state"]](ctx, spec)
+    for g in ctx.admin.get(ctx.p("/validation-groups"))["groups"]:
+        pr = g["progress"]
+        log(f"  {g['name']}: {pr['verified']} of {pr['total']} verified, sign-off {g['signoff']['status']}")
+
+
 # ── sharing, tokens ────────────────────────────────────────────────────────────────────────────
 
 SHARE_LINKS = [
@@ -1653,13 +1793,14 @@ SECTIONS = {
     "suggestions": seed_suggestions,
     "claims": seed_claims,
     "claims_rich": seed_claims_rich,
+    "groups": seed_groups,
     "share": seed_share_links,
     "tokens": seed_tokens,
     "git": seed_git_push,
     "chat": seed_chat,
     "others": seed_other_projects,
 }
-# Later features plug in here as further sections (e.g. "track-changes", "validation"): a function
+# Later features plug in here as further sections (e.g. "track-changes", "sources"): a function
 # taking Ctx, added to SECTIONS in the order it needs.
 
 

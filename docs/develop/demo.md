@@ -19,7 +19,7 @@ cd backend && uv run python ../scripts/seed-demo.py \
 | `--user-password` | `demo-pass-1` | password of `alice`, `bob`, `carol` |
 | `--cache-dir` | `~/.cache/sqa-seed-demo` | downloaded arXiv PDFs |
 | `--db-url` | – | lets the seed backdate one share link (no API sets a past expiry) |
-| `--only` | all | comma-separated sections, e.g. `claims,share`, or `claims_rich` on an existing demo |
+| `--only` | all | comma-separated sections, e.g. `claims,share`, or `claims_rich` / `groups` on an existing demo |
 | `--reset` | – | deletes the three demo projects first, then seeds from scratch |
 
 The script is **idempotent**: each section looks for what it would create and skips it, so a re-run
@@ -100,6 +100,18 @@ spell check English with a project dictionary, auto-compile on.
     evidence (introduction, approach, evaluation); alice dismissed the one in the approach.
   - Not covered: claims made by the project chat (the mock model never proposes edits) and by
     share-link guests (the seed keeps no share-link secret).
+- **Validation groups** (section `groups`, after `claims_rich`): five groups in order, every claim
+  but two in one, each with a description. *RQ1 Coverage numbers* (admin) and *Bug reproduction*
+  (alice) are made by people, *RQ2 Correctness and readability* (admin's token) and *Related work:
+  tool facts* (alice's token) by agents with `create_validation_group` / `assign_claims_to_group`.
+  - *Related work: tool facts* is **signed off** by alice with a note, after bob verified its two
+    Pynguin claims over the review route.
+  - *Threats to validity* (the two claims on the confidential report) was signed off by alice, then
+    alice's agent reworded *In our preliminary study, a noticeable share…* to *…a considerable
+    share…*: the sign-off shows **changed since sign-off** and the claim *changed since review*.
+  - *RQ2 Correctness and readability*: alice's sign-off attempt is refused (409, five claims are not
+    verified); nothing is stored. *RQ1* and *Bug reproduction* are in mixed progress.
+  - Left **ungrouped**: *The share of flaky tests ranged…* and the orphaned *The repair edge…*.
 - **Share links**: view, comment and edit links with labels and expiry, one revoked and one expired
   (the latter only with `--db-url`).
 - **Agent tokens**: *Claude Code (demo)* with every scope (secret printed once) and alice's
@@ -136,13 +148,13 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 - [ ] **Verify claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*;
       keys V / R / S / E / A / D; *LaTeX | PDF* switch.
   - [ ] *All* lists 23 claims and 5 unsupported statements in reading order; the progress reads
-        *10 of 23 verified*.
+        *10 of 23 verified* (*11 of 23* once the `groups` section ran).
   - [ ] Claims with three evidence items: *Generators based on \acp{LLM} promise…* (two papers,
         sentence + figure), *LIBRO injects each generated test…* (equation, sentence, figure),
         *ChatTester feeds compiler error messages…* (figure, table, sentence; linked by an agent).
   - [ ] *Rejected* (4): notes by alice and bob, e.g. *Across Defects4J, LIBRO reproduced 215…*
         (wrong number) and *In their study, only 42.1%…* (one of three items does not support it).
-  - [ ] *Changed* (3): *Its passing tests achieve…* (reworded after review) and *When a generated
+  - [ ] *Changed* (3, 4 with `groups`): *Its passing tests achieve…* (reworded after review) and *When a generated
         test fails…* (evidence added after review to a `cite_item` claim).
   - [ ] *Verified*: reviewers admin, alice, bob; *Most flaky tests in the pilot…* cites the
         confidential report.
@@ -152,6 +164,23 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] *Its authors sum the tool up in one sentence:* holds a quotation inserted by `cite_item`.
   - [ ] Agent view: `list_claim_reviews` with the token shows the claims on the confidential
         report without item text or checker rationale.
+- [ ] **Validation groups** (Verify claims, the group bar above the queue):
+  - [ ] *Group by group* (list-tree button): header rows *RQ1 Coverage numbers* 3/6, *RQ2 Correctness
+        and readability* 2/7, *Related work: tool facts* 3/3 *Signed off*, *Bug reproduction* 1/3,
+        *Threats to validity* 1/2 *Changed since sign-off*, then *Ungrouped* (two claims and the
+        unsupported statements); click a header to fold it.
+  - [ ] Hover a header → *Sign off*: *RQ2* lists the five blocking claims and cannot be signed;
+        *tool facts* shows alice's note, *Revoke sign-off* and the history; *Threats to validity*
+        names the reworded claim that blocks a new sign-off. As `bob` (commenter) the dialog only
+        reads.
+  - [ ] The group switch (*All groups* / a group / *Ungrouped*): filters, counts and progress follow
+        it. *Groups…* (gear) lists the five with their descriptions.
+  - [ ] Export (download icon) as Markdown, LaTeX, HTML or zip: the confidential evidence of
+        *Threats to validity* appears only as *n evidence items withheld*, the zip's `evidence/`
+        holds the excerpts of open papers only.
+  - [ ] Editor, review margin: the group chips under the margin's header (*Signed off*, *Changed
+        since sign-off*); click *Related work: tool facts* to see only its cards; each claim card
+        shows its group pill and *Move to group*.
 - [ ] **Git & history**: commits by different authors with diffs, versions *Outline* and *First
       full draft*, restore a file; clone URL.
 - [ ] **Share & members**: four members with roles; share links of each role, revoked and expired
@@ -170,5 +199,5 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 
 Each feature is one function `seed_<name>(ctx)` registered in `SECTIONS`, in the order it needs
 (papers before claims, manuscript before review). Features that are still being built — hylimo
-diagrams (`.hyl` files), track changes, validation sources and groups — get their own section once
+diagrams (`.hyl` files), track changes and validation sources — get their own section once
 their API exists.
