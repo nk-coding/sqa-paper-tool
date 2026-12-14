@@ -65,7 +65,7 @@ onBeforeUnmount(() => off?.());
                 </span>
                 <template v-if="isOwner && m.role !== 'owner'">
                     <Select :model-value="m.role" @update:model-value="setRole(m, $event)">
-                        <SelectTrigger size="sm" class="h-7 w-28 text-xs" :aria-label="t('editor.members.roleLabel')"><SelectValue /></SelectTrigger>
+                        <SelectTrigger size="xs" class="w-28 text-xs" :aria-label="t('editor.members.roleLabel')"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem v-for="r in ROLES" :key="r" :value="r" class="text-xs">{{ t(`editor.role.${r}`) }}</SelectItem>
                         </SelectContent>

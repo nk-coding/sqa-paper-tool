@@ -126,6 +126,17 @@ focus-visible). Hover actions sit over the row's end without re-wrapping the tit
 focused row they are laid out but transparent until Tab reaches one, so arrowing through a list
 never covers a title. The file tree keeps its own model and wears the same look.
 
+**Form controls come from the ui kit, never from the browser** (`components/ui`, after the
+same-stack app note): `Select` (reka, a listbox in the `motion-anchored` popover; ↑/↓, type-ahead,
+Enter), `NumberInput` (reka `NumberField`: looks like `Input`, an always-drawn stepper inside the
+border, ↑/↓ and PageUp/PageDown step, Home/End jump to min/max, a typed value is clamped on commit,
+and the wheel scrolls the page instead of changing a focused box), `Checkbox`, `Switch`,
+`RadioGroup`, `Input`, `Textarea`. A native `<select>` or `type="number|checkbox|radio|date"`
+draws itself in the OS look and ignores the theme. `Select` has no empty value, so a "no filter"
+choice is a value of its own (`*`). Triggers and number boxes share sizes: default h-9, `sm` h-8,
+`xs` h-7. The only native `<input>` left is the hidden file picker
+(`noPlainBrowserFormControlsOutsideTheUiKit.test.ts`).
+
 ## Long PDFs and margins
 
 A 400-page PDF, a file with 300 comments or a queue of 1000 claims must not cost more than what is

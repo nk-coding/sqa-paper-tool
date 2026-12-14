@@ -38,4 +38,4 @@ in the same commit.
 
 Guards worth keeping green: route authentication, exposure caps and budget, i18n parity,
 docs page parity (every page exists under `docs/` and `docs/de/`), no native `title`
-tooltips.
+tooltips, no plain browser form controls outside `components/ui`.

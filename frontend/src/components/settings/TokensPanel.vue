@@ -12,6 +12,7 @@ import { Button, TooltipButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
 import { errorText } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { copyText } from "@/lib/paper";
@@ -29,7 +30,7 @@ const tokens = ref<ProjectToken[]>([]);
 const error = ref<string | null>(null);
 const name = ref("");
 const scopes = ref<TokenScope[]>(["read"]);
-const expires = ref<string>("");
+const expires = ref<number | undefined>();
 const secret = ref<string | null>(null);
 const callsFor = ref<string | null>(null);
 const calls = ref<AuditRow[]>([]);
@@ -48,8 +49,7 @@ function toggleScope(s: TokenScope, on: boolean | "indeterminate") {
 async function create() {
     error.value = null;
     try {
-        const days = Number.parseInt(expires.value, 10);
-        const created = await api.createToken({ name: name.value.trim(), scopes: scopes.value, expires_days: Number.isFinite(days) ? days : null });
+        const created = await api.createToken({ name: name.value.trim(), scopes: scopes.value, expires_days: expires.value ?? null });
         secret.value = created.secret;
         name.value = "";
         await load();
@@ -94,7 +94,7 @@ onMounted(load);
                 </div>
                 <div class="space-y-1">
                     <Label for="tok-exp" class="text-xs">{{ t("settings.tokens.expires") }}</Label>
-                    <Input id="tok-exp" v-model="expires" type="number" min="1" class="h-8 w-28 text-xs" />
+                    <NumberInput id="tok-exp" v-model="expires" :min="1" size="sm" class="w-28" />
                 </div>
                 <Button type="submit" size="sm" class="ml-auto" :disabled="!name.trim() || !scopes.length"><Plus />{{ t("settings.tokens.create") }}</Button>
             </div>

@@ -10,8 +10,10 @@ import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import { ArrowLeft, Download, Pencil, Save, Trash2, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import AnswerBody from "@/components/chat/AnswerBody.vue";
 import SourcesColumn from "@/components/chat/SourcesColumn.vue";
 import { useCitedReader } from "@/components/chat/useCitedReader";
@@ -145,14 +147,8 @@ const EXPORTS: { format: ExportFormat; label: string }[] = [
         <ResizablePanelGroup v-if="report" direction="horizontal" auto-save-id="sqa-papers-report-columns" class="min-h-0 flex-1 gap-0">
             <ResizablePanel id="report" :order="1" :default-size="reader.readerPaper.value ? 44 : 70" :min-size="30" class="sheet flex min-h-0 flex-col overflow-hidden">
                 <div v-if="editing" class="flex min-h-0 flex-1 flex-col gap-2 p-4">
-                    <input
-                        v-model="draftTitle"
-                        class="h-9 rounded-md border border-input bg-background px-3 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    />
-                    <textarea
-                        v-model="draft"
-                        class="min-h-0 flex-1 resize-none rounded-md border border-input bg-background p-3 font-mono text-xs leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    />
+                    <Input v-model="draftTitle" class="font-medium" />
+                    <Textarea v-model="draft" class="min-h-0 flex-1 resize-none p-3 font-mono text-xs leading-relaxed md:text-xs" />
                     <p class="text-[11px] text-muted-foreground">{{ t("reports.editHint") }}</p>
                     <div class="flex gap-2">
                         <Button size="sm" :disabled="saving" @click="save"><Save class="size-3.5" />{{ t("shell.common.save") }}</Button>

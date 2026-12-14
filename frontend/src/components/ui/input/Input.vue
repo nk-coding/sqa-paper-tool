@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from "vue"
+import { type HTMLAttributes, useTemplateRef } from "vue"
 import { useVModel } from "@vueuse/core"
 import { cn } from "@/lib/utils"
 
@@ -17,10 +17,15 @@ const modelValue = useVModel(props, "modelValue", emits, {
   passive: true,
   defaultValue: props.defaultValue,
 })
+
+/** The native box, for callers that focus or select it (a ref on a component is not the element). */
+const el = useTemplateRef<HTMLInputElement>("el")
+defineExpose({ el })
 </script>
 
 <template>
   <input
+    ref="el"
     v-model="modelValue"
     data-slot="input"
     :class="cn(

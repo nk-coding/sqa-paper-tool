@@ -3,6 +3,7 @@ import { computed, reactive } from "vue";
 import { useI18n } from "vue-i18n";
 import { MessageCircleQuestionMark } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { AskStep } from "@/lib/chatTypes";
 
 /**
@@ -62,11 +63,7 @@ function submitBatch() {
                         :variant="selected(q.id, o) ? 'default' : 'outline'"
                         @click="toggle(q.id, o, q.multi)"
                     >{{ o }}</Button>
-                    <input
-                        v-if="!q.options?.length"
-                        v-model="values[q.id] as string"
-                        class="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    />
+                    <Input v-if="!q.options?.length" v-model="values[q.id] as string" class="h-8 px-2" />
                 </div>
             </fieldset>
             <Button type="submit" size="sm" :disabled="busy">{{ t("chat.ask.send") }}</Button>

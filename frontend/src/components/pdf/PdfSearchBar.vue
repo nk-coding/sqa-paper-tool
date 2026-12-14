@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { watchDebounced } from "@vueuse/core";
 import { ChevronDown, ChevronUp, Search, X } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const props = defineProps<{
     modelValue: string;
@@ -36,11 +37,11 @@ watch(
 );
 watchDebounced(text, (v) => emit("update:modelValue", v), { debounce: 150 });
 
-const inputEl = ref<HTMLInputElement | null>(null);
+const inputEl = ref<InstanceType<typeof Input> | null>(null);
 defineExpose({
     focus: () => {
-        inputEl.value?.focus();
-        inputEl.value?.select();
+        inputEl.value?.el?.focus();
+        inputEl.value?.el?.select();
     },
 });
 
@@ -58,12 +59,12 @@ function onEnter(e: KeyboardEvent) {
 <template>
     <div class="flex shrink-0 items-center gap-1 border-b border-seam bg-background px-2 py-1">
         <Search class="size-4 shrink-0 text-muted-foreground" />
-        <input
+        <Input
             ref="inputEl"
             v-model="text"
             type="text"
             spellcheck="false"
-            class="h-8 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
+            class="h-7 min-w-0 flex-1 px-2"
             :placeholder="t('pdf.search.placeholder')"
             :aria-label="t('pdf.search.placeholder')"
             @keydown.enter.prevent="onEnter"

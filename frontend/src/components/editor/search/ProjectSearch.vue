@@ -101,7 +101,7 @@ watch(() => pane?.focusRequest.value, async (req) => {
     if (!req) return;
     if (req.seed) opts.value.q = req.seed;
     await nextTick();
-    const el = (input.value?.$el ?? null) as HTMLInputElement | null;
+    const el = input.value?.el ?? null;
     el?.focus();
     el?.select();
 }, { immediate: true });

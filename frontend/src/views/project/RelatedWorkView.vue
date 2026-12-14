@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { watchDebounced } from "@vueuse/core";
 import { Search } from "@lucide/vue";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ClaimsOverview from "@/components/editor/annotations/ClaimsOverview.vue";
 import ReferencesTab from "@/components/editor/annotations/ReferencesTab.vue";
@@ -86,13 +87,13 @@ const ready = computed(() => store.counts.ready);
                     <div class="shrink-0 border-b px-3 py-2">
                         <label class="relative block max-w-2xl">
                             <Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                            <input
+                            <Input
                                 v-model="q"
                                 type="search"
                                 :placeholder="t('library.search.placeholder')"
                                 :aria-label="t('library.tabs.search')"
                                 :disabled="!ready"
-                                class="h-8 w-full rounded-md border border-input bg-background pr-2 pl-8 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                                class="h-8 pr-2 pl-8 text-xs md:text-xs"
                                 data-related-search
                             />
                         </label>

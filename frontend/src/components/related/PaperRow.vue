@@ -13,6 +13,7 @@ import { useI18n } from "vue-i18n";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import { Braces, FileUp, Lock, LockOpen, StickyNote, X } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { authorShort, paperTitle } from "@/lib/paper";
 import { relatedState } from "@/lib/relatedApi";
@@ -31,7 +32,7 @@ const { t } = useI18n();
 
 const editing = ref(false);
 const draft = ref("");
-const field = ref<HTMLInputElement | null>(null);
+const field = ref<InstanceType<typeof Input> | null>(null);
 const picker = ref<HTMLInputElement | null>(null);
 const state = computed(() => relatedState(props.paper.state));
 const needsPdf = computed(() => props.canEdit && (state.value === "missing" || state.value === "failed"));
@@ -41,7 +42,7 @@ async function editNote() {
     draft.value = props.paper.note;
     editing.value = true;
     await nextTick();
-    field.value?.focus();
+    field.value?.el?.focus();
 }
 function saveNote() {
     if (!editing.value) return;
@@ -76,12 +77,12 @@ function picked(e: Event) {
                     />
                 </span>
             </RouterLink>
-            <input
+            <Input
                 v-if="editing"
                 ref="field"
                 v-model="draft"
                 :placeholder="t('library.row.notePlaceholder')"
-                class="mt-1 h-6 w-full rounded-md border border-input bg-background px-2 text-[11px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                class="mt-1 h-6 px-2 text-[11px] md:text-[11px]"
                 @keydown.enter.prevent="saveNote"
                 @keydown.esc.prevent="editing = false"
                 @blur="saveNote"

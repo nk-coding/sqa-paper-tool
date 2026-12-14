@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RefreshCw } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { scanToClaimBody, unlinkedSites } from "@/lib/annotations/scan";
 import { statusCounts } from "@/lib/annotations/status";
 import { CLAIM_STATUSES, type Claim, type ScanSite } from "@/lib/annotations/types";
@@ -26,8 +27,10 @@ const { ctx, store, rights, notice, busy, onEvents, run, scrollToFocus, pathOf }
 const { candidates, claimsApi, created, handlers } = useClaimActions(a);
 const { t } = useI18n();
 
-const status = ref<string>("");
-const fileFilter = ref<string>("");
+/** reka's Select has no empty value, so "no filter" is a value of its own. */
+const ALL = "*";
+const status = ref<string>(ALL);
+const fileFilter = ref<string>(ALL);
 const sites = ref<ScanSite[]>([]);
 const root = ref<HTMLElement | null>(null);
 scrollToFocus("claim", root);
@@ -37,10 +40,11 @@ const files = computed(() => {
     const ids = new Set(store.claims.map((c) => c.anchor.file_id).filter((id): id is string => !!id));
     return [...ids].map((id) => ({ id, path: pathOf(id) || id })).sort((x, y) => x.path.localeCompare(y.path));
 });
-const inFilter = (c: Claim) => (!status.value || c.status === status.value) && (!fileFilter.value || c.anchor.file_id === fileFilter.value);
+const inFile = (fileId: string | null | undefined) => fileFilter.value === ALL || fileId === fileFilter.value;
+const inFilter = (c: Claim) => (status.value === ALL || c.status === status.value) && inFile(c.anchor.file_id);
 const placed = computed(() => store.claims.filter((c) => c.anchor.state !== "orphaned" && inFilter(c)));
 const orphaned = computed(() => store.claims.filter((c) => c.anchor.state === "orphaned" && inFilter(c)));
-const unlinked = computed(() => unlinkedSites(sites.value).filter((s) => !fileFilter.value || s.file_id === fileFilter.value));
+const unlinked = computed(() => unlinkedSites(sites.value).filter((s) => inFile(s.file_id)));
 
 const loadScan = () => run("scan", async () => void (sites.value = await claimsApi().scan()));
 onMounted(loadScan);
@@ -55,21 +59,27 @@ async function createFromSite(site: ScanSite) {
     await created(await run(`site:${site.start}`, () => claimsApi().create(range, kind)));
     await loadScan();
 }
-const SELECT = "h-7 rounded-md border border-input bg-background px-2 text-xs";
+const TRIGGER = "min-w-0 max-w-56 text-xs";
 const SECTION = "flex items-center border-y border-border bg-panel-header px-3 py-1 text-[11px] font-medium text-muted-foreground";
 </script>
 
 <template>
     <div ref="root" class="flex h-full min-h-0 flex-col" data-claims-overview>
         <PanelBar>
-            <select v-model="status" :class="SELECT" :aria-label="t('annotations.claims.filterStatus')">
-                <option value="">{{ t("annotations.claims.allStatuses", { n: store.claims.length }) }}</option>
-                <option v-for="s in CLAIM_STATUSES" :key="s" :value="s">{{ t(`annotations.status.${s}`) }} ({{ counts[s] }})</option>
-            </select>
-            <select v-model="fileFilter" :class="SELECT" :aria-label="t('annotations.claims.filterFile')">
-                <option value="">{{ t("annotations.common.allFiles") }}</option>
-                <option v-for="f in files" :key="f.id" :value="f.id">{{ f.path }}</option>
-            </select>
+            <Select v-model="status">
+                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.claims.filterStatus')"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem :value="ALL" class="text-xs">{{ t("annotations.claims.allStatuses", { n: store.claims.length }) }}</SelectItem>
+                    <SelectItem v-for="s in CLAIM_STATUSES" :key="s" :value="s" class="text-xs">{{ t(`annotations.status.${s}`) }} ({{ counts[s] }})</SelectItem>
+                </SelectContent>
+            </Select>
+            <Select v-model="fileFilter">
+                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.claims.filterFile')"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem :value="ALL" class="text-xs">{{ t("annotations.common.allFiles") }}</SelectItem>
+                    <SelectItem v-for="f in files" :key="f.id" :value="f.id" class="font-mono text-xs">{{ f.path }}</SelectItem>
+                </SelectContent>
+            </Select>
         </PanelBar>
         <p v-if="notice || store.error" class="px-3 py-1 text-xs text-destructive">{{ notice || store.error }}</p>
         <div class="min-h-0 flex-1 overflow-y-auto">

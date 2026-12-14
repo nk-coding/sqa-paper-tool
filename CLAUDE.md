@@ -134,6 +134,9 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   `overflow-auto` box (incl. popover lists) gets it from the one `ScrollThumbLayer` in `App.vue`,
   no opt-in; Monaco draws its own bar in the same look (10 px, `--border` slider).
   `scrollbar-none` = no bar at all (tab strips, rail).
+- **No plain browser form controls**: selects, numbers, checkboxes, radios, text fields come from
+  `components/ui` (`Select`, `NumberInput`, `Checkbox`, `Switch`, `RadioGroup`, `Input`, `Textarea`);
+  the only native `<input>` is the hidden file picker (`noPlainBrowserFormControlsOutsideTheUiKit.test.ts`).
 - Every editable area (inputs, textareas) looks like the regular `Input`
   (border, radius, padding, focus ring). Parallel bars across columns share one height.
   Exception: the code editor (Monaco) fills its pane edge to edge, no frame in the sheet.

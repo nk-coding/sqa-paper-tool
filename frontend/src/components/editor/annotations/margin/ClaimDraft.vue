@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { Draft } from "@/lib/annotations/store";
 import { claimFormDefaults, parseKeys } from "@/lib/annotations/scan";
@@ -22,6 +23,7 @@ const { t } = useI18n();
 const { ctx, store, busy, run } = props.a;
 const { claimsApi, created } = useClaimActions(props.a);
 
+const KINDS: ClaimKind[] = ["free", "citation"];
 const kind = ref<ClaimKind>("free");
 const keysText = ref("");
 const context = ref<ClaimContext | null>(null);
@@ -53,7 +55,6 @@ async function save() {
     if (c) store.draft = null;
     await created(c);
 }
-const SELECT = "h-7 rounded-md border border-input bg-background px-2 text-xs";
 </script>
 
 <template>
@@ -68,10 +69,12 @@ const SELECT = "h-7 rounded-md border border-input bg-background px-2 text-xs";
         <template #quote><QuoteText :text="wholeSentence && context ? context.sentence : draft.quote" :lines="3" /></template>
         <label v-if="context?.source === 'sentence'" class="flex items-center gap-1.5 text-xs"><Switch v-model="wholeSentence" />{{ t("annotations.claims.wholeSentence") }}</label>
         <div class="flex items-center gap-1.5">
-            <select v-model="kind" :class="SELECT" :aria-label="t('annotations.claims.kind')">
-                <option value="free">{{ t("annotations.claims.kinds.free") }}</option>
-                <option value="citation">{{ t("annotations.claims.kinds.citation") }}</option>
-            </select>
+            <Select v-model="kind">
+                <SelectTrigger size="xs" class="text-xs" :aria-label="t('annotations.claims.kind')"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem v-for="k in KINDS" :key="k" :value="k" class="text-xs">{{ t(`annotations.claims.kinds.${k}`) }}</SelectItem>
+                </SelectContent>
+            </Select>
             <Input v-if="kind === 'citation'" v-model="keysText" class="h-7 min-w-0 flex-1 font-mono text-xs md:text-xs" :placeholder="t('annotations.claims.citeKeys')" :aria-label="t('annotations.claims.citeKeys')" />
         </div>
         <p v-if="kind === 'citation'" class="text-[11px] text-muted-foreground">

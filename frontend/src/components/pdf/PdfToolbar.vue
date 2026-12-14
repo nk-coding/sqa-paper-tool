@@ -11,6 +11,7 @@ import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronDown, ChevronUp, Download, Ellipsis, Loader2, Maximize, Search, ZoomIn, ZoomOut } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -84,10 +85,10 @@ function commit() {
             >
                 <ChevronUp class="size-4" />
             </TooltipButton>
-            <input
+            <Input
                 v-model="pageText"
                 inputmode="numeric"
-                class="h-7 w-11 rounded-md border border-input bg-transparent px-1 text-center text-xs tabular-nums shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                class="h-7 w-11 px-1 text-center text-xs tabular-nums md:text-xs"
                 :aria-label="t('pdf.pageInput')"
                 @focus="editing = true; ($event.target as HTMLInputElement).select()"
                 @blur="editing = false; commit()"

@@ -20,7 +20,7 @@ export default {
     common: {
         cancel: "Cancel", save: "Save", create: "Create", delete: "Delete", close: "Close", copy: "Copy",
         copied: "Copied", loading: "Loading …", retry: "Try again", none: "Nothing here yet.", error: "Error: {detail}",
-        unreachable: "The server cannot be reached.",
+        unreachable: "The server cannot be reached.", increase: "Increase", decrease: "Decrease",
     },
     states: { registered: "no PDF", pdf_uploaded: "queued", processing: "processing", ready: "ready", failed: "failed" },
 };

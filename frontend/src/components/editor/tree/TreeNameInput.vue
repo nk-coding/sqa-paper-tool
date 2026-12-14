@@ -7,7 +7,8 @@
  * `.tex`. Enter or leaving the field takes the name, Escape gives up; an impossible or taken
  * name turns the field red while it is typed, and leaving with one gives up.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import { Input } from "@/components/ui/input";
 import { isValidName } from "@/lib/writing/tree";
 
 const props = defineProps<{
@@ -23,7 +24,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ submit: [name: string]; cancel: [] }>();
 
-const el = ref<HTMLInputElement | null>(null);
+const field = useTemplateRef<InstanceType<typeof Input>>("field");
+const el = computed(() => field.value?.el ?? null);
 const draft = ref(props.name);
 /** Three things end a rename (a key, blur, a press elsewhere) and two can fire on one click. */
 let finished = false;
@@ -85,15 +87,15 @@ function onEnter(): void {
 
 <template>
     <!-- The keys stop here: the tree listens for F2, Delete and the arrows. -->
-    <input
-        ref="el"
+    <Input
+        ref="field"
         v-model="draft"
         type="text"
         spellcheck="false"
         :aria-label="label"
         :aria-invalid="touched && !valid"
         :placeholder="placeholder"
-        class="h-5 min-w-0 flex-1 rounded-sm border border-ring bg-background px-1 text-xs ring-[3px] ring-ring/50 outline-none placeholder:text-muted-foreground dark:bg-input/30 aria-invalid:border-destructive aria-invalid:ring-destructive/30"
+        class="h-5 flex-1 rounded-sm border-ring bg-background px-1 text-xs ring-3 ring-ring/50 shadow-none md:text-xs aria-invalid:ring-destructive/30"
         @input="touched = true"
         @keydown.stop
         @keydown.enter.prevent="onEnter"
@@ -101,5 +103,5 @@ function onEnter(): void {
         @blur="leave"
         @click.stop
         @dblclick.stop
-    >
+    />
 </template>

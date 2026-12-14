@@ -9,6 +9,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { Input } from "@/components/ui/input";
 import { errorText } from "@/lib/api";
 import { paperTitle } from "@/lib/paper";
 import { relatedState } from "@/lib/relatedApi";
@@ -87,11 +88,11 @@ function remove(p: ProjectPaper) {
 <template>
     <div class="flex h-full min-h-0 flex-col" data-related-sidebar>
         <div class="shrink-0 space-y-1.5 px-2 pt-2 pb-1.5">
-            <input
+            <Input
                 v-model="q"
                 :placeholder="t('library.sidebar.filter')"
                 :aria-label="t('library.filters.search')"
-                class="h-7 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                class="h-7 px-2 text-xs md:text-xs"
                 data-related-filter
             />
             <div v-if="store.papers.length" class="flex flex-wrap gap-1" role="radiogroup" :aria-label="t('library.filters.state')">

@@ -20,7 +20,7 @@ export default {
     common: {
         cancel: "Abbrechen", save: "Speichern", create: "Anlegen", delete: "Löschen", close: "Schließen", copy: "Kopieren",
         copied: "Kopiert", loading: "Wird geladen …", retry: "Erneut versuchen", none: "Noch nichts vorhanden.", error: "Fehler: {detail}",
-        unreachable: "Der Server ist nicht erreichbar.",
+        unreachable: "Der Server ist nicht erreichbar.", increase: "Erhöhen", decrease: "Verringern",
     },
     states: { registered: "kein PDF", pdf_uploaded: "in Warteschlange", processing: "in Analyse", ready: "bereit", failed: "fehlgeschlagen" },
 };
