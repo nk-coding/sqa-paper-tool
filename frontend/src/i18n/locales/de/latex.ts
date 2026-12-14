@@ -44,6 +44,11 @@ export default {
             added: "Zitat + {cite}, Beleg ergänzt",
             none: "Zitat + {cite} (kein Element für einen Claim)",
         },
+        source: {
+            created: "{name}: Claim mit dem Satz verknüpft",
+            added: "{name}: Beleg zum Claim ergänzt",
+            none: "{name}: hier steht kein Satz zum Verknüpfen",
+        },
         failed: "Zitieren fehlgeschlagen: {detail}",
         otherProject: "Dieses Element gehört zu einem anderen Projekt",
     },

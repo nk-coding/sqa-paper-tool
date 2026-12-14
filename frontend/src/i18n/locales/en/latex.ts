@@ -44,6 +44,11 @@ export default {
             added: "Quotation + {cite}, evidence added",
             none: "Quotation + {cite} (no item for a claim)",
         },
+        source: {
+            created: "{name}: claim linked to the sentence",
+            added: "{name}: evidence added to the claim",
+            none: "{name}: no sentence here to link",
+        },
         failed: "Citing failed: {detail}",
         otherProject: "This item belongs to another project",
     },

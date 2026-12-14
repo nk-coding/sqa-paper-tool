@@ -24,6 +24,8 @@ const PanelRoute = defineComponent({ name: "PanelRoute", render: () => null });
 const shell = () => import("@/views/ProjectShellView.vue");
 const related = () => import("@/views/project/RelatedWorkView.vue");
 const paper = () => import("@/views/project/RelatedPaperView.vue");
+const sources = () => import("@/views/project/SourcesView.vue");
+const source = () => import("@/views/project/SourceView.vue");
 
 /** Child routes of the project shell (docs/REORG.md §5); guests of a share link get a subset. */
 function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
@@ -34,6 +36,8 @@ function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
         { path: "search", name: `${prefix}-search`, component: PanelRoute, meta: { section: "search" } },
         { path: "related", name: `${prefix}-related`, component: related, props: true, meta: { section: "related" } },
         { path: "related/:paperId", name: `${prefix}-paper`, component: paper, props: true, meta: { section: "related" } },
+        { path: "sources", name: `${prefix}-sources`, component: sources, meta: { section: "sources" } },
+        { path: "sources/:sourceKey", name: `${prefix}-source`, component: source, props: true, meta: { section: "sources" } },
     ];
     if (guest) return rows;
     return [

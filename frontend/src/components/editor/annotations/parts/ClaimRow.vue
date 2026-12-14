@@ -5,7 +5,9 @@ import { Layers, LocateFixed, Plus, ShieldCheck, Sparkles, Trash2 } from "@lucid
 import { Button, TooltipButton } from "@/components/ui/button";
 import { citeCommand } from "@/lib/annotations/display";
 import { verdictText } from "@/lib/annotations/status";
-import type { Claim, Evidence, EvidenceCandidate } from "@/lib/annotations/types";
+import { isSourceEvidence, type Claim, type Evidence, type EvidenceCandidate, type SourceEvidence } from "@/lib/annotations/types";
+import { evidenceAddressOf, evidenceTitle } from "@/lib/sources/evidence";
+import SourceEvidenceRow from "@/components/sources/SourceEvidenceRow.vue";
 import type { Item, Paper } from "@/types";
 import { EDITOR_CTX } from "@/components/editor/context";
 import { markerState } from "@/lib/annotations/review";
@@ -50,6 +52,8 @@ const emit = defineEmits<{
     suggest: [];
     remove: [];
     open: [paperId: string | null, paperRef: string, itemKey: string];
+    openSource: [ev: SourceEvidence];
+    /** A paper item, or a source span (`paperRef` = its address, `itemKey` empty). */
     addEvidence: [paperRef: string, itemKey: string];
     removeEvidence: [ev: Evidence];
     review: [state: ReviewState, note?: string];
@@ -63,7 +67,7 @@ const full = computed(() => !props.card || props.expanded);
 const summary = computed(() => {
     const ev = props.claim.evidence;
     if (!ev.length) return t("annotations.claims.noEvidence");
-    const first = ev[0].title || ev[0].paper_ref;
+    const first = evidenceTitle(ev[0]);
     return t("annotations.claims.evidenceSummary", { n: ev.length, first }, ev.length);
 });
 
@@ -89,6 +93,10 @@ const createAndAssign = (name: string) =>
 function picked(paper: Paper, item: Item) {
     picking.value = false;
     emit("addEvidence", paper.ref, item.key);
+}
+function attached(address: string) {
+    picking.value = false;
+    emit("addEvidence", address, "");
 }
 </script>
 
@@ -123,20 +131,22 @@ function picked(paper: Paper, item: Item) {
             <ReviewControls v-if="claim.review" :claim="claim" :can-review="canReview" :busy="busy" show-rationale @review="(s, n) => emit('review', s, n)" />
             <p v-if="verdictText(claim.verdict)" class="text-xs"><span class="font-medium">{{ t("annotations.claims.verdict") }}:</span> {{ verdictText(claim.verdict) }}</p>
             <ul v-if="claim.evidence.length" class="divide-y divide-border">
-                <EvidenceRow
-                    v-for="ev in claim.evidence"
-                    :key="ev.paper_id + ev.item_key"
-                    mode="evidence"
-                    :paper-id="ev.paper_id"
-                    :paper-ref="ev.paper_ref"
-                    :item-key="ev.item_key"
-                    :kind="ev.kind"
-                    :text="ev.text"
-                    :title="ev.title"
-                    :can-edit="canEdit"
-                    @open="emit('open', ev.paper_id, ev.paper_ref, ev.item_key)"
-                    @remove="emit('removeEvidence', ev)"
-                />
+                <template v-for="ev in claim.evidence" :key="evidenceAddressOf(ev)">
+                    <SourceEvidenceRow v-if="isSourceEvidence(ev)" :evidence="ev" :can-edit="canEdit" @open="emit('openSource', ev)" @remove="emit('removeEvidence', ev)" />
+                    <EvidenceRow
+                        v-else
+                        mode="evidence"
+                        :paper-id="ev.paper_id"
+                        :paper-ref="ev.paper_ref"
+                        :item-key="ev.item_key"
+                        :kind="ev.kind"
+                        :text="ev.text"
+                        :title="ev.title"
+                        :can-edit="canEdit"
+                        @open="emit('open', ev.paper_id, ev.paper_ref, ev.item_key)"
+                        @remove="emit('removeEvidence', ev)"
+                    />
+                </template>
             </ul>
             <p v-else class="text-xs text-muted-foreground">{{ t("annotations.claims.noEvidence") }}</p>
             <div v-if="candidates" class="rounded-md bg-panel-header px-2 py-1">
@@ -158,7 +168,7 @@ function picked(paper: Paper, item: Item) {
                     />
                 </ul>
             </div>
-            <EvidencePicker v-if="picking" @pick="picked" @cancel="picking = false" />
+            <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
             <Button v-if="!claim.evidence.length && canEdit && !candidates" variant="outline" size="xs" :disabled="busy" @click="emit('suggest')">
                 <Sparkles />{{ t("annotations.claims.suggest") }}
             </Button>

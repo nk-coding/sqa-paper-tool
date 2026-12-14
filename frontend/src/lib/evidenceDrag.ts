@@ -5,8 +5,14 @@
  * the review margin takes it as evidence. The drag carries {@link EVIDENCE_DRAG_MIME} with one item's
  * address and its own text (capped, never more of the paper), next to `text/plain` (the address).
  *
+ * A selection of a project source (ADR 2: lines of a code file, paragraphs of a note) drags the same
+ * way with its address `src:<key>@<version>#<selector>` in `address` (no paper): the editor links the
+ * sentence at the drop place as a claim with the span as evidence (no `\cite`), a claim card takes it.
+ *
  * Members only: the reader is not open to share-link guests, and drop targets refuse other projects.
  */
+import { isSourceAddress } from "@/lib/sources/address";
+
 
 export const EVIDENCE_DRAG_MIME = "application/x-sqa-evidence+json";
 /** The item's text travels for the Alt+drop quotation only; the quotation itself is capped again. */
@@ -22,9 +28,17 @@ export interface EvidenceDrag {
     kind: string;
     /** Page of a PDF selection (narrows the lookup of its item). */
     page?: number;
+    /** A source span's address (`src:…`); paperId and paperRef are empty then. */
+    address?: string;
 }
 
-export function evidenceAddress(d: Pick<EvidenceDrag, "paperRef" | "itemKey">): string {
+/** A drag of a source span (not a paper item). */
+export function isSourceDrag(d: EvidenceDrag): d is EvidenceDrag & { address: string } {
+    return !!d.address && isSourceAddress(d.address);
+}
+
+export function evidenceAddress(d: Pick<EvidenceDrag, "paperRef" | "itemKey" | "address">): string {
+    if (d.address) return d.address;
     return d.itemKey ? `${d.paperRef}#${d.itemKey}` : d.paperRef;
 }
 
@@ -34,7 +48,7 @@ export function setEvidenceDrag(event: DragEvent, payload: EvidenceDrag): void {
     if (!dt) return;
     const capped = { ...payload, text: payload.text.slice(0, MAX_DRAG_TEXT) };
     dt.setData(EVIDENCE_DRAG_MIME, JSON.stringify(capped));
-    if (payload.itemKey) dt.setData("text/plain", evidenceAddress(payload));
+    if (payload.itemKey || payload.address) dt.setData("text/plain", evidenceAddress(payload));
     dt.effectAllowed = "copy";
 }
 
@@ -55,7 +69,9 @@ export function readEvidenceDrag(dt: DataTransfer | null | undefined): EvidenceD
             itemKey: str(raw.itemKey, 200), text: str(raw.text, MAX_DRAG_TEXT), kind: str(raw.kind, 40),
         };
         if (typeof raw.page === "number" && raw.page >= 1) d.page = Math.floor(raw.page);
-        return d.projectId && d.paperId && d.paperRef ? d : null;
+        const address = str(raw.address, 1000);
+        if (address && isSourceAddress(address)) d.address = address;
+        return d.projectId && (d.paperId && d.paperRef || d.address) ? d : null;
     } catch {
         return null;
     }

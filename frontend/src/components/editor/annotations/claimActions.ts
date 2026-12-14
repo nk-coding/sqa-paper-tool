@@ -1,10 +1,10 @@
 /**
  * What a claim can do, shared by the claim cards of the review margin and the rows of the
  * claims overview: verify, suggest evidence (candidates kept per claim), add/remove evidence,
- * delete, jump to the passage, open evidence in the reader, re-attach. Owner: R5.
+ * delete, jump to the passage, open evidence in the reader (a source span in its viewer), re-attach. Owner: R5.
  */
 import { reactive } from "vue";
-import type { Claim, Evidence, EvidenceCandidate, ReviewState } from "@/lib/annotations/types";
+import { isSourceEvidence, type Claim, type Evidence, type EvidenceCandidate, type ReviewState, type SourceEvidence } from "@/lib/annotations/types";
 import type { useAnnotations } from "./useAnnotations";
 
 type Annotations = ReturnType<typeof useAnnotations>;
@@ -38,8 +38,11 @@ export function useClaimActions(a: Annotations) {
         suggest: () => suggest(c),
         remove: () => act(c.id, () => claimsApi().remove(c.id)),
         open: (paperId: string | null, ref: string, key: string) => a.openEvidence(paperId, ref, key),
-        addEvidence: (ref: string, key: string) => act(c.id, () => claimsApi().addEvidence(c.id, ref, key)),
-        removeEvidence: (ev: Evidence) => act(c.id, () => claimsApi().removeEvidence(c.id, ev.paper_id, ev.item_key)),
+        openSource: (ev: SourceEvidence) => a.openSource(ev),
+        /** A paper item (`ref` + `key`) or a source span (`ref` = its address, no key). */
+        addEvidence: (ref: string, key?: string) => act(c.id, () => claimsApi().addEvidence(c.id, ref, key)),
+        removeEvidence: (ev: Evidence) => act(c.id, () => (isSourceEvidence(ev)
+            ? claimsApi().removeEvidenceAt(c.id, ev.address) : claimsApi().removeEvidence(c.id, ev.paper_id, ev.item_key))),
         review: (state: ReviewState, note?: string) => act(c.id, () => claimsApi().review(c.id, state, note)),
     });
 

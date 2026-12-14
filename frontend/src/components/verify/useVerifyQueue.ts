@@ -153,7 +153,8 @@ export function useVerifyQueue() {
         }
     }
 
-    /** Link evidence: to the claim, or (an unsupported statement) as a new claim on its sentence. */
+    /** Link evidence (a paper item, or a source address with no key): to the claim, or (an unsupported
+     *  statement) as a new claim on its sentence. */
     async function addEvidence(paper: string, itemKey: string): Promise<void> {
         const item = current.value;
         if (!item) return;
@@ -163,7 +164,7 @@ export function useVerifyQueue() {
                 replace({ ...claim, type: "claim", context: item.context });
             } else {
                 const a = item.anchor;
-                const made = await api().claims.create({ file_id: a.file_id!, start: a.start, end: a.end }, undefined, undefined, [{ paper, item_key: itemKey }]);
+                const made = await api().claims.create({ file_id: a.file_id!, start: a.start, end: a.end }, undefined, undefined, [{ paper, item_key: itemKey || undefined }]);
                 currentId.value = made.id;
             }
         });

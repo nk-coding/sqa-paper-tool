@@ -2,6 +2,7 @@
 /**
  * "Show the paper list": brings the collapsed side panel (the project's ONE paper list) back.
  * Icon button for headers; `text` makes it a labelled button (with the paper count) for empty areas.
+ * `label` names another list (the Sources panel).
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -9,11 +10,11 @@ import { PanelLeftOpen } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { useProjectShell } from "@/components/layout/projectShell";
 
-const props = defineProps<{ text?: boolean; count?: number }>();
+const props = defineProps<{ text?: boolean; count?: number; label?: string }>();
 const { t } = useI18n();
 const shell = useProjectShell();
 const hidden = computed(() => shell?.session.value?.sidePanel.value === false);
-const label = computed(() => t("library.overview.showList") + (props.count ? ` (${props.count})` : ""));
+const label = computed(() => (props.label ?? t("library.overview.showList")) + (props.count ? ` (${props.count})` : ""));
 
 function show() {
     const session = shell?.session.value;

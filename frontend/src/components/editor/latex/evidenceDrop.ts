@@ -1,7 +1,8 @@
 /**
  * Drop target for paper items dragged out of the literature (`@/lib/evidenceDrag`): while such a
  * drag is over a .tex editor a caret marks the drop place; the drop cites the paper there and links
- * the claim (`evidenceCite.ts`), Alt+drop inserts a quotation. Editors of the project only — viewers,
+ * the claim (`evidenceCite.ts`), Alt+drop inserts a quotation. A source span links the sentence at
+ * the drop place as a claim, inserting nothing. Editors of the project only — viewers,
  * commenters, share-link guests, generated files and drags from another project are refused.
  * Capture-phase listeners keep Monaco from inserting the drag's plain text itself.
  */
@@ -10,9 +11,10 @@ import type * as Monaco from "monaco-editor";
 import type { ContributionArgs } from "@/components/editor/monaco/types";
 import { i18n } from "@/i18n";
 import { errorText } from "@/lib/api";
-import { hasEvidenceDrag, readEvidenceDrag, type EvidenceDrag } from "@/lib/evidenceDrag";
+import { hasEvidenceDrag, isSourceDrag, readEvidenceDrag, type EvidenceDrag } from "@/lib/evidenceDrag";
+import { parseSourceAddress } from "@/lib/sources/address";
 
-import { citeDropped, type CiteHost, type CiteOutcome } from "./evidenceCite";
+import { citeDropped, linkSourceDropped, type CiteHost, type CiteOutcome } from "./evidenceCite";
 import { statusWidget } from "./figures";
 
 const t = (key: string, named: Record<string, unknown> = {}) => i18n.global.t(`latex.evidence.${key}`, named);
@@ -89,8 +91,19 @@ export function evidenceDropContribution(args: ContributionArgs): Monaco.IDispos
             status.show(t("otherProject"), true, 4000);
             return;
         }
-        void cite(d, at, e.altKey);
+        if (isSourceDrag(d)) void linkSource(d.address, at);
+        else void cite(d, at, e.altKey);
     };
+    async function linkSource(address: string, at: Monaco.IPosition) {
+        const name = parseSourceAddress(address)?.target ?? address;
+        status.show(t("citing"));
+        try {
+            const outcome = await linkSourceDropped(host, address, model.getOffsetAt(at));
+            status.show(t(`source.${outcome}`, { name }), outcome === "none", 4000);
+        } catch (err) {
+            status.show(t("failed", { detail: errorText(err) }), true, 6000);
+        }
+    }
     async function cite(d: EvidenceDrag, at: Monaco.IPosition, quote: boolean) {
         const marker = editor.createDecorationsCollection([{ range: collapsed(at), options: { stickiness: STICKS_BEFORE } }]);
         status.show(t("citing"));

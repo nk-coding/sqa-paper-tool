@@ -4,6 +4,7 @@
  * never the only signal: every state has its own icon (shape) and label.
  */
 import type { CheckVerdict, Claim, ReviewStatus, VerifyFilter, VerifyItem, VerifyQueue } from "./types";
+import { evidenceSpan, evidenceTitle } from "@/lib/sources/evidence";
 
 /** What a claim's marker shows: the people's state, or — while unverified — that the checker disagrees. */
 export type MarkerState = ReviewStatus | "disagrees";
@@ -140,7 +141,7 @@ export function hoverMarkdown(c: Claim, t: Translate, canReview: boolean): strin
     const check = checkState(c);
     const lines = [`**${t(`annotations.verification.marker.${state}`)}** · ${t("annotations.verification.checker")}: ${t(`annotations.verification.check.${check}`)}`];
     if (c.review?.note) lines.push(`> ${mdEscape(c.review.note.slice(0, 300))}`);
-    const ev = c.evidence.slice(0, 3).map((e) => `- ${mdEscape(e.title || e.paper_ref)} · \`${e.item_key}\``);
+    const ev = c.evidence.slice(0, 3).map((e) => `- ${mdEscape(evidenceTitle(e))} · \`${evidenceSpan(e, t("sources.evidence.whole"))}\``);
     lines.push(ev.length ? ev.join("\n") : t("annotations.claims.noEvidence"));
     if (c.evidence.length > 3) lines.push(t("annotations.verification.moreEvidence", { n: c.evidence.length - 3 }));
     const actions = [commandLink(t("annotations.verification.open"), REVIEW_COMMANDS.open, c.id)];

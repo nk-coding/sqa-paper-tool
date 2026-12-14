@@ -9,6 +9,10 @@
  *    citation claim on the sentence around the cite, created once the server has the edit.
  *
  * The server's `cite_item` agent tool does the same in one call (`writing/citing.py`).
+ *
+ * A dropped source span (ADR 2: `src:` address) inserts nothing (sources have no `\cite`): it becomes
+ * evidence of the claim that covers the drop place, else of a new claim on the sentence there
+ * ({@link linkSourceDropped}).
  */
 import type * as Monaco from "monaco-editor";
 import type * as Y from "yjs";
@@ -113,6 +117,27 @@ async function linkClaim(h: CiteHost, api: AnnotationsApi, existing: string | nu
     const sentence = await syncedSentence(h, api, span);
     if (!sentence) return "none";
     const claim = await api.claims.create(relRange(h.ytext, h.file.id, sentence.start, sentence.end), "citation", undefined, [evidence]);
+    await store.reload("claims");
+    store.focusItem("claim", claim.id, false);
+    return "created";
+}
+
+/** A dropped source span at `offset`: evidence of the covering claim, else of a new claim on the sentence. */
+export async function linkSourceDropped(h: CiteHost, address: string, offset: number): Promise<CiteOutcome["claim"]> {
+    const api = createAnnotationsApi(h.ctx);
+    const store = useAnnotationsStore();
+    const existing = coveringClaim(h, offset, offset);
+    if (existing) {
+        await api.claims.addEvidence(existing, address);
+        await store.reload("claims");
+        store.focusItem("claim", existing, false);
+        return "added";
+    }
+    const ctx = await api.claims.context(h.file.id, offset, offset);
+    const ours = h.model.getValue().slice(ctx.sentence_start, ctx.sentence_end);
+    if (!ctx.sentence.trim() || ours !== ctx.sentence) return "none";
+    const range = relRange(h.ytext, h.file.id, ctx.sentence_start, ctx.sentence_end);
+    const claim = await api.claims.create(range, ctx.kind, ctx.cite_keys, [{ paper: address }]);
     await store.reload("claims");
     store.focusItem("claim", claim.id, false);
     return "created";

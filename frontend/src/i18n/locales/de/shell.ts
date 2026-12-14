@@ -8,6 +8,7 @@ export default {
         files: "Dateien",
         search: "Suchen & ersetzen",
         related: "Literatur",
+        sources: "Quellen",
         verify: "Aussagen prüfen",
         chat: "Chat",
         history: "Git & Verlauf",

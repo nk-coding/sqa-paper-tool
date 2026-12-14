@@ -1,0 +1,65 @@
+/**
+ * Client for the project's source routes (`/api/projects/{id}/sources`, people only; agents use the
+ * tools). Guests of a share link pass their {@link ShareAuth} and read open sources only.
+ */
+import { ApiError, apiUrl, request } from "@/lib/api";
+import { shareHeaders, shareQuery, writingRequest, type ShareAuth } from "@/lib/writing/http";
+import type { SourceBrief, SourceContent, SourceDetail } from "./types";
+
+const enc = encodeURIComponent;
+
+/** What a write answers: the source after it, and whether the bytes made a new version. */
+export type SourceWritten = SourceBrief & { new_version?: boolean };
+
+export function sourcesApi(projectId: string, auth: ShareAuth | null = null) {
+    const base = `/projects/${enc(projectId)}/sources`;
+    const req = <T>(path: string, opts = {}) => writingRequest<T>(`${base}${path}`, opts, auth);
+    const one = (source: string) => `/${enc(source)}`;
+    return {
+        list: () => req<SourceBrief[]>(""),
+        get: (source: string) => req<SourceDetail>(one(source)),
+        /** The text of a version (default: the head) or of the span `selector` names. */
+        content: (source: string, version?: string | null, selector?: string | null) =>
+            req<SourceContent>(`${one(source)}/content`, { query: { version: version || undefined, selector: selector || undefined } }),
+        /** The exact bytes of a version as text (notes are edited from these, not from the normalised lines). */
+        raw: async (source: string, version: string): Promise<string> => {
+            const res = await fetch(apiUrl(`${base}${one(source)}/versions/${enc(version)}/raw`), {
+                credentials: "include", headers: shareHeaders(auth),
+            });
+            if (!res.ok) throw new ApiError(res.status, res.statusText || `HTTP ${res.status}`);
+            return res.text();
+        },
+        /** Where the raw bytes download from (an attachment, never rendered). */
+        rawUrl: (source: string, version: string) => {
+            const url = apiUrl(`${base}${one(source)}/versions/${enc(version)}/raw`);
+            const share = shareQuery(auth);
+            return share ? `${url}?${share}` : url;
+        },
+        /** A new source from a file, or (with `key`) a new version of the uploaded source `key`. */
+        upload: (file: File, key?: string) => {
+            const form = new FormData();
+            form.append("file", file);
+            if (key) form.append("key", key);
+            return req<SourceWritten>("/upload", { body: form });
+        },
+        /** Cite a project file (created once, snapshotted now). */
+        addProjectFile: (path: string) => req<SourceBrief>("", { body: { project_file: path } }),
+        /** A web link (only once the server resolves `web`; the worker fetches it). */
+        addLink: (url: string) => req<SourceBrief>("", { body: { url } }),
+        createNote: (text: string, name?: string) => req<SourceWritten>("/notes", { body: { text, name } }),
+        /** A new version of a note (identical text makes none). */
+        saveNote: (source: string, text: string, name?: string) =>
+            req<SourceWritten>(`${one(source)}/note`, { method: "PUT", body: { text, name } }),
+        setConfidential: (source: string, confidential: boolean) =>
+            req<SourceBrief>(one(source), { method: "PATCH", body: { confidential } }),
+        remove: (source: string) =>
+            req<{ key: string; removed: boolean; claims_changed: string[] }>(one(source), { method: "DELETE" }),
+    };
+}
+
+export type SourcesApi = ReturnType<typeof sourcesApi>;
+
+/** The kinds this server resolves (people only; guests add nothing). */
+export function sourceKinds(): Promise<string[]> {
+    return request<{ kinds: string[] }>("/source-kinds", { quiet401: true }).then((r) => r.kinds);
+}

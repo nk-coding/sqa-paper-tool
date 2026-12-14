@@ -22,17 +22,17 @@ describe("the project rail is the project's activity bar", () => {
     const ids = (guest: boolean, manuscript: boolean) => visibleSections({ guest, manuscript }).map((s) => s.id);
 
     it("lists every section for members of a project with a manuscript", () => {
-        expect(ids(false, true)).toEqual(["files", "search", "related", "verify", "chat", "history", "share"]);
+        expect(ids(false, true)).toEqual(["files", "search", "related", "sources", "verify", "chat", "history", "share"]);
     });
 
     it("drops files, search and history from a related-work-only project", () => {
-        expect(ids(false, false)).toEqual(["related", "chat", "share"]);
+        expect(ids(false, false)).toEqual(["related", "sources", "chat", "share"]);
         expect(defaultSection(false)).toBe("related");
         expect(defaultSection(true)).toBe("files");
     });
 
-    it("gives share-link guests files, search and related work only", () => {
-        expect(ids(true, true)).toEqual(["files", "search", "related"]);
+    it("gives share-link guests files, search, related work and sources only", () => {
+        expect(ids(true, true)).toEqual(["files", "search", "related", "sources"]);
     });
 });
 
@@ -44,6 +44,9 @@ describe("links inside a project work for members and share-link guests", () => 
         ["chat", false, { projectId: "p1", chatId: "c" }, "/p/p1/chat/c"],
         ["report", false, { projectId: "p1", reportId: "r" }, "/p/p1/reports/r"],
         ["related", true, { token: "t" }, "/s/t/related"],
+        ["sources", false, { projectId: "p1" }, "/p/p1/sources"],
+        ["source", false, { projectId: "p1", sourceKey: "eval-py" }, "/p/p1/sources/eval-py"],
+        ["source", true, { token: "t", sourceKey: "notes" }, "/s/t/sources/notes"],
         ["paper", true, { token: "t", paperId: "x" }, "/s/t/related/x"],
     ] as const)("%s (guest: %s)", (target, guest, params, path) => {
         expect(router.resolve({ name: shellRouteName(target, guest), params }).path).toBe(path);

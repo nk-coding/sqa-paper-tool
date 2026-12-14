@@ -1,0 +1,14 @@
+/* Source viewers (ADR 2 §11): the cited span in read-only Monaco, a bar in the line gutter. */
+.src-cited-line {
+    background: color-mix(in oklch, var(--accent-blue) 12%, transparent);
+}
+.src-cited-gutter {
+    border-left: 3px solid var(--accent-blue);
+    margin-left: 2px;
+}
+.src-cited-line.src-prev {
+    background: color-mix(in oklch, var(--accent-amber) 16%, transparent);
+}
+.src-cited-gutter.src-prev {
+    border-left-color: var(--accent-amber);
+}

@@ -14,7 +14,8 @@ import { errorText } from "@/lib/api";
 import { revealRange, type AnnotKind } from "@/lib/annotations/ranges";
 import { rightsOf } from "@/lib/annotations/roles";
 import { useAnnotationsStore } from "@/lib/annotations/store";
-import type { Anchor } from "@/lib/annotations/types";
+import type { Anchor, SourceEvidence } from "@/lib/annotations/types";
+import { sourceQuery } from "@/components/sources/context";
 
 export function useAnnotations() {
     const ctx = inject(EDITOR_CTX);
@@ -38,6 +39,13 @@ export function useAnnotations() {
         if (!paperId || !router) return ctx!.openPaperItem(paperRef, itemKey);
         const base = ctx!.shareToken ? `/s/${encodeURIComponent(ctx!.shareToken)}` : `/p/${encodeURIComponent(ctx!.projectId)}`;
         void router.push({ path: `${base}/related/${encodeURIComponent(paperId)}`, query: { item: itemKey } });
+    }
+
+    /** Source evidence opens in the source's viewer at its version, the span selected. */
+    function openSource(ev: Pick<SourceEvidence, "source_key" | "version" | "selector">): void {
+        if (!router) return;
+        const base = ctx!.shareToken ? `/s/${encodeURIComponent(ctx!.shareToken)}` : `/p/${encodeURIComponent(ctx!.projectId)}`;
+        void router.push({ path: `${base}/sources/${encodeURIComponent(ev.source_key)}`, query: sourceQuery({ v: ev.version, sel: ev.selector }) });
     }
 
     function onEvents(types: string[], fn: () => void): void {
@@ -84,6 +92,6 @@ export function useAnnotations() {
     const confirmReattach = () => run("reattach", () => store.confirmReattach());
 
     return {
-        ctx, store, rights, notice, busy, reveal, openEvidence, onEvents, run, scrollToFocus, pathOf, anchorFixes, confirmReattach,
+        ctx, store, rights, notice, busy, reveal, openEvidence, openSource, onEvents, run, scrollToFocus, pathOf, anchorFixes, confirmReattach,
     };
 }

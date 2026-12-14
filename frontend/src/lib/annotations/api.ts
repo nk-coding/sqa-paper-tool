@@ -51,8 +51,8 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
         },
         claims: {
             list: () => call<Claim[]>("/claims"),
-            /** `evidence`: items attached right away (`paper` = id or ref, e.g. a dropped reader item). */
-            create: (range: RangeBody, kind?: ClaimKind, citeKeys?: string[], evidence?: { paper: string; item_key: string }[]) =>
+            /** `evidence`: items attached right away (`paper` = id or ref, e.g. a dropped reader item, or a source address). */
+            create: (range: RangeBody, kind?: ClaimKind, citeKeys?: string[], evidence?: { paper: string; item_key?: string }[]) =>
                 post<Claim>("/claims", { ...range, kind, cite_keys: citeKeys, evidence }),
             /** What a claim on `start..end` (or the cursor) defaults to: kind, cite keys, sentence. */
             context: (fileId: string, start: number, end: number) =>
@@ -61,10 +61,14 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             update: (id: string, patch: { note?: string; kind?: ClaimKind; cite_keys?: string[] }) =>
                 call<Claim>(`/claims/${enc(id)}`, { method: "PATCH", body: patch }),
             remove: (id: string) => del(`/claims/${enc(id)}`),
-            addEvidence: (id: string, paper: string, itemKey: string, note?: string) =>
-                post<Claim>(`/claims/${enc(id)}/evidence`, { paper, item_key: itemKey, note }),
+            /** `paper` = a paper (id or ref) with `itemKey`, or a source address `src:<key>[@<version>]#<selector>`. */
+            addEvidence: (id: string, paper: string, itemKey?: string | null, note?: string) =>
+                post<Claim>(`/claims/${enc(id)}/evidence`, { paper, item_key: itemKey || undefined, note }),
             removeEvidence: (id: string, paperId: string, itemKey: string) =>
                 del(`/claims/${enc(id)}/evidence/${enc(paperId)}/${enc(itemKey)}`),
+            /** Remove the item an address names (a source span matches at whatever version it is now). */
+            removeEvidenceAt: (id: string, address: string) =>
+                call<void>(`/claims/${enc(id)}/evidence`, { method: "DELETE", query: { address } }),
             verify: (id: string) => post<Claim>(`/claims/${enc(id)}/verify`),
             suggestEvidence: (id: string) => post<EvidenceCandidate[]>(`/claims/${enc(id)}/suggest-evidence`),
             scan: () => call<ScanSite[]>("/claims/scan"),

@@ -1,3 +1,5 @@
+import type { SourceLocator } from "@/lib/sources/types";
+
 /**
  * Shapes of the writing-annotation routes (F, docs/CONTRACTS-WRITING.md): references,
  * comment threads, claims and suggestions. Owner: R5 (annotations UI).
@@ -47,7 +49,11 @@ export const CLAIM_STATUSES = ["unchecked", "supported", "partial", "unsupported
 export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
 export type ClaimKind = "citation" | "free";
 
-export interface Evidence {
+/** One evidence item of a claim: a paper item or a span of a project source (ADR 2). */
+export type Evidence = PaperEvidence | SourceEvidence;
+
+export interface PaperEvidence {
+    type?: "paper";
     paper_id: string;
     paper_ref: string;
     title: string | null;
@@ -61,6 +67,41 @@ export interface Evidence {
     added_via?: LinkVia;
     /** The project holds the paper confidentially (agent tokens get no text for it, guests never see it). */
     confidential?: boolean;
+}
+
+/**
+ * A span of one version of a project source (`src:<key>@<version>#<selector>`). It follows the source's
+ * head: `prev_version`/`prev_selector` keep where it stood before a new version changed it, `lost`
+ * evidence could not follow and stays pinned to its last version.
+ */
+export interface SourceEvidence {
+    type: "source";
+    address: string;
+    kind: string;
+    source_id: string;
+    source_key: string;
+    name: string;
+    format: string;
+    path: string | null;
+    /** Empty: the whole source. */
+    selector: string;
+    version: string;
+    version_seq: number;
+    version_id: string;
+    locator: SourceLocator | null;
+    state: "current" | "lost";
+    removed: boolean;
+    prev_version: string | null;
+    prev_selector: string | null;
+    confidential: boolean;
+    note?: string;
+    added_via?: LinkVia;
+    added_at?: string;
+    text?: string | null;
+}
+
+export function isSourceEvidence(e: Evidence): e is SourceEvidence {
+    return e.type === "source";
 }
 
 /** Who made a link: a person, a guest, an agent token, the project chat agent, the checker, git. */
@@ -91,14 +132,17 @@ export interface LinkCheck {
     verdict: CheckVerdict;
     contradicted?: boolean;
     rationale?: string;
+    /** Paper items carry paper_id/paper_ref/item_key/page/rects, source spans source_key/selector/locator. */
     decisive: {
         address: string;
-        paper_id: string;
-        paper_ref: string;
-        item_key: string;
+        paper_id?: string;
+        paper_ref?: string;
+        item_key?: string;
+        source_key?: string;
+        selector?: string;
         title?: string | null;
-        page: number | null;
-        rects: number[][];
+        page?: number | null;
+        rects?: number[][];
         quote?: string | null;
     } | null;
     items: { address: string; relevant: boolean }[];

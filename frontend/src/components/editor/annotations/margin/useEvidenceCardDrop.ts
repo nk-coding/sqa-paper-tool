@@ -2,12 +2,12 @@
  * A claim card of the review margin as a drop target for paper items dragged from the literature
  * (`@/lib/evidenceDrag`): the item joins the claim's evidence. Only for people who may edit claims,
  * never for share-link guests, never for items of another project. A PDF selection is looked up by
- * its text first (as in the editor).
+ * its text first (as in the editor); a source span (`src:` address) is attached as it is.
  */
 import { ref } from "vue";
 import { resolveItem } from "@/components/editor/latex/evidenceCite";
 import type { Claim } from "@/lib/annotations/types";
-import { hasEvidenceDrag, readEvidenceDrag } from "@/lib/evidenceDrag";
+import { hasEvidenceDrag, isSourceDrag, readEvidenceDrag } from "@/lib/evidenceDrag";
 import type { useClaimActions } from "../claimActions";
 import type { useAnnotations } from "../useAnnotations";
 
@@ -30,6 +30,7 @@ export function useEvidenceCardDrop(a: ReturnType<typeof useAnnotations>, action
         const d = readEvidenceDrag(e.dataTransfer);
         if (!d || !allowed() || d.projectId !== a.ctx.projectId) return;
         e.preventDefault();
+        if (isSourceDrag(d)) return actions.handlers(claim).addEvidence(d.address, "");
         const item = await resolveItem(a.store.api(), d);
         if (item) await actions.handlers(claim).addEvidence(d.paperId, item.key);
     }

@@ -37,7 +37,7 @@ import { useValidationGroups } from "@/components/verify/groups/useValidationGro
 import { useProjectShell } from "@/components/layout/projectShell";
 import { citeCommand } from "@/lib/annotations/display";
 import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/review";
-import { VERIFY_FILTERS, type Evidence } from "@/lib/annotations/types";
+import { isSourceEvidence, VERIFY_FILTERS, type Evidence } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import type { Item, Paper } from "@/types";
 
@@ -107,7 +107,12 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
     ACTIONS[action]();
 });
 
-const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.item_key);
+const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a.openEvidence(e.paper_id, e.paper_ref, e.item_key));
+
+function attached(address: string) {
+    picking.value = false;
+    void q.addEvidence(address, "");
+}
 </script>
 
 <template>
@@ -181,7 +186,7 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
                                 <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
                             </p>
                             <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
-                            <EvidencePicker v-if="picking" @pick="picked" @cancel="picking = false" />
+                            <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
                             <p v-if="q.error.value || a.notice.value" class="text-xs text-destructive">{{ q.error.value || a.notice.value }}</p>
                         </div>
                         <div v-if="canReview" class="flex shrink-0 flex-wrap items-center gap-1.5 bg-panel-header px-2 py-1.5" data-verify-actions>

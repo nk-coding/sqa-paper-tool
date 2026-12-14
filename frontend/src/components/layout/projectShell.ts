@@ -13,7 +13,7 @@ import type { Project, ProjectRole } from "@/lib/writing/types";
 import type { SectionId } from "./nav";
 
 /** Route targets inside a project: the sections plus the pages below them. */
-export type ShellTarget = SectionId | "paper" | "report";
+export type ShellTarget = SectionId | "paper" | "report" | "source";
 
 /** Child route names per target (members `project-…`, guests `shared-…`). */
 export function shellRouteName(target: ShellTarget, guest: boolean): string {

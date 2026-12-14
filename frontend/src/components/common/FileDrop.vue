@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
  * A drop target for PDF files around its slot. Emits `files` with the PDFs
- * dropped (others are ignored); shows a veil with `label` while dragging.
+ * dropped (others are ignored; `anyFile`: every file); shows a veil with `label` while dragging.
  */
 import { computed, ref } from "vue";
 import { isPdfFile } from "@/components/pdf/upload";
 
-defineProps<{ label?: string; disabled?: boolean }>();
+const props = defineProps<{ label?: string; disabled?: boolean; anyFile?: boolean }>();
 const emit = defineEmits<{ files: [File[]] }>();
 
 const depth = ref(0);
@@ -23,7 +23,7 @@ function onLeave(e: DragEvent) {
 }
 function onDrop(e: DragEvent) {
     depth.value = 0;
-    const files = [...(e.dataTransfer?.files ?? [])].filter(isPdfFile);
+    const files = [...(e.dataTransfer?.files ?? [])].filter((f) => props.anyFile || isPdfFile(f));
     if (files.length) emit("files", files);
 }
 </script>
