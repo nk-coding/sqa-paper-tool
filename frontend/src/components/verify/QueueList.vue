@@ -27,6 +27,7 @@ const props = defineProps<{
     groupName?: (id: string | null | undefined) => string | null;
     ungrouped?: GroupProgress | null;
     canExport?: boolean;
+    canSignOff?: boolean;
 }>();
 const emit = defineEmits<{
     select: [id: string, mode: "one" | "toggle" | "range"];
@@ -74,6 +75,7 @@ async function onKeydown(e: KeyboardEvent) {
                 :count="r.count"
                 :collapsed="r.collapsed"
                 :can-export="!!canExport"
+                :can-sign-off="!!canSignOff"
                 @toggle="emit('toggleGroup', r.id)"
                 @signoff="r.group && emit('signoff', r.group)"
                 @export="(f) => emit('export', f, r.group)"

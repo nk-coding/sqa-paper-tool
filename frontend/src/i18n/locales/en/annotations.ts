@@ -225,7 +225,7 @@ export default {
         collapse: "Collapse",
         expand: "Expand",
         filter: "Filter by group",
-        chips: "Validation groups",
+        showAll: "Show all groups",
         export: "Export report",
         exportAll: "Export the report of all groups",
         format: { md: "Markdown", tex: "LaTeX", html: "HTML", zip: "Zip with evidence" },

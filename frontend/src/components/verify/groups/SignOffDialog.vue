@@ -79,13 +79,13 @@ const revoke = () => act((id) => props.vg.store.api().revoke(id));
                 <ReviewPill v-if="group.progress.changed" state="changed" compact />
                 <span v-if="group.progress.changed" class="tabular-nums">{{ group.progress.changed }}</span>
             </div>
-            <p v-if="group.signoff.status !== 'none'" class="text-xs text-muted-foreground">
+            <p v-if="group.signoff.status !== 'none'" class="text-xs break-words text-muted-foreground">
                 {{ t("annotations.groups.signoff.by", { name: who(group.signoff.by), date: formatDateTime(group.signoff.at, locale) }) }}<template v-if="group.signoff.note"> · {{ group.signoff.note }}</template>
             </p>
             <p v-if="!group.progress.total" class="text-xs text-muted-foreground">{{ t("annotations.groups.signoff.empty") }}</p>
-            <div v-else-if="blocking.length" class="space-y-1">
+            <div v-else-if="blocking.length" class="min-w-0 space-y-1">
                 <p class="text-xs font-medium">{{ t("annotations.groups.signoff.blocking", { n: blocking.length }) }}</p>
-                <ul class="max-h-40 divide-y divide-border overflow-auto rounded-md border border-border" data-signoff-blocking>
+                <ul class="max-h-40 min-w-0 divide-y divide-border overflow-auto rounded-md border border-border" data-signoff-blocking>
                     <li v-for="c in blocking" :key="c.id">
                         <button type="button" class="row-focus flex w-full items-center gap-1.5 px-2 py-1 text-left text-xs hover:bg-accent/50" @click="emit('openClaim', c.id); open = false">
                             <ReviewPill :state="markerState(c)" compact />

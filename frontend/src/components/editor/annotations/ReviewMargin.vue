@@ -12,7 +12,7 @@ import { hoveredItem } from "./editor/hover";
 import DraftCard from "./margin/DraftCard.vue";
 import { suggestionHandlers, threadHandlers, groupOf } from "./margin/handlers";
 import MarginFilterBar from "./margin/MarginFilterBar.vue";
-import MarginGroupChips from "./margin/MarginGroupChips.vue";
+import MarginGroupFilter from "./margin/MarginGroupFilter.vue";
 import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
 import ReviewAllMenu from "@/components/editor/trackChanges/ReviewAllMenu.vue";
 import OrphanedSection from "./margin/OrphanedSection.vue";
@@ -32,8 +32,9 @@ import { useAnnotations } from "./useAnnotations";
  * the focused card expands and sits on its line while the others make room. Clicking a card
  * focuses it (and its highlight); clicking a highlight focuses the card, hovering it marks the
  * card (editor/hover.ts). The selection menu's drafts open as a card at the selection's line. Orphaned items are pinned at the top. A paper item
- * dragged from the literature onto a claim card joins its evidence. Under the header the validation
- * groups' chips (progress, sign-off) filter the claims to one group.
+ * dragged from the literature onto a claim card joins its evidence. Under the header the validation-group
+ * filter (one menu with progress and sign-off) narrows the claims to one group: the header's counts
+ * follow it, and when none of the group's cards is in view the editor goes to the first one.
  * Every item is laid out, but only the cards within a screen of the view are rendered (plus the
  * focused one, the draft and the one being re-attached; lib/annotations/marginWindow.ts).
  * Mounted beside the editor by the shell in a column of ~280–320 px (it fills its parent);
@@ -58,7 +59,7 @@ const extra = ref(0);
 const meId = computed(() => (ctx.shareToken ? null : (auth.me?.id ?? null)));
 const entries = computed(() => marginEntries(store, props.fileId, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group));
 const byKey = computed(() => new Map(entries.value.placed.map((e) => [e.key, e])));
-const counts = computed(() => countsFor(store, props.fileId));
+const counts = computed(() => countsFor(store, props.fileId, reviewMargin.group));
 const resolved = computed(() => store.threads.filter((th) => th.resolved_at && th.anchor.file_id === props.fileId).length);
 const draft = computed(() => (store.draft && store.draft.range.file_id === props.fileId ? store.draft : null));
 const orphans = computed(() => entries.value.orphaned.map((e) => ({ key: e.key, kind: e.kind, anchor: e.item.anchor })));
@@ -126,6 +127,16 @@ watch(() => vg.store.groups, (list) => {
     if (reviewMargin.group && !list.some((g) => g.id === reviewMargin.group)) reviewMargin.group = null;
 });
 
+/** A group picked in the filter with no card in view (the margin would look empty): go to its first card. */
+watch(() => reviewMargin.group, async (group) => {
+    if (!group) return;
+    await nextTick();
+    const view = marginBand(geo.offset.value - extra.value, geo.height.value, 0);
+    if (layout.value.some((p) => p.top + p.height >= view.top && p.top <= view.bottom)) return;
+    const first = ordered.value[0];
+    if (first) geo.scrollTo(posOf(first));
+});
+
 /** A new draft card: put the cursor into its first field without scrolling anything. */
 watch(draft, async (d) => {
     if (!d) return;
@@ -185,7 +196,7 @@ const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor +
         <MarginFilterBar :counts="counts" :resolved="resolved" :position="position" @step="step">
             <ReviewAllMenu v-if="rights.decide" :file-id="fileId" />
         </MarginFilterBar>
-        <MarginGroupChips :groups="vg.store.groups" />
+        <MarginGroupFilter :groups="vg.store.groups" />
         <p v-if="notice || store.error" class="shrink-0 px-2 py-1 text-xs text-destructive">{{ notice || store.error }}</p>
         <OrphanedSection :items="orphans" :can-fix="canFix" @focus="focusOrphan" @reattach="reattachOrphan" />
         <div v-if="reattachPinned && store.reattaching" class="shrink-0 border-b border-border p-2">

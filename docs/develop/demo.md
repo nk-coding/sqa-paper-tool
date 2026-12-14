@@ -178,9 +178,9 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] Export (download icon) as Markdown, LaTeX, HTML or zip: the confidential evidence of
         *Threats to validity* appears only as *n evidence items withheld*, the zip's `evidence/`
         holds the excerpts of open papers only.
-  - [ ] Editor, review margin: the group chips under the margin's header (*Signed off*, *Changed
-        since sign-off*); click *Related work: tool facts* to see only its cards; each claim card
-        shows its group pill and *Move to group*.
+  - [ ] Editor, review margin: the group filter under the margin's header (each group's progress,
+        *Signed off*, *Changed since sign-off*); pick *Related work: tool facts* to see only its
+        cards (the counts follow); each claim card shows its group pill and *Move to group*.
 - [ ] **Git & history**: commits by different authors with diffs, versions *Outline* and *First
       full draft*, restore a file; clone URL.
 - [ ] **Share & members**: four members with roles; share links of each role, revoked and expired

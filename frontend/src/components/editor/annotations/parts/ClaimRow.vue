@@ -97,8 +97,9 @@ function picked(paper: Paper, item: Item) {
         <div class="flex items-center gap-1.5">
             <StatusPill :status="claim.status" />
             <ReviewPill v-if="!full && claim.review" :state="markerState(claim)" compact />
-            <GroupPill v-if="group && !full" :name="group.name" />
-            <span v-if="claim.cite_keys.length" class="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{{ citeCommand(claim.cite_keys) }}</span>
+            <!-- The group's name goes first; the cite command takes what is left (the open card shows it whole). -->
+            <GroupPill v-if="group && !full" class="min-w-16" :name="group.name" />
+            <span v-if="claim.cite_keys.length" class="min-w-0 truncate font-mono text-[11px] text-muted-foreground" :class="group && !full && 'flex-1 basis-0'">{{ citeCommand(claim.cite_keys) }}</span>
             <span v-if="full" class="ml-auto flex shrink-0">
                 <TooltipButton v-if="!card" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.jump')" @click="emit('reveal')"><LocateFixed /></TooltipButton>
                 <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.verify')" @click="emit('verify')"><ShieldCheck /></TooltipButton>

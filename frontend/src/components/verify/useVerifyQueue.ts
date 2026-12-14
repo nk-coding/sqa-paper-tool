@@ -4,11 +4,13 @@
  * Decisions go to the server and update the item in place, then the view moves on to the next item
  * the filter still lists. Project events (`claims`) update the items they name in place (a burst
  * in one request, lib/annotations/verifyQueueUpdates.ts) or reload the queue, keeping the current item.
+ * The order is the one on screen: `arrange` ("group by group", useVerifyGroups) re-sorts the list and
+ * hides the items of folded groups from walking (S, →, ←, the move on after a decision).
  */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import { errorText } from "@/lib/api";
-import { ALL_GROUPS, inScope } from "@/lib/annotations/groups";
+import { ALL_GROUPS, inScope, stepThrough } from "@/lib/annotations/groups";
 import { matchesFilter, nextAfter, progress } from "@/lib/annotations/review";
 import { VERIFY_FILTERS, type Claim, type ReviewState, type VerifyFilter, type VerifyItem, type VerifyQueue } from "@/lib/annotations/types";
 import { createQueueUpdater, eventItem, mergeQueue } from "@/lib/annotations/verifyQueueUpdates";
@@ -19,6 +21,12 @@ function scopedCounts(items: readonly VerifyItem[]): VerifyQueue["counts"] {
     const out = Object.fromEntries(VERIFY_FILTERS.map((f) => [f, items.filter((i) => matchesFilter(i, f)).length]));
     return { ...out, claims: claims.length, statements: items.length - claims.length,
         done: claims.filter((i) => i.type === "claim" && i.review?.status === "verified").length } as VerifyQueue["counts"];
+}
+
+/** How the list is shown: its order, and which items are folded away (not walked through). */
+export interface QueueArrangement {
+    order: (items: VerifyItem[]) => VerifyItem[];
+    hidden: (item: VerifyItem) => boolean;
 }
 
 export function useVerifyQueue() {
@@ -32,12 +40,17 @@ export function useVerifyQueue() {
     const error = ref<string | null>(null);
     const busy = ref(false);
     const loading = ref(true);
+    const arrange = shallowRef<QueueArrangement | null>(null);
+    const hidden = (i: VerifyItem) => !!arrange.value?.hidden(i);
 
     /** The items of the group switch's scope (all loaded: counts per scope stay exact). */
     const scoped = computed(() => (queue.value?.items ?? []).filter((i) => inScope(i, scope.value)));
     const listed = (i: VerifyItem) => matchesFilter(i, filter.value) && inScope(i, scope.value);
-    /** The filtered list; the current item stays listed after a decision until the view moves on. */
-    const items = computed(() => scoped.value.filter((i) => matchesFilter(i, filter.value) || i.id === currentId.value));
+    /** The filtered list in the order shown; the current item stays listed after a decision until the view moves on. */
+    const items = computed(() => {
+        const list = scoped.value.filter((i) => matchesFilter(i, filter.value) || i.id === currentId.value);
+        return arrange.value ? arrange.value.order(list) : list;
+    });
     const index = computed(() => Math.max(0, items.value.findIndex((i) => i.id === currentId.value)));
     const current = computed<VerifyItem | null>(() => items.value[index.value] ?? null);
     /** The server's counts for the whole queue; within one group counted here over the loaded items. */
@@ -82,20 +95,22 @@ export function useVerifyQueue() {
     });
     watch([filter, scope], () => {
         if (current.value && listed(current.value)) return;
-        currentId.value = (queue.value?.items ?? []).find(listed)?.id ?? null;
+        currentId.value = items.value.find((i) => listed(i) && !hidden(i))?.id ?? items.value.find(listed)?.id ?? null;
     });
 
     function go(step: number): void {
-        const list = items.value;
-        if (!list.length) return;
-        currentId.value = list[(index.value + step + list.length) % list.length].id;
+        if (items.value.length) currentId.value = stepThrough(items.value, current.value?.id ?? null, step, hidden);
     }
 
-    /** Move on from the current item to the next one the filter still lists. */
+    /** Move on from the current item to the next one the filter still lists (outside folded groups, if any is). */
     function advance(): void {
         const list = items.value;
-        const next = nextAfter(list, index.value, (i) => i.id !== currentId.value && listed(i));
-        currentId.value = list[next]?.id !== currentId.value ? (list[next]?.id ?? null) : null;
+        const other = (i: VerifyItem) => i.id !== currentId.value && listed(i);
+        const pick = (ok: (i: VerifyItem) => boolean) => {
+            const next = list[nextAfter(list, index.value, ok)];
+            return next && ok(next) ? next.id : null;
+        };
+        currentId.value = pick((i) => other(i) && !hidden(i)) ?? pick(other);
     }
 
     function replace(updated: VerifyItem): void {
@@ -165,5 +180,5 @@ export function useVerifyQueue() {
     }
 
     void load();
-    return { a, queue, filter, scope, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
+    return { a, queue, filter, scope, arrange, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
 }

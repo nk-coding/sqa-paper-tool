@@ -299,9 +299,15 @@ migration `018_sources.sql`.
 - Validation groups: `lib/annotations/groups.ts` (pure: header rows, scope, sign-off rules),
   `lib/annotations/groupsStore.ts` (shared store, reloads on `groups` and `claims` events),
   `components/verify/groups/*` (group bar, header row, *Groups…*, sign-off dialog, assign popover,
-  pills), `components/verify/useVerifyGroups.ts` (group by group, selection, key G); the margin's
-  chips (`margin/MarginGroupChips.vue`, `reviewMargin.group`) and the group pill and *Move to group*
-  in `ClaimRow`.
+  pills), `components/verify/useVerifyGroups.ts` (group by group, selection, key G). Group by group
+  also orders the queue (`useVerifyQueue.arrange`, `groups.groupOrder`/`stepThrough`): S, ←/→, the move
+  on after a decision and the position counter follow the rows on screen, items of folded groups are
+  skipped (unless nothing else is left), and the switch set to one group shows only its header row.
+  Only people who may sign off get *Sign off* on a header row; the others see the state spelled out.
+  The margin's group filter (`margin/MarginGroupFilter.vue`, `reviewMargin.group`: one menu with each
+  group's progress and sign-off) narrows the margin's counts (`countsFor(…, group)`) and, when none of
+  the group's cards is in view, scrolls the editor to the first one; the group pill and *Move to
+  group* live in `ClaimRow` (on a folded card the pill goes before the cite command).
 
 ## Guards
 

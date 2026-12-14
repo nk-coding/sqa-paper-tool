@@ -149,6 +149,7 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
                         :group-name="g.groupName"
                         :ungrouped="vg.store.ungrouped"
                         :can-export="vg.canExport.value"
+                        :can-sign-off="vg.canSignOff.value"
                         @select="(id, mode) => { picking = false; g.select(id, mode) }"
                         @toggle-group="g.toggleGroup"
                         @signoff="(grp) => (g.signing.value = grp.id)"

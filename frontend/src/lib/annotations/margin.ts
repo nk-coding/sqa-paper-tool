@@ -8,9 +8,11 @@
  *   toolbar toggle, focusing an annotation or starting a draft — the choice is remembered and
  *   nothing opens it automatically again.
  * - `filter` / `showResolved` are the margin's chips (session only).
- * - `countsFor` gives the per-file numbers for the toggle's badge.
+ * - `countsFor` gives the per-file numbers for the toggle's badge (and, narrowed to the group filter,
+ *   for the margin's own chips).
  */
 import { reactive } from "vue";
+import { inScope } from "./groups";
 import type { AnnotationData } from "./ranges";
 
 export type MarginFilter = "all" | "comments" | "claims" | "suggestions";
@@ -46,7 +48,7 @@ interface MarginState {
     projectId: string | null;
     open: boolean;
     filter: MarginFilter;
-    /** A validation group's chip: only that group's claims (null: no group filter). */
+    /** The validation-group filter: only that group's claims (null: no group filter). */
     group: string | null;
     showResolved: boolean;
     /** Nothing remembered for this project yet: the first file with items opens the margin. */
@@ -89,11 +91,12 @@ export const reviewMargin: MarginState = reactive({
     },
 });
 
-/** Numbers of one file: unresolved threads, claims, pending suggestions. */
-export function countsFor(data: AnnotationData, fileId: string | null | undefined): MarginCounts {
+/** Numbers of one file: unresolved threads, claims, pending suggestions. With a validation `group` (the
+ *  margin's group filter) only that group's claims count, as only they are shown. */
+export function countsFor(data: AnnotationData, fileId: string | null | undefined, group: string | null = null): MarginCounts {
     const here = (a: { file_id: string | null }) => !!fileId && a.file_id === fileId;
-    const comments = data.threads.filter((t) => !t.resolved_at && here(t.anchor)).length;
-    const claims = data.claims.filter((c) => here(c.anchor)).length;
-    const suggestions = data.suggestions.filter((s) => s.status === "pending" && here(s.anchor)).length;
+    const comments = group ? 0 : data.threads.filter((t) => !t.resolved_at && here(t.anchor)).length;
+    const claims = data.claims.filter((c) => here(c.anchor) && (!group || inScope(c, group))).length;
+    const suggestions = group ? 0 : data.suggestions.filter((s) => s.status === "pending" && here(s.anchor)).length;
     return { comments, claims, suggestions, pending: comments + suggestions, total: comments + claims + suggestions };
 }

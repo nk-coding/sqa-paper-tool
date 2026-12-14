@@ -2,12 +2,13 @@
  * Validation groups in the Verify mode (ADR 2 §11, docs/guide/verifying-claims.md#validation-groups):
  * "group by group" (header rows, remembered per browser) with folding, the selection of several
  * claims (Ctrl/⌘- and Shift-click), moving the selected claims — or the current one — to a group
- * (key G), and which group the sign-off dialog shows.
+ * (key G), and which group the sign-off dialog shows. "Group by group" also orders the queue: walking
+ * and the position follow the rows on screen, and the items of folded groups are skipped.
  */
 import { computed, ref, shallowRef, watch } from "vue";
 import { useStorage } from "@vueuse/core";
-import { groupedRows, headerId } from "@/lib/annotations/groups";
-import type { ValidationGroup } from "@/lib/annotations/types";
+import { groupedRows, groupOrder, headerId, sectionOf } from "@/lib/annotations/groups";
+import type { ValidationGroup, VerifyItem } from "@/lib/annotations/types";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import type { useVerifyQueue } from "./useVerifyQueue";
 import type { useValidationGroups } from "./groups/useValidationGroups";
@@ -21,7 +22,13 @@ export function useVerifyGroups(q: ReturnType<typeof useVerifyQueue>, vg: Return
     const signing = ref<string | null>(null);
     let anchor: string | null = null;
 
-    const rows = computed(() => (byGroup.value ? groupedRows(q.items.value, vg.store.groups, collapsed.value) : null));
+    const known = computed(() => new Set(vg.store.groups.map((g) => g.id)));
+    const sectionId = (item: VerifyItem) => headerId(sectionOf(item, known.value));
+    q.arrange.value = {
+        order: (list) => (byGroup.value ? groupOrder(list, vg.store.groups, q.scope.value) : list),
+        hidden: (item) => byGroup.value && collapsed.value.has(sectionId(item)),
+    };
+    const rows = computed(() => (byGroup.value ? groupedRows(q.items.value, vg.store.groups, collapsed.value, q.scope.value) : null));
     const groupName = (id: string | null | undefined) => vg.store.byId(id)?.name ?? null;
     const currentClaim = computed(() => (q.current.value?.type === "claim" ? q.current.value : null));
     const currentGroup = computed(() => vg.store.byId(currentClaim.value?.group_id));
@@ -67,10 +74,10 @@ export function useVerifyGroups(q: ReturnType<typeof useVerifyQueue>, vg: Return
         if (await vg.createAndAssign(name, targets.value)) clearSelection();
     }
 
-    /** The current claim inside a folded group: unfold it, so its row can be seen. */
-    watch(currentClaim, (c) => {
-        const id = headerId(c?.group_id && vg.store.byId(c.group_id) ? c.group_id : null);
-        if (byGroup.value && collapsed.value.has(id)) toggleGroup(id);
+    /** The current item inside a folded group (opened from elsewhere): unfold it, so its row can be seen. */
+    watch(() => q.current.value, (c) => {
+        const id = c && sectionId(c);
+        if (id && byGroup.value && collapsed.value.has(id)) toggleGroup(id);
     });
 
     return {

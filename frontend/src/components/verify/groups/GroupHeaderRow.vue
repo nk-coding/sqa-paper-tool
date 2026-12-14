@@ -3,7 +3,10 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronDown, ChevronRight, ShieldCheck } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { personName } from "@/lib/annotations/display";
 import { progressPct } from "@/lib/annotations/groups";
+import { formatDateTime } from "@/lib/format";
 import type { GroupProgress, ReportFormat, ValidationGroup } from "@/lib/annotations/types";
 import ProgressPill from "./ProgressPill.vue";
 import ReportMenu from "./ReportMenu.vue";
@@ -12,7 +15,8 @@ import SignoffPill from "./SignoffPill.vue";
 /**
  * A group's header row in the Verify queue ("group by group"), as high as a claim row: name and the
  * number of listed claims, the group's progress bar and pills, its sign-off. Enter, Space or a
- * click folds it; hover actions (Sign off, Export) overlay its end. `group` null: "Ungrouped".
+ * click folds it; hover actions (Sign off for those who may, Export) overlay its end; the others
+ * read the sign-off from the spelled-out pill (who and when in its tooltip). `group` null: "Ungrouped".
  */
 const props = defineProps<{
     group: ValidationGroup | null;
@@ -20,10 +24,18 @@ const props = defineProps<{
     count: number;
     collapsed: boolean;
     canExport: boolean;
+    canSignOff: boolean;
 }>();
 const emit = defineEmits<{ toggle: []; signoff: []; export: [format: ReportFormat] }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const progress = computed(() => props.group?.progress ?? props.ungrouped);
+/** The sign-off in words: its state, and who signed off when. */
+const signoffHint = computed(() => {
+    const s = props.group?.signoff;
+    if (!s) return "";
+    const state = t(`annotations.groups.signoff.status.${s.status}`);
+    return s.status === "none" ? state : `${state} · ${t("annotations.groups.signoff.by", { name: personName(s.by) || "–", date: formatDateTime(s.at, locale.value) })}`;
+});
 </script>
 
 <template>
@@ -46,15 +58,20 @@ const progress = computed(() => props.group?.progress ?? props.ungrouped);
                     <span class="block h-full rounded-full bg-house-in" :style="{ width: `${progressPct(progress)}%` }" />
                 </span>
                 <ProgressPill v-if="progress" :progress="progress" />
-                <SignoffPill v-if="group" :status="group.signoff.status" compact />
+                <Tooltip v-if="group">
+                    <TooltipTrigger as-child>
+                        <span class="inline-flex min-w-0"><SignoffPill :status="group.signoff.status" :compact="canSignOff" /></span>
+                    </TooltipTrigger>
+                    <TooltipContent>{{ signoffHint }}</TooltipContent>
+                </Tooltip>
             </span>
         </button>
         <span
-            v-if="group"
+            v-if="group && (canSignOff || canExport)"
             class="pointer-events-none absolute top-1.5 right-2 z-10 hidden rounded-md bg-accent opacity-0 group-focus-within:flex group-hover:pointer-events-auto group-hover:flex group-hover:opacity-100 has-[:focus-visible]:opacity-100"
             data-row-actions
         >
-            <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.groups.signoff.action')" data-group-signoff @click.stop="emit('signoff')"><ShieldCheck /></TooltipButton>
+            <TooltipButton v-if="canSignOff" variant="ghost" size="icon-xs" :tooltip="t('annotations.groups.signoff.action')" data-group-signoff @click.stop="emit('signoff')"><ShieldCheck /></TooltipButton>
             <ReportMenu v-if="canExport" :tooltip="t('annotations.groups.export')" @export="(f) => emit('export', f)" />
         </span>
     </div>

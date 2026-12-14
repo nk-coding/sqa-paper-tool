@@ -35,26 +35,52 @@ export type QueueRow =
 
 export const headerId = (groupId: string | null) => `group:${groupId ?? UNGROUPED}`;
 
-/** One header row per group in the project's order (then "Ungrouped", if it has items) with the
- *  group's listed items below it, unless the group is collapsed. Items of unknown groups count as ungrouped. */
-export function groupedRows(items: readonly VerifyItem[], groups: readonly ValidationGroup[], collapsed: ReadonlySet<string>): QueueRow[] {
+/** The section "group by group" lists an item under: its group, or null ("Ungrouped", also for items of unknown groups). */
+export function sectionOf(item: VerifyItem, known: ReadonlySet<string>): string | null {
+    const gid = groupOf(item);
+    return gid && known.has(gid) ? gid : null;
+}
+
+type Section = { gid: string | null; group: ValidationGroup | null; items: VerifyItem[] };
+
+/** The sections "group by group" shows under the switch `scope`: every group in the project's order, then
+ *  "Ungrouped" if it has items; one group alone; or "Ungrouped" alone. */
+export function groupSections(items: readonly VerifyItem[], groups: readonly ValidationGroup[], scope: string = ALL_GROUPS): Section[] {
     const known = new Set(groups.map((g) => g.id));
     const byGroup = new Map<string | null, VerifyItem[]>();
     for (const item of items) {
-        const gid = groupOf(item);
-        const key = gid && known.has(gid) ? gid : null;
+        const key = sectionOf(item, known);
         byGroup.set(key, [...(byGroup.get(key) ?? []), item]);
     }
-    const rows: QueueRow[] = [];
-    const add = (gid: string | null, group: ValidationGroup | null) => {
-        const listed = byGroup.get(gid) ?? [];
+    const section = (gid: string | null, group: ValidationGroup | null): Section => ({ gid, group, items: byGroup.get(gid) ?? [] });
+    if (scope === UNGROUPED) return [section(null, null)];
+    const shown = scope === ALL_GROUPS ? groups : groups.filter((g) => g.id === scope);
+    const out = shown.map((g) => section(g.id, g));
+    return scope === ALL_GROUPS && byGroup.get(null)?.length ? [...out, section(null, null)] : out;
+}
+
+/** The items in the order "group by group" lists them (the order the queue walks and counts in). */
+export function groupOrder(items: readonly VerifyItem[], groups: readonly ValidationGroup[], scope: string = ALL_GROUPS): VerifyItem[] {
+    return groupSections(items, groups, scope).flatMap((s) => s.items);
+}
+
+/** One header row per section (groupSections) with its listed items below it, unless it is collapsed. */
+export function groupedRows(items: readonly VerifyItem[], groups: readonly ValidationGroup[], collapsed: ReadonlySet<string>, scope: string = ALL_GROUPS): QueueRow[] {
+    return groupSections(items, groups, scope).flatMap(({ gid, group, items: listed }) => {
         const id = headerId(gid);
-        rows.push({ kind: "group", id, group, count: listed.length, collapsed: collapsed.has(id) });
-        if (!collapsed.has(id)) rows.push(...listed.map((item) => ({ kind: "item" as const, id: item.id, item })));
-    };
-    groups.forEach((g) => add(g.id, g));
-    if (byGroup.get(null)?.length) add(null, null);
-    return rows;
+        const head: QueueRow = { kind: "group", id, group, count: listed.length, collapsed: collapsed.has(id) };
+        return collapsed.has(id) ? [head] : [head, ...listed.map((item) => ({ kind: "item" as const, id: item.id, item }))];
+    });
+}
+
+/** The item `step` places from `currentId` in `order`, wrapping, over the items that are not `hidden`
+ *  (in a folded group); when every other item is hidden, over all of them. */
+export function stepThrough(order: readonly VerifyItem[], currentId: string | null, step: number, hidden: (i: VerifyItem) => boolean): string | null {
+    if (!order.length) return null;
+    const visible = order.filter((i) => i.id === currentId || !hidden(i));
+    const list = visible.length > 1 || order.length === 1 ? visible : order;
+    const at = Math.max(0, list.findIndex((i) => i.id === currentId));
+    return list[(((at + step) % list.length) + list.length) % list.length].id;
 }
 
 /** The sign-off pill's look: signed like verified, changed like changed, none muted. */

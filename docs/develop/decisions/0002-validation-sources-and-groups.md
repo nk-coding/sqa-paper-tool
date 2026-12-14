@@ -427,7 +427,7 @@ described in [Claim verification](../claim-verification#validation-groups) (migr
 | Report formats | route `GET …/validation-groups/report?group=&format=md\|tex\|html\|zip`; members and tokens, guests 403. |
 | Sidecar | `group` is written only for grouped claims; a pushed `null` ungroups, a missing key keeps the group. |
 | Verify UI | the group switch is a select above the queue (*All groups*, each group with `verified/total`, *Ungrouped*); *Group by group* is remembered per browser; header rows fold on click/Enter. Multi-select: Ctrl/⌘-click toggles, Shift-click selects a range; G moves the selection (or the current claim), also into a new group. |
-| Margin | the group chips sit in their own bar under the margin header; an active chip shows only that group's claims (comments and suggestions hide). The claims overview has a group filter too. |
+| Margin | a group filter (one menu with each group's progress and sign-off, not a row of chips: they did not fit a margin) sits in its own bar under the margin header; a picked group shows only its claims (comments and suggestions hide), the margin's counts follow it. The claims overview has a group filter too. |
 
 ## Built: sources core (S0)
 

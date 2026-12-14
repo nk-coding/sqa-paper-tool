@@ -80,13 +80,15 @@ says) and a **sign-off**.
 
 - **Above the queue** the group bar: the switch *All groups* / one group / *Ungrouped* (filter counts
   and progress follow it), *Group by group* (a header row per group with its progress and sign-off;
-  click it to fold the group; on hover *Sign off* and *Export*), *Groups…* to create, rename,
+  click it to fold the group; on hover *Sign off* and *Export*; S and the arrows then walk the queue in
+  this order and skip folded groups), *Groups…* to create, rename,
   describe, reorder and delete groups (deleting leaves the claims ungrouped), and the report export.
 - **G** (or *Group* in the action bar) moves the current claim to a group or into a new one.
   Ctrl/⌘-click adds claims to a selection and Shift-click selects a range; G then moves all of them.
-- **In the editor** a claim card shows its group as a pill and *Move to group* (layers icon); the chips
-  under the margin's header show each group's progress and sign-off, and a click shows only that
-  group's claims. The claims overview filters by group too.
+- **In the editor** a claim card shows its group as a pill and *Move to group* (layers icon); the group
+  filter under the margin's header lists each group's progress and sign-off, and picking one shows only
+  that group's claims (the margin's counts follow, and the editor goes to the group's first claim
+  when none is in view). The claims overview filters by group too.
 
 **Signing off.** Once every claim of a group is verified, a person with the editor role signs it off,
 with an optional note (the dialog lists the claims that still block it, each opens in the queue).
