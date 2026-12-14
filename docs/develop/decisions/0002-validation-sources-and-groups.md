@@ -1,6 +1,6 @@
 # ADR 2: Validation beyond papers: project sources and validation groups
 
-Status: proposed (2026-12-14).
+Status: accepted (2026-12-14; proposed the same day, answers recorded below). Built in phases, see "Build plan".
 
 > The author's earlier validation tool (files not provided yet) may refine this ADR: its report
 > layout, its grouping and its states should be compared with the ones below before acceptance.
