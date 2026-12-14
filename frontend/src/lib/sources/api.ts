@@ -4,6 +4,7 @@
  */
 import { ApiError, apiUrl, request } from "@/lib/api";
 import { shareHeaders, shareQuery, writingRequest, type ShareAuth } from "@/lib/writing/http";
+import type { ArtefactDocument } from "./artefact";
 import type { SourceBrief, SourceContent, SourceDetail } from "./types";
 
 const enc = encodeURIComponent;
@@ -24,6 +25,9 @@ export function sourcesApi(projectId: string, auth: ShareAuth | null = null) {
             req<SourceContent>(`${one(source)}/content`, {
                 query: { version: version || undefined, selector: selector || undefined, offset: page?.offset || undefined, limit: page?.limit },
             }),
+        /** An HTML artefact for the sandboxed frame: `srcdoc` behind the no-network policy, its elements. */
+        document: (source: string, version?: string | null) =>
+            req<ArtefactDocument>(`${one(source)}/document`, { query: { version: version || undefined } }),
         /** The exact bytes of a version as text (notes are edited from these, not from the normalised lines). */
         raw: async (source: string, version: string): Promise<string> => {
             const res = await fetch(apiUrl(`${base}${one(source)}/versions/${enc(version)}/raw`), {

@@ -16,6 +16,7 @@ import SourcePills from "@/components/sources/SourcePills.vue";
 import SourceSelectionBar from "@/components/sources/SourceSelectionBar.vue";
 import SourceStage from "@/components/sources/SourceStage.vue";
 import SourceVersionBar from "@/components/sources/SourceVersionBar.vue";
+import WebFetchBar from "@/components/sources/viewers/WebFetchBar.vue";
 import { kindIcon } from "@/components/sources/kinds";
 import { useSourceActions } from "@/components/sources/useSourceActions";
 import { previousVersion, useSourceView } from "@/components/sources/useSourceView";
@@ -95,6 +96,11 @@ function saved(row: SourceBrief) {
         <p v-if="error" class="px-3 pb-1 text-xs text-destructive">{{ error }}</p>
         <div v-if="!detail" class="sheet flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
             {{ view.loading.value ? t("shell.common.loading") : t("sources.view.missing") }}
+        </div>
+        <div v-else-if="!shown && detail.kind === 'web' && !detail.versions.length && ctx.api.value" class="sheet flex flex-1 flex-col" data-web-unfetched>
+            <!-- A link before its first fetch: the fetch state (polled) and Refetch, no text yet. -->
+            <WebFetchBar :api="ctx.api.value" :source="detail" :can-refetch="ctx.canEdit.value" @updated="saved" />
+            <p v-if="detail.fetch?.state !== 'failed'" class="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">{{ t("sources.web.notFetched") }}</p>
         </div>
         <div v-else-if="!shown" class="sheet flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">{{ t("sources.view.noVersion") }}</div>
         <div v-else class="sheet flex min-h-0 flex-1 flex-col overflow-hidden">

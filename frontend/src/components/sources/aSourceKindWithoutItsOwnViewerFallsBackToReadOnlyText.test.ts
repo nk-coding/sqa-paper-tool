@@ -15,9 +15,12 @@ describe("the viewer registry", () => {
         expect(viewerFor("x-future")).toEqual(FALLBACK_VIEWER);
     });
 
-    it("shows an HTML source as its markup, never rendered (the sandboxed frame comes later)", () => {
-        expect(hasOwnViewer("html")).toBe(false);
-        expect(viewerFor("html")).toEqual(FALLBACK_VIEWER);
+    it("gives HTML artefacts and web links viewers of their own (never the fallback's markup as text)", () => {
+        expect(hasOwnViewer("html")).toBe(true);
+        expect(hasOwnViewer("web")).toBe(true);
+        expect(viewerFor("html").viewer).not.toBe(FALLBACK_VIEWER.viewer);
+        expect(viewerFor("web").viewer).not.toBe(FALLBACK_VIEWER.viewer);
+        expect(viewerFor("web").diff).not.toBe(FALLBACK_VIEWER.diff);
     });
 
     it("lets a later stream plug in a viewer (and keep the default diff)", () => {

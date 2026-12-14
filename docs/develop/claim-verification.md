@@ -477,10 +477,12 @@ file name). Kind `html`, origin `artefact` or `upload`; resolver `sources/resolv
   right after a leading doctype (else first), so the page keeps standards mode and the parser puts the
   policy into `head` before anything the page says; a meta policy only adds restrictions.
 
-#### The sandboxed viewer (phase 3, on top of F1)
+#### The sandboxed viewer
 
-What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
-`htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` checks every point:
+What the html viewer (`components/sources/viewers/HtmlArtefactViewer.vue`, `ArtefactElementList.vue`,
+`lib/sources/artefact.ts`) does, from ADR 2 §9; the guard
+`htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` checks every point (it also compares
+the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/artefacts.py`):
 
 1. **One way in.** Load `GET …/sources/{source}/document?version=` and render
    `<iframe sandbox="allow-scripts" :srcdoc="doc.srcdoc" referrerpolicy="no-referrer" allow="">`.
@@ -510,7 +512,16 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
    the value lives in `frontend/src/lib/security/framePolicy.ts`, `/drawio/` keeps its own policy): `srcdoc`
    frames and the same-origin draw.io frame keep working, a frame navigating to another host is
    refused. Guard: `theAppDocumentLetsFramesShowOnlyItsOwnOrigin.test.ts` (reads the nginx template
-   and the Vite config).
+   and the Vite config). Checked in Chromium: a link click and `location = …` inside an artefact are
+   refused ("Framing … violates … frame-src 'self'"), the frame is left on the browser's error page and
+   the viewer's *Reload* button (it re-keys the frame) brings the page back; inline scripts run (a chart
+   drawn by the page), `fetch` and remote images are refused by the meta policy, and `document.cookie`,
+   `localStorage` and `parent.document` throw `SecurityError` (opaque origin).
+
+The list is windowed (`useRowWindow`, a page may have 10 000 elements) with a filter; in `focus` mode
+(Verify) the cited element is marked (`aria-current`) and scrolled into view and choosing does nothing.
+`pick` mode stacks the frame over the list. The diff between two versions stays the default text diff
+over the static text (what the checker judges).
 
 
 ## Frontend
@@ -544,8 +555,7 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
   debounced, on `claims` events). **Viewer framework**: `registry.ts` maps a kind to `{viewer, diff}`
   (`registerSourceViewer`); every viewer takes `SourceViewerProps` (`api`, `source`, `version`, `head`,
   `selector`, `mode` `view` | `pick` | `focus`, `editable`) and emits `select(selector)`; a kind without
-  its own viewer opens in the read-only text viewer (so does `html` for now: its markup as text, never
-  rendered, until the sandboxed frame viewer), and the text diff (Monaco `createDiffEditor`) is
+  its own viewer opens in the read-only text viewer, and the text diff (Monaco `createDiffEditor`) is
   every kind's default diff. `SourceStage` is the one place that picks viewer or diff (source view,
   picker, Verify). Built viewers: `TextSourceViewer` (code and the fallback: read-only Monaco,
   highlighting from the format's language only, a selection → whole lines `L<a>-L<b>`) and
@@ -589,6 +599,23 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
   between the common head and tail, removed+added pairs shown as changed rows with their changed
   cells by column name, equal runs folded; the first 20 000 rows of each version) and the Monaco text
   diff for JSON (indented) and logs (`TextSourceDiff` takes a `load` and `format` for that).
+- Web and HTML viewers (ADR 2 phase 3, V1; registered at the end of `registry.ts`): `html` →
+  `HtmlArtefactViewer` (see [The sandboxed viewer](#the-sandboxed-viewer)); `web` → `WebSourceViewer`
+  with `WebSourceDiff`. The web viewer reads `GET …/content` without a selector (`layer`: blocks with
+  their sentences and the sections, `viewers/webLayer.ts` caches it per version) and renders it as text
+  in our typography (`h1`–`h6` by `level`, paragraphs; `whitespace-pre-wrap`, never HTML). Selectors
+  (`lib/sources/web.ts`, as `sources/resolve/web.py` counts them): a text selection whose ends both lie
+  in sentences gives `s:a-b`, else the blocks `p:a-b`; a click on a block `p:n`; a heading's **#**
+  button `sec:n` (the section that heading opens). The cited passage is marked (whole blocks or single
+  sentences) and scrolled into view when the selector comes from outside (Verify, a link), not when the
+  reader just chose it. `WebFetchBar` (also shown by `SourceView` for a link that has no version yet)
+  carries the URL (`target=_blank`, `rel="noreferrer noopener"`), `meta.fetched_at`, the fetch state of
+  `source.fetch` (queued/fetching: `GET …/sources/{source}` is polled every 2 s until it ends, then the
+  view reloads through the viewer's `saved` event; failed: the reason by `code`,
+  `sources.web.error.<code>`, the server's `error` as tooltip) and *Refetch* (`POST …/refetch`; editors,
+  head, `view` mode). `WebSourceDiff` compares two versions block by block (common prefix and suffix,
+  then an LCS of the block texts), striking removed blocks and marking added ones, the evidence's span
+  before (amber) and now (blue).
 
 ## Guards
 
@@ -629,7 +656,8 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
 `test_data_parsers_refuse_oversized_deep_and_binary_input.py`,
 `test_the_number_check_catches_wrong_numbers_and_accepts_rounding_and_percent_fractions.py`,
 `test_validation_report_shows_data_evidence_as_rows_in_md_tex_and_html.py`, vitest
-`htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (with the viewer, phase 3), vitest
+`htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts`,
+`webLinksShowTheirTextLayerFetchStateAndCitePassages.test.ts`, vitest
 `verifyGroupsClaimsUnderHeaderRowsAndSignsOffOnlyVerifiedGroups.test.ts`,
 `test_verify_an_orphaned_claim_is_never_counted_as_verified.py`, vitest
 `anOrphanedClaimIsReattachedNotVerified.test.ts`,

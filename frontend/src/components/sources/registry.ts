@@ -73,3 +73,6 @@ export function hasOwnViewer(kind: string): boolean {
 
 registerSourceViewer("image", { viewer: defineAsyncComponent(() => import("./viewers/ImageSourceViewer.vue")), diff: defineAsyncComponent(() => import("./viewers/ImageSourceDiff.vue")) });
 registerSourceViewer("data", { viewer: defineAsyncComponent(() => import("./viewers/DataSourceViewer.vue")), diff: defineAsyncComponent(() => import("./viewers/DataSourceDiff.vue")) });
+// HTML artefacts: the sandboxed frame and its Elements list; web links: the extracted text layer.
+registerSourceViewer("html", { viewer: defineAsyncComponent(() => import("./viewers/HtmlArtefactViewer.vue")) });
+registerSourceViewer("web", { viewer: defineAsyncComponent(() => import("./viewers/WebSourceViewer.vue")), diff: defineAsyncComponent(() => import("./viewers/WebSourceDiff.vue")) });

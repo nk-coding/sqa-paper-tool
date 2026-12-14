@@ -5,6 +5,7 @@ import type { SourceData, SourceSettings, VisionDescription } from "./viewTypes"
  * land, data, web links, images and HTML artefacts. Every version is immutable; evidence cites a span of
  * one version as `src:<key>@<version>#<selector>`.
  */
+import type { WebLayer } from "./web";
 
 /** Kinds the ADR names; a server may resolve fewer (`GET /api/source-kinds`). */
 export type SourceKind = "code" | "note" | "data" | "web" | "image" | "html" | (string & {});
@@ -122,4 +123,6 @@ export interface SourceContent {
     data?: SourceData;
     /** Images: what vision models said about the region (model output, beside the source). */
     vision?: VisionDescription[];
+    /** Web sources, read without a selector: the whole extracted text layer (the web viewer's data). */
+    layer?: WebLayer;
 }

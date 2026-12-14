@@ -5,10 +5,10 @@ decision taken in a meeting. **Sources** hold that evidence beside the papers: a
 lines of a code file or a paragraph of a note just as it cites a sentence of a paper, and the tool tells
 you when the code or the note changes under the claim.
 
-Built so far: **code** (any UTF-8 text file: scripts and configuration), **notes** (Markdown written
-in the tool), **data** (CSV/TSV tables, JSON and logs, see [Data](#data)) and **images** (PNG, JPEG,
-WebP, see [Images](#images)). Web links and agent-built HTML pages follow; until their viewers exist,
-such a source opens as plain text.
+Built: **code** (any UTF-8 text file: scripts and configuration), **notes** (Markdown written in
+the tool), **data** (CSV/TSV tables, JSON and logs, see [Data](#data)), **images** (PNG, JPEG, WebP,
+see [Images](#images)), **web links** (a page fetched once, shown as its text) and **HTML artefacts**
+(self-contained pages an agent builds, shown sandboxed).
 
 ## The Sources panel
 
@@ -126,6 +126,42 @@ not part of the image, and images are verified by people.
 **Compare** shows two versions side by side, each starting on its cited rectangle. A rectangle can
 follow a new version only if the image kept its size; after a resize the viewer says so, and the
 citation is *lost* until someone draws it again.
+## Web links
+
+*Add link* takes a URL; the server fetches the page once, in the background, and only the URL leaves
+the house (private and local addresses are refused). The source view shows:
+
+- a header with the URL (it opens the original page in a new tab, without telling the page where you
+  came from), when the shown version was fetched, and the state of a fetch that is still running
+  (*queued*, *fetching …*; the view updates by itself when it is done) or failed, with the reason
+  (for example *The link is a PDF: add it as a paper*);
+- **Refetch** (editors, on the newest version): fetch the page again. A page whose text changed becomes
+  a new version, and evidence follows it as with any other source; an unchanged page only gets a new
+  fetch date.
+- the page's **text**, extracted by the server, in the tool's own typography: headings and paragraphs,
+  nothing of the page's layout, images or scripts. Your browser never loads anything from the page's
+  host.
+
+To cite: **select text** to cite the sentences it touches (`s:3-4`), **click a paragraph** to cite it
+(`p:5`), or use the **#** button beside a heading (shown on hover) to cite its section, the heading up
+to the next heading of its level (`sec:2`). In Verify the cited passage is marked and scrolled into
+view. **Compare** shows two fetches block by block: removed paragraphs struck through, added ones
+marked.
+
+## HTML artefacts
+
+An agent can publish a self-contained HTML page as evidence (`publish_artefact`), for example an
+interactive results explorer; a `.html` upload becomes one too. The page is shown as it is, charts and
+scripts included, but **sandboxed**: it has no network (images or scripts from other hosts are blocked;
+the header says how many), no cookies or storage, no access to the tool, and it cannot navigate away (a
+link or redirect inside it leaves the frame blank; the reload button brings the page back).
+
+Beside the page, the **Elements** list shows every element that can be cited, with the text the checker
+reads: the page's static text, without running its scripts. An element whose text only the page's
+scripts fill says so; the checker cannot judge it, people can. Elements without an `id` on the page get
+a generated key (`p.3`, marked *generated*). Choose an element in the list to cite it (`el:summary`);
+the frame itself never decides what is cited. In Verify the cited element is marked in the list.
+**Compare** shows the static text of two versions side by side.
 
 ## In Verify
 

@@ -486,7 +486,7 @@ differs from or adds to the text above:
 | Checker | an element without static text is `cannot_judge` "no static text: text the page's scripts render is not judged" (generic resolver hook `empty_reason`), without asking the model. |
 | `read_source` | also `elements` (`key, selector, tag, generated, chars`, and `text` ≤ 300 characters only when the source comes whole). |
 | Report | the evidence line names `element #<key>, static text` (or `whole page, static text`); the excerpt keeps line breaks (table rows). |
-| Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1); the project chat's `search_sources` still searches code, notes and web pages only; `ARTEFACT_ORIGIN` (open question 11). |
+| Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1; built in V1 below); the project chat's `search_sources` still searches code, notes and web pages only; `ARTEFACT_ORIGIN` (open question 11). |
 
 ## Built: web link sources (S2)
 
@@ -573,6 +573,23 @@ S1/S3 routes as built. Where the build differs from or adds to the text above:
 | Vision | `content.vision` for the selected region (the whole image without a selection) beside the image in view and focus mode, under *Vision model* with a *model output* pill; nothing is shown when the list is empty (no vision model, or no check asked yet). |
 | Image diff | side by side, each canvas starting on its cited rect (previous amber, current blue), panned and zoomed independently; different dimensions show the note that the rectangle is lost. The `selector` crops of the image route are not used (framing the full images shows the same and keeps the context). |
 | Not built | a synchronised zoom between the two sides of an image diff; multi-cell ranges (the grammar has none); a jump-to-row field for paged tables. |
+
+## Built: viewers for web links and HTML artefacts (V1)
+
+The `web` and `html` viewers are built as described in [Claim verification → Frontend](../claim-verification#frontend)
+and [→ The sandboxed viewer](../claim-verification#the-sandboxed-viewer) (frontend only, no API change).
+Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Frame | `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" allow="" :srcdoc>` from `GET …/document`, rendered only when `frame_csp` and the srcdoc's leading meta equal the ADR literal (`lib/sources/artefact.ts`, which the guard also compares with `FRAME_CSP` of `sources/artefacts.py`). No `message` listener, no `src`, no raw route. |
+| Navigation | refused by the SPA's `frame-src 'self'` (checked in Chromium for a link click and `location = …`); the frame is then left on the browser's error page, so the viewer has a *Reload* button that re-keys the frame. Nothing tells the viewer the page tried to leave (no channel back, by design). |
+| Elements list | rows beside the frame (stacked under it in the picker), windowed and filterable; the chosen element is marked and kept in view; in Verify (`focus`) it is read-only. A row's text is the server's (≤ 1000 characters, one line shown). |
+| HTML diff | the default text diff over the static text (what the checker judges), not a side-by-side rendering of two pages. |
+| Web selection | a drag gives the sentences it touches (`s:a-b`) when both ends lie in sentences, else the blocks (`p:a-b`); a click on a block `p:n`; a heading's **#** button its section `sec:n`. The ADR's "select a passage" names no unit; these are the units the resolver numbers. |
+| Fetch state | `WebFetchBar` polls `GET …/sources/{source}` every 2 s while `fetch.state` is queued or fetching, then the source view reloads (a new head shows at once). A link without any version shows the same bar in the source view instead of "no such version". Failures are named by `code` (i18n), the server's message as a tooltip. *Refetch* is offered to editors on the head in the source view. |
+| Web diff | blocks compared by their text (common prefix and suffix, then an LCS; a middle beyond 4 M cells is shown as removed then added), not Monaco's line diff; a sentence citation marks its block. |
+| Not yet | the image and data viewers (V2); an e2e spec for these viewers (checked by vitest and a manual Playwright run). |
 
 ## Build plan
 
