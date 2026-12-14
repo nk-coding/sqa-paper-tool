@@ -25,13 +25,19 @@ STALE_RUNNING = timedelta(minutes=30)
 
 Handler = Callable[[dict[str, Any]], Any]
 _handlers: dict[str, Handler] = {}
+_roles: dict[str, str] = {}
+# Model role → the setting naming its model; jobs whose roles name the same model form one group.
+_ROLE_SETTING = {"chat": "llm_model", "embed": "embed_model", "vision": "llm_vision_model"}
 
 
-def handler(kind: str) -> Callable[[Handler], Handler]:
-    """Register ``fn`` as the handler of jobs of ``kind``."""
+def handler(kind: str, model: str | None = None) -> Callable[[Handler], Handler]:
+    """Register ``fn`` as the handler of jobs of ``kind``; ``model`` is the role (``chat``, ``embed``,
+    ``vision``) of the llm-proxy model the job mostly calls, used to group jobs by model."""
 
     def register(fn: Handler) -> Handler:
         _handlers[kind] = fn
+        if model:
+            _roles[kind] = model
         return fn
 
     return register
@@ -39,6 +45,21 @@ def handler(kind: str) -> Callable[[Handler], Handler]:
 
 def handlers() -> dict[str, Handler]:
     return dict(_handlers)
+
+
+def model_of(kind: str) -> str | None:
+    """The model a job of ``kind`` mostly calls (``None``: no model, or the role is not configured)."""
+    from .config import settings
+
+    role = _roles.get(kind)
+    return (getattr(settings, _ROLE_SETTING[role], None) or None) if role else None
+
+
+def other_model_kinds(kinds: list[str], model: str | None) -> list[str]:
+    """Kinds among ``kinds`` whose jobs would make the server switch away from ``model``."""
+    if not model:
+        return []
+    return [k for k in kinds if model_of(k) not in (None, model)]
 
 
 def enqueue(kind: str, payload: dict[str, Any] | None = None, run_after: datetime | None = None,
@@ -63,14 +84,16 @@ def get(job_id: int) -> dict | None:
         ).fetchone()
 
 
-def claim(kinds: list[str]) -> dict | None:
-    """Take the next runnable job of one of ``kinds`` and mark it running."""
+def claim(kinds: list[str], defer: list[str] | None = None) -> dict | None:
+    """Take the next runnable job of one of ``kinds`` and mark it running. Jobs of the ``defer`` kinds
+    go after every other due job (the worker defers jobs that would switch the model, see
+    ``worker.run_one``); otherwise the oldest goes first."""
     with db.connection() as conn:
         row = conn.execute(
             "SELECT id, kind, payload, attempts FROM jobs"
             " WHERE status = 'queued' AND run_after <= now() AND kind = ANY(%s)"
-            " ORDER BY run_after, id FOR UPDATE SKIP LOCKED LIMIT 1",
-            (kinds,),
+            " ORDER BY kind = ANY(%s), run_after, id FOR UPDATE SKIP LOCKED LIMIT 1",
+            (kinds, list(defer or [])),
         ).fetchone()
         if row is None:
             return None

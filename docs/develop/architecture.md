@@ -19,7 +19,9 @@
   first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD` when no account exists.
 - **Jobs** live in the `jobs` table and are claimed with `FOR UPDATE SKIP LOCKED`; no
   Redis or Celery. Job kinds: `ingest_file`, `resolve_metadata`, `describe_figures`,
-  `verify_claim`.
+  `verify_claim`, `claim_check`, `git_snapshot`, `git_apply_push`. Oldest first, except that due
+  jobs of the model the worker used last go before jobs of another model
+  ([model calls and switches](./llm-calls)).
 - **One service layer, two doors**: REST (`/api/v1/agent/*`) and MCP (`/mcp`) call the
   same tool functions in `sqa_papers.access.tools`, so caps, budget and audit apply to both.
 - **Models** are reached only through the institute llm-proxy. Every model role other than
@@ -50,12 +52,15 @@ figure descriptions, queued `verify_claim` jobs) share the llm-proxy. While a tu
 thread in `chat/engine.py`, verification pass included), `llm_priority.interactive_turn()` holds
 a shared Postgres advisory lock on a dedicated connection; background code calls
 `llm_priority.yield_to_turns()` before each request and waits while any session of the
-database holds that lock, at most 20 s per request, then proceeds. A lock rather than
+database holds that lock, at most `LLM_BACKGROUND_MAX_WAIT` (300 s) per request, then proceeds
+and lets its further requests through for a 60 s burst. A lock rather than
 in-process state because the API and the worker are separate processes (and pods); a lock
 rather than a table row because Postgres releases it when the turn ends or its process dies,
 so there is no heartbeat or expiry to maintain. Requests already running are not interrupted;
 MCP and REST agent calls are not turns and do not hold the lock. Every database error fails
-open (no waiting).
+open (no waiting). Which model each request goes to, why consecutive requests to different models
+are expensive and how the chat, the claim checker and the worker group them:
+[Model calls and switches](./llm-calls).
 
 ## Frontend shell: rails and settings
 

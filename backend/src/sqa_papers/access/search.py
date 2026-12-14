@@ -5,7 +5,8 @@ Arms, fused with reciprocal rank fusion (k=60) keyed by sentence key:
 1. keyword over sentence/caption items (tsvector, OR of the query's lexemes so one missing or
    differently hyphenated word does not drop a hit; ``ts_rank`` still prefers more matches);
 2. keyword over chunks (section-aware passages), expanded to their best sentences;
-3. dense over chunk embeddings when ``EMBED_MODEL`` is set (pgvector cosine).
+3. dense over chunk embeddings when ``EMBED_MODEL`` is set (pgvector cosine; the query vector comes
+   from ``llm.embed_query``'s cache when the query was embedded before or prefetched).
 
 When ``RERANK_MODEL`` is set the fused top candidates are reordered by the reranker.
 Every arm failing soft keeps search working with whatever is configured.
@@ -71,15 +72,15 @@ def _keyword_chunks(conn, file_id: str, query: str, limit: int) -> list[dict]:
 
 
 def _dense_chunks(conn, file_id: str, query: str, limit: int) -> list[dict]:
-    vectors = llm.embed([query])
-    if not vectors:
+    vector = llm.embed_query(query)
+    if not vector:
         return []
     try:
         with conn.transaction():
             rows = conn.execute(
                 "SELECT id, item_ids FROM chunks WHERE file_id = %s AND embedding IS NOT NULL "
                 "ORDER BY embedding <=> %s::vector LIMIT %s",
-                (file_id, str(vectors[0]), limit),
+                (file_id, str(vector), limit),
             ).fetchall()
     except Exception:  # noqa: BLE001 - dimension mismatch etc.: fall back to keyword arms
         log.warning("dense arm failed", exc_info=True)

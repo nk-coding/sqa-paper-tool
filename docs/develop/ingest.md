@@ -69,8 +69,10 @@ response body may echo paper text.
 Embeddings, figure descriptions and queued `verify_claim` jobs run in the worker and share the
 llm-proxy with the chat. Before each of their model requests they call
 `llm_priority.yield_to_turns()`: while a chat turn streams they wait (polling once a second) for
-at most 20 s per request, then proceed, so ingest is slowed but never stalled. The chat's side
-is described in the [architecture](./architecture#built-in-chat).
+at most `LLM_BACKGROUND_MAX_WAIT` (300 s) per request, then proceed (and the following requests
+go as one 60 s burst), so ingest is slowed but never stalled. The worker also runs due jobs of the
+model it used last before jobs of another model ([model calls and switches](./llm-calls)). The
+chat's side is described in the [architecture](./architecture#built-in-chat).
 
 ## Coordinates
 

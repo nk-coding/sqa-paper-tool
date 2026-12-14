@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from ulid import ULID
 
+from .. import llm
 from . import scope as S
 from . import sources
 
@@ -359,6 +360,27 @@ _DISPATCH: dict[str, Callable[[ToolContext, dict], ToolResult]] = {
     "write_report": tool_write_report,
     "compare_papers": tool_compare_papers,
 }
+
+
+def _query_of(tc: dict) -> str:
+    """The text a tool call will embed as a search query ('' when it embeds nothing)."""
+    args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+    if tc.get("name") == "search" and args.get("paper"):  # cross-paper search is keyword only
+        return str(args.get("query") or "").strip()
+    if tc.get("name") == "verify_claim":
+        return str(args.get("claim") or "").strip()
+    return ""
+
+
+def prefetch_queries(calls: list[dict]) -> None:
+    """Embed the search queries of one model round in a single request before its tools run.
+
+    Each paper search embeds its query; run one by one, a round with three searches would ask the
+    server for embedding, rerank, embedding, rerank, … With the vectors cached up front the round
+    is one embedding request followed by the reranks (docs/develop/llm-calls.md)."""
+    texts = [q for q in (_query_of(tc) for tc in calls) if q]
+    if len(set(texts)) > 1:
+        llm.embed_queries(texts)
 
 
 def dispatch(ctx: ToolContext, name: str, args: dict | None, allowed: list[str] | None = None) -> ToolResult:

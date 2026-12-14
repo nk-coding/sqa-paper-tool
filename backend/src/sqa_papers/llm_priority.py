@@ -8,9 +8,13 @@ a person wait for their answer. The two processes share only Postgres, so the si
   connection for its whole run (:func:`interactive_turn`). Postgres drops the lock when the turn
   ends or its process dies, so nothing needs a heartbeat or an expiry;
 * background code calls :func:`yield_to_turns` before each model request. While any session of
-  this database holds the lock it polls every ``POLL`` seconds, for at most ``MAX_WAIT`` seconds
-  per request, then proceeds anyway, so a stuck or very long turn never stalls ingest. Requests
-  already running are not interrupted.
+  this database holds the lock it polls every ``POLL`` seconds, for at most
+  ``LLM_BACKGROUND_MAX_WAIT`` seconds (default ``MAX_WAIT``), then proceeds anyway, so a stuck or
+  very long turn never stalls ingest. Requests already running are not interrupted;
+* once a request had to give up waiting, the background work of this process gets a pass of
+  ``BURST`` seconds in which it does not wait. Its requests then run as one burst instead of one
+  request every ``MAX_WAIT`` seconds, each wedged between chat requests: on a server that swaps
+  models per request every such wedge costs two model switches (docs/develop/llm-calls.md).
 
 Every database problem fails open: the turn runs without the lock, background calls do not wait.
 """
@@ -18,6 +22,7 @@ Every database problem fails open: the turn runs without the lock, background ca
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -31,8 +36,10 @@ log = logging.getLogger(__name__)
 
 LOCK_SPACE = 0x5351  # first key of the two-key advisory lock form: this application
 TURN_LOCK = 1  # second key: "an interactive chat turn is streaming"
-MAX_WAIT = 20.0  # seconds one background request waits at most
+MAX_WAIT = 300.0  # seconds one background request waits at most (LLM_BACKGROUND_MAX_WAIT)
+BURST = 60.0  # seconds without waiting after a request gave up waiting
 POLL = 1.0
+_pass_until: dict[int, float] = {}  # lock key → clock time until which background calls go at once
 
 _HELD_SQL = """
 SELECT EXISTS (
@@ -83,20 +90,33 @@ def _streaming(key: int) -> bool:
         return False
 
 
+def background_max_wait() -> float:
+    """``LLM_BACKGROUND_MAX_WAIT`` seconds, else ``MAX_WAIT``."""
+    try:
+        return max(0.0, float(os.environ.get("LLM_BACKGROUND_MAX_WAIT") or MAX_WAIT))
+    except ValueError:
+        return MAX_WAIT
+
+
 def yield_to_turns(
     *,
-    max_wait: float = MAX_WAIT,
+    max_wait: float | None = None,
     poll: float = POLL,
     key: int = TURN_LOCK,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> float:
     """Wait while an interactive turn streams, at most ``max_wait`` s; returns the seconds waited."""
+    cap = background_max_wait() if max_wait is None else max_wait
     start = clock()
+    if start < _pass_until.get(key, float("-inf")):
+        return 0.0
     while _streaming(key):
         waited = clock() - start
-        if waited >= max_wait:
-            log.info("background model call proceeds after waiting %.0f s for chat turns", waited)
+        if waited >= cap:
+            log.info("background model calls proceed after waiting %.0f s for chat turns (burst of %.0f s)",
+                     waited, BURST)
+            _pass_until[key] = clock() + BURST
             return waited
-        sleep(min(poll, max_wait - waited))
+        sleep(min(poll, cap - waited))
     return clock() - start

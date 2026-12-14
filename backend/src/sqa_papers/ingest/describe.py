@@ -11,7 +11,7 @@ import logging
 
 import httpx
 
-from .. import llm_priority
+from .. import llm_priority, llm_trace
 from ..llm import NO_THINKING_BODY, post_with_retries
 from ._cfg import llm_base, llm_headers, setting
 from .textlayer import render_crop
@@ -49,6 +49,7 @@ def describe(pdf_path, page: int, rect, caption: str) -> str | None:
         **NO_THINKING_BODY,
     }
     llm_priority.yield_to_turns()  # background work: a streaming chat turn goes first
+    llm_trace.record("vision", model)
     try:
         resp = post_with_retries(
             f"{llm_base()}/chat/completions",

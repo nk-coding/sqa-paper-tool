@@ -96,13 +96,16 @@ def _cited_papers(conn, project_id: str, row: dict) -> list[dict]:
     return [p for p in found if p and p["state"] == "ready" and p.get("current_file_id")][:MAX_FIX_PAPERS]
 
 
-def find_better(text: str, cited: list[dict], have: set[str], background: bool) -> tuple[dict, dict] | None:
-    """(paper, verify evidence) of a cited paper that supports the sentence and is not linked yet."""
+def find_better(text: str, cited: list[dict], have: set[str], background: bool,
+                found: dict[str, list[dict]] | None = None) -> tuple[dict, dict] | None:
+    """(paper, verify evidence) of a cited paper that supports the sentence and is not linked yet.
+    ``found`` (paper id → search hits, :func:`search_cited`) spares the searches."""
     for paper in cited:
         if background:
             llm_priority.yield_to_turns()
+        hits = (found or {}).get(str(paper["id"]))
         try:
-            res = verify.verify(dict(paper), str(paper["current_file_id"]), text)
+            res = verify.verify(dict(paper), str(paper["current_file_id"]), text, candidates=hits)
         except Exception:  # noqa: BLE001 - a failed search only means no fix
             log.warning("evidence search for a claim failed in %s", paper["ref"], exc_info=True)
             continue
@@ -145,8 +148,8 @@ def _apply_fix(project_id: str, claim_id: str, result: dict, found: tuple[dict, 
     return f"{added['paper_id']}#{added['item_key']}"
 
 
-def check_claim(project_id: str, claim_id: str, *, background: bool = False) -> dict | None:
-    """Judge the claim now and store the result (model calls run without a pooled connection)."""
+def judge_claim(project_id: str, claim_id: str, *, background: bool = False) -> dict | None:
+    """First step of a check: the judge's verdict on the linked evidence (chat model only)."""
     data = _inputs(project_id, claim_id)
     if data is None:
         return None
@@ -157,18 +160,60 @@ def check_claim(project_id: str, claim_id: str, *, background: bool = False) -> 
         log.warning("link check of claim %s failed", claim_id, exc_info=True)
         result = {"verdict": "cannot_judge", "rationale": "", "decisive": None, "items": [],
                   "error": f"{type(exc).__name__}: {exc}"}
-    keys, added = list(data["keys"]), []
     # A person's "verified" stands: the checker records its doubt but does not change that link.
     fixable = data["row"].get("review_state") != "verified"
-    if result["verdict"] != "supports" and data["cited"] and fixable and not result.get("error"):
-        found = find_better(text, data["cited"], {e["address"] for e in data["items"]}, background)
-        key = _apply_fix(project_id, claim_id, result, found) if found else None
+    wants_fix = (result["verdict"] != "supports" and bool(data["cited"]) and fixable
+                 and not result.get("error"))
+    return {"id": claim_id, "data": data, "text": text, "result": result, "wants_fix": wants_fix}
+
+
+def search_cited(judged: list[dict], background: bool) -> dict[str, dict[str, list[dict]]]:
+    """Second step for the claims that want a fix: search their cited papers, all queries embedded in
+    one request first, so a run asks the server for chat, then embeddings, then reranks, then chat
+    again instead of switching models for every claim (docs/develop/llm-calls.md)."""
+    todo = [j for j in judged if j["wants_fix"]]
+    if not todo:
+        return {}
+    if background:
+        llm_priority.yield_to_turns()
+    llm.embed_queries([j["text"] for j in todo])
+    out: dict[str, dict[str, list[dict]]] = {}
+    for j in todo:
+        out[j["id"]] = {str(p["id"]): hits for p in j["data"]["cited"]
+                        if (hits := _search(p, j["text"])) is not None}
+    return out
+
+
+def _search(paper: dict, text: str) -> list[dict] | None:
+    """Candidates of one cited paper; ``None`` on failure (``find_better`` then searches itself)."""
+    try:
+        with db.connection() as conn:
+            return verify.search_candidates(conn, str(paper["current_file_id"]), text)
+    except Exception:  # noqa: BLE001 - a failed search only means no prefetched candidates
+        log.warning("evidence search for a claim failed in %s", paper["ref"], exc_info=True)
+        return None
+
+
+def finish_claim(project_id: str, judged: dict, background: bool,
+                 found: dict[str, list[dict]] | None = None) -> dict:
+    """Last step: look for better evidence when the link does not hold, then store the result."""
+    data, text, result = judged["data"], judged["text"], judged["result"]
+    keys, added = list(data["keys"]), []
+    if judged["wants_fix"]:
+        better = find_better(text, data["cited"], {e["address"] for e in data["items"]}, background, found)
+        key = _apply_fix(project_id, judged["id"], result, better) if better else None
         if key:
             keys.append(key)
             added.append(result["decisive"]["address"])
     result.update(added=added, checked_at=datetime.now(UTC).isoformat(), sentence=text)
-    _store(project_id, claim_id, result, review.fingerprint(data["quote"], keys))
+    _store(project_id, judged["id"], result, review.fingerprint(data["quote"], keys))
     return result
+
+
+def check_claim(project_id: str, claim_id: str, *, background: bool = False) -> dict | None:
+    """Judge the claim now and store the result (model calls run without a pooled connection)."""
+    judged = judge_claim(project_id, claim_id, background=background)
+    return None if judged is None else finish_claim(project_id, judged, background)
 
 
 def _store(project_id: str, claim_id: str, result: dict, fp: str) -> None:
@@ -204,7 +249,12 @@ def check_project(project_id: str, claim_ids: list[str] | None = None, *, backgr
 
     with db.connection() as conn:
         todo = list(dict.fromkeys(claim_ids)) if claim_ids else due_claims(conn, project_id)
-    done = [c for c in todo[:MAX_PER_RUN] if check_claim(project_id, c, background=background) is not None]
+    # In phases, so the run's model requests come grouped by model: all judgements (chat), then the
+    # searches for better evidence (embeddings, reranks), then their verdicts (chat).
+    judged = [j for j in (judge_claim(project_id, c, background=background) for c in todo[:MAX_PER_RUN])
+              if j is not None]
+    found = search_cited(judged, background)
+    done = [finish_claim(project_id, j, background, found.get(j["id"])) for j in judged]
     if len(todo) > MAX_PER_RUN:
         with db.connection() as conn:  # the rest: due again at the next sweep
             conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (str(project_id),))
@@ -262,6 +312,6 @@ def sweep_once(debounce: float = DEBOUNCE, max_delay: float = MAX_DELAY) -> list
     return out
 
 
-@jobs.handler(JOB)
+@jobs.handler(JOB, model="chat")
 def _handle(payload: dict) -> dict:
     return check_project(payload["project_id"], payload.get("claim_ids") or None, background=True)

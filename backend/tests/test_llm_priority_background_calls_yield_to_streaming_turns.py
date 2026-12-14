@@ -1,15 +1,26 @@
 """Background model calls (worker) hold back while a chat turn streams (API process), at most
-MAX_WAIT seconds per call, and go immediately when no turn streams. The turn's mark is a Postgres
-advisory lock, so it works across processes; a fake clock keeps the test fast."""
+LLM_BACKGROUND_MAX_WAIT seconds per call, and go immediately when no turn streams. A call that gave up
+waiting opens a burst: the next calls go at once for BURST seconds instead of each waiting the cap
+again (one burst, not a model switch every cap). The turn's mark is a Postgres advisory lock, so it
+works across processes; a fake clock keeps the test fast."""
 
 # ruff: noqa: F811  (pytest fixtures are imported from db_fixtures and used as arguments)
 from __future__ import annotations
 
+import pytest
 from db_fixtures import temp_db  # noqa: F401
 
 from sqa_papers import llm_priority
 
 KEY = 4711  # a lock of its own, so a turn elsewhere in the database cannot disturb the test
+
+
+@pytest.fixture(autouse=True)
+def _no_burst(monkeypatch):
+    monkeypatch.delenv("LLM_BACKGROUND_MAX_WAIT", raising=False)
+    llm_priority._pass_until.pop(KEY, None)
+    yield
+    llm_priority._pass_until.pop(KEY, None)
 
 
 class FakeClock:
@@ -42,6 +53,16 @@ def test_background_calls_wait_while_a_turn_streams_and_proceed_after_the_cap(te
         waited = _wait(clock)
     assert waited == llm_priority.MAX_WAIT and clock.sleeps == llm_priority.MAX_WAIT / llm_priority.POLL
     assert not llm_priority.turns_streaming(KEY)  # the lock went with the turn's connection
+
+
+def test_after_giving_up_background_calls_run_as_one_burst_then_wait_again(temp_db, monkeypatch):
+    monkeypatch.setenv("LLM_BACKGROUND_MAX_WAIT", "5")
+    clock = FakeClock()
+    with llm_priority.interactive_turn(key=KEY):
+        assert _wait(clock) == 5.0
+        assert [_wait(clock) for _ in range(3)] == [0.0, 0.0, 0.0] and clock.sleeps == 5
+        clock.now += llm_priority.BURST
+        assert _wait(clock) == 5.0  # the burst is over: wait (at most the cap) again
 
 
 def test_background_calls_resume_as_soon_as_the_turn_ends(temp_db):

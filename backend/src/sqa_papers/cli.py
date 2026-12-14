@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from .config import settings
 
 def _logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if os.environ.get("LLM_TRACE", "").lower() in ("1", "true", "yes", "on"):  # every model switch
+        logging.getLogger("sqa_papers.llm_trace").setLevel(logging.DEBUG)
 
 
 def _wait_for_db(timeout: float = 60.0) -> None:

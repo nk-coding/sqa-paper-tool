@@ -17,11 +17,14 @@ from __future__ import annotations
 import functools
 import json
 import re
+import threading
 import time
+from collections import OrderedDict
 from typing import Any
 
 import httpx
 
+from . import llm_trace
 from .config import settings
 
 # Thinking off for short background calls. Qwen 3.x templates read `enable_thinking`; Qwen 4 reads
@@ -59,6 +62,22 @@ def _reasoning_of(message: Any) -> str:
         if text and isinstance(text, str):
             return text
     return ""
+
+
+@functools.lru_cache(maxsize=1)
+def _trace_handler_class():
+    from langchain_core.callbacks import BaseCallbackHandler
+
+    class TraceHandler(BaseCallbackHandler):
+        """Records every request a LangChain chat model sends (:mod:`sqa_papers.llm_trace`)."""
+
+        def __init__(self, model: str) -> None:
+            self.model = model
+
+        def on_chat_model_start(self, serialized, messages, **kwargs) -> None:  # noqa: ANN001
+            llm_trace.record("chat", self.model)
+
+    return TraceHandler
 
 
 @functools.lru_cache(maxsize=1)
@@ -120,6 +139,7 @@ def make_llm(
         from .llm_mock import mock_chat_model
 
         llm = mock_chat_model(name)
+        llm.callbacks = [_trace_handler_class()(name)]
     else:
         cls = reasoning_chat_class()
         llm = cls(
@@ -132,6 +152,7 @@ def make_llm(
             max_retries=1,
             streaming=True,
             extra_body=None if thinking else dict(NO_THINKING_BODY),
+            callbacks=[_trace_handler_class()(name)],
         )
     return llm.bind_tools(tools) if tools else llm
 
@@ -151,6 +172,7 @@ def chat_completion(
     timeout: float | None = None,
 ) -> str:
     """One blocking chat completion; returns the answer text without any ``<think>`` block."""
+    llm_trace.record("chat", model or settings.llm_model)
     if settings.llm_provider == "mock":
         from .llm_mock import complete
 
@@ -181,6 +203,7 @@ def embed(texts: list[str], *, timeout: float = 60) -> list[list[float]] | None:
     """Embeddings via ``/v1/embeddings``; ``None`` when ``EMBED_MODEL`` is unset or the call fails."""
     if not settings.embed_model or not texts:
         return None
+    llm_trace.record("embed", settings.embed_model, len(texts))
     if settings.llm_provider == "mock":
         from .llm_mock import embed as mock_embed
 
@@ -199,10 +222,45 @@ def embed(texts: list[str], *, timeout: float = 60) -> list[list[float]] | None:
         return None
 
 
+QUERY_CACHE_SIZE = 1024
+_QUERY_CACHE: OrderedDict[tuple[str, str], list[float]] = OrderedDict()
+_QUERY_LOCK = threading.Lock()
+
+
+def embed_queries(texts: list[str]) -> list[list[float] | None] | None:
+    """Query vectors for ``texts``, the missing ones in ONE request; ``None`` when embeddings are off.
+
+    Search queries repeat (a claim checked against several papers, the agent re-asking, the reader's
+    search box), and every request to the embedding model between two chat requests may make the
+    server swap models (docs/develop/llm-calls.md). So vectors are kept in a process-wide LRU cache
+    keyed by model and text, and callers that know several queries ahead embed them together."""
+    model = settings.embed_model
+    if not model:
+        return None
+    with _QUERY_LOCK:
+        missing = list(dict.fromkeys(t for t in texts if (model, t) not in _QUERY_CACHE))
+    fresh = dict(zip(missing, embed(missing) or [], strict=False)) if missing else {}
+    with _QUERY_LOCK:
+        out = [fresh.get(text) or _QUERY_CACHE.get((model, text)) for text in texts]
+        for text, vec in zip(texts, out, strict=True):
+            if vec is not None:
+                _QUERY_CACHE[(model, text)] = vec
+                _QUERY_CACHE.move_to_end((model, text))
+        while len(_QUERY_CACHE) > QUERY_CACHE_SIZE:
+            _QUERY_CACHE.popitem(last=False)
+    return out
+
+
+def embed_query(text: str) -> list[float] | None:
+    """One query vector (cached, :func:`embed_queries`)."""
+    return (embed_queries([text]) or [None])[0]
+
+
 def rerank(query: str, documents: list[str], *, timeout: float = 60) -> list[float] | None:
     """Relevance scores via ``/v1/rerank`` (vLLM/Jina shape); ``None`` when off or failing."""
     if not settings.rerank_model or not documents:
         return None
+    llm_trace.record("rerank", settings.rerank_model, len(documents))
     if settings.llm_provider == "mock":
         return None
     try:

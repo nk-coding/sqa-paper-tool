@@ -99,10 +99,18 @@ def _prompt(claim: str, candidates: list[dict]) -> list[dict]:
     ]
 
 
-def verify(paper: dict, file_id: str, claim: str, k: int = 12, project_id: str | None = None) -> dict:
-    """Full verification of ``claim`` against the paper's current file (blocking)."""
-    with db.connection() as conn:
-        candidates = search.search_file(conn, file_id, claim, k=k)
+def search_candidates(conn, file_id: str, claim: str, k: int = 12) -> list[dict]:
+    """The sentences of the file the judge compares ``claim`` with (hybrid search)."""
+    return search.search_file(conn, file_id, claim, k=k)
+
+
+def verify(paper: dict, file_id: str, claim: str, k: int = 12, project_id: str | None = None,
+           candidates: list[dict] | None = None) -> dict:
+    """Full verification of ``claim`` against the paper's current file (blocking). ``candidates``
+    (from :func:`search_candidates`) skips the search when the caller already ran it."""
+    if candidates is None:
+        with db.connection() as conn:
+            candidates = search.search_file(conn, file_id, claim, k=k)
     if not candidates:
         return _result(paper, claim, {"label": "not_found", "evidence": [],
                                       "rationale": "No sentence of the paper matches the claim's terms."}, [],
@@ -185,7 +193,7 @@ def job_status(job_id: int, paper_visible, user_id: str | None) -> dict:
     return jsonable({"job_id": job_id, "status": row["status"], "error": row["error"]})
 
 
-@jobs.handler("verify_claim")
+@jobs.handler("verify_claim", model="chat")
 def _handle(payload: dict) -> dict:
     """Worker path for queued verify jobs (e.g. batch checks from the chat in M4)."""
     llm_priority.yield_to_turns()  # background work: a streaming chat turn goes first

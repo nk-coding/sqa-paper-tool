@@ -18,6 +18,7 @@ from .tools import (
     ToolResult,
     as_list,
     dispatch,
+    prefetch_queries,
     round_tool_calls,
     schemas,
     short_args,
@@ -46,6 +47,7 @@ def _complete(llm, messages: list, ctx: ToolContext):
 
 
 def _run_tools(ctx: ToolContext, index: int, calls: list[dict], messages: list) -> None:
+    prefetch_queries(calls)
     for tc in calls:
         name, args, cid = tc.get("name") or "", tc.get("args") or {}, tc.get("id") or ""
         eid = f"s{index}-{cid}"

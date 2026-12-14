@@ -35,6 +35,7 @@ const SECTIONS: Section[] = [
       { path: 'architecture', title: 'Architecture' },
       { path: 'data-model', title: 'Data model' },
       { path: 'ingest', title: 'Ingest pipeline' },
+      { path: 'llm-calls', title: 'Model calls and switches' },
       { path: 'agent-api', title: 'Agent API and exposure limits' },
       { path: 'live-editing', title: 'Live editing' },
       { path: 'navigation-history', title: 'Navigation history' },

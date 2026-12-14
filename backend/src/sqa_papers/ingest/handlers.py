@@ -111,7 +111,7 @@ def _ingest_meta(analysis: Analysis) -> dict:
     return meta
 
 
-@handler("ingest_file")
+@handler("ingest_file", model="embed")
 def ingest_file(payload: dict) -> dict:
     file_id = str(payload["file_id"])
     row = _load_file(file_id)
@@ -154,7 +154,7 @@ def ingest_file(payload: dict) -> dict:
     }
 
 
-@handler("describe_figures")
+@handler("describe_figures", model="vision")
 def describe_figures(payload: dict) -> dict:
     file_id = str(payload["file_id"])
     with db.connection() as conn:

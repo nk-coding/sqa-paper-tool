@@ -32,6 +32,7 @@ from .tools import (
     ToolContext,
     ask_spec,
     dispatch,
+    prefetch_queries,
     round_tool_calls,
     schemas,
     short_args,
@@ -247,7 +248,9 @@ def tools_node(state: State) -> dict:
         turn_id=state.get("turn_id"),
     )
     out, pending = [], None
-    for tc in list(getattr(state["messages"][-1], "tool_calls", None) or []):
+    calls = list(getattr(state["messages"][-1], "tool_calls", None) or [])
+    prefetch_queries(calls)
+    for tc in calls:
         msg, pending = _one_call(ctx, tc, pending)
         if msg is not None:
             out.append(msg)

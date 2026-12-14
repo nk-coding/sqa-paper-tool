@@ -28,7 +28,7 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
-from .. import llm_priority
+from .. import llm_priority, llm_trace
 from ._cfg import llm_base, llm_headers, setting
 
 log = logging.getLogger(__name__)
@@ -134,6 +134,7 @@ class _Run:
     def post(self, inputs: list[str]) -> list[list[float] | None]:
         """One request; unusable vectors come back as None. Raises :class:`EmbedError`."""
         llm_priority.yield_to_turns()
+        llm_trace.record("embed", self.model, len(inputs))
         try:
             resp = self.client.post("embeddings", json={"model": self.model, "input": inputs})
         except httpx.TransportError as exc:  # timeouts, refused connections, protocol errors

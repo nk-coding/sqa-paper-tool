@@ -21,7 +21,7 @@ from collections.abc import Iterator
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from .. import llm_priority
+from .. import llm_priority, llm_trace
 from . import graph as G
 from . import sources, store, verify
 from .context import context_note
@@ -185,8 +185,10 @@ def _release(chat_id: str, token: object) -> None:
 def _work(q, token, chat, message, lang, model, thinking, answers, context=None) -> None:
     chat_id = str(chat["id"])
     try:
-        with llm_priority.interactive_turn():  # background model calls hold back meanwhile
+        # background model calls hold back meanwhile; the tally counts the turn's model switches
+        with llm_priority.interactive_turn(), llm_trace.tally() as used:
             _turn(q.put, chat, message, lang, model, thinking, answers, context)
+        log.info("chat turn of %s: %s", chat_id, used.summary())
     except Exception as exc:  # noqa: BLE001
         log.exception("chat turn failed")
         q.put({"type": "error", "detail": f"{type(exc).__name__}: {exc}"})

@@ -71,8 +71,11 @@ calls `link_check.sweep_once()` every 3 s: one `UPDATE … FOR UPDATE SKIP LOCKE
 whose last change is newer than its last sweep and older than 8 s (or whose last sweep is 60 s old
 while changes keep coming) and queues a `claim_check` job (deduplicated per project). The job checks
 only claims whose current fingerprint differs from `check_fingerprint` (at most 40 per job; the rest
-makes the project due again), then classifies pending agent sentences. Before every model call it
-calls `llm_priority.yield_to_turns()`, so a streaming chat turn goes first. On demand: `POST
+makes the project due again), then classifies pending agent sentences. It works in phases so its
+model requests come grouped by model: first the judge for every due claim, then, for the claims
+whose link does not hold, one embedding request for all their sentences and the searches in the
+cited papers, then the verdicts on what was found ([model calls and switches](./llm-calls)). Before
+every model call it calls `llm_priority.yield_to_turns()`, so a streaming chat turn goes first. On demand: `POST
 …/claims/{id}/check` (members, synchronous) and `request_claim_check` (agents, queued).
 
 ## Unsupported statements
