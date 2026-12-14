@@ -10,7 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from sqa_papers.licenses import copyleft_distributions, copyleft_npm_packages, declares_copyleft
+from sqa_papers.licenses import (
+    copyleft_distributions,
+    copyleft_npm_packages,
+    declares_copyleft,
+    gpl_family_licence,
+)
 
 LOCK = Path(__file__).resolve().parents[2] / "frontend" / "package-lock.json"
 
@@ -56,3 +61,17 @@ def test_the_npm_check_flags_the_gpl_family_outside_dev_dependencies(tmp_path):
                     '"node_modules/b": {"license": "LGPL-2.1"}, "node_modules/c": {"license": "MIT"}, '
                     '"node_modules/d": {"license": "AGPL-3.0", "dev": true}}}')
     assert copyleft_npm_packages(lock) == ["a GPL-3.0", "b LGPL-2.1"]
+
+
+@pytest.mark.parametrize(("licence", "copyleft"), [
+    ("(EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0)", False),  # sprotty: we take the EPL
+    ("(MPL-2.0 OR Apache-2.0)", False),
+    ("EPL-2.0", False),
+    ("GPL-2.0 WITH Classpath-exception-2.0", True),
+    ("(GPL-2.0-only OR GPL-3.0-only)", True),
+    ("(MIT AND GPL-3.0)", True),
+    ("((MIT OR GPL-3.0) AND LGPL-2.1)", True),
+    ("(MIT OR GPL-3.0) AND BSD-3-Clause", False),
+])
+def test_an_spdx_choice_passes_when_one_alternative_is_outside_the_gpl_family(licence, copyleft):
+    assert gpl_family_licence(licence) is copyleft

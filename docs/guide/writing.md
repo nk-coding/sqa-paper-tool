@@ -82,8 +82,9 @@ confirmation). New files and folders are named in place, in a row where they wil
 rename edits the name in its row: Enter or clicking elsewhere takes it, Escape gives up; a name
 the server would refuse (or one that is taken) turns the field red. A new file may be typed as a
 path (`sections/intro.tex`). Open folders draw a vertical guide beside their contents; the main
-file carries a star. Right-click a row or the empty area for the menu (new file/folder, upload,
-copy path, download, set as main file, rename, delete).
+file carries a star. Right-click a row or the empty area for the menu (new file, new HyLiMo
+[diagram](./writing-diagrams), new folder, upload, copy path, download, set as main file, rename,
+delete).
 
 | Key | In the file tree |
 |---|---|
@@ -234,6 +235,7 @@ On a Mac, Cmd replaces Ctrl.
 
 - [Search and replace](./writing-search)
 - [Compiling and downloads](./writing-compile)
+- [Diagrams (HyLiMo)](./writing-diagrams): UML diagrams as text and picture, written to a PDF
 - [References](./writing-references) and [claims](./writing-claims)
 - [Comments, suggestions and the project chat](./writing-review)
 - [Sharing, git and history](./writing-sharing)

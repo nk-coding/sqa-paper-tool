@@ -69,6 +69,10 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 - **Owner things stay with people**: members, share links, tokens and their call log, archiving,
   deleting and copying the project. The internal chat and its reports are not for tokens (uncapped,
   confidential text); an external agent is its own agent.
+- **Diagrams render in the browser.** A HyLiMo diagram (`.hyl`) is text and fully agent-editable;
+  only writing its PDF is excluded (`files.diagram_pdf`): HyLiMo is JavaScript and the backend has no
+  JavaScript runtime. A member's browser re-renders stale PDFs on its own, or the agent renders with
+  `@hylimo/cli` and uploads ([HyLiMo diagrams](./hylimo#agents)).
 - **Git or tools.** Bulk file work (many files, binaries, refactorings) is easiest through git with a
   `git`-scoped token: a push is merged three-way into the live documents. Literature, claims,
   comments, compiling and SyncTeX are tools.
@@ -97,7 +101,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Files | Open a file | tool | projects:read | `read_project_file` | Text by lines with its version (sha256); binary files via the raw route. |
 | Files | Type in the editor | tool | projects:write | `write_project_file`, `edit_project_file` | Writes merge into the live document (minimal diff or exact find/replace); expected_sha256 refuses to overwrite a concurrent edit. |
 | Files | Live collaboration, cursors and presence | REST only | projects:read | – | Tool writes reach every open editor live; the raw Yjs websocket is for browsers. |
-| Files | New file, new folder | tool | projects:write | `write_project_file`, `create_project_folder` | write_project_file creates missing files. |
+| Files | New file, new folder, new HyLiMo diagram | tool | projects:write | `write_project_file`, `create_project_folder` | write_project_file creates missing files (a diagram is a .hyl text file). |
 | Files | Upload files, images, zips | tool | projects:write | `upload_project_file` | Base64 through the tool (≤ 25 MB) or multipart REST; rate-limited per user. |
 | Files | Rename or move | tool | projects:write | `move_project_file` | Structure work. |
 | Files | Delete files and folders | tool | projects:write | `delete_project_file` | History keeps every snapshot. |
@@ -107,6 +111,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Files | Download the sources as zip | REST only | projects:read | – | Binary bulk download; agents use git clone for the same files. |
 | Files | Clone, pull and push the project with git | git | git | – | Bulk file work: clone with the token (scope git), push merges into the live text. |
 | Files | Spell check, add a word to the dictionary | tool | projects:write | `add_spelling_words`, `update_project_settings` | The check takes words (POST spellcheck); the dictionary and language are tools. |
+| Files | Write a HyLiMo diagram's PDF (export button, automatic export) | excluded | – | – | HyLiMo renders in JavaScript, in the browser; the backend image deliberately has no JavaScript runtime. Agents write the .hyl source (its `// export:` line names the PDF) with the file tools; a member's browser with the project open re-renders a PDF older than its source by itself, or the agent renders with @hylimo/cli and uploads the PDF (upload_project_file). |
 | Literature | Literature list with state, keys, notes | tool | read | `list_project_papers`, `find_paper`, `paper_status` | `confidential` marks papers tokens get only as capped excerpts. |
 | Literature | Add by DOI, arXiv id or title (reuse prompt) | tool | register | `register_paper` | Reuse of an analysed paper happens automatically; only identifiers leave the house. |
 | Literature | Upload a paper's PDF | tool | register | `upload_paper_pdf` | Rate-limited per user; a PDF without DOI/arXiv id starts confidential. |
@@ -155,5 +160,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-72 → tool: 56, REST only: 6, git: 1, excluded: 9, in progress: 0
+73 → tool: 56, REST only: 6, git: 1, excluded: 10, in progress: 0
 <!-- parity:end -->

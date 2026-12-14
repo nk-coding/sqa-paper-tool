@@ -103,7 +103,8 @@ ROWS: tuple[Row, ...] = (
     _r("files.live", "Files", API, "Live collaboration, cursors and presence",
        "Tool writes reach every open editor live; the raw Yjs websocket is for browsers.",
        routes=["WS /ws/{file_id}"], scope="projects:read"),
-    _r("files.create", "Files", TOOL, "New file, new folder", "write_project_file creates missing files.",
+    _r("files.create", "Files", TOOL, "New file, new folder, new HyLiMo diagram",
+       "write_project_file creates missing files (a diagram is a .hyl text file).",
        tools=["write_project_file", "create_project_folder"], routes=["POST /files"]),
     _r("files.upload", "Files", TOOL, "Upload files, images, zips",
        "Base64 through the tool (≤ 25 MB) or multipart REST; rate-limited per user.",
@@ -129,6 +130,11 @@ ROWS: tuple[Row, ...] = (
        "The check takes words (POST spellcheck); the "
        "dictionary and language are tools.", tools=["add_spelling_words", "update_project_settings"],
        routes=["POST /spellcheck", "POST /spellcheck/words"]),
+    _r("files.diagram_pdf", "Files", NO, "Write a HyLiMo diagram's PDF (export button, automatic export)",
+       "HyLiMo renders in JavaScript, in the browser; the backend image deliberately has no JavaScript "
+       "runtime. Agents write the .hyl source (its `// export:` line names the PDF) with the file tools; "
+       "a member's browser with the project open re-renders a PDF older than its source by itself, or "
+       "the agent renders with @hylimo/cli and uploads the PDF (upload_project_file)."),
     # ── literature ─────────────────────────────────────────────────────────────────────
     _r("lit.list", "Literature", TOOL, "Literature list with state, keys, notes",
        "`confidential` marks papers tokens get only as capped excerpts.",

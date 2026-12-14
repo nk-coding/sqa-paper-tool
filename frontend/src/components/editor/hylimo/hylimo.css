@@ -1,0 +1,41 @@
+/*
+ * HyLiMo's own stylesheets (EPL-2.0, `@hylimo/diagram-ui`, unmodified) and the app's tokens
+ * for the custom properties they are written against (palette adapted from note's plugin-hylimo).
+ * Loaded with the diagram chunk only; every rule there is scoped to `svg.hylimo` / the toolbox.
+ * The diagram's own stroke and background colours are not here: they go to the language server
+ * (`canvas.ts`, `themedConfig`) because they end up inside the drawing.
+ */
+@import "@hylimo/diagram-ui/css/hylimo.css";
+@import "@hylimo/diagram-ui/css/toolbox.css";
+
+.hylimo-canvas {
+    --diagram-background: var(--background);
+    --diagram-grid: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    --diagram-layout-color: var(--muted-foreground);
+    --diagram-layout-color-selected: var(--accent-blue);
+    --diagram-layout-color-snap: var(--accent-amber);
+    --toolbox-background: var(--popover);
+    --toolbox-primary: var(--accent-blue);
+    --toolbox-box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.3);
+    --toolbox-background-1: var(--muted);
+    --toolbox-background-2: var(--accent);
+    --toolbox-background-3: var(--border);
+    --toolbox-error-background: color-mix(in oklch, var(--destructive) 15%, transparent);
+    --toolbox-error-color: var(--destructive);
+    color: var(--popover-foreground);
+    background: var(--background);
+    /* The toolbox sizes itself against this container (`--toolbox-width: min(60cqw, 300px)`). */
+    container-type: size;
+    container-name: sprotty;
+}
+
+.hylimo-canvas .sprotty,
+.hylimo-canvas .sprotty > svg {
+    inline-size: 100%;
+    block-size: 100%;
+}
+
+.hylimo-canvas .sprotty > svg {
+    border: none;
+    outline: none;
+}

@@ -27,5 +27,5 @@ export interface ContributionArgs {
 
 export type EditorContribution = (args: ContributionArgs) => Monaco.IDisposable[];
 
-/** Monaco language ids registered by M2. */
-export const LANGUAGE_IDS = { latex: "latex", bibtex: "bibtex" } as const;
+/** Monaco language ids: LaTeX and BibTeX registered by M2, HyLiMo by `hylimo/language.ts`. */
+export const LANGUAGE_IDS = { latex: "latex", bibtex: "bibtex", hylimo: "hylimo" } as const;

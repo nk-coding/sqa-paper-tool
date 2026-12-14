@@ -6,25 +6,29 @@
  */
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
-import { FileText, Folder } from "@lucide/vue";
+import { FileText, Folder, Shapes } from "@lucide/vue";
 import TreeNameInput from "./TreeNameInput.vue";
 import { fileTreeKey, treeIndent, type Creating } from "./treeContext";
 
 const props = defineProps<{ depth: number; type: Creating["type"]; taken: string[] }>();
 const { t } = useI18n();
 const tree = inject(fileTreeKey)!;
-const folder = computed(() => props.type === "folder");
+const look = computed(() => ({
+    text: { icon: FileText, label: t("editor.tree.newFile"), placeholder: t("editor.tree.fileName") },
+    diagram: { icon: Shapes, label: t("editor.tree.newDiagram"), placeholder: t("editor.tree.diagramName") },
+    folder: { icon: Folder, label: t("editor.tree.newFolder"), placeholder: t("editor.tree.folderName") },
+})[props.type]);
 </script>
 
 <template>
     <div class="flex h-7 items-center gap-1.5 rounded-md pr-2" :style="{ paddingLeft: `${treeIndent(depth)}px` }">
-        <component :is="folder ? Folder : FileText" class="size-3.5 shrink-0 text-muted-foreground" />
+        <component :is="look.icon" class="size-3.5 shrink-0 text-muted-foreground" />
         <TreeNameInput
             name=""
             nested
             :taken="taken"
-            :label="folder ? t('editor.tree.newFolder') : t('editor.tree.newFile')"
-            :placeholder="folder ? t('editor.tree.folderName') : t('editor.tree.fileName')"
+            :label="look.label"
+            :placeholder="look.placeholder"
             @submit="tree.create($event)"
             @cancel="tree.create()"
         />

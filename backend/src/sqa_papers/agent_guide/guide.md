@@ -224,6 +224,14 @@ and hour.
 | `list_versions` | projects:read | – | named versions (git tags `v/1`, `v/2`, …) |
 | `create_version` | projects:write | `label` | snapshots now and names it |
 
+**Diagrams.** A `.hyl` file is a [HyLiMo](https://github.com/hylimo/hylimo) diagram: SyncScript text
+that members edit as text and as a picture. Write it like any text file; its first lines may say where
+its PDF goes, `// export: figures/architecture.pdf` (default: the `.pdf` beside it; `// export: none`:
+no PDF), and LaTeX includes that PDF (`\includegraphics{figures/architecture.pdf}`). The PDF is
+rendered in a member's browser, not on the server: one that has the project open re-renders a PDF
+older than its source by itself. To have it at once, render it yourself
+(`npx @hylimo/cli -f diagram.hyl -o diagram.pdf`) and store it with `upload_project_file`.
+
 ## The project's literature
 
 Literature tools see all of the project's papers (`confidential` marks the ones readable only as

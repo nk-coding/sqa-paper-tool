@@ -100,7 +100,7 @@ function editorColors(dark: boolean): Colors {
     };
 }
 
-/** Token colours for the LaTeX/BibTeX Monarch tokens (rules match by prefix, e.g. `keyword.latex`). */
+/** Token colours for the LaTeX/BibTeX/HyLiMo Monarch tokens (rules match by prefix, e.g. `keyword.latex`). */
 function tokenRules(dark: boolean): { token: string; foreground?: string; fontStyle?: string }[] {
     const blue = token("--accent-blue-ink", dark ? "#6aa5f0" : "#2b62c0").slice(1, 7);
     const muted = token("--muted-foreground", "#64748b").slice(1, 7);
@@ -123,6 +123,10 @@ function tokenRules(dark: boolean): { token: string; foreground?: string; fontSt
         { token: "delimiter.math", foreground: c.math },
         { token: "delimiter.curly.math", foreground: c.math },
         { token: "keyword.section", foreground: blue, fontStyle: "bold" },
+        // HyLiMo (`@hylimo/monaco-editor-support`): calls, numbers, operators.
+        { token: "entity.name.function", foreground: blue },
+        { token: "constant.numerical", foreground: c.number },
+        { token: "operator", foreground: muted },
         { token: "type.heading", fontStyle: "bold" },
         { token: "invalid", foreground: token("--destructive", "#dc2626").slice(1, 7) },
     ];

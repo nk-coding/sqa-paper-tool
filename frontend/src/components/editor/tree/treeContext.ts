@@ -36,10 +36,10 @@ export function guideLeft(level: number): number {
 
 // --- the rows as drawn ---------------------------------------------------------------------
 
-/** What is being named in place: a new file or folder inside `dir` ("" = the project root). */
+/** What is being named in place: a new file, HyLiMo diagram or folder inside `dir` ("" = the project root). */
 export interface Creating {
     dir: string;
-    type: "text" | "folder";
+    type: "text" | "diagram" | "folder";
 }
 
 /** One line of the tree as drawn: a node at its depth, or the row a new entry is named in. */
@@ -144,7 +144,7 @@ export function inDropTarget(path: string, dropDir: string | null): boolean {
 // --- what a row sees -----------------------------------------------------------------------
 
 /** What a row (or the empty area, `node` null = the project root) can ask the tree for. */
-export type NodeAction = "newFile" | "newFolder" | "upload" | "rename" | "delete";
+export type NodeAction = "newFile" | "newDiagram" | "newFolder" | "upload" | "rename" | "delete";
 
 export interface FileTreeContext {
     /** Path of the file in the active editor tab: the row that is highlighted. */

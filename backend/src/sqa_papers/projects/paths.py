@@ -22,12 +22,13 @@ TEXT_EXTENSIONS = {
     ".tex", ".bib", ".sty", ".cls", ".bst", ".bbx", ".cbx", ".dtx", ".ins", ".ltx", ".def", ".cfg",
     ".clo", ".fd", ".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".dat", ".json", ".yaml",
     ".yml", ".xml", ".svg", ".tikz", ".pgf", ".asy", ".gnuplot", ".py", ".r", ".m", ".lua", ".sh",
-    ".latexmkrc", ".gitignore", ".bbl", ".toml", ".ini", ".log",
+    ".latexmkrc", ".gitignore", ".bbl", ".toml", ".ini", ".log", ".hyl",
 }
 TEXT_NAMES = {"latexmkrc", ".latexmkrc", "makefile", "readme", "license", ".gitignore"}
 TEXT_MIMES = {
     ".tex": "text/x-tex", ".sty": "text/x-tex", ".cls": "text/x-tex", ".bib": "text/x-bibtex",
     ".md": "text/markdown", ".csv": "text/csv", ".json": "application/json", ".svg": "image/svg+xml",
+    ".hyl": "text/x-hylimo",
 }
 
 

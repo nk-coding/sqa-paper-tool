@@ -4,6 +4,7 @@
  */
 import { ref } from "vue";
 import { errorText } from "@/lib/api";
+import { diagramFileName, diagramTemplate } from "@/lib/hylimo/diagrams";
 import { baseName, dirName, isInside, joinPath, isValidPath, movedPath } from "@/lib/writing/tree";
 import type { EditorFile } from "@/lib/writing/types";
 import type { EditorSession } from "../shell/session";
@@ -39,10 +40,12 @@ export function createTreeActions(session: EditorSession) {
         return Promise.resolve(false);
     }
 
-    async function create(type: "text" | "folder", dir: string, name: string): Promise<boolean> {
-        const path = joinPath(dir, name.trim());
+    /** A new file, folder or HyLiMo diagram (a `.hyl` text file that starts from a template). */
+    async function create(type: "text" | "diagram" | "folder", dir: string, name: string): Promise<boolean> {
+        const path = joinPath(dir, type === "diagram" ? diagramFileName(name) : name.trim());
+        const content = type === "folder" ? undefined : type === "diagram" ? diagramTemplate(path) : "";
         let created: EditorFile | null = null;
-        const ok = await checked(path, async () => (created = await api.createFile(path, type, type === "text" ? "" : undefined)));
+        const ok = await checked(path, async () => (created = await api.createFile(path, type === "folder" ? "folder" : "text", content)));
         const file = created as EditorFile | null;
         if (ok && file && file.kind !== "folder") session.ctx.openFile(file.id);
         return ok;

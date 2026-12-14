@@ -168,6 +168,9 @@ like HyLiMo: a Workbox service worker (`vite-plugin-pwa`, `generateSW`, options 
 the build once the page has loaded, so a reload and the next visit come from the cache and the
 shell even opens offline.
 
+- **Not the diagram editor.** HyLiMo's editor chunk and its language-server worker (≈ 7 MB
+  together, [HyLiMo diagrams](./hylimo#bundle)) are left out of the precache (`globIgnores`):
+  they load when a `.hyl` file is opened, so visitors who never open one never download them.
 - **Only build output is cached.** There is no runtime caching: `/api`, `/mcp` and `/git`
   are never answered from the cache and never routed to `index.html`, so data, login,
   SSE, websockets, PDFs, compile output and git always go to the server. Every SPA route,

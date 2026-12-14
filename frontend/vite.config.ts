@@ -20,7 +20,9 @@ const pwaOptions: Partial<VitePWAOptions> = {
     workbox: {
         globPatterns: ["**/*.{js,mjs,css,html,woff2,ttf,svg,png,ico,webmanifest}"],
         // KaTeX also ships .woff/.ttf fallbacks every current browser skips (woff2 is enough).
-        globIgnores: ["**/KaTeX_*.{woff,ttf}"],
+        // HyLiMo (diagram editor ~2.5 MB, its language server worker ~4.8 MB) loads with the first
+        // `.hyl` opened; precaching it would cost every visitor that download (docs/develop/hylimo.md).
+        globIgnores: ["**/KaTeX_*.{woff,ttf}", "**/HylimoEditor-*.{js,css}", "**/server.worker-*.js"],
         maximumFileSizeToCacheInBytes: 10 * 1024 ** 2, // Monaco's chunk is several MB
         // Relative: resolved against the service worker's own URL, i.e. under the app's path prefix.
         navigateFallback: "index.html",

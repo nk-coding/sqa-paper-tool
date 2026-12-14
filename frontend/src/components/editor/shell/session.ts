@@ -20,6 +20,7 @@ import { router } from "@/router";
 import { useNavHistory } from "@/stores/navHistory";
 import { setSpellLanguage } from "../latex/spellLang";
 import { setProjectTracking } from "@/lib/trackChanges/mode";
+import { createDiagramSweep } from "../hylimo/sweep";
 import { useBuilds } from "./builds";
 import { EditorRegistry, type OpenEditor } from "./registry";
 import { applyReveal, revealFromPdfText } from "./reveal";
@@ -236,6 +237,22 @@ function useLiveFeeds(events: ProjectEvents, registry: EditorRegistry) {
     return { gitConflict, listen };
 }
 
+/** Re-renders HyLiMo diagram PDFs that are older than their source (`hylimo/sweep.ts`). */
+function useDiagramSweep(api: ProjectApi, registry: EditorRegistry, canEdit: Ref<boolean>) {
+    return createDiagramSweep({
+        canEdit,
+        listFiles: () => api.files(),
+        upload: (file, path) => api.upload(file, path),
+        readSource: async (f) => {
+            const open = registry.get(f.id);
+            if (open) return open.ytext.toString();
+            const res = await fetch(api.rawUrl(f.id, f.updated_at), { credentials: "include" });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.text();
+        },
+    });
+}
+
 export function createEditorSession(opts: SessionOptions) {
     const { projectId, guestName } = opts;
     const auth: ShareAuth = { shareToken: opts.shareToken, get guestName() { return guestName.value; } };
@@ -254,6 +271,7 @@ export function createEditorSession(opts: SessionOptions) {
     const events = new ProjectEvents(api.eventsUrl());
     const feeds = useLiveFeeds(events, registry);
     const nav = useNavigation(files, tabs, registry, view.layout);
+    const diagrams = useDiagramSweep(api, registry, canEdit);
 
     async function refreshFiles(): Promise<void> {
         try {
@@ -271,7 +289,8 @@ export function createEditorSession(opts: SessionOptions) {
         getEditor: (fileId) => registry.get(fileId ?? tabs.activeFileId.value ?? "")?.editor ?? null,
         getYText: (fileId) => registry.get(fileId)?.ytext ?? null,
         lastBuild: builds.lastBuild,
-        compile: builds.compile,
+        // A diagram PDF older than its source is written first, so the build includes it.
+        compile: () => diagrams.now().then(builds.compile),
         revealInPdf: nav.revealInPdf,
         onEvent: (type, fn) => events.on(type, fn),
         openPaperItem: (ref, key) => void openPaperItem(projectId, auth, ref, key),
@@ -283,18 +302,25 @@ export function createEditorSession(opts: SessionOptions) {
 
     async function start(): Promise<void> {
         if (!(await state.loadProject())) return;
-        events.on("files", () => void refreshFiles());
-        events.on("build", (e) => builds.onBuildEvent(e.data));
+        events.on("files", () => {
+            void refreshFiles();
+            diagrams.soon(); // a new or uploaded .hyl gets its PDF
+        });
+        events.on("build", (e) => {
+            builds.onBuildEvent(e.data);
+            diagrams.soon(); // the server builds after every change: an agent's edit to a .hyl too
+        });
         events.on("positions", () => positionsChanged());
         feeds.listen();
         for (const type of ["project", "members"]) events.on(type, () => void state.loadProject());
         events.start();
         // A manuscript added later (project settings) loads its files and builds then.
-        watch(state.manuscript, (on) => on && void Promise.all([refreshFiles(), builds.loadLatest()]), { immediate: true });
+        watch(state.manuscript, (on) => on && void Promise.all([refreshFiles(), builds.loadLatest()]).then(diagrams.soon), { immediate: true });
     }
 
     function dispose(): void {
         events.stop();
+        diagrams.stop();
     }
 
     return {
