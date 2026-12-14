@@ -5,6 +5,8 @@ covers how people verify those links, how the internal checker judges them first
 agents write without evidence are found. User view: [Verifying claims](../guide/verifying-claims);
 agent view: [Linking evidence while writing](../agents/mcp#linking-evidence-while-writing).
 Migration `013_claim_verification.sql`; code in `backend/src/sqa_papers/writing/`.
+Evidence beyond papers (code, data, web links, notes, images, HTML artefacts) and validation groups
+are proposed in [ADR 2](./decisions/0002-validation-sources-and-groups).
 
 ## Data model
 
