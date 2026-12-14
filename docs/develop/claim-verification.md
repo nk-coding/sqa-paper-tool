@@ -1,13 +1,15 @@
 # Claim verification
 
-A **claim** links a sentence of the manuscript to evidence items (`<paper ref>#<item key>`). This page
+A **claim** links a sentence of the manuscript to evidence items (`<paper ref>#<item key>`, or a span
+of a project source, `src:<key>@<version>#<selector>`; see [Sources](#sources)). This page
 covers how people verify those links, how the internal checker judges them first, and how sentences
 agents write without evidence are found. User view: [Verifying claims](../guide/verifying-claims);
 agent view: [Linking evidence while writing](../agents/mcp#linking-evidence-while-writing).
 Migration `013_claim_verification.sql`; code in `backend/src/sqa_papers/writing/`.
 Evidence beyond papers (code, data, web links, notes, images, HTML artefacts) is decided in
 [ADR 2](./decisions/0002-validation-sources-and-groups); its validation groups, sign-off and report
-are built (below, migration `019_validation_groups.sql`).
+are built (below, migration `019_validation_groups.sql`), and so are code and note sources
+([Sources](#sources), migration `018_sources.sql`); data, web, image and HTML sources follow.
 
 ## Data model
 
@@ -21,6 +23,7 @@ are built (below, migration `019_validation_groups.sql`).
 | `written_statements` | sentences agents wrote (anchored), classified `pending` → `literature` \| `other`, or `dismissed` by a person |
 | `suggestions.evidence` | `[{sentence, address}]` the project chat attaches to a proposed edit |
 | `claim_review_log.evidence` | the evidence keys a review's fingerprint covered |
+| `sources`, `source_versions`, `claim_source_evidence` | project sources, their immutable versions and the spans claims cite ([Sources](#sources)) |
 | `claims.group_id` | the claim's validation group (`NULL` = ungrouped; deleting a group ungroups) |
 | `validation_groups` | per project: name (unique, case-insensitive), description, `position`, the stored sign-off (`signoff_state` `none`\|`signed`, `signoff_fingerprint`, note, who, when), `created_via` |
 | `validation_group_log` | every sign-off and revoke with the members its fingerprint covered |
@@ -46,6 +49,12 @@ Re-attach from the Verify mode switches to the editor and holds the annotations 
 file's editor has placed its annotations (`reattachInEditor.ts`), so the switch never drops the
 pending re-attach (guards `test_verify_an_orphaned_claim_is_never_counted_as_verified.py`,
 `anOrphanedClaimIsReattachedNotVerified.test.ts`).
+
+Source evidence adds its own keys to the same sorted list: `src:<source id>=<span sha256>` for a
+current span (the hash of the cited text, so a span that only moved to other lines keeps the key) and
+`src:<source id>#<selector>=lost` for a span that could not be followed. A claim with paper evidence
+only has exactly the keys, and so the fingerprint, it had before sources existed (guard
+`test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`, a literal fingerprint).
 
 Why a fingerprint and not timestamps: `updated_at` changes for things that do not change what was
 reviewed (notes, checker runs, kind), and a sentence edit does not touch the claim row at all (the
@@ -103,7 +112,7 @@ anchored and stored as `pending`. The check job classifies them: a sentence with
 the rest goes to the model in batches of 40 (`STATEMENT_CLASSIFIER`), and when the model gives no
 usable answer (the mock never does) a phrase heuristic decides (`et al.`, "prior work", "has been
 shown", …, not "We …"). A `literature` statement is **unsupported** while no claim with evidence
-covers at least half of it (computed on read). People dismiss it (`POST …/statements/{id}/dismiss`);
+covers at least half of it (computed on read; paper or source evidence). People dismiss it (`POST …/statements/{id}/dismiss`);
 agents fix it with `link_evidence`.
 
 ## The project chat links its own evidence
@@ -112,6 +121,13 @@ agents fix it with `link_evidence`.
 (`agent_evidence.validate`). On accept each sentence becomes a claim (or joins the claim covering it)
 with the evidence, `created_via = added_via = 'agent'`, `created_by` = the chat owner. One bad
 address is logged and skipped (savepoint), it never undoes the accept.
+
+Source evidence goes to the judge as its own candidates (`[E2] (code, code/eval.py L10-L42)` followed by
+the numbered lines, at most `MAX_ITEM_CHARS`); the system prompt says code is judged by what the
+lines do, not by comments or names. Notes are never judged (`NOTES_BY_PEOPLE`): a claim whose only
+evidence is notes (or lost spans) gets `cannot_judge` with a reason, and the checker's paper-fix step
+does not run for it. A run of `check_project` first snapshots the project files that are sources, so
+edits in the tree become versions and evidence follows.
 
 ## Visibility
 
@@ -132,7 +148,8 @@ may describe evidence that has gone since) keeps it back. Confidential item text
 through the capped, budgeted paper tools; the simple, consistent choice for claim views is address +
 locator, not a second capped channel. The checker's decisive item and `added` addresses appear only
 when that evidence is in the caller's view. The legacy `verdict` of the manual verify (quotes from any
-cited paper) and the internal checker route stay members-only.
+cited paper) and the internal checker route stay members-only. Source evidence follows the same rows,
+with "confidential" meaning a source a member marked confidential (sources start open).
 
 ## Verify queue
 
@@ -201,8 +218,66 @@ counted (`n evidence items withheld (confidential)`), and the checker's rational
 claims whose evidence is all open and whose check is current. Reviewers and signers appear by display
 name (ADR 2 open question 4). LaTeX is a fragment for `\input` (escaped; `longtable` and `url` only),
 HTML one page with inline CSS and no scripts; the zip adds `evidence/<n>-<address>.txt` with each
-cited excerpt. Source evidence (`src:` addresses, ADR 2) goes through `validation_report.source_entry`,
-the hook the sources stream fills.
+cited excerpt. Source evidence (`src:` addresses) goes through `validation_report.source_entry`: the
+project path or name, `v<seq>`, the selector (`L10-L42`) and the cited span; code keeps its line
+breaks in every format. A review's `claim_review_log.evidence` lists the source keys it saw.
+
+## Sources
+
+Evidence beyond papers (ADR 2; built: code and notes). Code in `backend/src/sqa_papers/sources/`,
+migration `018_sources.sql`.
+
+- **Model.** `sources` (per project: `key` unique and never reused, `kind`, `format`, `origin` `upload` |
+  `project_file` | `note`, `name`, `project_file_id`, `confidential` default false, `head_version_id`,
+  `removed_at`) and `source_versions` (immutable: `seq`, `sha256` of the bytes, unique per source,
+  `mime`, `meta`, `text_layer`; bytes in the blob store, `blobs.py`, by hash). Identical
+  bytes make no version; bytes equal to an older version make that one the head again.
+  `claim_source_evidence` (claim, source, `selector`, `version_id`, `span_sha256`, `state`
+  `current` | `lost`, `prev_version_id` / `prev_selector` for the diff, note, `added_via`) sits beside
+  `claim_evidence`, which is untouched. `audit_log.source_id` counts token reads of sources.
+- **Addresses** (`sources/address.py`): `src:<key>@<sha12>#<selector>` is canonical. Input may leave
+  out the version (head), say `@v3` or a hex prefix (6 or more), or name a project file,
+  `file:<path>[@version]#<selector>` (it becomes a source on first use). Selectors are canonical too
+  (`L10-L10` → `L10`, `L10-42` → `L10-L42`); the parser knows the selectors of every planned kind
+  (`rows=`, `col=`, `cell=`, `key=`, `p:`, `s:`, `sec:`, `rect=`, `el=`), the resolvers accept their own.
+- **Resolvers** (`sources/resolve/`): one per kind, registered by `kind`: `prepare(bytes, name)` checks
+  and describes a version, `resolve(version, selector)` returns the span (text, locator,
+  `span_sha256`, label), `follow(old, new, selector)` maps a selector onto a newer version (or
+  `None`), `judge_text` / `pieces` render it for the judge and for reading, `judged` says whether
+  the checker may judge it. `code` (UTF-8 text ≤ 2 MB, line selectors) and `note` (Markdown ≤ 200 kB,
+  lines and paragraphs `p:2`, `judged = False`) are built; data, web, image and HTML plug in the same way.
+- **Follow the latest version.** A new version of a source moves every current evidence row onto it in
+  the same transaction (`sources/follow.py`): lines are mapped with `difflib` (equal blocks, and
+  replaced blocks of equal length line by line, so editing the cited lines in place still maps); a
+  span whose both ends map moves. Same span hash: it advances silently (fingerprint and review stay).
+  Other text: it advances, keeps `prev_version` / `prev_selector`, and the claim's fingerprint changes
+  (`changed`). Unmappable, or the source removed: `state = 'lost'` (claim `changed`, checker
+  `cannot_judge` for it) until someone re-attaches it. Project-file sources are snapshotted when cited
+  or added and before each checker run of the project.
+- **Visibility** (`access.visibility.source_visible`, `whole_source_allowed`): members see everything;
+  agent tokens get open sources whole and confidential ones only as capped excerpts
+  (`EXTERNAL_MAX_*`, per-user per-source 24 h budget from `audit_log`, `access.budget.source_caps_for`,
+  429 when spent) and never raw bytes; share-link guests see open sources only (a confidential one is
+  404 everywhere and missing from claim views, git and reports). Only members with the editor role
+  mark a source confidential (`PATCH`, closed to tokens); a project file stays open (409), it is in the
+  tree anyway.
+- **REST** (`/api/projects/{id}/sources`, people only, tokens use the tools): `GET ""` list,
+  `POST ""` `{project_file}`, `POST /upload` (multipart `file`, optional `key` = new version),
+  `POST /notes` `{text, name}`, `PUT /{source}/note` `{text}`, `GET /{source}` (versions, citations),
+  `GET /{source}/content?version=&selector=`, `GET /{source}/versions/{version}/raw` (always
+  `text/plain`, attachment, `nosniff`, CSP sandbox), `PATCH /{source}` `{confidential}`,
+  `DELETE /{source}`; reads from the viewer role, writes from the editor role, guests read only. A
+  claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`.
+- **Agent tools** (`access/project_tools/sources.py`): `list_sources`, `get_source`, `read_source`,
+  `upload_source`, `add_source`, `write_source_note`, `remove_source`; the evidence tools
+  (`link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence`, `cite_item`
+  aside) accept `src:` and `file:` addresses. Parity rows `sources.*` in [Agent parity](./agent-parity).
+- **Project chat** (`chat/source_tools.py`): `list_sources`, `read_source`, `search_sources` (line
+  search) over all sources, confidential ones included (internal); a read span registers in the
+  citation registry so `attach_evidence` and `propose_edit` can cite `src:` addresses.
+- **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
+  attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
+
 
 ## Frontend
 
@@ -233,7 +308,17 @@ the hook the sources stream fills.
 `test_agents_can_group_claims_but_never_sign_off_a_group.py`,
 `test_a_signed_off_group_shows_changed_when_a_member_claim_changes.py`,
 `test_validation_report_lists_claims_evidence_and_reviewers_without_confidential_items.py`,
-`test_a_claims_validation_group_travels_through_git_by_name.py`, vitest
+`test_a_claims_validation_group_travels_through_git_by_name.py`,
+`test_source_addresses_parse_into_one_canonical_form.py`,
+`test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`,
+`test_a_new_source_version_marks_citing_claims_changed_only_when_the_span_changed.py`,
+`test_lost_source_evidence_turns_the_claim_changed_and_cannot_judge.py`,
+`test_confidential_sources_reach_tokens_only_as_capped_budgeted_excerpts.py`,
+`test_confidential_sources_are_invisible_to_guests_and_left_out_of_exports_and_git.py`,
+`test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`,
+`test_agents_upload_read_and_cite_sources_with_the_evidence_tools.py`,
+`test_the_project_chat_reads_searches_and_cites_sources.py`,
+`test_every_evidence_reader_goes_through_for_claims.py`, vitest
 `verifyGroupsClaimsUnderHeaderRowsAndSignsOffOnlyVerifiedGroups.test.ts`,
 `test_verify_an_orphaned_claim_is_never_counted_as_verified.py`, vitest
 `anOrphanedClaimIsReattachedNotVerified.test.ts`,

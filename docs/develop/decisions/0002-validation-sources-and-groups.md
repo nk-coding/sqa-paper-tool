@@ -220,7 +220,7 @@ leaves its claims ungrouped.
 
 | What | Fingerprint (derived on every read, never stored as a status) |
 |---|---|
-| Claim | `review.fingerprint(quote, keys)` as today. Paper keys stay `<paper id>#<item key>`; source keys are `src:<source id>#<selector>=<span_sha256>`, or `=lost` for lost evidence. **A claim with paper evidence only gets the same hash as before**, so no existing review turns `changed`. |
+| Claim | `review.fingerprint(quote, keys)` as today. Paper keys stay `<paper id>#<item key>`; source keys are `src:<source id>=<span_sha256>` (built without the selector, so a span that only moved keeps its key; see "Built: sources core"), or `src:<source id>#<selector>=lost` for lost evidence. **A claim with paper evidence only gets the same hash as before**, so no existing review turns `changed`. |
 | Group sign-off | sha256 over the sorted lines `<claim id> <claim fingerprint> <claim status>` of its members. A membership change, a sentence edit, evidence that changed or was lost, or a re-review of a member makes a signed group `changed`. |
 
 `claim_review_log.evidence` and `validation_group_log.members` record what the fingerprint covered,
@@ -263,22 +263,17 @@ paper helpers; one place decides).
 | agent token | whole: content, raw bytes, image, HTML | capped excerpts (`EXTERNAL_MAX_SENTENCES`/`_CHARS` per call; per-user per-source 24 h budget from `audit_log.source_id`); no raw bytes, no whole document, no image pixels; in claim views as address + locator only | read; manage; **never sign off** |
 | share-link guest | viewer (read-only) | never: not listed, addresses answer 404 | read in the review margin (guests have no Verify view); no export |
 | checker, vision judge | all, internal (behind the llm-proxy) | all, internal | n/a |
-| project chat | not in this ADR (open question 7) | – | – |
+| project chat | all, internal (decided 2026-12-14): search, read, cite | all, internal | n/a |
 | git (`.sqa/claims.json`) | evidence addresses and `group` names | left out (as confidential papers) | group names only |
 | validation report, source zip | included | **left out**; the report says "n evidence items withheld (confidential)" | included |
 
 The checker's rationale reaches tokens and the report only for claims whose evidence is all open,
 the same rule as today.
 
-**Default flag** (only members flip it; parity row *excluded*):
-
-| Origin | Starts |
-|---|---|
-| upload by a person | confidential (like a PDF without a public identifier) |
-| upload or artefact by a token | open (the agent had the bytes already) |
-| web link | open (public by construction) |
-| note | open (project text, like comments) |
-| project file | open, flag locked: the file is in the tree, git and zips anyway |
+**Default flag** (only members flip it; parity row *excluded*). Decided 2026-12-14: **every source
+starts open**, whoever adds it; members mark one confidential. A project file stays open (flag
+locked): the file is in the tree, git and zips anyway. (Proposed before: a person's upload starts
+confidential, like a PDF without a public identifier.)
 
 ### 9. Security
 
@@ -395,15 +390,14 @@ with `src:` addresses, plus an optional `group` per claim; older importers ignor
 ## Open questions
 
 1. **The earlier validation tool**: which of its states, groupings and report sections to adopt.
-2. **Default confidentiality**: confidential for people's uploads and open for tokens' uploads and
-   artefacts (as proposed), or confidential for all uploads?
+2. ~~**Default confidentiality**~~: decided, every source starts open (see above).
 3. **Sign-off**: editor role (proposed) or commenter like verify? Sign-off *with exceptions* (a note
    naming claims that are rejected on purpose)?
 4. **Names in exported reports**: full names, initials, or none (anonymous submission)?
 5. **Refetch schedule** for web links (for example weekly with a drift notice), or manual only?
 6. **Pinning**: should a person be able to pin evidence to one version (a release tag of the code)
    instead of following the head?
-7. **Project chat**: should the internal agent read and cite sources?
+7. ~~**Project chat**~~: decided, yes, like papers (see above).
 8. **Bibliography**: should web links become `@misc` entries and `cite_item` work for sources?
 9. **Confidential images for tokens**: none (proposed), or one image like a single figure of a
    confidential paper?
@@ -434,6 +428,26 @@ described in [Claim verification](../claim-verification#validation-groups) (migr
 | Sidecar | `group` is written only for grouped claims; a pushed `null` ungroups, a missing key keeps the group. |
 | Verify UI | the group switch is a select above the queue (*All groups*, each group with `verified/total`, *Ungrouped*); *Group by group* is remembered per browser; header rows fold on click/Enter. Multi-select: Ctrl/⌘-click toggles, Shift-click selects a range; G moves the selection (or the current claim), also into a new group. |
 | Margin | the group chips sit in their own bar under the margin header; an active chip shows only that group's claims (comments and suggestions hide). The claims overview has a group filter too. |
+
+## Built: sources core (S0)
+
+Code and note sources, their evidence, following, visibility, tools and the project chat's access are
+built as described in [Claim verification → Sources](../claim-verification#sources) (migration
+`018_sources.sql`). Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Fingerprint key | `src:<source id>=<span_sha256>` without the selector: with the selector in the key, a span that only moved (new lines, same text) would change the fingerprint, contradicting "moves silently". Lost evidence keeps `src:<source id>#<selector>=lost`. Paper-only claims keep their exact fingerprint (literal guard). |
+| Following | runs inline in the transaction that makes the new version (upload, note save, project-file snapshot), not as a `source_follow` job: one source's rows are few, and the claim is never seen half-followed. |
+| Line mapping | Python's `difflib` (`SequenceMatcher`, no autojunk) instead of diff-match-patch (no new dependency). Equal blocks map, and replaced blocks of equal length map line by line, so a span whose cited lines were edited in place follows (and shows `changed`) instead of turning lost. |
+| Project-file snapshots | when the file is cited or added as a source, and at the start of every checker run of the project (`link_check.check_project`, already debounced), not a separate sweeper. A binary project file cannot be a code source (422). |
+| Note versions | every save (`PUT …/sources/{source}/note`, `write_source_note` with `source`) makes a version; the debounce belongs to the editor (F1). |
+| Budget | `audit_log.source_id` with an index on `(user_id, source_id, at)`: the budget is per user, like papers' (the ADR's sketch said `token_id`). |
+| REST | the source routes serve people only (`tokens_ok=False`); agent tokens use the tools, which carry the caps and the audit. Writes need the editor role; guests read open sources only. The raw route always answers `text/plain` (code and notes are text; other kinds bring their own rules). |
+| Tool arguments | `upload_source(filename, content_base64, key)` and `write_source_note(text, title, source)`: the registry's `call(name, …)` reserves `name`. `upload_source` with `key` makes a new version of that upload; without it a new source (its key derived from the file name, `-2`, `-3` on clashes). `read_source` answers numbered `lines`, not one text. |
+| Removing evidence by address | `DELETE /claims/{claim_id}/evidence?address=` (members) beside the tool `remove_claim_evidence`; a source address matches the item at whatever version it is now. |
+| Chat search | the project chat has `search_sources` (all words, line by line, up to 20 hits); the agent tool `search_sources` stays for phase 3. |
+| Not yet | the frontend (F1), the kinds data, web, image, HTML (S1–S4; `source_vision` exists unused), copying sources with a project copy. |
 
 ## Build plan
 
