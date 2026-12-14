@@ -1058,14 +1058,15 @@ def seed_claims(ctx: Ctx) -> None:
     dismiss_statement(ctx, "Section~\\ref{sec:related} summarises")
 
 
-def dismiss_statement(ctx: Ctx, starts: str) -> None:
-    """Bob dismisses one unsupported statement (it needs no evidence: it describes the paper itself)."""
+def dismiss_statement(ctx: Ctx, starts: str, user: str = "bob") -> None:
+    """A person dismisses an unsupported statement (it needs no evidence, e.g. it describes the paper
+    itself)."""
     queue = ctx.admin.get(ctx.p("/verify?filter=unsupported"))
     for item in queue.get("items") or []:
         quote = item.get("quote") or (item.get("anchor") or {}).get("quote") or ""
         if item.get("type") == "statement" and quote.startswith(starts):
-            ctx.users["bob"].post(ctx.p(f"/statements/{item['id']}/dismiss"))
-            log("  bob dismissed an unsupported statement")
+            ctx.users[user].post(ctx.p(f"/statements/{item['id']}/dismiss"))
+            log(f"  {user} dismissed an unsupported statement")
 
 
 def seed_cite_item(ctx: Ctx) -> None:
@@ -1098,6 +1099,258 @@ def seed_unsupported(ctx: Ctx) -> None:
     ctx.agent("admin").tool("edit_project_file", path=path, find=text[text.index(anchor):line_end],
                             replace=text[text.index(anchor):line_end] + "\n" + UNSUPPORTED)
     log("  agent wrote an unsupported statement")
+
+
+# ── a richer Verify queue (section claims_rich) ────────────────────────────────────────────────
+
+INTRO, RELATED, APPROACH, EVAL = (f"sections/{n}.tex" for n in ("introduction", "related-work", "approach",
+                                                                  "evaluation"))
+RICH_U3 = "Selecting tests greedily by coverage gain has been studied for decades in test-suite minimisation."
+
+# New sentences: (file, the line they follow, writer, lines). "agent:<user>" writes through that user's
+# token (minimal diff: the sentences are recorded as agent-written and classified, so uncited literature
+# sentences become unsupported statements); "alice" types them (search & replace as a person).
+RICH_TEXT = [
+    (INTRO, "Generators based on \\acp{LLM} promise", "agent:admin", [
+        "Earlier studies found that developers rarely keep generated tests without editing them first."]),
+    (RELATED, "The generated tests reached a median statement coverage", "agent:admin", [
+        "When a generated test fails, TestPilot re-prompts the model with the failing test and its error message.",
+        "Its passing tests reach a median branch coverage of 52.8\\% across the 25 packages~\\cite{@@testpilot@@}."]),
+    (RELATED, "TestGen-LLM only recommends a test after", "agent:admin", [
+        "In Meta's test-a-thons it improved 11.5\\% of the classes it was applied to, and engineers accepted 73\\% of its recommendations~\\cite{@@testgen@@}.",
+        "Only 25\\% of the classes received a test that builds, passes without flakiness and adds line coverage~\\cite{@@testgen@@}."]),
+    (RELATED, "Yuan et al.\\ report that tests written", "agent:admin", [
+        "In their study, only 42.1\\% of the ChatGPT-generated tests compiled and 24.8\\% passed~\\cite{@@chattester@@}.",
+        "ChatTester feeds compiler error messages back to ChatGPT and raises the share of compilable tests from 39.0\\% to 73.3\\%~\\cite{@@chattester@@}."]),
+    (RELATED, "LIBRO turns bug reports into failing tests", "agent:admin", [
+        "LIBRO injects each generated test into the test class whose tokens overlap most with it~\\cite{@@libro@@}.",
+        "Across Defects4J, LIBRO reproduced 215 of the 750 studied bugs~\\cite{@@libro@@}."]),
+    (RELATED, "Pynguin brings search-based unit test generation", "agent:admin", [
+        "Its authors sum the tool up in one sentence:."]),  # cite_item quotes into it
+    (APPROACH, "where $S$ is the current suite.", "alice", [
+        "The filter follows TestGen-LLM, which recommends a test only if it builds, passes reliably and increases coverage~\\cite{@@testgen@@}.",
+        "The repair edge in Figure~\\ref{fig:pipeline} reuses the prompt template of ChatTester's iterative test refiner~\\cite{@@chattester@@}."]),
+    (APPROACH, "The repair edge in Figure", "agent:admin", [RICH_U3]),
+    (EVAL, "In our preliminary study,", "agent:alice", [
+        "Most flaky tests in the pilot depended on the system clock, on hash map iteration order or on shared temporary files~\\cite{@@internal@@}.",
+        "The share of flaky tests ranged from 4.4\\% for commons-lang to 14.6\\% for httpie~\\cite{@@internal@@}.",
+        "Previous work has shown that flaky tests erode developers' trust in the whole test suite."]),
+]
+
+# Claims on those sentences (and two existing ones). by: a user (claim route), "agent:<user>"
+# (link_evidence with that user's token) or "cite:<user>" (cite_item: inserts the \cite and makes the
+# claim). Evidence "slot#item key"; review (state, reviewer, note), applied once the checker is done;
+# then: what happens after the review ("evidence" added by the agent, a person's "edit", "delete").
+RICH_CLAIMS = [
+    {"path": INTRO, "by": "bob", "kind": "citation", "evidence": ["pynguin#fig:1"],
+     "quote": "Search-based tools such as EvoSuite~\\cite{@@evosuite@@} and Pynguin~\\cite{@@pynguin@@} generate tests\nautomatically, but their tests are often hard to read and their assertions are shallow.",
+     "review": ("rejected", "alice", "Fig. 1 of Pynguin only shows its execution steps; it says nothing about "
+                "readability or assertions. Cite a readability study instead (e.g. the ChatTester user study).")},
+    {"path": INTRO, "by": "alice", "evidence": ["chattester#s:45", "chattester#fig:5", "testpilot#s:52"],
+     "quote": "Generators based on \\acp{LLM} promise readable tests with meaningful assertions.",
+     "review": ("verified", "bob", "Both studies back it; the ChatTester user study (Fig. 5) is the stronger source.")},
+    {"path": RELATED, "by": "cite:admin", "find": "When a generated test fails, TestPilot re-prompts",
+     "cite": ("testpilot#fig:4", "with the failing test and its error message", False),
+     "evidence": ["testpilot#s:44"], "review": ("verified", "bob", None), "then": ("evidence", "testpilot#fig:8")},
+    {"path": RELATED, "by": "admin", "kind": "free", "find": "median branch coverage of 52.8",
+     "quote": "Its passing tests reach a median branch coverage of 52.8\\% across the 25 packages",
+     "evidence": ["testpilot#tab:2", "testpilot#s:306"], "review": ("verified", "admin", "Table 2, branch column."),
+     "then": ("edit", "tests reach a median", "tests achieve a median")},
+    {"path": RELATED, "by": "bob", "evidence": ["testgen#s:5", "testgen#fig:2"],
+     "quote": "In Meta's test-a-thons it improved 11.5\\% of the classes it was applied to, and engineers accepted 73\\% of its recommendations~\\cite{@@testgen@@}.",
+     "review": ("verified", "alice", "Both numbers are in the abstract; the Sankey diagram is context only.")},
+    {"path": RELATED, "by": "agent:admin", "evidence": ["testgen#s:190", "testgen#fig:2"], "review": None,
+     "quote": "Only 25\\% of the classes received a test that builds, passes without flakiness and adds line coverage"},
+    {"path": RELATED, "by": "alice", "evidence": ["chattester#tab:2", "chattester#s:145", "chattester#fig:4"],
+     "quote": "In their study, only 42.1\\% of the ChatGPT-generated tests compiled and 24.8\\% passed~\\cite{@@chattester@@}.",
+     "review": ("rejected", "bob", "Table 2 and the sentence give 42.1 % and 24.8 %, but Fig. 4 counts assertions, "
+                "not compilation: remove it and I'll verify.")},
+    {"path": RELATED, "by": "agent:admin", "evidence": ["chattester#fig:7", "chattester#tab:7", "chattester#s:276"],
+     "quote": "ChatTester feeds compiler error messages back to ChatGPT and raises the share of compilable tests from 39.0\\% to 73.3\\%",
+     "review": ("verified", "alice", None)},
+    {"path": RELATED, "by": "alice", "evidence": ["libro#eq:1", "libro#s:121", "libro#fig:31"],
+     "quote": "LIBRO injects each generated test into the test class whose tokens overlap most with it~\\cite{@@libro@@}.",
+     "review": ("verified", "admin", "Equation (1) is the token overlap; Fig. 1 shows where the injection happens.")},
+    {"path": RELATED, "by": "agent:alice", "evidence": ["libro#tab:4", "libro#fig:2"],
+     "quote": "Across Defects4J, LIBRO reproduced 215 of the 750 studied bugs~\\cite{@@libro@@}.",
+     "review": ("rejected", "bob", "Table IV says 251 of 750, not 215: the digits are swapped.")},
+    {"path": RELATED, "by": "cite:admin", "find": "Its authors sum the tool up", "evidence": [], "review": None,
+     "cite": ("pynguin#s:5", "Its authors sum the tool up in one sentence:", True)},
+    {"path": APPROACH, "by": "alice", "evidence": ["testgen#fig:1", "testgen#s:188"],
+     "quote": "The filter follows TestGen-LLM, which recommends a test only if it builds, passes reliably and increases coverage~\\cite{@@testgen@@}.",
+     "review": ("verified", "admin", None)},
+    {"path": APPROACH, "by": "bob", "kind": "free", "evidence": ["chattester#fig:9", "chattester#s:52"],
+     "quote": "The repair edge in Figure~\\ref{fig:pipeline} reuses the prompt template of ChatTester's iterative test refiner",
+     "review": ("verified", "alice", None), "then": ("delete",)},
+    {"path": EVAL, "by": "agent:alice", "evidence": ["internal#s:11", "internal#tab:1"],
+     "quote": "Most flaky tests in the pilot depended on the system clock, on hash map iteration order or on shared temporary files~\\cite{@@internal@@}.",
+     "review": ("verified", "bob", "Matches our report (confidential: agents see only the address).")},
+    {"path": EVAL, "by": "admin", "kind": "free", "evidence": ["internal#tab:1", "testgen#s:46"], "review": None,
+     "quote": "The share of flaky tests ranged from 4.4\\% for commons-lang to 14.6\\% for httpie"},
+]
+
+
+def user_client(ctx: Ctx, who: str) -> Client:
+    """``admin``/``alice``/… (session) or ``agent:<user>``/``cite:<user>`` (that user's seed token)."""
+    if ":" in who:
+        return ctx.agent(who.split(":", 1)[1])
+    return ctx.admin if who == "admin" else ctx.users[who]
+
+
+def person_replace(ctx: Ctx, who: str, path: str, find: str, replacement: str) -> None:
+    """A person's edit: project search & replace (literal, one file), as in the editor's search panel."""
+    file_id = files_by_path(ctx)[path]["id"]
+    user_client(ctx, who).post(ctx.p("/replace"), {"q": find, "case": True, "replacement": replacement,
+                                                   "files": [file_id]})
+
+
+def rich_insert(ctx: Ctx, path: str, after: str, writer: str, lines: list[str]) -> None:
+    text = file_text(ctx, path)
+    line = next((ln for ln in text.split("\n") if ln.startswith(after)), None)
+    if line is None:
+        ctx.note(f"claims_rich: no line starting with {after[:40]!r} in {path}")
+        return
+    if writer.startswith("agent:"):
+        end = text.index(line) + len(line)
+        content = text[:end] + "\n" + "\n".join(lines) + text[end:]
+        user_client(ctx, writer).tool("write_project_file", path=path, content=content)
+    else:
+        tail = line[-30:] + "\n" if text.count(line[-30:] + "\n") == 1 else line + "\n"
+        person_replace(ctx, writer, path, tail, tail + "\n".join(lines) + "\n")
+    log(f"  {writer} wrote {len(lines)} sentence(s) in {path}")
+
+
+def rich_text(ctx: Ctx) -> None:
+    """Insert the new sentences, unless they are there or a claim still remembers them (the orphan)."""
+    remembered = [(c.get("anchor") or {}).get("quote") or "" for c in ctx.admin.get(ctx.p("/claims"))]
+    for path, after, writer, lines in RICH_TEXT:
+        text = file_text(ctx, path)
+        new = [line for line in (substitute(ctx, s) for s in lines)  # start or end may have been edited
+               if line[:40] not in text and line[-40:] not in text
+               and not any(line[:40] in q for q in remembered)]
+        if new:
+            rich_insert(ctx, path, substitute(ctx, after), writer, new)
+
+
+def rich_find(ctx: Ctx, spec: dict) -> dict | None:
+    probe = substitute(ctx, spec.get("find") or spec["quote"])[:60]
+    return next((c for c in ctx.admin.get(ctx.p("/claims"))
+                 if probe in ((c.get("anchor") or {}).get("quote") or "")), None)
+
+
+def rich_ref(ctx: Ctx, evidence: str) -> tuple[dict, str]:
+    slot, key = evidence.split("#", 1)
+    return ctx.papers[slot], key
+
+
+def rich_make(ctx: Ctx, spec: dict) -> dict | None:
+    """Create one claim the way ``by`` says; returns it (as listed)."""
+    client, path = user_client(ctx, spec["by"]), spec["path"]
+    if spec["by"].startswith("cite:"):
+        paper, key = rich_ref(ctx, spec["cite"][0])
+        out = client.tool("cite_item", path=path, paper=paper["ref"], item_key=key,
+                          after=spec["cite"][1], quote=spec["cite"][2])
+        for ev in spec["evidence"]:
+            paper, key = rich_ref(ctx, ev)
+            client.tool("add_claim_evidence", claim=out["claim_id"], paper=paper["ref"], item_key=key)
+    elif spec["by"].startswith("agent:"):
+        refs = [f"{p['ref']}#{k}" for p, k in (rich_ref(ctx, ev) for ev in spec["evidence"])]
+        client.tool("link_evidence", path=path, quote=substitute(ctx, spec["quote"]), evidence=refs)
+    else:
+        evidence = [{"paper": p["id"], "item_key": k} for p, k in (rich_ref(ctx, ev) for ev in spec["evidence"])]
+        client.post(ctx.p("/claims"), {**span(ctx, path, substitute(ctx, spec["quote"])),
+                                       "kind": spec.get("kind"), "evidence": evidence})
+    return rich_find(ctx, spec)
+
+
+def rich_items_missing(ctx: Ctx) -> list[str]:
+    """Evidence addresses of RICH_CLAIMS whose paper is not ready or whose item key does not exist."""
+    missing = []
+    for spec in RICH_CLAIMS:
+        for ev in spec["evidence"] + ([spec["cite"][0]] if spec.get("cite") else []) + (
+                [spec["then"][1]] if (spec.get("then") or ("",))[0] == "evidence" else []):
+            paper, key = ctx.papers.get(ev.split("#")[0]), ev.split("#", 1)[1]
+            try:
+                ctx.admin.get(ctx.p(f"/papers/{paper['id']}/items/{urllib.parse.quote(key)}"))
+            except (ApiError, TypeError):
+                missing.append(ev)
+    return missing
+
+
+def wait_for_checker(ctx: Ctx, timeout: float = 240) -> None:
+    """Until the checker has judged every claim's current sentence and evidence (its fixes included),
+    so the reviews that follow record the final evidence."""
+    def settled():
+        claims = ctx.admin.get(ctx.p("/claims"))
+        due = [c for c in claims if (c.get("anchor") or {}).get("state") != "orphaned"
+               and (not c.get("check") or c["check"].get("stale"))]
+        return not due
+    try:
+        wait_for("the checker", settled, timeout, every=4)
+    except TimeoutError:
+        ctx.note("claims_rich: the checker did not finish in time; reviews were set anyway")
+
+
+def rich_after(ctx: Ctx, spec: dict, claim: dict) -> None:
+    """What happens after the review: the agent adds evidence, a person rewords or deletes the sentence."""
+    then = spec.get("then")
+    if not then or claim["review"]["state"] == "unverified":
+        return
+    text = file_text(ctx, spec["path"])
+    if then[0] == "evidence" and then[1].split("#", 1)[1] not in {e["item_key"] for e in claim["evidence"]}:
+        paper, key = rich_ref(ctx, then[1])
+        ctx.agent("admin").tool("add_claim_evidence", claim=claim["id"], paper=paper["ref"], item_key=key)
+        log("  agent added evidence to a verified claim -> 'changed since review'")
+    elif then[0] == "edit" and then[1] in text:
+        person_replace(ctx, "alice", spec["path"], then[1], then[2])
+        log("  alice reworded a verified sentence -> 'changed since review'")
+    elif then[0] == "delete":
+        probe = substitute(ctx, spec["quote"])[:60]
+        line = next((ln for ln in text.split("\n") if ln.startswith(probe)), None)
+        if line is not None:
+            person_replace(ctx, "alice", spec["path"], line + "\n", "")
+            log("  alice deleted a verified sentence -> orphaned claim")
+
+
+def seed_claims_rich(ctx: Ctx) -> None:
+    """A fuller Verify queue on top of ``claims``: ~15 more claims in every section, with 2-3 evidence
+    items each (sentences, figures, tables, an equation; some not supporting), citation and free claims,
+    made by people, agent tokens (link_evidence, cite_item, one quoting) on open and confidential papers;
+    reviews by admin, alice and bob (verified, rejected with notes, unverified), two changed after their
+    review (reworded; evidence added), one orphaned; more unsupported statements, one dismissed."""
+    log("claims (rich)")
+    refresh_papers(ctx)
+    missing = rich_items_missing(ctx)
+    if missing:
+        ctx.note(f"claims_rich skipped: evidence items not found: {', '.join(missing)}")
+        return
+    rich_text(ctx)
+    made = []
+    for spec in RICH_CLAIMS:
+        claim = rich_find(ctx, spec)
+        if claim is None:
+            claim = rich_make(ctx, spec)
+            log(f"  claim by {spec['by']}: {(claim or {}).get('kind')}, {len(spec['evidence'])} evidence")
+        made.append(claim)
+    ctx.admin.post(ctx.p("/verify/check"))
+    wait_for_checker(ctx)
+    for spec in RICH_CLAIMS:
+        claim = rich_find(ctx, spec)
+        if claim and spec["review"] and claim["review"]["state"] == "unverified":
+            review_claim(ctx, claim, spec)
+    for spec in RICH_CLAIMS:
+        claim = rich_find(ctx, spec)
+        if claim:
+            rich_after(ctx, spec, claim)
+    try:  # classified by the check job right after the claims; already dismissed on a re-run
+        wait_for("the statement to be classified", lambda: any(
+            (i.get("anchor") or {}).get("quote", "").startswith(RICH_U3)
+            for i in ctx.admin.get(ctx.p("/verify?filter=unsupported"))["items"]), 30)
+        dismiss_statement(ctx, RICH_U3, user="alice")
+    except TimeoutError:
+        pass
+    ctx.admin.post(ctx.p("/verify/check"))
+    snapshot(ctx, "richer claims")
 
 
 # ── sharing, tokens ────────────────────────────────────────────────────────────────────────────
@@ -1297,6 +1550,7 @@ SECTIONS = {
     "comments": seed_comments,
     "suggestions": seed_suggestions,
     "claims": seed_claims,
+    "claims_rich": seed_claims_rich,
     "share": seed_share_links,
     "tokens": seed_tokens,
     "git": seed_git_push,

@@ -19,7 +19,7 @@ cd backend && uv run python ../scripts/seed-demo.py \
 | `--user-password` | `demo-pass-1` | password of `alice`, `bob`, `carol` |
 | `--cache-dir` | `~/.cache/sqa-seed-demo` | downloaded arXiv PDFs |
 | `--db-url` | – | lets the seed backdate one share link (no API sets a past expiry) |
-| `--only` | all | comma-separated sections, e.g. `claims,share` |
+| `--only` | all | comma-separated sections, e.g. `claims,share`, or `claims_rich` on an existing demo |
 | `--reset` | – | deletes the three demo projects first, then seeds from scratch |
 
 The script is **idempotent**: each section looks for what it would create and skips it, so a re-run
@@ -80,6 +80,26 @@ spell check English with a project dictionary, auto-compile on.
   lists **unsupported statements** (bob dismissed one that needs no evidence). Cites without a
   claim appear as *unlinked citations*. The checker runs on the mock model, so its verdicts are
   word-overlap placeholders.
+- **More claims** (section `claims_rich`, after `claims`): 15 more, so the Verify queue holds 23
+  claims in introduction, related work, approach and evaluation (10 citation, 13 free).
+  - *Evidence*: most have two or three items across sentences, figures (TestPilot's refiner
+    example, TestGen-LLM's Sankey diagram, LIBRO's overview), tables (ChatTester's correctness
+    table, LIBRO's Table IV) and an equation (LIBRO's Equation 1); in some one item supports the
+    sentence and another does not (a reviewer says which). Two link the confidential report, one
+    together with an open paper, so tokens see those claims' evidence as addresses only and get no
+    checker rationale; guests do not see them.
+  - *Made by*: admin, alice and bob over the claim routes; the agent tokens of admin and alice
+    with `link_evidence`, and with `cite_item` (one quoting the item: `\enquote{…}~\cite{…}`).
+    The new related-work sentences were written by an agent token, two approach sentences by
+    alice as a person.
+  - *Reviews*: verified by admin, alice and bob (some with a note), rejected with notes (an
+    irrelevant figure among the evidence; a wrong number, 215 instead of 251), unverified; two
+    more *changed since review* (alice reworded one, the agent added evidence to the other) and
+    one **orphaned** (alice deleted its verified sentence: listed last, without location).
+  - *Unsupported statements*: the agent tokens wrote three sentences about prior work without
+    evidence (introduction, approach, evaluation); alice dismissed the one in the approach.
+  - Not covered: claims made by the project chat (the mock model never proposes edits) and by
+    share-link guests (the seed keeps no share-link secret).
 - **Share links**: view, comment and edit links with labels and expiry, one revoked and one expired
   (the latter only with `--db-url`).
 - **Agent tokens**: *Claude Code (demo)* with every scope (secret printed once) and alice's
@@ -115,6 +135,23 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       raw log, word count; *Compile target* lists `drafts/internal-report.tex`; SyncTeX both ways.
 - [ ] **Verify claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*;
       keys V / R / S / E / A / D; *LaTeX | PDF* switch.
+  - [ ] *All* lists 23 claims and 5 unsupported statements in reading order; the progress reads
+        *10 of 23 verified*.
+  - [ ] Claims with three evidence items: *Generators based on \acp{LLM} promise…* (two papers,
+        sentence + figure), *LIBRO injects each generated test…* (equation, sentence, figure),
+        *ChatTester feeds compiler error messages…* (figure, table, sentence; linked by an agent).
+  - [ ] *Rejected* (4): notes by alice and bob, e.g. *Across Defects4J, LIBRO reproduced 215…*
+        (wrong number) and *In their study, only 42.1%…* (one of three items does not support it).
+  - [ ] *Changed* (3): *Its passing tests achieve…* (reworded after review) and *When a generated
+        test fails…* (evidence added after review to a `cite_item` claim).
+  - [ ] *Verified*: reviewers admin, alice, bob; *Most flaky tests in the pilot…* cites the
+        confidential report.
+  - [ ] Last in *All*: the orphaned claim *The repair edge in Figure…* (no location, *not found
+        in the text any more*; it keeps its *Verified* state); Literature → *Claims* lists it under
+        *Orphaned* with *Re-attach*.
+  - [ ] *Its authors sum the tool up in one sentence:* holds a quotation inserted by `cite_item`.
+  - [ ] Agent view: `list_claim_reviews` with the token shows the claims on the confidential
+        report without item text or checker rationale.
 - [ ] **Git & history**: commits by different authors with diffs, versions *Outline* and *First
       full draft*, restore a file; clone URL.
 - [ ] **Share & members**: four members with roles; share links of each role, revoked and expired
