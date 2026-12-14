@@ -53,7 +53,8 @@ are included).
   words marked, and follows the queue as you walk it; the choice is remembered in this browser.
   Without a build that has a PDF and SyncTeX data for the sentence, the source is shown with a hint.
 - **Right**: the evidence — paper, item, page, who linked it — and the PDF page of the selected
-  item with the passage highlighted.
+  item with the passage highlighted. A [source](./sources) span shows in its viewer instead, the span
+  marked; one a newer version changed shows as a diff.
 
 Keys (not while typing in a field):
 
@@ -64,7 +65,7 @@ Keys (not while typing in a field):
 | S or → | skip to the next |
 | ← | back |
 | E | open the sentence in the editor |
-| A | add evidence: search the project's papers, pick an item |
+| A | add evidence: search the project's papers and pick an item, or (tab *Sources*) select a span of a source |
 | D | (unsupported statement) dismiss: it needs no evidence |
 | G | move the claim (or the selected claims) to a validation group |
 

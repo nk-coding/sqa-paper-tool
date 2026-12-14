@@ -317,7 +317,11 @@ Evidence beyond papers (ADR 2; built: code, notes, web links and HTML artefacts)
   `text/plain`, attachment, `nosniff`, CSP sandbox), `GET /{source}/document?version=` (HTML artefacts:
   the sandboxed viewer's JSON), `PATCH /{source}` `{confidential}`,
   `DELETE /{source}`; reads from the viewer role, writes from the editor role, guests read only. A
-  claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`.
+  claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`. A list
+  row's `citations` counts `current`, `lost`, `claims` and `changed` (current evidence a newer version
+  changed, `prev_version_id` set: the panel's *changed* pill). `GET /api/source-kinds` (signed-in
+  people) lists the kinds whose resolver is registered; the add menu offers *Add link* once it holds
+  `web`.
 - **Agent tools** (`access/project_tools/sources.py`): `list_sources`, `get_source`, `read_source`,
   `upload_source`, `add_source` (`project_file` or `url`), `refetch_source`, `write_source_note`,
   `publish_artefact`, `remove_source`; the evidence tools
@@ -452,6 +456,33 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
   group's progress and sign-off) narrows the margin's counts (`countsFor(…, group)`) and, when none of
   the group's cards is in view, scrolls the editor to the first one; the group pill and *Move to
   group* live in `ClaimRow` (on a folded card the pill goes before the cite command).
+- Sources (ADR 2 F1, `components/sources/`, guide [Sources](../guide/sources)): rail section `sources`
+  (lucide `Paperclip`, panel and view, guests too) with `SourcesPanel` (rows `SourceRow`, pills from
+  `kinds.ts` `sourcePills`, add menu, file drops) and the view `views/project/SourceView.vue` at
+  `sources/:sourceKey?v=&sel=&diff=` (`v` = 12 hex or `v3`, none = head; `sel` = selector; `diff` = the
+  older version compared). The list lives in the pinia store `sources` (reloaded after writes and,
+  debounced, on `claims` events). **Viewer framework**: `registry.ts` maps a kind to `{viewer, diff}`
+  (`registerSourceViewer`); every viewer takes `SourceViewerProps` (`api`, `source`, `version`, `head`,
+  `selector`, `mode` `view` | `pick` | `focus`, `editable`) and emits `select(selector)`; a kind without
+  its own viewer opens in the read-only text viewer (so does `html` for now: its markup as text, never
+  rendered, until the sandboxed frame viewer), and the text diff (Monaco `createDiffEditor`) is
+  every kind's default diff. `SourceStage` is the one place that picks viewer or diff (source view,
+  picker, Verify). Built viewers: `TextSourceViewer` (code and the fallback: read-only Monaco,
+  highlighting from the format's language only, a selection → whole lines `L<a>-L<b>`) and
+  `NoteSourceViewer` (Monaco markdown; editable on the head for editors; `noteSaver.ts` saves 2 s after
+  the last change and at once before a selection is cited; lines or paragraphs `p:<n>`, counted as
+  `sources/resolve/note.py` counts them, `lib/sources/address.ts`). Version texts are cached per
+  source and version (`useSourceText.ts`; the content route's normalised lines, a note's raw bytes for
+  editing). **Attach flow**: `EvidencePicker` has pill tabs *Papers | Sources* (`SourcePicker`: list →
+  viewer in `pick` mode → *Attach selection* / *Attach whole source*, emits the address); the view's
+  `SourceSelectionBar` (always shown, so selecting never shifts the text) offers the address as a drag
+  (`lib/evidenceDrag.ts` payload with `address`, no paper), copy and *Link to claim…*
+  (`LinkToClaimPopover`). A source dropped into a .tex file links the sentence at the drop place
+  (`evidenceCite.ts` `linkSourceDropped`; nothing inserted), on a claim card it joins the claim.
+  `Evidence` is a union (`PaperEvidence | SourceEvidence`, `isSourceEvidence`); claim cards render
+  `SourceEvidenceRow`, hovers *name · selector* (`lib/sources/evidence.ts`), and `EvidencePane` shows
+  `SourceEvidenceView` (the viewer in `focus` mode at the evidence's version; for changed evidence the
+  diff `prev_version` → version, switchable to *Now*).
 
 ## Guards
 
@@ -488,7 +519,13 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
 `anOrphanedClaimIsReattachedNotVerified.test.ts`,
 `verifyModeMarksStatesAndWalksTheQueueByKeyboard.test.ts`,
 `verifyQueueRendersOnlyTheRowsInViewAndUpdatesItemsInPlace.test.ts`,
-`aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts` and
+`aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,
+`test_the_source_list_counts_cited_spans_a_new_version_changed.py`, vitest
+`sourceAddressesAndSpansMatchTheServersSelectors.test.ts`,
+`aSourceKindWithoutItsOwnViewerFallsBackToReadOnlyText.test.ts`,
+`noteSavesAreDebouncedAndFlushedBeforeASelectionIsCited.test.ts`,
+`sourceSpansDragLikeReaderItemsWithTheirAddress.test.ts`,
+`sourceRowsAndCardsNameASourceByNameSpanAndState.test.ts` and
 `annotationDecorationsMapAnchorsOntoMonacoRanges.test.ts`, e2e
 `writing-verify-mode-walks-claims-by-keyboard.spec.ts` and
 `long-pdfs-margins-and-queues-render-only-what-is-in-view.spec.ts`.

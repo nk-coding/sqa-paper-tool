@@ -100,13 +100,13 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   (`TOP_BAR`, layout/topBar.ts) every shell page starts with, so logo, title and bar share a
   centre line and the sheets start with the first rail item (docs/develop/architecture.md). Outside a project the **app rail** (`AppRail`): logo,
   Projects, Admin; bottom: settings gear, account. Inside a project the **project activity bar**
-  (`ProjectRail`): Files (+ outline), Search & replace, Literature, Verify claims, Chat, Git & history,
-  Share & members; bottom: project settings gear, settings gear, account (logo = back to projects).
+  (`ProjectRail`): Files (+ outline), Search & replace, Literature, Sources, Verify claims, Chat, Git &
+  history, Share & members; bottom: project settings gear, settings gear, account (logo = back to projects).
 - **Settings are dialogs, not pages** (2026-12-11; `components/settings/`, `dialogQuery.ts`):
   global settings (Account, Appearance = theme + language, Agent tokens) at `?settings=<section>`
   over any page, project settings at `?projectSettings=<section>`; language and theme live only
   there, never in the rail.
-  Files, Search, Literature (compact list + add), Git & history and Share open a resizable
+  Files, Search, Literature (compact list + add), Sources (compact list + add), Git & history and Share open a resizable
   side panel; clicking the active item toggles it (VS Code). Share-link guests (`/s/:token`) get
   the same shell with a reduced rail; no rail on `/login`. The review margin (comments, claims,
   suggestions beside the editor) is toggled from the editor toolbar. Pages keep a slim header.

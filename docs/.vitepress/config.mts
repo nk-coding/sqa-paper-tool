@@ -14,6 +14,7 @@ const SECTIONS: Section[] = [
       { path: 'getting-started', title: 'Getting started' },
       { path: 'sign-in', title: 'Signing in' },
       { path: 'related-work', title: 'Literature' },
+      { path: 'sources', title: 'Sources' },
       { path: 'chat', title: 'Chat and reports' },
       { path: 'agent-tokens', title: 'Agent tokens and MCP' },
       { path: 'verifying-citations', title: 'Verifying citations' },

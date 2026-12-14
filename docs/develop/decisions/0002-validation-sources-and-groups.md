@@ -447,7 +447,25 @@ built as described in [Claim verification → Sources](../claim-verification#sou
 | Tool arguments | `upload_source(filename, content_base64, key)` and `write_source_note(text, title, source)`: the registry's `call(name, …)` reserves `name`. `upload_source` with `key` makes a new version of that upload; without it a new source (its key derived from the file name, `-2`, `-3` on clashes). `read_source` answers numbered `lines`, not one text. |
 | Removing evidence by address | `DELETE /claims/{claim_id}/evidence?address=` (members) beside the tool `remove_claim_evidence`; a source address matches the item at whatever version it is now. |
 | Chat search | the project chat has `search_sources` (all words, line by line, up to 20 hits); the agent tool `search_sources` stays for phase 3. |
-| Not yet | the frontend (F1), the kinds data, web, image, HTML (S1–S4; `source_vision` exists unused), copying sources with a project copy. |
+| Not yet | the kinds data, web, image, HTML (S1–S4; `source_vision` exists unused), copying sources with a project copy. The frontend: see F1 below. |
+
+## Built: sources frontend (F1)
+
+The Sources rail item, panel, source view, viewer framework (code and note viewers, text diff), the
+attach flow and source evidence in Verify, claim cards and hovers are built as described in
+[Claim verification → Frontend](../claim-verification#frontend) and the guide page
+[Sources](../../guide/sources). Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Route | `/p/:projectId/sources/:sourceKey?v=&sel=&diff=` (the app's project prefix is `/p/`, guests `/s/:token/…`); `diff` names the older version compared, `v` takes the 12 hex digits or `v3`. |
+| *Changed upstream* pill | counts current evidence a newer version changed (`citations.changed`, `prev_version_id` set; added to the list shape), so it means "cited spans changed", not "the project file differs from the last snapshot" (snapshots are taken on citing and before each check anyway). |
+| *Add link* | in the menu from the start, disabled with a tooltip until `GET /api/source-kinds` (new, signed-in people) lists `web`; it then posts `{url}` to `POST …/sources`, the shape S2 is expected to add. |
+| Viewer contract | `registry.ts`: `registerSourceViewer(kind, {viewer, diff?})`; props `SourceViewerProps` (`api`, `source`, `version`, `head`, `selector`, `mode` `view`, `pick` or `focus`, `editable`), event `select(selector)`. A kind without a viewer opens in the read-only text viewer; the Monaco text diff is every kind's default diff (S1–S4 register theirs). |
+| Notes | edited from the raw bytes of the head (not the normalised lines), saved 2 s after the last change and at once before a selection is cited; the address of a selection in an editable note names no version (the head when attached). Older versions are read-only. |
+| Selections | the selection bar is always shown (selecting never shifts the text under the pointer) and also holds the chips of the spans claims cite. |
+| Drop into the editor | a source span inserts nothing (sources have no `\cite`, open question 8): it joins the claim covering the drop place, else a new claim on the sentence there gets it. |
+| Verify | source evidence shows in its viewer in `focus` mode (read-only) at the evidence's version; changed evidence opens as the diff `prev_version` → version with *Now* beside it. |
 
 ## Built: HTML artefacts (S4)
 
