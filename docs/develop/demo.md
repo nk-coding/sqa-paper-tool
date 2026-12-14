@@ -60,6 +60,11 @@ spell check English with a project dictionary, auto-compile on.
   a PNG figure (`figures/coverage.png`, drawn by the script), a TikZ figure, a booktabs table,
   equations with project macros (`\cov`, `\argmax`), a deliberate typo for the spell checker and an
   unresolved `\cite{fraser2013whole}` for the quick fix. Compiled, so PDF and SyncTeX exist.
+- **Diagram** (section `diagrams`): a HyLiMo class diagram of the approach, `figures/approach.hyl`,
+  whose header names `figures/approach-diagram.pdf`; the approach section includes that PDF. The
+  seed renders it with the app's own renderer (`frontend/scripts/hylimo-pdf.ts`, needs Node ≥ 22.18
+  and the frontend's `node_modules`); without them it skips the figure and says so, and a member's
+  browser renders the PDF once the project is open ([HyLiMo diagrams](./hylimo)).
 - **History**: commits by admin (outline), alice's token (related work), admin (approach and
   evaluation), a `git push` over HTTP with the agent token (`notes/pilot-run.md`), later review
   edits; named versions *Outline* and *First full draft*.

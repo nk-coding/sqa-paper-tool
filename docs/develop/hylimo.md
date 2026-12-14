@@ -24,6 +24,7 @@ pinned exactly (an alpha: upgrading is a version bump plus a look at this page's
 | `…/hylimo/document.ts`, `providers.ts` | one editor's model on the server: incremental `didChange`, diagnostics as Monaco markers, graphical edits into the model, "show in source"; completion |
 | `…/hylimo/DiagramCanvas.vue`, `canvas.ts` | HyLiMo's sprotty canvas (`@hylimo/diagram-ui`), read-only through sprotty's locker for viewers; the diagram config from the app's tokens and theme |
 | `…/hylimo/render.ts`, `exporter.ts` | source → PDF (HyLiMo's `DiagramEngine` + `PDFRenderer`), in the open diagram's worker or with a lease of its own (the sweep) |
+| `frontend/scripts/hylimo-pdf.ts` | the same render from the command line (`node scripts/hylimo-pdf.ts < x.hyl > x.pdf`), for scripts such as the demo seed |
 | `…/hylimo/DiagramPane.vue` | the shared export bar (`diagrams/DiagramExportBar.vue`) over the canvas; `exportable()` in `useDiagramServer.ts` hands the generic export the Y.Text, Monaco edits and the renderer |
 
 ## The hybrid editor

@@ -38,6 +38,7 @@ import urllib.request
 import uuid
 import zlib
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 DEMO_TITLE = "Demo: Related work on LLM-based test generation"
@@ -409,6 +410,86 @@ where $S$ is the current suite. It is neccessary to rerun each kept test $k = 10
   \end{tikzpicture}
   \caption{Generation pipeline: candidate tests are built, executed and rerun before they are kept.}
   \label{fig:pipeline}
+\end{figure}
+"""
+
+# The approach as a HyLiMo class diagram (docs/develop/hylimo.md); its header line names the PDF that
+# sections/approach.tex includes.
+DIAGRAM_PATH = "figures/approach.hyl"
+DIAGRAM_PDF = "figures/approach-diagram.pdf"
+DIAGRAM_HYL = """// The generation pipeline of sections/approach.tex, one focal method m at a time.
+// export: figures/approach-diagram.pdf
+classDiagram {
+    class("PromptBuilder") {
+        public {
+            build(m : Method, S : Suite) : Prompt
+            repair(p : Prompt, r : Result) : Prompt
+        }
+    } layout {
+        pos = apos(0, 0)
+    }
+    class("LlmClient") {
+        public {
+            generate(p : Prompt) : Test [*]
+        }
+    } layout {
+        pos = apos(460, 0)
+    }
+    class("CandidateRunner") {
+        public {
+            compile(t : Test) : Boolean
+            run(t : Test) : Result
+        }
+    } layout {
+        pos = apos(460, 170)
+    }
+    class("CoverageSelector") {
+        public {
+            gain(t : Test) : Real
+            select(T : Test [*]) : Test
+        }
+    } layout {
+        pos = apos(460, 340)
+    }
+    class("FlakinessCheck") {
+        public {
+            k : Int
+            isStable(t : Test) : Boolean
+        }
+    } layout {
+        pos = apos(0, 340)
+    }
+    PromptBuilder --> LlmClient with {
+        over = start(0).line(end(0.5))
+        label("prompt", 0.5, 18)
+    }
+    LlmClient --> CandidateRunner with {
+        over = start(0.25).line(end(0.75))
+        label("candidates", 0.5, 48)
+    }
+    CandidateRunner --> CoverageSelector with {
+        over = start(0.25).line(end(0.75))
+        label("compiling, passing", 0.5, 72)
+    }
+    CoverageSelector --> FlakinessCheck with {
+        over = start(0.5).line(end(0))
+        label("best test", 0.5, -18)
+    }
+    CandidateRunner ..> PromptBuilder with {
+        over = start(0.5).line(end(0.25))
+        label("failure", 0.5, 14)
+    }
+}
+"""
+DIAGRAM_FIGURE = r"""
+Figure~\ref{fig:approach-diagram} names the components behind the pipeline. It is drawn as a
+HyLiMo diagram (\texttt{figures/approach.hyl}); the editor writes its PDF whenever the diagram changes.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/approach-diagram.pdf}
+  \caption{Components of the generation pipeline: failing candidates go back to the prompt builder for repair.}
+  \label{fig:approach-diagram}
 \end{figure}
 """
 
@@ -1164,11 +1245,54 @@ def seed_other_projects(ctx: Ctx) -> None:
         log(f"  {ARCHIVED_TITLE} (archived)")
 
 
+# ── diagrams ───────────────────────────────────────────────────────────────────────────────────
+
+
+def render_diagram(source: str) -> bytes | None:
+    """The diagram's PDF from the app's own renderer (frontend/scripts/hylimo-pdf.ts, Node >= 22.18
+    with the frontend's node_modules); None when that is not available here."""
+    frontend = Path(__file__).resolve().parent.parent / "frontend"
+    if shutil.which("node") is None or not (frontend / "node_modules" / "@hylimo" / "diagram").is_dir():
+        return None
+    done = subprocess.run(["node", "scripts/hylimo-pdf.ts"], cwd=frontend, input=source.encode(),
+                          capture_output=True, timeout=300)
+    if done.returncode != 0:
+        raise RuntimeError(f"hylimo-pdf: {done.stderr.decode(errors='replace')[:300]}")
+    return done.stdout
+
+
+def seed_diagrams(ctx: Ctx) -> None:
+    """A HyLiMo diagram of the approach (figures/approach.hyl), its PDF at the target its header names
+    (rendered here and uploaded; a member's browser re-renders it after edits), and the figure in
+    sections/approach.tex. The figure is added only once the PDF exists, so the build never breaks."""
+    log("diagrams")
+    have = files_by_path(ctx)
+    if DIAGRAM_PATH not in have:
+        ctx.admin.post(ctx.p("/files"), {"path": DIAGRAM_PATH, "content": DIAGRAM_HYL})
+        have = files_by_path(ctx)
+    pdf_file = have.get(DIAGRAM_PDF)
+    stamp = lambda f: datetime.fromisoformat(f["updated_at"])  # noqa: E731
+    if pdf_file is None or stamp(pdf_file) < stamp(have[DIAGRAM_PATH]):
+        pdf = render_diagram(file_text(ctx, DIAGRAM_PATH))
+        if pdf is None:
+            ctx.note(f"{DIAGRAM_PDF} not rendered (needs node and frontend/node_modules); opening the "
+                     "project in a browser renders it, then re-run --only diagrams for the figure")
+            return
+        ctx.admin.upload(ctx.p("/files/upload"), {"path": DIAGRAM_PDF}, "approach-diagram.pdf", pdf,
+                         "application/pdf")
+        log(f"  {DIAGRAM_PDF} rendered")
+    approach = file_text(ctx, "sections/approach.tex")
+    if DIAGRAM_PDF not in approach:
+        write_file(ctx, ctx.agent("admin"), "sections/approach.tex", approach.rstrip("\n") + "\n" + DIAGRAM_FIGURE)
+        snapshot(ctx, "approach diagram")
+
+
 # ── driver ─────────────────────────────────────────────────────────────────────────────────────
 
 SECTIONS = {
     "papers": seed_papers,
     "manuscript": seed_manuscript,
+    "diagrams": seed_diagrams,
     "compile": seed_compile,
     "comments": seed_comments,
     "suggestions": seed_suggestions,
@@ -1179,8 +1303,8 @@ SECTIONS = {
     "chat": seed_chat,
     "others": seed_other_projects,
 }
-# Later features plug in here as further sections (e.g. "diagrams" for .hyl files, "track-changes",
-# "validation"): a function taking Ctx, added to SECTIONS in the order it needs.
+# Later features plug in here as further sections (e.g. "track-changes", "validation"): a function
+# taking Ctx, added to SECTIONS in the order it needs.
 
 
 def reset(ctx: Ctx) -> None:
