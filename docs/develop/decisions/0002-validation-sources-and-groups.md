@@ -470,6 +470,29 @@ differs from or adds to the text above:
 | Report | the evidence line names `element #<key>, static text` (or `whole page, static text`); the excerpt keeps line breaks (table rows). |
 | Not yet | the sandboxed viewer and its guard `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` (phase 3, on F1); the project chat's `search_sources` still searches code and notes only; `ARTEFACT_ORIGIN` (open question 11). |
 
+## Built: web link sources (S2)
+
+Web links are built as described in [Claim verification → Sources](../claim-verification#sources)
+(no migration: the fetch state lives in `sources.settings.fetch`). Where the build differs from or adds
+to the text above:
+
+| Topic | Built |
+|---|---|
+| Tools and routes | `add_source` takes `url` beside `project_file` (exactly one); `refetch_source(source)`. People: `POST …/sources/links` `{url}` (201) and `POST …/sources/{source}/refetch` (202). Both answer at once with `fetch.state` `queued`; the worker's `source_fetch` job does the rest, callers poll `get_source` / `GET …/sources/{source}`. A link the project already has answers that source (`existing: true`), and a queued or running fetch is not queued twice. |
+| Static checks first | scheme, port, userinfo, length, names and allow/deny patterns are checked in the request (422 with the reason); name resolution, address vetting and the fetch only in the worker. A refused or failed fetch is recorded (`fetch.state = failed`, `error`, `code`: `refused`, `pdf`, `unsupported`, `too_large`, `timeout`, `http`, `failed`, `disabled`) and not retried. |
+| Names refused | besides single-label names, `*.svc` and `*.cluster.local` also `localhost`, `*.local`, `*.internal` (all would fail the address vetting anyway). |
+| Embedded addresses | IPv4-mapped, IPv4-compatible and NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`) forms are judged by the IPv4 address inside alone, so a public NAT64 address passes (IPv6-only clusters with DNS64); 6to4 and Teredo by the inside and the outside. `fec0::/10` (site-local) is refused too. |
+| Pinning | an httpcore network backend connects the vetted IP and refuses any other host; the URL keeps the name, so `Host`, SNI and the certificate check use it. With `SOURCES_FETCH_PROXY` (http/https proxies) names and addresses are vetted the same way, then the proxy connects by name: pinning through a `CONNECT` tunnel would break SNI, and the proxy is the egress point that enforces its own rules. |
+| Decompression | `Accept-Encoding: gzip, deflate`, decoded here with a bounded output (zlib `max_length`), so a gzip bomb stops at 10 MB instead of being inflated; other encodings are refused. |
+| `SOURCES_FETCH_PORTS` | widens 80/443 by the listed ports, never narrows. `SOURCES_WEB_FETCH` defaults to `true` (like `METADATA_LOOKUPS`). |
+| Allowance | counted per user for members and tokens alike: token uploads (`audit_log`) plus the user's `source_fetch` jobs of the last hour, 120 together; uploads count the fetches too. |
+| Formats | `application/xhtml+xml` counts as HTML, `text/x-markdown` as Markdown; a `text/plain` answer whose path ends in `.md`, `.csv` or `.json` keeps that format. A PDF is recognised by its type or its `%PDF-` bytes. |
+| Text layer | blocks `{key: p:<n>, start, end, text, level?, sentences}` joined by a blank line; sections are numbered flat (`sec:1`, `sec:2`, … in page order) and run to the next heading of the same or a higher level. CSV fetched as a web page becomes one block per record and JSON one block per pretty-printed line (the data kind, S1, cites rows and pointers). |
+| Locator | `{kind: "passage", unit, first, last, start, end, sentences}`: `start`/`end` are offsets in the layer's text as the ADR says, `first`/`last` the unit numbers, `sentences` the first and last sentence inside (what capped excerpts number). |
+| Relocation | the quote with 32 characters of context (`ydocs.textquote`, the anchors' scoring) maps onto the units it covers by at least half of each; a section follows by its whole text, else by its heading, and must land on a heading. |
+| Viewer data | `GET …/content` without a selector adds `layer` (`title`, `format`, `blocks` with sentences, `sections`) for the web viewer (F1, phase 3); tools never return it (a confidential page would come whole). |
+| Checker, report, chat | evidence items carry `url` and `fetched_at` (the report's web fields); the checker labels items `(web, <host>, fetched <date>, <selector>)`; the project chat's `search_sources` also searches web sentences. Nothing of this fetches. |
+
 ## Build plan
 
 Phase 1 sets the shared seams. After it, the streams in phase 2 touch disjoint modules and can run in

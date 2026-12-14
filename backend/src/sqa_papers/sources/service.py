@@ -63,6 +63,7 @@ def brief(row: dict, citations: dict | None = None) -> dict:
         "head": head, "address": (address.format_address(row["key"], row["head_sha256"])
                                   if row.get("head_sha256") else f"src:{row['key']}"),
         "citations": citations or {"current": 0, "lost": 0, "claims": 0},
+        "fetch": (row.get("settings") or {}).get("fetch") if row["kind"] == "web" else None,
         "created_via": row["created_via"], "created_at": row["created_at"], "updated_at": row["updated_at"]})
 
 
@@ -102,9 +103,11 @@ def detail(conn, who: Who, ident: str) -> dict:
     return jsonable({**out, "versions": versions, "evidence": _evidence_of(conn, str(row["id"]))})
 
 
-def read(conn, who: Who, ident: str, *, version: str | None = None, selector: str | None = None) -> dict:
+def read(conn, who: Who, ident: str, *, version: str | None = None, selector: str | None = None,
+         with_layer: bool = False) -> dict:
     """The cited span (or the whole source) of a version (default: the head) as text and numbered pieces.
-    Callers that cap (agent tools on confidential sources) cut ``pieces`` and rebuild ``text``."""
+    Callers that cap (agent tools on confidential sources) cut ``pieces`` and rebuild ``text``.
+    ``with_layer`` (the people's viewer only): kinds with a text layer add it whole as ``layer``."""
     row = get(conn, who, ident)
     ver = model.version(conn, row, version)
     resolver = resolve.for_kind(row["kind"])
@@ -114,7 +117,8 @@ def read(conn, who: Who, ident: str, *, version: str | None = None, selector: st
         "head": ver.id == str(row["head_version_id"]),
         "address": address.format_address(row["key"], ver.sha256, span.selector), "selector": span.selector,
         "label": span.label, "locator": span.locator, "text": span.text, "pieces": resolver.pieces(span),
-        "meta": ver.meta, "mime": ver.mime, "truncated": False})
+        "meta": ver.meta, "mime": ver.mime, "truncated": False,
+        **({"layer": resolver.layer_view(ver)} if with_layer and hasattr(resolver, "layer_view") else {})})
 
 
 def raw(conn, who: Who, ident: str, version: str | None) -> tuple[dict, model.Version, bytes]:

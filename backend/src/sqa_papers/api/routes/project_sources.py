@@ -1,11 +1,11 @@
 """Project sources (ADR 2): the browser's routes. ``{source}`` is a source's key or id.
 
 Reads: members, and share-link guests for open sources (confidential ones answer 404). Writes (upload,
-cite a project file, notes, remove): members with the editor role. The confidential flag: members
-with the editor role. Agent tokens use the tools (``list_sources``, ``read_source``, ``upload_source``,
-``add_source``, ``write_source_note``, ``publish_artefact``, ``remove_source``;
-docs/develop/agent-parity.md), which apply the caps and budget for confidential sources, so these routes
-are closed to them.
+cite a project file, add or refetch a web link, notes, remove): members with the editor role. The
+confidential flag: members with the editor role. Agent tokens use the tools (``list_sources``,
+``read_source``, ``upload_source``, ``add_source``, ``refetch_source``, ``write_source_note``,
+``publish_artefact``, ``remove_source``; docs/develop/agent-parity.md), which apply the caps and budget
+for confidential sources, so these routes are closed to them.
 
 The raw route answers inert: ``text/plain`` attachments with ``nosniff`` and a sandbox CSP, whatever
 the bytes are (HTML artefacts included), so nothing a source holds ever runs as the app origin. An HTML
@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from ... import db
 from ...projects.access import ProjectViewer, project_viewer
-from ...sources import artefacts, service
+from ...sources import artefacts, service, web
 from ...writing.deps import access_errors
 from ...writing.project import Who
 from ..errors import api_error
@@ -41,6 +41,10 @@ RAW_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "
 
 class AddSource(BaseModel):
     project_file: str = Field(min_length=1, max_length=1000)
+
+
+class LinkBody(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
 
 
 class NoteBody(BaseModel):
@@ -89,6 +93,21 @@ async def upload_source(file: Annotated[UploadFile, File()], key: Annotated[str 
         return service.upload(conn, _who(viewer), file.filename or "", data, key=key or None)
 
 
+@router.post("/links", status_code=201)
+def add_link(body: LinkBody, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """Add a web link: the source now, its fetch queued for the worker (``fetch.state``); only the URL
+    leaves the house. A link the project has already answers that source (``existing``)."""
+    with access_errors(), db.connection() as conn:
+        return web.add_link(conn, _who(viewer), body.url)
+
+
+@router.post("/{source}/refetch", status_code=202)
+def refetch_link(source: str, viewer: ProjectViewer = Depends(WRITER)) -> dict:
+    """Fetch a web link again (the worker; identical bytes make no version)."""
+    with access_errors(), db.connection() as conn:
+        return web.refetch(conn, _who(viewer), source)
+
+
 @router.post("/notes", status_code=201)
 def create_note(body: NoteBody, viewer: ProjectViewer = Depends(WRITER)) -> dict:
     with access_errors(), db.connection() as conn:
@@ -113,9 +132,10 @@ def source_content(source: str, version: Annotated[str | None, Query(max_length=
                    selector: Annotated[str | None, Query(max_length=500)] = None,
                    viewer: ProjectViewer = Depends(READER)) -> dict:
     """The text of a version (default: the head) or of the span ``selector`` names, with its locator
-    and the address to cite."""
+    and the address to cite; without a selector, kinds with a text layer (web) add it as ``layer``."""
     with access_errors(), db.connection() as conn:
-        out = service.read(conn, _who(viewer), source, version=version, selector=selector)
+        out = service.read(conn, _who(viewer), source, version=version, selector=selector,
+                           with_layer=not selector)
     return {k: v for k, v in out.items() if k != "pieces"}
 
 

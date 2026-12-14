@@ -36,6 +36,11 @@ data:
   LLM_TIMEOUT: {{ .Values.config.llmTimeout | quote }}
   METADATA_LOOKUPS: {{ .Values.config.metadataLookups | quote }}
   METADATA_MAILTO: {{ .Values.config.metadataMailto | quote }}
+  SOURCES_WEB_FETCH: {{ .Values.config.sourcesWebFetch | quote }}
+  SOURCES_FETCH_ALLOW: {{ .Values.config.sourcesFetchAllow | quote }}
+  SOURCES_FETCH_DENY: {{ .Values.config.sourcesFetchDeny | quote }}
+  SOURCES_FETCH_PORTS: {{ .Values.config.sourcesFetchPorts | quote }}
+  SOURCES_FETCH_PROXY: {{ .Values.config.sourcesFetchProxy | quote }}
   EXTERNAL_MAX_SENTENCES: {{ .Values.config.externalMaxSentences | quote }}
   EXTERNAL_MAX_CHARS: {{ .Values.config.externalMaxChars | quote }}
   EXTERNAL_BUDGET_CHARS_PER_PAPER: {{ .Values.config.externalBudgetCharsPerPaper | quote }}

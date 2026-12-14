@@ -69,7 +69,8 @@ def detach(conn, claim_id: str, source_id: str, selector: str, *, hide_confident
 
 def _rows(conn, claim_ids: list[str]) -> list[dict]:
     return conn.execute(
-        "SELECT e.*, s.key, s.kind, s.name, s.format, s.confidential, s.removed_at, s.project_id, "
+        "SELECT e.*, s.key, s.kind, s.name, s.format, s.confidential, s.removed_at, s.project_id, s.url, "
+        "v.meta->>'fetched_at' AS fetched_at, "
         "f.path AS file_path, v.seq, v.sha256, pv.sha256 AS prev_sha256 FROM claim_source_evidence e "
         "JOIN sources s ON s.id = e.source_id JOIN source_versions v ON v.id = e.version_id "
         "LEFT JOIN source_versions pv ON pv.id = e.prev_version_id "
@@ -99,6 +100,7 @@ def _item(r: dict, *, with_text: bool, with_notes: bool, withheld: bool) -> dict
             "state": r["state"], "removed": r["removed_at"] is not None,
             "prev_version": (r["prev_sha256"] or "")[:address.VERSION_HEX] or None,
             "prev_selector": r["prev_selector"], "confidential": bool(r["confidential"]),
+            "url": r["url"], "fetched_at": r["fetched_at"],
             "note": r["note"] if with_notes and not withheld else "", "added_via": r["added_via"],
             "added_at": r["added_at"]}
     if with_text and not withheld:

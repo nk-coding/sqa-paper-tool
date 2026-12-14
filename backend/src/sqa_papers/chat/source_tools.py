@@ -31,7 +31,8 @@ SCHEMAS.update({
         {"source": _SOURCE, "selector": {"type": "string"}}, ["source"]),
     "search_sources": _fn(
         "search_sources",
-        "Find lines of the project's sources that contain all words of `query` (case-insensitive).",
+        "Find lines (code, notes) and sentences (web links) of the project's sources that contain all "
+        "words of `query` (case-insensitive).",
         {"query": {"type": "string"}}, ["query"]),
 })
 SOURCE_TOOLS = ["list_sources", "read_source", "search_sources"]
@@ -81,13 +82,15 @@ def tool_read_source(ctx: ToolContext, args: dict) -> ToolResult:
 def _search(conn, who, words: list[str]) -> list[dict]:
     hits: list[dict] = []
     for row in model.list_rows(conn, who.project_id):
-        if row["kind"] not in ("code", "note") or not row.get("head_version_id"):
+        if row["kind"] not in ("code", "note", "web") or not row.get("head_version_id"):
             continue
-        ver = model.version(conn, row)
-        for no, line in enumerate(resolve.for_kind(row["kind"]).lines(ver), 1):
+        ver, resolver = model.version(conn, row), resolve.for_kind(row["kind"])
+        units = (resolver.sentence_texts(ver) if row["kind"] == "web"
+                 else ((f"L{no}", line) for no, line in enumerate(resolver.lines(ver), 1)))
+        for selector, line in units:
             low = line.lower()
             if all(w in low for w in words):
-                hits.append(service.read(conn, who, str(row["id"]), selector=f"L{no}"))
+                hits.append(service.read(conn, who, str(row["id"]), selector=selector))
                 if len(hits) >= MAX_SEARCH_HITS:
                     return hits
     return hits

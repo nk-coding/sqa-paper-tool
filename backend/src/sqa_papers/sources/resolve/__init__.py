@@ -114,4 +114,9 @@ def kind_for_name(name: str, default: str = "code") -> str:
     return next((r.kind for r in _RESOLVERS.values() if r.extensions and low.endswith(r.extensions)), default)
 
 
-from . import code, html, note  # noqa: E402, F401 - registers the kinds
+from . import (  # noqa: E402, F401 - registers the kinds (one per line)
+    code,
+    html,
+    note,
+    web,
+)

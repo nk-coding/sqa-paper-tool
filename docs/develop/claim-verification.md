@@ -8,8 +8,8 @@ agent view: [Linking evidence while writing](../agents/mcp#linking-evidence-whil
 Migration `013_claim_verification.sql`; code in `backend/src/sqa_papers/writing/`.
 Evidence beyond papers (code, data, web links, notes, images, HTML artefacts) is decided in
 [ADR 2](./decisions/0002-validation-sources-and-groups); its validation groups, sign-off and report
-are built (below, migration `019_validation_groups.sql`), and so are code and note sources
-([Sources](#sources), migration `018_sources.sql`); data, web, image and HTML sources follow.
+are built (below, migration `019_validation_groups.sql`), and so are code, note, web link and HTML
+artefact sources ([Sources](#sources), migration `018_sources.sql`); data and image sources follow.
 
 ## Data model
 
@@ -230,7 +230,7 @@ breaks in every format. A review's `claim_review_log.evidence` lists the source 
 
 ## Sources
 
-Evidence beyond papers (ADR 2; built: code, notes and HTML artefacts). Code in
+Evidence beyond papers (ADR 2; built: code, notes, web links and HTML artefacts). Code in
 `backend/src/sqa_papers/sources/`, migration `018_sources.sql`.
 
 - **Model.** `sources` (per project: `key` unique and never reused, `kind`, `format`, `origin` `upload` |
@@ -264,6 +264,43 @@ Evidence beyond papers (ADR 2; built: code, notes and HTML artefacts). Code in
   (`changed`). Unmappable, or the source removed: `state = 'lost'` (claim `changed`, checker
   `cannot_judge` for it) until someone re-attaches it. Project-file sources are snapshotted when cited
   or added and before each checker run of the project.
+- **Web links** (`sources/fetch.py`, `sources/extract.py`, `sources/resolve/web.py`, `sources/web.py`;
+  ADR 2 §9). *Add link* (`POST /links` `{url}`, tool `add_source` with `url`) checks the URL's static
+  rules at once (422), creates the source (kind `web`, origin `url`, open, no version yet) and queues
+  the worker job `source_fetch`; *Refetch* (`POST /{source}/refetch`, tool `refetch_source`) queues
+  another (one at a time). Both count against the upload allowance (`limits.check_fetches`: token
+  uploads from `audit_log` plus the user's `source_fetch` jobs of the last hour, 120). The job state is
+  `sources.settings.fetch` (`brief().fetch`: `state` queued | fetching | done | failed, `job_id`,
+  `error`, `code`, `new_version`, `version`, `seq`). The fetch sends only the URL (`GET`, generic
+  `User-Agent`, `Accept`, `Accept-Encoding: gzip, deflate`, `Host`; no cookie jar between hops, no
+  `Referer`, no `Authorization`, no body); http/https, ports 80/443 plus `SOURCES_FETCH_PORTS`, no
+  userinfo, ≤ 2048 chars, `SOURCES_FETCH_ALLOW` / `_DENY` host patterns, `SOURCES_WEB_FETCH` switch.
+  Names: single-label, `*.svc`, `*.cluster.local`, `localhost`, `*.local`, `*.internal` refused
+  before any lookup. Every hop's name is resolved once and refused if any address is not global
+  (loopback, private, link-local incl. 169.254.169.254, CGNAT, multicast, unspecified, reserved,
+  site-local), IPv4-mapped/-compatible, NAT64, 6to4 and Teredo forms judged by the IPv4 inside.
+  The socket goes to the vetted IP (an httpcore network backend that refuses every other host) while
+  the URL keeps the name, so `Host`, SNI and the certificate check use the name and a rebinding DNS
+  answer is never asked for. Redirects by hand (≤ 5, each vetted); 20 s in total (every socket read and
+  write gets the time left); ≤ 10 MB after decompression (gzip/deflate decoded with a bounded output);
+  HTML, plain text, Markdown, CSV, JSON (a `text/plain` `.md`/`.csv`/`.json` path keeps its format);
+  a PDF answers "add it as a paper". With `SOURCES_FETCH_PROXY` the names and addresses are vetted the
+  same way and the proxy connects by name (it is the egress point). The body is the version (raw route:
+  `text/plain` attachment only); its fetch facts are the version's `meta` (`url`, `final_url`, `status`,
+  `content_type`, `charset`, `etag`, `last_modified`, `redirects`, `fetched_at`, plus `format`, `title`,
+  `blocks`, `sentences`, `sections`); identical bytes make no version and only refresh them. The text
+  layer (`text_layer`, never rendered as HTML) is extracted with `lxml.html`: the main content
+  (`<main>`, else the largest `<article>`, else `<body>`) without scripts, styles, navigation, forms,
+  media and hidden elements, cut into blocks `{key: p:<n>, start, end, text, level?, sentences}`
+  joined by blank lines; Markdown headings and fences, text paragraphs, CSV records and pretty-printed
+  JSON lines likewise. Selectors `p:<n>`, `s:<n>` (cut as in papers) and `sec:<n>` (a heading to the
+  next one of its level or higher); locator `{kind: "passage", unit, first, last, start, end,
+  sentences}` (offsets in the layer's text); span hash over the text with whitespace collapsed. A
+  refetch relocates each cited passage with the anchors' TextQuote scoring (`ydocs.textquote`) and
+  maps it onto the units it covers by at least half (a section by its heading): found unchanged → the
+  fingerprint stays, other text → `changed`, not found → `lost`. Evidence items carry `url` and
+  `fetched_at`; the checker labels web items `(web, <host>, fetched <date>, <selector>)`; the project
+  chat searches their sentences but never fetches.
 - **Visibility** (`access.visibility.source_visible`, `whole_source_allowed`): members see everything;
   agent tokens get open sources whole and confidential ones only as capped excerpts
   (`EXTERNAL_MAX_*`, per-user per-source 24 h budget from `audit_log`, `access.budget.source_caps_for`,
@@ -273,15 +310,17 @@ Evidence beyond papers (ADR 2; built: code, notes and HTML artefacts). Code in
   tree anyway.
 - **REST** (`/api/projects/{id}/sources`, people only, tokens use the tools): `GET ""` list,
   `POST ""` `{project_file}`, `POST /upload` (multipart `file`, optional `key` = new version),
-  `POST /notes` `{text, name}`, `PUT /{source}/note` `{text}`, `GET /{source}` (versions, citations),
-  `GET /{source}/content?version=&selector=`, `GET /{source}/versions/{version}/raw` (always
+  `POST /notes` `{text, name}`, `PUT /{source}/note` `{text}`, `POST /links` `{url}`,
+  `POST /{source}/refetch`, `GET /{source}` (versions, citations),
+  `GET /{source}/content?version=&selector=` (without a selector a web source adds its whole `layer`),
+  `GET /{source}/versions/{version}/raw` (always
   `text/plain`, attachment, `nosniff`, CSP sandbox), `GET /{source}/document?version=` (HTML artefacts:
   the sandboxed viewer's JSON), `PATCH /{source}` `{confidential}`,
   `DELETE /{source}`; reads from the viewer role, writes from the editor role, guests read only. A
   claim's evidence item is removed by address with `DELETE /claims/{id}/evidence?address=`.
 - **Agent tools** (`access/project_tools/sources.py`): `list_sources`, `get_source`, `read_source`,
-  `upload_source`, `add_source`, `write_source_note`, `publish_artefact`, `remove_source`; the evidence
-  tools
+  `upload_source`, `add_source` (`project_file` or `url`), `refetch_source`, `write_source_note`,
+  `publish_artefact`, `remove_source`; the evidence tools
   (`link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence`, `cite_item`
   aside) accept `src:` and `file:` addresses. Parity rows `sources.*` in [Agent parity](./agent-parity).
 - **Project chat** (`chat/source_tools.py`): `list_sources`, `read_source`, `search_sources` (line
@@ -435,6 +474,11 @@ What the html viewer (`components/sources/`) must do, from ADR 2 §9; the guard
 `test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`,
 `test_agents_upload_read_and_cite_sources_with_the_evidence_tools.py`,
 `test_the_project_chat_reads_searches_and_cites_sources.py`,
+`test_link_fetch_refuses_private_loopback_metadata_and_rebinding_addresses.py`,
+`test_link_fetch_sends_only_the_url.py`, `test_link_fetch_limits_size_type_and_time.py`,
+`test_a_fetched_page_becomes_a_text_layer_without_markup.py`,
+`test_a_refetched_page_keeps_claims_whose_cited_passage_is_found_again.py`,
+`test_agents_add_and_refetch_web_links_with_the_source_tools.py`,
 `test_every_evidence_reader_goes_through_for_claims.py`,
 `test_html_artefacts_are_served_only_as_inert_attachments.py`,
 `test_html_artefact_evidence_is_static_element_text_and_follows_by_id.py`, vitest

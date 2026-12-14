@@ -19,6 +19,7 @@ HANDLER_MODULES = (
     "sqa_papers.gitrepo.worker_hook",
     "sqa_papers.builds.worker_hook",
     "sqa_papers.writing.check_worker",
+    "sqa_papers.sources.web",
 )
 IDLE_SECONDS = 2.0
 MAX_STREAK = 20  # jobs of one model in a row before a job of another model may go first again

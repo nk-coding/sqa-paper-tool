@@ -113,6 +113,12 @@ class Settings:
     # Position builds after a build with a PDF (builds/positions.py): on/off, most markers per build.
     pdf_positions: bool
     pdf_positions_max_markers: int
+    # Web link sources (ADR 2 §9, sources/fetch.py): admin switch, host patterns, ports, egress proxy.
+    sources_web_fetch: bool
+    sources_fetch_allow: tuple[str, ...]
+    sources_fetch_deny: tuple[str, ...]
+    sources_fetch_ports: tuple[int, ...]
+    sources_fetch_proxy: str
     # Hunspell dictionaries for the editor's spell check (first folder holding a language wins).
     spell_dict_dirs: tuple[Path, ...]
     # Transport policy and sign-in (docs/develop/auth.md); checked by ``transport_problems``.
@@ -201,8 +207,22 @@ def load_settings() -> Settings:
         pdf_positions=_bool("PDF_POSITIONS", True),
         pdf_positions_max_markers=_int("PDF_POSITIONS_MAX_MARKERS", 20000),
         spell_dict_dirs=_spell_dirs(),
+        **_fetch_settings(),
         **_auth_settings(_public_base),
     )
+
+
+def _patterns(name: str) -> tuple[str, ...]:
+    return tuple(p.strip().lower() for p in _env(name).replace(" ", ",").split(",") if p.strip())
+
+
+def _fetch_settings() -> dict:
+    extra = {int(p) for p in _env("SOURCES_FETCH_PORTS").replace(" ", ",").split(",") if p.strip().isdigit()}
+    return {"sources_web_fetch": _bool("SOURCES_WEB_FETCH", True),
+            "sources_fetch_allow": _patterns("SOURCES_FETCH_ALLOW"),
+            "sources_fetch_deny": _patterns("SOURCES_FETCH_DENY"),
+            "sources_fetch_ports": tuple(sorted({80, 443} | extra)),  # widens, never narrows
+            "sources_fetch_proxy": _env("SOURCES_FETCH_PROXY").strip()}
 
 
 def _app_env() -> str:

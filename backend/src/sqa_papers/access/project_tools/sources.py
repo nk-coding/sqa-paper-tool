@@ -1,6 +1,6 @@
-"""Project sources for agents (ADR 2 §10): list, read, upload code, cite project files, write notes,
-publish HTML artefacts, remove. Evidence tools (``link_evidence``, ``add_claim_evidence``,
-``replace_claim_evidence``, ``remove_claim_evidence``) take source addresses
+"""Project sources for agents (ADR 2 §10): list, read, upload code, cite project files, add and refetch
+web links, write notes, publish HTML artefacts, remove. Evidence tools (``link_evidence``,
+``add_claim_evidence``, ``replace_claim_evidence``, ``remove_claim_evidence``) take source addresses
 ``src:<key>[@<version>]#<selector>`` and ``file:<path>#<selector>`` without new parameters.
 
 Open sources come whole (text, and the raw bytes on request); confidential ones only as capped excerpts
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import base64
 
-from ...sources import artefacts, model, resolve, service
+from ...sources import artefacts, model, resolve, service, web
 from .. import budget, visibility
 from ..common import AccessError, Viewer
 from . import limits
@@ -23,7 +23,7 @@ MAX_RAW_BYTES = 25 * 1024 * 1024
 
 
 @tool("list_sources", "projects:read",
-      "The project's sources (evidence beyond papers: code, notes; later data, web links, images, HTML): "
+      "The project's sources (evidence beyond papers: code, notes, web links; later data, images, HTML): "
       "key, kind, name, project file path, head version (`version` = sha prefix, `seq` = v<n>), how many "
       "claims cite it (current / lost), and `confidential` (capped excerpts only).")
 def list_sources(conn, viewer: Viewer) -> Result:
@@ -47,9 +47,10 @@ def _capped(conn, viewer: Viewer, row: dict, out: dict) -> tuple[list[dict], boo
 
 
 @tool("read_source", "projects:read",
-      "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2; HTML "
-      "artefacts: el:<id>) of `version` (sha prefix or v<n>; default the head). Returns numbered `lines` and "
-      "the `address` to cite (src:<key>@<version>#<selector>); HTML artefacts also their citable `elements` "
+      "Read a source: the whole head version, or `selector` (code and notes: L10-L42; notes also p:2; web "
+      "links: p:<n> blocks, s:<n> sentences, sec:<n> sections of the extracted text; HTML artefacts: "
+      "el:<id>) of `version` (sha prefix or v<n>; default the head). Returns numbered `lines` and the "
+      "`address` to cite (src:<key>@<version>#<selector>); HTML artefacts also their citable `elements` "
       "(static text, what the checker judges). Open sources come whole (`include_raw`: the bytes as "
       "base64); confidential ones as capped excerpts against a 24 h budget, never raw.")
 def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, version: str | None = None,
@@ -107,12 +108,31 @@ def publish_artefact(conn, viewer: Viewer, html: str, title: str | None = None,
 
 
 @tool("add_source", "projects:write",
-      "Make a project file (`project_file`: its path, a text file such as code/eval.py) a source, "
-      "snapshotted now; later edits become new versions when it is cited again or the checker runs. Citing "
-      "file:<path>#L10-L42 does the same implicitly.")
-def add_source(conn, viewer: Viewer, project_file: str) -> Result:
+      "Add a source by reference: `project_file` (a project text file such as code/eval.py, snapshotted "
+      "now; later edits become new versions when it is cited again or the checker runs; citing "
+      "file:<path>#L10-L42 does the same implicitly) or `url` (a web page: HTML, plain text, Markdown, CSV "
+      "or JSON ≤ 10 MB, no PDFs: add those as papers). A link is fetched by the server's worker in the "
+      "background, usually within seconds; only the URL leaves the house (http/https, public hosts only). "
+      "The answer's `fetch.state` is queued; poll get_source until it is done (cite p:<n>, s:<n> or "
+      "sec:<n> of its text) or failed (`fetch.error`). A link the project has already answers that source "
+      "(`existing`); use refetch_source for a new snapshot. Fetches count against the upload allowance.")
+def add_source(conn, viewer: Viewer, project_file: str | None = None, url: str | None = None) -> Result:
     _row, who = project(conn, viewer, "editor", manuscript=False)
+    if bool(project_file) == bool(url):
+        raise AccessError("give exactly one of project_file or url", "invalid", 422)
+    if url:
+        return result(who, {"source": web.add_link(conn, who, url)})
     return result(who, {"source": service.add_project_file(conn, who, project_file)})
+
+
+@tool("refetch_source", "projects:write",
+      "Fetch a web link source again (`source`: its key) in the background. Different bytes make a new "
+      "version and the evidence follows it: a cited passage found again unchanged keeps its claims as "
+      "they are, a changed one marks them `changed`, a vanished one `lost`. Identical bytes only refresh "
+      "the fetch date. Poll get_source for `fetch.state`. Counts against the upload allowance.")
+def refetch_source(conn, viewer: Viewer, source: str) -> Result:
+    _row, who = project(conn, viewer, "editor", manuscript=False)
+    return result(who, {"source": web.refetch(conn, who, source)})
 
 
 @tool("write_source_note", "projects:write",

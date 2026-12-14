@@ -70,10 +70,11 @@ sentence (exact text of `replace`) and the item address (e.g. P2#s:12). A person
 
 
 def sources_section() -> str:
-    """The project's sources (code, notes): how to read and cite them (ADR 2)."""
+    """The project's sources (code, notes, web links): how to read and cite them (ADR 2)."""
     return """
-The project also keeps sources besides papers: code and notes (`list_sources`, `search_sources`, \
-`read_source` with line selectors such as L10-L42). Their spans are labelled [Source n] like paper \
+The project also keeps sources besides papers: code, notes and fetched web links (`list_sources`, \
+`search_sources`, `read_source` with line selectors such as L10-L42; web links by sentence s:3, \
+block p:2 or section sec:1 of their extracted text). Their spans are labelled [Source n] like paper \
 passages; cite them the same way. Their addresses (src:<key>@<version>#L10-L42) link a sentence to \
 code or a note as evidence (`attach_evidence` with paper = src:<key> and item_key = the selector, or \
 the address in `propose_edit` evidence). Judge code by what it does as written, not by its comments.

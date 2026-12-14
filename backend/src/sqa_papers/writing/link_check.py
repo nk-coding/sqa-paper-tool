@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from psycopg.types.json import Jsonb
 
@@ -64,6 +65,9 @@ List the decisive item first. Keys exactly as given in brackets, at most 3."""
 def _candidate(i: dict) -> str:
     if i.get("type") == "source":
         where = f"{i.get('path') or i.get('name')} {i.get('label') or i.get('selector') or 'whole'}"
+        if i.get("url"):  # web: "(web, docs.example.org, fetched 2026-12-14, s:3)"
+            where = (f"{urlsplit(i['url']).hostname}, fetched {str(i.get('fetched_at') or '?')[:10]}, "
+                     f"{i.get('selector') or 'whole page'}")
         return f"[{i['key']}] ({i['kind']}, {where})\n{i['judge_text']}"
     return f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['judge_text']}"
 

@@ -28,7 +28,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 ## Invariants
 
 - **Nothing but identifiers and titles leaves the house.** Metadata lookups (Crossref,
-  arXiv, OpenAlex) may send DOIs/arXiv ids/titles; PDFs, extracted text and figures never.
+  arXiv, OpenAlex) may send DOIs/arXiv ids/titles; PDFs, extracted text and figures never. A web
+  link source sends only its URL, fetched by the worker under the SSRF rules (`sources/fetch.py`).
   GROBID consolidation stays off. All models run behind the institute llm-proxy.
 - **Agent tokens get non-confidential papers whole, confidential ones never** (decision
   2026-12-11, docs/PLAN.md §10; `access.visibility.whole_paper_allowed`). A paper the token's project

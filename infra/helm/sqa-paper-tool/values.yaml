@@ -82,6 +82,13 @@ config:
   llmTimeout: "300"
   metadataLookups: "true"      # only identifiers/titles leave the house, never PDFs
   metadataMailto: ""
+  # Web link sources (ADR 2 §9): the worker fetches links people and agents add (needs internet
+  # egress, like metadata lookups); "false" answers "fetching is disabled on this server".
+  sourcesWebFetch: "true"
+  sourcesFetchAllow: ""        # host patterns, comma-separated (*.example.org): only these, if set
+  sourcesFetchDeny: ""         # host patterns never fetched
+  sourcesFetchPorts: ""        # extra ports besides 80/443
+  sourcesFetchProxy: ""        # optional egress proxy http://host:port
   sessionDays: "14"
   sessionCookie: sqa_session
   externalMaxSentences: "10"

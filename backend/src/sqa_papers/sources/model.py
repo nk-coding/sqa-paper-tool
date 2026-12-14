@@ -165,11 +165,12 @@ def create(conn, project_id: str, *, kind: str, name: str, origin: str, created_
     return get(conn, project_id, str(row["id"]))
 
 
-def add_version(conn, source: dict, data: bytes, *, created_by: str | None,
-                created_via: str) -> tuple[Version, bool]:
+def add_version(conn, source: dict, data: bytes, *, created_by: str | None, created_via: str,
+                prepared: resolve.Prepared | None = None) -> tuple[Version, bool]:
     """Store ``data`` as the source's head; ``(version, changed)`` — unchanged when it is the head
-    already. The kind's resolver validates the bytes first (format, size, encoding)."""
-    prepared = resolve.for_kind(source["kind"]).prepare(data, source["name"])
+    already. The kind's resolver validates the bytes first (format, size, encoding), unless the caller
+    ``prepared`` them itself (a web fetch knows the content type)."""
+    prepared = prepared or resolve.for_kind(source["kind"]).prepare(data, source["name"])
     sha = blobs.put(data)
     found = conn.execute("SELECT * FROM source_versions WHERE source_id = %s AND sha256 = %s",
                          (source["id"], sha)).fetchone()
