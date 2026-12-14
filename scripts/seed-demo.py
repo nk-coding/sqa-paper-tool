@@ -1,0 +1,1262 @@
+#!/usr/bin/env python3
+"""Seed a demo project into a running SQA Paper Tool through its REST API (docs/develop/demo.md).
+
+Stdlib only; run it with any Python >= 3.11, e.g.
+
+    python3 scripts/seed-demo.py                       # http://localhost:5173, admin/admin
+    python3 scripts/seed-demo.py --base http://127.0.0.1:8050 --reset
+    cd backend && uv run python ../scripts/seed-demo.py --db-url postgresql://papers:papers@localhost:5432/papers
+
+Idempotent: every section looks for what it would create and skips it when it is there, so a re-run
+completes a partial seed. ``--reset`` deletes the demo projects first and seeds from scratch.
+``--only papers,claims`` runs single sections (users and project are always ensured).
+
+Network: arXiv PDFs are downloaded (inbound) into ``--cache-dir``; nothing but arXiv ids, DOIs and
+titles leaves the house (the app itself looks up metadata). The LLM is expected to be the mock
+(``LLM_PROVIDER=mock``): chat answers and checker verdicts are placeholders.
+
+The agent token secret is printed once at the end and never written to a file.
+"""
+
+# ruff: noqa: E501  (LaTeX sources and claim sentences keep one sentence per line)
+
+from __future__ import annotations
+
+import argparse
+import http.cookiejar
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import zlib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+DEMO_TITLE = "Demo: Related work on LLM-based test generation"
+SMALL_TITLE = "Demo: Flaky-test reading list"
+ARCHIVED_TITLE = "Demo: Seminar notes 2025 (archived)"
+DEMO_PASSWORD = "demo-pass-1"
+SEED_TOKEN = "seed-demo (temporary)"
+AGENT_TOKEN = "Claude Code (demo)"
+ALL_SCOPES = ["read", "register", "verify", "projects:read", "projects:write", "git"]
+
+# username, display name, role in the demo project
+USERS = [
+    ("alice", "Alice Andersen", "editor"),
+    ("bob", "Bob Brandt", "commenter"),
+    ("carol", "Carol Chen", "viewer"),
+]
+
+# slot -> how the paper enters the project. "upload": PDF uploaded directly (matched by its arXiv id);
+# "register+upload": registered by id (missing PDF), then the PDF uploaded onto that row; "bibtex+upload":
+# imported from BibTeX, then the PDF; "register": identifier only (stays "missing PDF").
+PAPERS = [
+    {"slot": "testpilot", "arxiv": "2302.06527", "how": "upload",
+     "note": "TestPilot: LLM test generation for npm packages, no fine-tuning. Baseline for RQ1."},
+    {"slot": "testgen", "arxiv": "2402.09171", "how": "register+upload",
+     "note": "Industrial deployment at Meta (TestGen-LLM); filters candidates by build/pass/coverage."},
+    {"slot": "chattester", "arxiv": "2305.04207", "how": "register+upload",
+     "note": "ChatGPT unit tests: correctness problems, iterative repair (ChatTester)."},
+    {"slot": "libro", "arxiv": "2209.11515", "how": "upload",
+     "note": "Bug reproduction from reports, not coverage-driven. Related, but different goal."},
+    {"slot": "pynguin", "arxiv": "2202.05218", "how": "bibtex+upload",
+     "note": "Search-based baseline for Python (non-LLM)."},
+    {"slot": "evosuite", "doi": "10.1145/2025113.2025179", "how": "register",
+     "note": "Classic SBST baseline; PDF not open access, ask the library."},
+]
+PYNGUIN_BIB = """@inproceedings{lukasczyk2022pynguin,
+  title     = {Pynguin: Automated Unit Test Generation for Python},
+  author    = {Lukasczyk, Stephan and Fraser, Gordon},
+  booktitle = {Proceedings of the ACM/IEEE 44th International Conference on Software Engineering: Companion},
+  year      = {2022},
+  eprint    = {2202.05218},
+  archivePrefix = {arXiv}
+}
+"""
+
+DEADLINE_INGEST = 40 * 60
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, body: str, what: str):
+        super().__init__(f"{what}: HTTP {status}: {body[:300]}")
+        self.status, self.body = status, body
+        try:
+            self.code = json.loads(body).get("code")
+        except (ValueError, AttributeError):
+            self.code = None
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+# ── HTTP ───────────────────────────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class Client:
+    """A session (cookie) or bearer-token client for the app's API."""
+
+    base: str
+    token: str | None = None
+    name: str = "anonymous"
+    jar: http.cookiejar.CookieJar = field(default_factory=http.cookiejar.CookieJar)
+
+    def __post_init__(self):
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+
+    def call(self, method: str, path: str, body=None, *, data: bytes | None = None,
+             ctype: str | None = None, timeout: float = 300, raw: bool = False):
+        headers = {"Accept": "application/json"}
+        if body is not None:
+            data, ctype = json.dumps(body).encode(), "application/json"
+        if ctype:
+            headers["Content-Type"] = ctype
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
+        try:
+            with self.opener.open(req, timeout=timeout) as resp:
+                payload = resp.read()
+        except urllib.error.HTTPError as exc:
+            raise ApiError(exc.code, exc.read().decode("utf-8", "replace"), f"{method} {path}") from None
+        if raw:
+            return payload
+        return json.loads(payload) if payload.strip() else None
+
+    def get(self, path, **kw):
+        return self.call("GET", path, **kw)
+
+    def post(self, path, body=None, **kw):
+        return self.call("POST", path, body if body is not None else {}, **kw)
+
+    def put(self, path, body=None, **kw):
+        return self.call("PUT", path, body, **kw)
+
+    def patch(self, path, body=None, **kw):
+        return self.call("PATCH", path, body, **kw)
+
+    def delete(self, path, **kw):
+        return self.call("DELETE", path, **kw)
+
+    def upload(self, path: str, fields: dict[str, str], filename: str, content: bytes,
+               mime: str = "application/octet-stream"):
+        boundary = uuid.uuid4().hex
+        parts = []
+        for k, v in fields.items():
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n'
+                         f"{v}\r\n".encode())
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+                     f"Content-Type: {mime}\r\n\r\n".encode() + content + b"\r\n")
+        parts.append(f"--{boundary}--\r\n".encode())
+        ctype = f"multipart/form-data; boundary={boundary}"
+        return self.call("POST", path, data=b"".join(parts), ctype=ctype)
+
+    def tool(self, name: str, **args):
+        """An agent tool through the REST mirror (needs a token)."""
+        return self.post(f"/api/v1/agent/tools/{name}", args)
+
+
+def login(base: str, username: str, password: str) -> Client:
+    c = Client(base, name=username)
+    c.post("/api/auth/login", {"username": username, "password": password})
+    return c
+
+
+# ── shared state of one run ────────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class Ctx:
+    args: argparse.Namespace
+    admin: Client
+    users: dict[str, Client] = field(default_factory=dict)
+    user_ids: dict[str, str] = field(default_factory=dict)
+    pid: str = ""
+    slug: str = ""
+    papers: dict[str, dict] = field(default_factory=dict)  # slot -> project paper row
+    keys: dict[str, str] = field(default_factory=dict)  # slot -> cite key
+    tokens: dict[str, tuple[Client, str]] = field(default_factory=dict)  # user -> (client, token id)
+    report: list[str] = field(default_factory=list)  # what was skipped or failed
+    secrets: list[str] = field(default_factory=list)
+
+    def p(self, path: str = "") -> str:
+        return f"/api/projects/{self.pid}{path}"
+
+    def note(self, msg: str) -> None:
+        log(f"  ! {msg}")
+        self.report.append(msg)
+
+    def agent(self, user: str = "admin") -> Client:
+        """A temporary all-scope token of ``user`` in the demo project (revoked at the end)."""
+        if user not in self.tokens:
+            owner = self.admin if user == "admin" else self.users[user]
+            made = owner.post(self.p("/tokens"),
+                              {"name": SEED_TOKEN, "scopes": ALL_SCOPES, "expires_days": 1})
+            client = Client(self.args.base, token=made["secret"], name=f"{user}-token")
+            self.tokens[user] = (client, made["token"]["id"])
+        return self.tokens[user][0]
+
+
+# ── small helpers ──────────────────────────────────────────────────────────────────────────────
+
+
+def find_project(c: Client, title: str) -> dict | None:
+    return next((p for p in c.get("/api/projects?archived=true") if p["title"] == title), None)
+
+
+def files_by_path(ctx: Ctx) -> dict[str, dict]:
+    return {f["path"]: f for f in ctx.admin.get(ctx.p("/files"))}
+
+
+def file_text(ctx: Ctx, path: str) -> str:
+    f = files_by_path(ctx)[path]
+    return ctx.admin.get(ctx.p(f"/files/{f['id']}/raw"), raw=True).decode("utf-8")
+
+
+def span(ctx: Ctx, path: str, quote: str) -> dict:
+    """``{file_id, start, end}`` of the unique ``quote`` in the live text of ``path``."""
+    f = files_by_path(ctx)[path]
+    text = ctx.admin.get(ctx.p(f"/files/{f['id']}/raw"), raw=True).decode("utf-8")
+    at = text.find(quote)
+    if at < 0 or text.find(quote, at + 1) >= 0:
+        raise RuntimeError(f"quote not unique in {path}: {quote[:60]!r}")
+    return {"file_id": f["id"], "start": at, "end": at + len(quote)}
+
+
+def wait_for(what: str, check, timeout: float, every: float = 3.0):
+    """Poll ``check()`` until it returns a truthy value."""
+    end = time.time() + timeout
+    while time.time() < end:
+        got = check()
+        if got:
+            return got
+        time.sleep(every)
+    raise TimeoutError(f"timed out waiting for {what}")
+
+
+def snapshot(ctx: Ctx, why: str) -> None:
+    """Commit the live state to git now (instead of the two-minute debounce)."""
+    try:
+        ctx.admin.post(ctx.p("/git/snapshot"))
+        log(f"  git snapshot: {why}")
+    except ApiError as exc:
+        ctx.note(f"git snapshot ({why}) failed: {exc}")
+
+
+def substitute(ctx: Ctx, text: str) -> str:
+    """``@@slot@@`` -> the paper's managed cite key."""
+    for slot, key in ctx.keys.items():
+        text = text.replace(f"@@{slot}@@", key)
+    return text
+
+
+# ── a tiny PNG writer (the bar chart figure) ───────────────────────────────────────────────────
+
+
+def png(width: int, height: int, pixel) -> bytes:
+    """An RGB PNG; ``pixel(x, y) -> (r, g, b)``."""
+    rows = b"".join(b"\x00" + bytes(c for x in range(width) for c in pixel(x, y)) for y in range(height))
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        crc = struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        return struct.pack(">I", len(data)) + tag + data + crc
+
+    head = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    body = chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + body
+
+
+def coverage_chart() -> bytes:
+    """Four bars (illustrative line coverage per tool) on a light grid."""
+    w, h, base, values = 480, 280, 250, [0.62, 0.70, 0.48, 0.81]
+    colours = [(59, 108, 246), (20, 184, 166), (148, 163, 184), (234, 88, 12)]
+
+    def pixel(x, y):
+        if y == base or (x == 40 and 20 <= y <= base):
+            return (30, 41, 59)
+        for i, v in enumerate(values):
+            x0 = 70 + i * 100
+            if x0 <= x < x0 + 60 and base - int(v * 220) <= y < base:
+                return colours[i]
+        if y < base and (base - y) % 44 == 0 and x > 40:
+            return (226, 232, 240)
+        return (255, 255, 255)
+
+    return png(w, h, pixel)
+
+
+# ── LaTeX sources ──────────────────────────────────────────────────────────────────────────────
+
+MAIN_TEX = r"""\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{acronym}
+\usepackage{csquotes}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\cov}[1]{\operatorname{cov}(#1)}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\title{LLM-Based Unit Test Generation:\\A Related-Work Study}
+\author{Alice Andersen \and Bob Brandt \and Carol Chen}
+\date{SQA group -- internal draft (demo project)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large language models (LLMs) are increasingly used to write unit tests. We survey recent
+LLM-based test generators, contrast them with search-based tools, and outline a study that
+measures coverage, correctness and flakiness of generated tests on open-source projects.
+\end{abstract}
+
+\input{sections/introduction}
+\input{sections/related-work}
+\input{sections/approach}
+\input{sections/evaluation}
+\input{sections/acronyms}
+
+\bibliographystyle{plain}
+\bibliography{sqa-refs,refs}
+\end{document}
+"""
+
+INTRO_OUTLINE = r"""\section{Introduction}
+\label{sec:intro}
+
+Writing unit tests is tedious, and many projects ship with low coverage.
+TODO: motivate the study and state the research questions.
+"""
+
+INTRO_TEX = r"""\section{Introduction}
+\label{sec:intro}
+
+Writing unit tests is tedious, and many projects ship with low coverage.
+Search-based tools such as EvoSuite~\cite{@@evosuite@@} and Pynguin~\cite{@@pynguin@@} generate tests
+automatically, but their tests are often hard to read and their assertions are shallow.
+Generators based on \acp{LLM} promise readable tests with meaningful assertions.
+This study compares both families on the same projects and asks three questions:
+\begin{description}
+  \item[RQ1] How much coverage do \ac{LLM}-generated tests reach compared with \ac{SBST} tools?
+  \item[RQ2] How many generated tests are correct, i.e.\ compile, pass and assert something useful?
+  \item[RQ3] How flaky are the generated tests when they are executed repeatedly?
+\end{description}
+Section~\ref{sec:related} summarises the related work, Section~\ref{sec:approach} describes teh
+pipeline, and Section~\ref{sec:evaluation} the planned evaluation.
+"""
+
+RELATED_OUTLINE = r"""\section{Related Work}
+\label{sec:related}
+
+TODO: TestPilot, TestGen-LLM, ChatTester, LIBRO, Pynguin.
+"""
+
+RELATED_TEX = r"""\section{Related Work}
+\label{sec:related}
+
+\paragraph{LLM-based test generation.}
+Schaefer et al.\ evaluated TestPilot on 25 npm packages with a total of 1,684 API functions~\cite{@@testpilot@@}.
+The generated tests reached a median statement coverage of 70.2\% without any additional training~\cite{@@testpilot@@}.
+At Meta, 75\% of the test cases proposed by TestGen-LLM built correctly and 57\% passed reliably~\cite{@@testgen@@}.
+TestGen-LLM only recommends a test after it builds, passes repeatedly and increases coverage~\cite{@@testgen@@}.
+Yuan et al.\ report that tests written by ChatGPT frequently suffer from compilation errors and execution failures~\cite{@@chattester@@}.
+
+\paragraph{Bug reproduction.}
+LIBRO turns bug reports into failing tests and reproduced about one third of the studied bugs.
+
+\paragraph{Search-based baselines.}
+Pynguin brings search-based unit test generation to Python and implements several algorithms.
+Whole-suite generation remains the strongest search-based baseline for Java~\cite{@@evosuite@@,fraser2013whole}.
+"""
+
+APPROACH_TEX = r"""\section{Approach}
+\label{sec:approach}
+
+Figure~\ref{fig:pipeline} shows the pipeline. For every focal method $m$ we prompt the model with the
+method, its \ac{CUT} and existing tests, run the candidate tests $T_m$ and keep those that compile and pass.
+Among the surviving candidates we pick the test that maximises the coverage gain:
+\begin{equation}
+  t^\ast = \argmax_{t \in T_m} \bigl(\cov{S \cup \{t\}} - \cov{S}\bigr),
+  \label{eq:gain}
+\end{equation}
+where $S$ is the current suite. It is neccessary to rerun each kept test $k = 10$ times to detect flakiness.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[node distance=1.2cm, every node/.style={draw, rounded corners, align=center, font=\small}]
+    \node (p) {Prompt\\builder};
+    \node (l) [right=of p] {\acs{LLM}};
+    \node (b) [right=of l] {Build \&\\run};
+    \node (f) [right=of b] {Flakiness\\check};
+    \draw[-{Stealth}] (p) -- (l);
+    \draw[-{Stealth}] (l) -- (b);
+    \draw[-{Stealth}] (b) -- (f);
+    \draw[-{Stealth}] (b.south) -- ++(0,-0.6) -| node[draw=none, pos=0.25, below] {repair} (p.south);
+  \end{tikzpicture}
+  \caption{Generation pipeline: candidate tests are built, executed and rerun before they are kept.}
+  \label{fig:pipeline}
+\end{figure}
+"""
+
+EVALUATION_TEX = r"""\section{Evaluation}
+\label{sec:evaluation}
+
+Table~\ref{tab:subjects} lists the planned subjects. Figure~\ref{fig:coverage} shows illustrative
+line coverage from a pilot run (placeholder numbers).
+
+\begin{table}[t]
+  \centering
+  \caption{Planned subject projects (pilot numbers are placeholders).}
+  \label{tab:subjects}
+  \begin{tabular}{llrr}
+    \toprule
+    Project & Language & Classes & Pilot coverage \\
+    \midrule
+    commons-lang & Java   & 112 & 62\% \\
+    jsoup        & Java   &  86 & 70\% \\
+    httpie       & Python &  41 & 48\% \\
+    flask        & Python &  57 & 81\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/coverage.png}
+  \caption{Illustrative line coverage per subject in the pilot run.}
+  \label{fig:coverage}
+\end{figure}
+
+In our preliminary study, a noticeable share of the generated tests turned out to be flaky.
+"""
+
+ACRONYMS_TEX = r"""\section*{Acronyms}
+\begin{acronym}[SBST]
+  \acro{LLM}{large language model}
+  \acro{SBST}{search-based software testing}
+  \acro{CUT}{class under test}
+\end{acronym}
+"""
+
+REFS_BIB = r"""% Hand-written entries next to the managed sqa-refs.bib (both are used by \bibliography).
+@misc{sqa2025pilot,
+  title  = {Pilot run notes: LLM test generation on four subjects},
+  author = {{SQA group}},
+  year   = {2025},
+  note   = {Internal notes, demo entry not among the project's papers}
+}
+"""
+
+REPORT_TEX = r"""\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\title{Flakiness of LLM-Generated Unit Tests: Preliminary Findings}
+\author{SQA Group}
+\date{Internal report, under review -- demo document with fictional numbers}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We executed unit tests generated by a large language model repeatedly to measure how many of them are
+flaky. In a pilot on four open-source projects, 7.4 percent of the generated tests changed their outcome
+at least once in ten runs. This document is demo data generated by a seed script; all numbers are fictional.
+\end{abstract}
+
+\section{Introduction}
+Test generators based on large language models produce tests that look plausible.
+Whether those tests are stable when they are executed repeatedly has received little attention.
+We report a small pilot that reruns every generated test ten times.
+
+\section{Method}
+We generated tests for 296 classes of four projects and kept the tests that compiled and passed once.
+Each kept test was executed ten times in a fresh process with a randomised test order.
+A test counts as flaky when it passes in some runs and fails in others.
+
+\section{Results}
+Of 1,912 kept tests, 141 tests (7.4 percent) were flaky.
+Most flaky tests depended on the system clock, on hash map iteration order or on shared temporary files.
+Table~\ref{tab:flaky} breaks the numbers down per project.
+
+\begin{table}[h]
+  \centering
+  \caption{Flaky generated tests per project (fictional pilot numbers).}
+  \label{tab:flaky}
+  \begin{tabular}{lrrr}
+    \toprule
+    Project & Kept tests & Flaky & Share \\
+    \midrule
+    commons-lang & 702 & 31 & 4.4\% \\
+    jsoup        & 518 & 29 & 5.6\% \\
+    httpie       & 301 & 44 & 14.6\% \\
+    flask        & 391 & 37 & 9.5\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Conclusion}
+Repeated execution should be part of every pipeline that keeps generated tests.
+\end{document}
+"""
+
+SECTION_FILES = {
+    "sections/introduction.tex": INTRO_TEX,
+    "sections/related-work.tex": RELATED_TEX,
+    "sections/approach.tex": APPROACH_TEX,
+    "sections/evaluation.tex": EVALUATION_TEX,
+    "sections/acronyms.tex": ACRONYMS_TEX,
+}
+
+
+# ── sections ───────────────────────────────────────────────────────────────────────────────────
+
+
+def seed_users(ctx: Ctx) -> None:
+    """Local accounts alice/bob/carol (password ``--user-password``), each signed in."""
+    log("users")
+    existing = {u["username"]: u for u in ctx.admin.get("/api/users")}
+    for username, display, _role in USERS:
+        if username not in existing:
+            existing[username] = ctx.admin.post("/api/users", {
+                "username": username, "password": ctx.args.user_password, "display_name": display})
+            log(f"  created {username}")
+        ctx.user_ids[username] = existing[username]["id"]
+        ctx.users[username] = login(ctx.args.base, username, ctx.args.user_password)
+    ctx.user_ids["admin"] = ctx.admin.get("/api/auth/me")["id"]
+
+
+def seed_project(ctx: Ctx) -> None:
+    """The demo project (empty template: the seed writes every file), members and settings."""
+    log("project")
+    project = find_project(ctx.admin, DEMO_TITLE)
+    if project is None:
+        project = ctx.admin.post("/api/projects", {
+            "title": DEMO_TITLE, "template": "empty",
+            "description": "Demo seeded by scripts/seed-demo.py: papers, LaTeX manuscript, claims, review."})
+        log(f"  created {project['id']}")
+    ctx.pid, ctx.slug = project["id"], project["slug"]
+    for username, _display, role in USERS:
+        ctx.admin.put(ctx.p(f"/members/{ctx.user_ids[username]}"), {"role": role})
+    ctx.admin.patch(ctx.p(), {"engine": "pdflatex", "settings": {"spell_lang": "en", "auto_compile": True}})
+    words = ctx.admin.get(ctx.p()).get("settings", {}).get("spell_words") or []
+    for word in ("TestPilot", "Pynguin", "ChatTester", "EvoSuite", "jsoup", "httpie"):
+        if word not in words:
+            ctx.admin.post(ctx.p("/spellcheck/words"), {"word": word})
+
+
+# ── papers ─────────────────────────────────────────────────────────────────────────────────────
+
+
+def ident(spec: dict) -> str:
+    return f"arXiv:{spec['arxiv']}" if spec.get("arxiv") else spec["doi"]
+
+
+def matches(row: dict, spec: dict) -> bool:
+    if spec.get("arxiv"):
+        return (row.get("arxiv_id") or "").split("v")[0] == spec["arxiv"]
+    if spec.get("doi"):
+        return (row.get("doi") or "").lower() == spec["doi"].lower()
+    return row.get("title") == spec.get("title")
+
+
+def refresh_papers(ctx: Ctx) -> list[dict]:
+    rows = ctx.admin.get(ctx.p("/papers"))
+    for spec in PAPERS + [{"slot": "internal", "title": REPORT_TITLE}]:
+        row = next((r for r in rows if matches(r, spec)), None)
+        if row:
+            ctx.papers[spec["slot"]] = row
+            if row.get("key"):
+                ctx.keys[spec["slot"]] = row["key"]
+    return rows
+
+
+def arxiv_pdf(ctx: Ctx, arxiv_id: str) -> bytes:
+    """The open-access PDF from arxiv.org, cached (inbound download only)."""
+    cache = Path(ctx.args.cache_dir).expanduser()
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / f"{arxiv_id}.pdf"
+    if not path.exists() or path.stat().st_size < 10_000:
+        log(f"  downloading arXiv:{arxiv_id}")
+        req = urllib.request.Request(f"https://arxiv.org/pdf/{arxiv_id}", headers={"User-Agent": "seed-demo"})
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            path.write_bytes(resp.read())
+    return path.read_bytes()
+
+
+def add_paper(ctx: Ctx, spec: dict) -> None:
+    slot, how = spec["slot"], spec["how"]
+    row = ctx.papers.get(slot)
+    if row is None and how in ("register", "register+upload"):
+        row = ctx.admin.post(ctx.p("/papers"), {"identifier": ident(spec)})
+    elif row is None and how == "bibtex+upload":
+        counts = ctx.admin.post(ctx.p("/papers/bibtex/import"), {"text": PYNGUIN_BIB})
+        log(f"  bibtex import: {counts}")
+        refresh_papers(ctx)
+        row = ctx.papers.get(slot)
+    elif row is None and how == "upload":
+        row = ctx.admin.upload(ctx.p("/papers/upload"), {}, f"{spec['arxiv']}.pdf",
+                               arxiv_pdf(ctx, spec["arxiv"]), "application/pdf")
+    if row is None:
+        ctx.note(f"paper {slot} could not be added")
+        return
+    if how in ("register+upload", "bibtex+upload") and not row.get("current_file_id"):
+        row = ctx.admin.upload(ctx.p("/papers/upload"), {"paper_id": row["id"]}, f"{spec['arxiv']}.pdf",
+                               arxiv_pdf(ctx, spec["arxiv"]), "application/pdf")
+    ctx.papers[slot] = row
+    if spec.get("note") and row.get("note") != spec["note"]:
+        ctx.admin.patch(ctx.p(f"/papers/{row['id']}"), {"note": spec["note"]})
+    log(f"  {slot}: {ident(spec)} ({how})")
+
+
+def seed_papers(ctx: Ctx) -> None:
+    """Six papers in four ways (upload, id + PDF, BibTeX + PDF, id only) plus the confidential report."""
+    log("papers")
+    refresh_papers(ctx)
+    for spec in PAPERS:
+        try:
+            add_paper(ctx, spec)
+        except (ApiError, OSError) as exc:
+            ctx.note(f"paper {spec['slot']}: {exc}")
+    seed_internal_report(ctx)
+    wait_for_ingest(ctx)
+    seed_bibtex(ctx)
+
+
+INTERNAL_BIB = """@techreport{sqa2026flaky,
+  title       = {Flakiness of {LLM}-Generated Unit Tests: Preliminary Findings},
+  author      = {{SQA Group}},
+  institution = {SQA Group},
+  type        = {Internal report},
+  year        = {2026},
+  note        = {Under review; demo document with fictional numbers}
+}
+"""
+
+
+def seed_bibtex(ctx: Ctx) -> None:
+    """The confidential report gets a hand-edited BibTeX entry (and with it the key ``sqa2026flaky``)."""
+    paper = ctx.papers.get("internal")
+    if paper and ctx.keys.get("internal") != "sqa2026flaky":
+        ctx.admin.put(ctx.p(f"/papers/{paper['id']}/bibtex"),
+                      {"text": INTERNAL_BIB, "rename_citations": True})
+        refresh_papers(ctx)
+        log("  edited the BibTeX entry of the internal report")
+
+
+REPORT_TITLE = "Flakiness of LLM-Generated Unit Tests: Preliminary Findings"
+
+
+def seed_internal_report(ctx: Ctx) -> None:
+    """A second root document in the manuscript (compile target), compiled and uploaded as a paper:
+    it has no DOI or arXiv id, so it starts confidential."""
+    if "internal" in ctx.papers:
+        return
+    files = files_by_path(ctx)
+    if "drafts/internal-report.tex" not in files:
+        ctx.admin.post(ctx.p("/files"), {"path": "drafts/internal-report.tex", "content": REPORT_TEX})
+    build = ctx.admin.post(ctx.p("/compile"), {"main_path": "drafts/internal-report.tex"}, timeout=200)
+    if build.get("status") != "success":
+        ctx.note(f"internal report did not compile: {build.get('status')}")
+        return
+    pdf = ctx.admin.get(ctx.p(f"/builds/{build['number']}/output.pdf"), raw=True)
+    row = ctx.admin.upload(ctx.p("/papers/upload"), {}, "internal-report.pdf", pdf, "application/pdf")
+    if not row.get("confidential"):
+        ctx.admin.patch(ctx.p(f"/papers/{row['id']}"), {"confidential": True})
+    ctx.admin.patch(ctx.p(f"/papers/{row['id']}"), {
+        "title": REPORT_TITLE,
+        "note": "Our own report, under review: confidential (agents get excerpts only)."})
+    ctx.papers["internal"] = row
+    log("  internal report uploaded (confidential)")
+
+
+def wait_for_ingest(ctx: Ctx) -> None:
+    """Poll until every paper with a PDF is ready or failed."""
+    log("  waiting for ingest (GROBID + Docling) ...")
+    start = time.time()
+
+    def done():
+        rows = refresh_papers(ctx)
+        busy = [r for r in rows if r.get("state") not in ("ready", "failed", "registered")]
+        if busy and int(time.time() - start) % 60 < 5:
+            log(f"  ... {len(busy)} processing ({int(time.time() - start)} s)")
+        return not busy and rows
+
+    rows = wait_for("ingest", done, DEADLINE_INGEST, every=5)
+    for r in rows:
+        log(f"  {r.get('state'):<10} {r.get('key') or '-':<28} {(r.get('title') or '')[:60]}")
+        if r.get("state") == "failed":
+            ctx.note(f"ingest failed: {r.get('title')}")
+
+
+# ── manuscript and history ─────────────────────────────────────────────────────────────────────
+
+
+def write_file(ctx: Ctx, client: Client, path: str, content: str) -> None:
+    """Create (session) or replace (token, minimal diff) a text file."""
+    if path in files_by_path(ctx):
+        client.tool("write_project_file", path=path, content=content)
+    else:
+        client.post(ctx.p("/files"), {"path": path, "content": content})
+
+
+def outline_stub(title: str, label: str) -> str:
+    return f"\\section{{{title}}}\n\\label{{sec:{label}}}\n\nTODO.\n"
+
+
+OUTLINE = {
+    "main.tex": MAIN_TEX, "refs.bib": REFS_BIB, "sections/acronyms.tex": ACRONYMS_TEX,
+    "sections/introduction.tex": INTRO_OUTLINE, "sections/related-work.tex": RELATED_OUTLINE,
+    "sections/approach.tex": outline_stub("Approach", "approach"),
+    "sections/evaluation.tex": outline_stub("Evaluation", "evaluation"),
+}
+
+
+def seed_manuscript(ctx: Ctx) -> None:
+    """Stage 1 (admin, outline) -> version; stage 2 (alice's token: intro, related work); stage 3
+    (admin's token: approach, evaluation, figure) -> version. Each stage is a commit, so Git & history
+    shows diffs by different authors."""
+    log("manuscript")
+    have = files_by_path(ctx)
+    versions = {v.get("label") for v in ctx.admin.get(ctx.p("/versions"))}
+    if "main.tex" not in have:
+        for path, content in OUTLINE.items():
+            if path not in have:
+                ctx.admin.post(ctx.p("/files"), {"path": path, "content": content})
+        ctx.admin.patch(ctx.p(), {"main_path": "main.tex"})
+        snapshot(ctx, "outline")
+    if "Outline" not in versions:
+        ctx.admin.post(ctx.p("/versions"), {"label": "Outline"})
+    if "TODO" in file_text(ctx, "sections/related-work.tex"):
+        alice = ctx.agent("alice")
+        write_file(ctx, alice, "sections/introduction.tex", substitute(ctx, INTRO_TEX))
+        write_file(ctx, alice, "sections/related-work.tex", substitute(ctx, RELATED_TEX))
+        snapshot(ctx, "introduction and related work by alice")
+    if "figures/coverage.png" not in files_by_path(ctx):
+        ctx.admin.upload(ctx.p("/files/upload"), {"path": "figures/coverage.png"}, "coverage.png",
+                         coverage_chart(), "image/png")
+    if "TODO" in file_text(ctx, "sections/approach.tex"):
+        write_file(ctx, ctx.agent("admin"), "sections/approach.tex", APPROACH_TEX)
+        write_file(ctx, ctx.agent("admin"), "sections/evaluation.tex", EVALUATION_TEX)
+        snapshot(ctx, "approach and evaluation")
+    if "First full draft" not in versions:
+        ctx.admin.post(ctx.p("/versions"), {"label": "First full draft"})
+
+
+def seed_compile(ctx: Ctx) -> None:
+    """Compile main.tex (PDF + SyncTeX) and report the diagnostics."""
+    log("compile")
+    build = ctx.admin.post(ctx.p("/compile"), {}, timeout=200)
+    status = build.get("status")
+    counts = build.get("counts") or {}
+    log(f"  build #{build.get('number')}: {status}, {counts.get('errors', '?')} errors, "
+        f"{counts.get('warnings', '?')} warnings")
+    if status != "success":
+        ctx.note(f"main.tex build #{build.get('number')} {status}; see the Problems panel")
+
+
+def seed_git_push(ctx: Ctx) -> None:
+    """Clone with the admin's token over HTTP, commit a file, push (three-way merge into the live text)."""
+    log("git push")
+    if "notes/pilot-run.md" in files_by_path(ctx):
+        return
+    if shutil.which("git") is None:
+        ctx.note("git not installed: skipped the push over HTTP")
+        return
+    token = ctx.args._git_token or ctx.agent("admin").token
+    url = urllib.parse.urlsplit(ctx.args.base)
+    remote = f"{url.scheme}://admin:{token}@{url.netloc}/git/{ctx.slug}.git"
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        run = lambda *a: subprocess.run(["git", *a], cwd=tmp, env=env,  # noqa: E731
+                                        check=True, capture_output=True, text=True)
+        try:
+            run("clone", "-q", remote, "repo")
+            repo = Path(tmp) / "repo"
+            (repo / "notes").mkdir(exist_ok=True)
+            (repo / "notes" / "pilot-run.md").write_text(
+                "# Pilot run\n\n- 4 subjects, 10 reruns per kept test\n"
+                "- numbers in Table 1 are placeholders\n")
+            git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], env=env, check=True,  # noqa: E731
+                                            capture_output=True, text=True)
+            git("add", "-A")
+            git("-c", "user.name=Admin (git)", "-c", "user.email=admin@example.invalid",
+                "commit", "-q", "-m", "Add pilot run notes (pushed over git)")
+            git("push", "-q", "origin", "HEAD:main")
+            log("  pushed notes/pilot-run.md")
+        except subprocess.CalledProcessError as exc:
+            ctx.note(f"git push failed: {(exc.stderr or '').replace(token, '***')[:300]}")
+
+
+# ── review layer ───────────────────────────────────────────────────────────────────────────────
+
+
+def seed_comments(ctx: Ctx) -> None:
+    """Threads by bob, alice, admin and an agent token; replies; one resolved."""
+    log("comments")
+    existing = {t["comments"][0]["body"] for t in ctx.admin.get(ctx.p("/threads"))
+                if t.get("comments")} | {t["comments"][0]["body"] for t in
+                                         ctx.admin.get(ctx.p("/threads?resolved=true")) if t.get("comments")}
+    threads = [
+        ("bob", "sections/introduction.tex", "This study compares both families on the same projects",
+         "Should we narrow the scope to Java and Python? Four subjects may be too few for RQ1.",
+         [("alice", "Agreed for the pilot. Let's say so explicitly in the threats to validity."),
+          ("admin", "Fine with me; I'll add a sentence once the subject list is final.")], False),
+        ("alice", "sections/evaluation.tex", "Pilot coverage",
+         "The pilot numbers are placeholders until the full run finishes.",
+         [("admin", "Marked them as placeholders in the caption.")], True),
+        ("admin", "sections/approach.tex", "we pick the test that maximises the coverage gain",
+         "Do we break ties by test length? Shorter tests are easier to review.",
+         [("bob", "Length, then number of assertions, I'd suggest.")], False),
+    ]
+    for user, path, quote, body, replies, resolve in threads:
+        if body in existing:
+            continue
+        client = ctx.admin if user == "admin" else ctx.users[user]
+        thread = client.post(ctx.p("/threads"), {**span(ctx, path, quote), "body": body})
+        for who, text in replies:
+            (ctx.admin if who == "admin" else ctx.users[who]).post(
+                ctx.p(f"/threads/{thread['id']}/comments"), {"body": text})
+        if resolve:
+            ctx.admin.post(ctx.p(f"/threads/{thread['id']}/resolve"))
+        log(f"  thread by {user} on {path}")
+    agent_body = "Agent note: Section 2 cites EvoSuite, but its PDF is missing in Literature."
+    if agent_body not in existing:
+        ctx.agent("admin").tool("add_comment", path="sections/related-work.tex",
+                                quote="Whole-suite generation remains the strongest", body=agent_body)
+        log("  thread by the agent token")
+
+
+def seed_suggestions(ctx: Ctx) -> None:
+    """Accepted (alice -> admin), rejected (bob -> alice), pending (bob, and an agent)."""
+    log("suggestions")
+    seen = {s.get("rationale") for st in ("pending", "accepted", "rejected", "stale")
+            for s in ctx.admin.get(ctx.p(f"/suggestions?status={st}"))}
+    plan = [
+        ("alice", "sections/introduction.tex", "describes teh\npipeline", "describes the\npipeline",
+         "Typo.", "accept", "admin"),
+        ("bob", "sections/introduction.tex", "Writing unit tests is tedious",
+         "Writing unit tests by hand is tedious and error-prone", "Stronger opening.", "reject", "alice"),
+        ("bob", "sections/evaluation.tex", "a noticeable share of the generated tests turned out to be flaky",
+         "7.4\\% of the generated tests turned out to be flaky",
+         "Give the number from our internal report instead of 'a noticeable share'.", None, None),
+    ]
+    for user, path, find, replace, why, decision, decider in plan:
+        if why in seen:
+            continue
+        client = ctx.admin if user == "admin" else ctx.users[user]
+        sug = client.post(ctx.p("/suggestions"), {**span(ctx, path, find), "replacement": replace,
+                                                   "rationale": why})
+        if decision:
+            (ctx.admin if decider == "admin" else ctx.users[decider]).post(
+                ctx.p(f"/suggestions/{sug['id']}/{decision}"))
+        log(f"  suggestion by {user}: {decision or 'pending'}")
+    why = "Agent: name the algorithms Pynguin implements (DynaMOSA, MIO, MOSA, Whole Suite)."
+    if why not in seen:
+        ctx.agent("admin").tool(
+            "propose_edit", path="sections/related-work.tex", find="implements several algorithms",
+            replace="implements DynaMOSA, MIO, MOSA and whole-suite generation", rationale=why)
+        log("  suggestion by the agent token: pending")
+
+
+# ── claims and the Verify queue ────────────────────────────────────────────────────────────────
+
+# slot, sentence in sections/related-work.tex (or evaluation), search query in the paper, who links it
+# (a user over REST, or "agent" via link_evidence), review (state, reviewer, note) or None
+CLAIMS = [
+    {"slot": "testpilot", "path": "sections/related-work.tex",
+     "quote": "Schaefer et al.\\ evaluated TestPilot on 25 npm packages with a total of 1,684 API functions",
+     "query": "25 npm packages 1,684 API functions", "by": "alice",
+     "review": ("verified", "admin", "Matches the abstract.")},
+    {"slot": "testpilot", "path": "sections/related-work.tex",
+     "quote": "The generated tests reached a median statement coverage of 70.2\\%",
+     "query": "median statement coverage 70.2%", "by": "alice",
+     "review": ("verified", "bob", None), "change": ("coverage of 70.2\\%", "coverage of 70\\%")},
+    {"slot": "testgen", "path": "sections/related-work.tex",
+     "quote": "At Meta, 75\\% of the test cases proposed by TestGen-LLM built correctly and 57\\% passed reliably",
+     "query": "75% test cases built correctly 57% passed reliably", "by": "admin",
+     "review": ("verified", "alice", None)},
+    {"slot": "testgen", "path": "sections/related-work.tex", "figure": True,
+     "quote": "TestGen-LLM only recommends a test after it builds, passes repeatedly and increases coverage",
+     "query": "filters build pass increase coverage", "by": "admin", "review": None},
+    {"slot": "chattester", "path": "sections/related-work.tex",
+     "quote": "Yuan et al.\\ report that tests written by ChatGPT frequently suffer from compilation errors "
+              "and execution failures",
+     "query": "compilation errors execution failures ChatGPT unit tests", "by": "alice",
+     "review": ("rejected", "bob", "The linked sentence is about assertion quality; link the correctness "
+                "numbers of the empirical study instead.")},
+    {"slot": "libro", "path": "sections/related-work.tex",
+     "quote": "LIBRO turns bug reports into failing tests and reproduced about one third of the studied bugs.",
+     "query": "reproduce 33% of bugs Defects4J", "by": "agent", "review": None},
+    {"slot": "internal", "path": "sections/evaluation.tex",
+     "quote": "In our preliminary study, a noticeable share of the generated tests turned out to be flaky.",
+     "query": "141 tests 7.4 percent flaky", "by": "admin",
+     "review": ("verified", "alice", "Confidential source (our report under review).")},
+]
+
+
+def best_item(ctx: Ctx, slot: str, query: str, figure: bool = False) -> str | None:
+    """The item key of the best sentence hit (or the paper's first figure)."""
+    paper = ctx.papers.get(slot)
+    if not paper or paper.get("state") != "ready":
+        return None
+    if figure:
+        figs = ctx.admin.get(ctx.p(f"/papers/{paper['id']}/structure")).get("figures") or []
+        return figs[0]["key"] if figs else None
+    query_string = urllib.parse.urlencode({"q": query, "k": 3})
+    hits = ctx.admin.get(ctx.p(f"/papers/{paper['id']}/search?{query_string}"))
+    hits = hits.get("hits") or []
+    return hits[0].get("key") if hits else None
+
+
+def claim_at(ctx: Ctx, quote: str) -> dict | None:
+    return next((c for c in ctx.admin.get(ctx.p("/claims"))
+                 if quote in ((c.get("anchor") or {}).get("quote") or c.get("quote") or "")), None)
+
+
+def make_claim(ctx: Ctx, spec: dict) -> dict | None:
+    key = best_item(ctx, spec["slot"], spec["query"], spec.get("figure", False))
+    if key is None:
+        ctx.note(f"no evidence item for claim on {spec['slot']} (paper not ready?)")
+        return None
+    paper = ctx.papers[spec["slot"]]
+    if spec["by"] == "agent":
+        address = f"{paper['ref']}#{key}"
+        ctx.agent("admin").tool("link_evidence", path=spec["path"], quote=spec["quote"], evidence=[address])
+        return claim_at(ctx, spec["quote"])
+    client = ctx.admin if spec["by"] == "admin" else ctx.users[spec["by"]]
+    return client.post(ctx.p("/claims"), {**span(ctx, spec["path"], spec["quote"]),
+                                          "evidence": [{"paper": paper["id"], "item_key": key}]})
+
+
+def review_claim(ctx: Ctx, claim: dict, spec: dict) -> None:
+    state, who, note = spec["review"]
+    client = ctx.admin if who == "admin" else ctx.users[who]
+    client.put(ctx.p(f"/claims/{claim['id']}/review"), {"state": state, "note": note})
+
+
+def seed_claims(ctx: Ctx) -> None:
+    """Claims with evidence by people and an agent; reviews verified / rejected / unverified; one
+    changed after its review; a cite_item by the agent; the checker queued for all."""
+    log("claims")
+    refresh_papers(ctx)
+    for spec in CLAIMS:
+        if spec.get("change") and spec["quote"].replace(*spec["change"]) in file_text(ctx, spec["path"]):
+            continue  # seeded before: the verified sentence was edited already
+        claim = claim_at(ctx, spec["quote"])
+        if claim is None:
+            claim = make_claim(ctx, spec)
+            if claim is None:
+                continue
+            log(f"  claim on {spec['slot']} by {spec['by']}")
+            if spec["review"]:
+                review_claim(ctx, claim, spec)
+        if spec.get("change") and spec["change"][0] in spec["quote"]:
+            old, new = spec["change"]
+            if spec["quote"] in file_text(ctx, spec["path"]):  # a small edit keeps the anchor exact
+                ctx.agent("alice").tool("edit_project_file", path=spec["path"], find=old, replace=new)
+                log("  edited a verified sentence -> 'changed since review'")
+    seed_cite_item(ctx)
+    seed_unsupported(ctx)
+    try:
+        ctx.admin.post(ctx.p("/verify/check"))
+    except ApiError as exc:
+        ctx.note(f"checker not queued: {exc}")
+    dismiss_statement(ctx, "Section~\\ref{sec:related} summarises")
+
+
+def dismiss_statement(ctx: Ctx, starts: str) -> None:
+    """Bob dismisses one unsupported statement (it needs no evidence: it describes the paper itself)."""
+    queue = ctx.admin.get(ctx.p("/verify?filter=unsupported"))
+    for item in queue.get("items") or []:
+        quote = item.get("quote") or (item.get("anchor") or {}).get("quote") or ""
+        if item.get("type") == "statement" and quote.startswith(starts):
+            ctx.users["bob"].post(ctx.p(f"/statements/{item['id']}/dismiss"))
+            log("  bob dismissed an unsupported statement")
+
+
+def seed_cite_item(ctx: Ctx) -> None:
+    """The agent cites a Pynguin item: inserts \\cite{key} and links the sentence in one call."""
+    after = "Pynguin brings search-based unit test generation to Python"
+    text = file_text(ctx, "sections/related-work.tex")
+    if after + "~\\cite" in text or after + "\\cite" in text:
+        return
+    key = best_item(ctx, "pynguin", "Pynguin automated unit test generation framework for Python")
+    if key is None:
+        ctx.note("cite_item skipped: Pynguin not ready")
+        return
+    ctx.agent("admin").tool("cite_item", path="sections/related-work.tex",
+                            paper=ctx.papers["pynguin"]["ref"], item_key=key, after=after)
+    log("  agent cite_item on Pynguin")
+
+
+UNSUPPORTED = ("Prior work has shown that search-based tools still reach higher branch coverage than "
+               "LLM-based generators on classes with complex state.")
+
+
+def seed_unsupported(ctx: Ctx) -> None:
+    """An agent writes a literature statement without evidence: the checker lists it as unsupported."""
+    path = "sections/related-work.tex"
+    if UNSUPPORTED in file_text(ctx, path):
+        return
+    anchor = "Whole-suite generation remains the strongest search-based baseline for Java"
+    text = file_text(ctx, path)
+    line_end = text.index("\n", text.index(anchor))
+    ctx.agent("admin").tool("edit_project_file", path=path, find=text[text.index(anchor):line_end],
+                            replace=text[text.index(anchor):line_end] + "\n" + UNSUPPORTED)
+    log("  agent wrote an unsupported statement")
+
+
+# ── sharing, tokens ────────────────────────────────────────────────────────────────────────────
+
+SHARE_LINKS = [
+    ("viewer", "Reviewer 2 (read only)", None, None),
+    ("commenter", "External advisor (comments)", 30, None),
+    ("editor", "Co-author laptop (edit)", 90, None),
+    ("viewer", "Old workshop link (revoked)", None, "revoke"),
+    ("viewer", "Seminar demo (expired)", 1, "expire"),
+]
+
+
+def seed_share_links(ctx: Ctx) -> None:
+    log("share links")
+    have = {link["label"]: link for link in ctx.admin.get(ctx.p("/share-links"))}
+    for role, label, days, fate in SHARE_LINKS:
+        if label in have:
+            continue
+        try:
+            made = ctx.admin.post(ctx.p("/share-links"), {"role": role, "label": label, "expires_days": days})
+        except ApiError as exc:
+            ctx.note(f"share link {role!r} not supported by this server: {exc.status}")
+            continue
+        log(f"  {role:<9} {label}: {made.get('url')}")
+        if role != "editor" and not fate:
+            ctx.secrets.append(f"share link ({label}): {made.get('url')}")
+        if fate == "revoke":
+            ctx.admin.delete(ctx.p(f"/share-links/{made['id']}"))
+        elif fate == "expire":
+            expire_link(ctx, made["id"])
+
+
+def expire_link(ctx: Ctx, link_id: str) -> None:
+    """No API sets a past expiry: with --db-url the link is backdated in the database."""
+    if not ctx.args.db_url:
+        ctx.note("expired share link: pass --db-url to backdate it (no API for a past expiry)")
+        return
+    try:
+        import psycopg  # only available under `uv run` in backend/
+    except ImportError:
+        ctx.note("expired share link: psycopg missing (run under `cd backend && uv run`)")
+        return
+    with psycopg.connect(ctx.args.db_url) as conn:
+        conn.execute("UPDATE project_share_links SET expires_at = now() - interval '1 day' WHERE id = %s",
+                     (link_id,))
+    log("  backdated the expiry in the database")
+
+
+def seed_tokens(ctx: Ctx) -> None:
+    """A long-lived all-scope token for connecting an agent (secret printed once) plus a read-only one."""
+    log("agent tokens")
+    have = {t["name"] for t in ctx.admin.get(ctx.p("/tokens")) if not t.get("revoked_at")}
+    if AGENT_TOKEN not in have:
+        made = ctx.admin.post(ctx.p("/tokens"),
+                              {"name": AGENT_TOKEN, "scopes": ALL_SCOPES, "expires_days": 90})
+        ctx.secrets.append(f"agent token '{AGENT_TOKEN}' (all scopes, 90 days): {made['secret']}")
+        ctx.args._git_token = made["secret"]
+        agent = Client(ctx.args.base, token=made["secret"])
+        for name in ("get_project", "list_project_papers", "list_claim_reviews"):
+            agent.tool(name)  # fills the token's call log
+        log("  created (secret printed at the end)")
+    if "Literature reader (read only)" not in have:
+        ctx.users["alice"].post(ctx.p("/tokens"), {"name": "Literature reader (read only)",
+                                                   "scopes": ["read"], "expires_days": 30})
+
+
+# ── chat and reports ───────────────────────────────────────────────────────────────────────────
+
+
+def chat_turn(client: Client, ctx: Ctx, chat_id: str, message: str) -> None:
+    """Post a message; the answer streams as SSE, read to the end."""
+    client.call("POST", ctx.p(f"/chats/{chat_id}/messages"), {"message": message}, raw=True, timeout=300)
+
+
+def seed_chat(ctx: Ctx) -> None:
+    """Two chats against the (mock) model and a report shared with the project."""
+    log("chat and report")
+    chats = {c["title"]: c for c in ctx.admin.get(ctx.p("/chats"))}
+    plan = [("Where do LLM test generators fail? (mock)",
+             "What correctness problems do LLM-generated unit tests have? Cite the papers."),
+            ("Coverage numbers per paper (mock)",
+             "Which coverage numbers do TestPilot and TestGen-LLM report?")]
+    for title, question in plan:
+        if title in chats:
+            continue
+        chat = ctx.admin.post(ctx.p("/chats"), {"title": title})
+        try:
+            chat_turn(ctx.admin, ctx, chat["id"], question)
+        except (ApiError, OSError) as exc:
+            ctx.note(f"chat turn failed: {exc}")
+        chats[title] = chat
+        log(f"  chat: {title}")
+    reports = {r["title"] for r in ctx.admin.get(ctx.p("/reports"))}
+    title = "Correctness of LLM-generated tests (mock report)"
+    if title not in reports:
+        rep = ctx.admin.post(ctx.p("/reports"), {"title": title, "chat_id": chats[plan[0][0]]["id"],
+                                                 "markdown": REPORT_MD})
+        ctx.admin.post(ctx.p(f"/reports/{rep['id']}/share"), {"all": True})
+        log("  report shared with the project")
+
+
+REPORT_MD = """# Correctness of LLM-generated tests
+
+*Demo report written by the seed script; the chat behind it ran against the mock model.*
+
+- ChatGPT-written unit tests often fail to compile or fail when executed (ChatTester study).
+- TestGen-LLM keeps only candidates that build, pass repeatedly and add coverage.
+- Our internal pilot (confidential) found 7.4 % flaky tests among kept tests.
+
+Open question: does iterative repair also reduce flakiness?
+"""
+
+
+# ── the other projects ─────────────────────────────────────────────────────────────────────────
+
+
+def seed_other_projects(ctx: Ctx) -> None:
+    """A literature-only project owned by alice (reuse prompt, missing PDFs, title search) and an
+    archived one, so the project list has more than one row."""
+    log("other projects")
+    alice = ctx.users["alice"]
+    small = find_project(alice, SMALL_TITLE)
+    if small is None:
+        small = alice.post("/api/projects", {"title": SMALL_TITLE, "manuscript": False,
+                                             "description": "Literature only: papers about flaky tests."})
+        alice.put(f"/api/projects/{small['id']}/members/{ctx.user_ids['admin']}", {"role": "editor"})
+        alice.put(f"/api/projects/{small['id']}/members/{ctx.user_ids['bob']}", {"role": "viewer"})
+    sp = f"/api/projects/{small['id']}"
+    held = alice.get(f"{sp}/papers")
+    for identifier, note in (("arXiv:2402.09171", "Reused from the demo project (no second upload)."),
+                             ("10.1145/3180155.3180164", "DeFlaker; PDF missing."),
+                             ("An empirical analysis of flaky tests", "Luo et al., added by title.")):
+        if len(held) >= 3:
+            break
+        try:
+            row = alice.post(f"{sp}/papers", {"identifier": identifier, "note": note})
+            log(f"  {SMALL_TITLE}: {identifier} reused={row.get('reused')}")
+        except ApiError as exc:
+            ctx.note(f"{SMALL_TITLE}: could not add {identifier}: {exc.status}")
+    old = find_project(ctx.admin, ARCHIVED_TITLE)
+    if old is None:
+        old = ctx.admin.post("/api/projects", {"title": ARCHIVED_TITLE, "template": "article"})
+        ctx.admin.patch(f"/api/projects/{old['id']}", {"archived": True})
+        log(f"  {ARCHIVED_TITLE} (archived)")
+
+
+# ── driver ─────────────────────────────────────────────────────────────────────────────────────
+
+SECTIONS = {
+    "papers": seed_papers,
+    "manuscript": seed_manuscript,
+    "compile": seed_compile,
+    "comments": seed_comments,
+    "suggestions": seed_suggestions,
+    "claims": seed_claims,
+    "share": seed_share_links,
+    "tokens": seed_tokens,
+    "git": seed_git_push,
+    "chat": seed_chat,
+    "others": seed_other_projects,
+}
+# Later features plug in here as further sections (e.g. "diagrams" for .hyl files, "track-changes",
+# "validation"): a function taking Ctx, added to SECTIONS in the order it needs.
+
+
+def reset(ctx: Ctx) -> None:
+    for title, client in ((DEMO_TITLE, ctx.admin), (ARCHIVED_TITLE, ctx.admin)):
+        project = find_project(client, title)
+        if project:
+            client.delete(f"/api/projects/{project['id']}")
+            log(f"deleted {title}")
+    try:
+        alice = login(ctx.args.base, "alice", ctx.args.user_password)
+        project = find_project(alice, SMALL_TITLE)
+        if project:
+            alice.delete(f"/api/projects/{project['id']}")
+            log(f"deleted {SMALL_TITLE}")
+    except ApiError:
+        pass
+
+
+def finish(ctx: Ctx) -> None:
+    """Revoke the temporary tokens (also leftovers of an interrupted run), compile once more, print
+    the summary."""
+    if ctx.pid:
+        for token in ctx.admin.get(ctx.p("/tokens")):
+            if token["name"] == SEED_TOKEN and not token.get("revoked_at"):
+                ctx.admin.delete(ctx.p(f"/tokens/{token['id']}"))
+    if ctx.tokens:
+        snapshot(ctx, "after review edits")
+        seed_compile(ctx)
+    base = ctx.args.base.rstrip("/")
+    log("\n== demo ready ==")
+    log(f"project:  {base}/p/{ctx.pid}")
+    names = ", ".join(u for u, _d, _r in USERS)
+    log(f"users:    {ctx.args.admin_user} / (your admin password); {names} / {ctx.args.user_password}")
+    for line in ctx.secrets:
+        log(line)
+    if ctx.report:
+        log("not seeded / problems:")
+        for line in ctx.report:
+            log(f"  - {line}")
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--base", default="http://localhost:5173", help="app address (Vite or API)")
+    ap.add_argument("--admin-user", default="admin")
+    ap.add_argument("--admin-password", default="admin")
+    ap.add_argument("--user-password", default=DEMO_PASSWORD, help="password of alice, bob, carol")
+    ap.add_argument("--cache-dir", default="~/.cache/sqa-seed-demo", help="downloaded arXiv PDFs")
+    ap.add_argument("--db-url", default="", help="optional: lets the seed backdate one share link")
+    ap.add_argument("--reset", action="store_true", help="delete the demo projects first")
+    ap.add_argument("--only", default="", help=f"comma-separated sections: {','.join(SECTIONS)}")
+    args = ap.parse_args(argv)
+    args._git_token = None
+    return args
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    ctx = Ctx(args, login(args.base, args.admin_user, args.admin_password))
+    if args.reset:
+        reset(ctx)
+    only = [s for s in args.only.split(",") if s]
+    unknown = set(only) - set(SECTIONS)
+    if unknown:
+        raise SystemExit(f"unknown sections: {', '.join(sorted(unknown))}")
+    seed_users(ctx)
+    seed_project(ctx)
+    refresh_papers(ctx)
+    try:
+        for name, section in SECTIONS.items():
+            if not only or name in only:
+                section(ctx)
+    finally:
+        finish(ctx)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
