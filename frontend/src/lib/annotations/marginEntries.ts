@@ -1,8 +1,10 @@
 /**
  * Which items the review margin shows for one file: comment threads (resolved ones only on
  * request), claims and pending suggestions, narrowed by the filter chip; items whose text is
- * gone go to the pinned "orphaned" list instead of a line. Pure. Owner: R5.
+ * gone go to the pinned "orphaned" list instead of a line. A validation group's chip (`group`) shows
+ * only that group's claims. Pure. Owner: R5.
  */
+import { inScope } from "./groups";
 import type { MarginFilter } from "./margin";
 import type { AnnotationData, AnnotKind } from "./ranges";
 import type { Claim, Suggestion, Thread } from "./types";
@@ -25,6 +27,7 @@ export function marginEntries(
     fileId: string | null | undefined,
     filter: MarginFilter,
     showResolved: boolean,
+    group: string | null = null,
 ): { placed: MarginEntry[]; orphaned: MarginEntry[] } {
     const all: MarginEntry[] = [
         ...data.threads.filter((t) => showResolved || !t.resolved_at).map((item) => ({ key: item.id, kind: "thread" as const, item })),
@@ -32,7 +35,8 @@ export function marginEntries(
         ...data.suggestions.filter((s) => s.status === "pending").map((item) => ({ key: item.id, kind: "suggestion" as const, item })),
     ];
     const want = filter === "all" ? null : KIND_OF_FILTER[filter];
-    const mine = all.filter((e) => !!fileId && e.item.anchor.file_id === fileId && (!want || e.kind === want));
+    const inGroup = (e: MarginEntry) => !group || (e.kind === "claim" && inScope(e.item, group));
+    const mine = all.filter((e) => !!fileId && e.item.anchor.file_id === fileId && (!want || e.kind === want) && inGroup(e));
     return {
         placed: mine.filter((e) => e.item.anchor.state !== "orphaned"),
         orphaned: mine.filter((e) => e.item.anchor.state === "orphaned"),

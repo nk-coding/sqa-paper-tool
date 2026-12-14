@@ -46,6 +46,8 @@ interface MarginState {
     projectId: string | null;
     open: boolean;
     filter: MarginFilter;
+    /** A validation group's chip: only that group's claims (null: no group filter). */
+    group: string | null;
     showResolved: boolean;
     /** Nothing remembered for this project yet: the first file with items opens the margin. */
     undecided: boolean;
@@ -61,6 +63,7 @@ export const reviewMargin: MarginState = reactive({
     projectId: null as string | null,
     open: false,
     filter: "all" as MarginFilter,
+    group: null as string | null,
     showResolved: false,
     undecided: true,
     bind(projectId: string) {
@@ -70,6 +73,7 @@ export const reviewMargin: MarginState = reactive({
         reviewMargin.open = remembered ?? false;
         reviewMargin.undecided = remembered == null;
         reviewMargin.filter = "all";
+        reviewMargin.group = null;
         reviewMargin.showResolved = false;
     },
     setOpen(open: boolean) {

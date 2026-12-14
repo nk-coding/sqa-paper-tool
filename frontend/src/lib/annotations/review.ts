@@ -83,7 +83,7 @@ export function matchesFilter(item: VerifyItem, f: VerifyFilter): boolean {
     return status === f;
 }
 
-export type VerifyAction = "verify" | "reject" | "skip" | "prev" | "next" | "editor" | "add" | "dismiss";
+export type VerifyAction = "verify" | "reject" | "skip" | "prev" | "next" | "editor" | "add" | "dismiss" | "group";
 
 /** Keyboard of the Verify mode (no modifiers; ignored while typing in a field). */
 export function keyAction(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): VerifyAction | null {
@@ -97,6 +97,7 @@ export function keyAction(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" |
         case "e": return "editor";
         case "a": return "add";
         case "d": return "dismiss";
+        case "g": return "group";
         default: return null;
     }
 }

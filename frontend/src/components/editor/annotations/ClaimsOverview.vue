@@ -13,11 +13,13 @@ import ClaimRow from "./parts/ClaimRow.vue";
 import PanelBar from "./parts/PanelBar.vue";
 import QuoteText from "./parts/QuoteText.vue";
 import { useAnnotations } from "./useAnnotations";
+import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
+import { ALL_GROUPS, inScope, UNGROUPED } from "@/lib/annotations/groups";
 
 /**
  * All claims of the project (a tab of Related work): filter by status and file, status pills,
  * evidence, verify, suggested or hand-picked evidence, open evidence in the reader, jump to
- * the passage. Below: cite sites without a claim ("unlinked citations", one click → claim +
+ * the passage, filter by validation group (each row shows its group; editors move claims). Below: cite sites without a claim ("unlinked citations", one click → claim +
  * evidence suggestions) and claims whose text is gone ("orphaned"; re-attach opens the file
  * and the review margin asks for the new passage). New claims on a selection come from the
  * editor's selection menu (review margin).
@@ -26,6 +28,8 @@ const a = useAnnotations();
 const { ctx, store, rights, notice, busy, onEvents, run, scrollToFocus, pathOf } = a;
 const { candidates, claimsApi, created, handlers } = useClaimActions(a);
 const { t } = useI18n();
+const vg = useValidationGroups(a);
+const groupFilter = ref<string>(ALL_GROUPS);
 
 /** reka's Select has no empty value, so "no filter" is a value of its own. */
 const ALL = "*";
@@ -41,7 +45,7 @@ const files = computed(() => {
     return [...ids].map((id) => ({ id, path: pathOf(id) || id })).sort((x, y) => x.path.localeCompare(y.path));
 });
 const inFile = (fileId: string | null | undefined) => fileFilter.value === ALL || fileId === fileFilter.value;
-const inFilter = (c: Claim) => (status.value === ALL || c.status === status.value) && inFile(c.anchor.file_id);
+const inFilter = (c: Claim) => (status.value === ALL || c.status === status.value) && inFile(c.anchor.file_id) && inScope(c, groupFilter.value);
 const placed = computed(() => store.claims.filter((c) => c.anchor.state !== "orphaned" && inFilter(c)));
 const orphaned = computed(() => store.claims.filter((c) => c.anchor.state === "orphaned" && inFilter(c)));
 const unlinked = computed(() => unlinkedSites(sites.value).filter((s) => inFile(s.file_id)));
@@ -78,6 +82,14 @@ const SECTION = "flex items-center border-y border-border bg-panel-header px-3 p
                 <SelectContent>
                     <SelectItem :value="ALL" class="text-xs">{{ t("annotations.common.allFiles") }}</SelectItem>
                     <SelectItem v-for="f in files" :key="f.id" :value="f.id" class="font-mono text-xs">{{ f.path }}</SelectItem>
+                </SelectContent>
+            </Select>
+            <Select v-if="vg.store.groups.length" v-model="groupFilter">
+                <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.groups.filter')" data-claims-group-filter><SelectValue /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem :value="ALL_GROUPS" class="text-xs">{{ t("annotations.groups.all") }}</SelectItem>
+                    <SelectItem v-for="g in vg.store.groups" :key="g.id" :value="g.id" class="text-xs">{{ g.name }} ({{ g.progress.verified }}/{{ g.progress.total }})</SelectItem>
+                    <SelectItem :value="UNGROUPED" class="text-xs">{{ t("annotations.groups.ungrouped") }}</SelectItem>
                 </SelectContent>
             </Select>
         </PanelBar>

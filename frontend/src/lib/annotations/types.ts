@@ -124,6 +124,8 @@ export interface Claim {
     check?: LinkCheck | null;
     fingerprint?: string | null;
     created_via?: LinkVia;
+    /** The validation group the claim belongs to (null: ungrouped). */
+    group_id?: string | null;
 }
 
 /** A literature statement an agent wrote without evidence (Verify queue). */
@@ -154,6 +156,59 @@ export interface VerifyQueue {
     counts: Record<VerifyFilter, number> & { claims: number; statements: number; done: number };
     filter: VerifyFilter;
 }
+
+/** Counts of a validation group (or of the ungrouped claims), exact like the queue's. */
+export interface GroupProgress {
+    total: number;
+    unverified: number;
+    verified: number;
+    rejected: number;
+    changed: number;
+    supports: number;
+    partly: number;
+    does_not_support: number;
+    cannot_judge: number;
+    pending: number;
+    unsupported: number;
+}
+
+/** `changed`: signed off, then a member claim changed (derived from the group fingerprint). */
+export type SignoffStatus = "none" | "signed" | "changed";
+
+export interface ValidationGroup {
+    id: string;
+    name: string;
+    description: string;
+    position: number;
+    created_via: LinkVia;
+    created_at: string;
+    progress: GroupProgress;
+    signoff: { status: SignoffStatus; note: string; by: Person | null; at: string | null };
+}
+
+export interface ValidationGroups {
+    groups: ValidationGroup[];
+    ungrouped: GroupProgress;
+}
+
+/** A member that keeps a group from its sign-off (409 answer of the sign-off route). */
+export interface BlockingClaim {
+    claim: string;
+    status: ReviewStatus;
+    path: string | null;
+    sentence: string;
+}
+
+export interface GroupLogEntry {
+    state: "signed" | "revoked";
+    note: string;
+    at: string;
+    display_name: string | null;
+    username: string | null;
+}
+
+export const REPORT_FORMATS = ["md", "tex", "html", "zip"] as const;
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
 
 export interface ReviewEntry {
     state: ReviewState;

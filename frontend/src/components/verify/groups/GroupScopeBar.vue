@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { ListTree, Settings2 } from "@lucide/vue";
+import { TooltipButton } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ALL_GROUPS, UNGROUPED } from "@/lib/annotations/groups";
+import type { ReportFormat } from "@/lib/annotations/types";
+import ReportMenu from "./ReportMenu.vue";
+import type { useValidationGroups } from "./useValidationGroups";
+
+/**
+ * The Verify queue's group bar (as high as the sentence pane's bar): the group switch (all, one
+ * group, ungrouped), "group by group", "Groups…" (editors) and the report of what the switch shows.
+ */
+const props = defineProps<{ vg: ReturnType<typeof useValidationGroups> }>();
+const scope = defineModel<string>("scope", { required: true });
+const byGroup = defineModel<boolean>("byGroup", { required: true });
+const emit = defineEmits<{ manage: []; export: [format: ReportFormat] }>();
+const { t } = useI18n();
+const scoped = computed(() => props.vg.store.byId(scope.value));
+const exportHint = computed(() => (scoped.value ? `${t("annotations.groups.export")}: ${scoped.value.name}` : t("annotations.groups.exportAll")));
+</script>
+
+<template>
+    <div class="flex h-9 shrink-0 items-center gap-0.5 bg-panel-header px-2" data-verify-groups-bar>
+        <Select v-model="scope">
+            <SelectTrigger size="xs" class="min-w-0 flex-1 text-xs" :aria-label="t('annotations.groups.filter')" data-verify-group-scope><SelectValue /></SelectTrigger>
+            <SelectContent>
+                <SelectItem :value="ALL_GROUPS" class="text-xs">{{ t("annotations.groups.all") }}</SelectItem>
+                <SelectSeparator v-if="vg.store.groups.length" />
+                <SelectItem v-for="g in vg.store.groups" :key="g.id" :value="g.id" class="text-xs">{{ g.name }} ({{ g.progress.verified }}/{{ g.progress.total }})</SelectItem>
+                <SelectSeparator />
+                <SelectItem :value="UNGROUPED" class="text-xs">{{ t("annotations.groups.ungrouped") }}</SelectItem>
+            </SelectContent>
+        </Select>
+        <TooltipButton variant="ghost" size="icon-xs" :aria-pressed="byGroup" :class="byGroup && 'bg-accent'" :tooltip="t('annotations.groups.byGroup')" data-verify-by-group @click="byGroup = !byGroup"><ListTree /></TooltipButton>
+        <TooltipButton v-if="vg.canManage.value" variant="ghost" size="icon-xs" :tooltip="t('annotations.groups.manage')" data-verify-manage-groups @click="emit('manage')"><Settings2 /></TooltipButton>
+        <ReportMenu v-if="vg.canExport.value && vg.store.groups.length" :tooltip="exportHint" @export="(f) => emit('export', f)" />
+    </div>
+</template>

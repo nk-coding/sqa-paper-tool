@@ -8,8 +8,8 @@ import { apiUrl, normaliseStructure, type RawStructure, type RequestOptions } fr
 import { writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { Item, Page, Paper } from "@/types";
 import type {
-    BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, RangeBody, ReviewEntry, ReviewState, ScanSite,
-    Suggestion, SuggestionStatus, Thread, UnresolvedKey, VerifyFilter, VerifyQueue,
+    BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, GroupLogEntry, RangeBody, ReportFormat, ReviewEntry,
+    ReviewState, ScanSite, Suggestion, SuggestionStatus, Thread, UnresolvedKey, ValidationGroup, ValidationGroups, VerifyFilter, VerifyQueue,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -83,6 +83,23 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             /** Queue a check of every claim whose sentence or evidence changed. */
             checkAll: () => post<{ job_id: number | null }>("/verify/check"),
             dismissStatement: (id: string) => post<void>(`/statements/${enc(id)}/dismiss`),
+        },
+        /** Validation groups (ADR 2): progress, managing (editors and agents), sign-off (people with the editor role). */
+        groups: {
+            list: () => call<ValidationGroups>("/validation-groups"),
+            create: (name: string, description = "") => post<ValidationGroup>("/validation-groups", { name, description }),
+            update: (id: string, patch: { name?: string; description?: string; position?: number }) =>
+                call<ValidationGroup>(`/validation-groups/${enc(id)}`, { method: "PATCH", body: patch }),
+            remove: (id: string) => del(`/validation-groups/${enc(id)}`),
+            /** Put claims into a group (null: ungroup them). */
+            assign: (claims: string[], groupId: string | null) =>
+                post<{ group_id: string | null; claims: string[] }>("/validation-groups/assign", { claims, group_id: groupId }),
+            signOff: (id: string, note: string) => call<ValidationGroup>(`/validation-groups/${enc(id)}/signoff`, { method: "PUT", body: { note } }),
+            revoke: (id: string) => call<ValidationGroup>(`/validation-groups/${enc(id)}/signoff`, { method: "DELETE" }),
+            log: (id: string) => call<GroupLogEntry[]>(`/validation-groups/${enc(id)}/log`),
+            /** Where the report of one group (or of all: no id) downloads from. */
+            reportUrl: (format: ReportFormat, groupId?: string | null) =>
+                apiUrl(`${base}/validation-groups/report`, { format, ...(groupId ? { group: groupId } : {}) }),
         },
         suggestions: {
             list: (status: SuggestionStatus | "" = "pending") => call<Suggestion[]>("/suggestions", { query: { status } }),

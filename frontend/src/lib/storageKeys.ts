@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
     libraryFilters: "sqa-papers-library-filters",
     /** Verify mode: the sentence as LaTeX source or in the compiled PDF ("latex" | "pdf"). */
     verifySentenceView: "sqa-papers-verify-sentence-view",
+    /** Verify mode: the queue grouped under a header row per validation group ("1") or flat. */
+    verifyByGroup: "sqa-papers-verify-by-group",
     /** Project settings → Agent tokens: the agent client whose connection snippet is shown (lib/agentClients.ts). */
     agentClient: "sqa-papers-agent-client",
     /** sessionStorage: set by an explicit sign-out, so /login shows its button instead of signing straight back in. */

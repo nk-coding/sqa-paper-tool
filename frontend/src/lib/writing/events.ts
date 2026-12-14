@@ -20,7 +20,7 @@ export function gitConflictOf(data: Record<string, unknown>): GitConflict | null
     return { paths, head: typeof data.head === "string" ? data.head : null };
 }
 
-export const KNOWN_EVENTS = ["files", "build", "positions", "comments", "claims", "suggestions", "refs", "git", "members", "project", "presence", "papers"];
+export const KNOWN_EVENTS = ["files", "build", "positions", "comments", "claims", "groups", "suggestions", "refs", "git", "members", "project", "presence", "papers"];
 
 function parseData(raw: string): Record<string, unknown> {
     try {

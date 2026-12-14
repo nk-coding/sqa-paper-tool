@@ -8,33 +8,48 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import { errorText } from "@/lib/api";
+import { ALL_GROUPS, inScope } from "@/lib/annotations/groups";
 import { matchesFilter, nextAfter, progress } from "@/lib/annotations/review";
-import type { Claim, ReviewState, VerifyFilter, VerifyItem, VerifyQueue } from "@/lib/annotations/types";
+import { VERIFY_FILTERS, type Claim, type ReviewState, type VerifyFilter, type VerifyItem, type VerifyQueue } from "@/lib/annotations/types";
 import { createQueueUpdater, eventItem, mergeQueue } from "@/lib/annotations/verifyQueueUpdates";
+
+/** Counts like the server's (`verify_queue.counts`) over loaded items. */
+function scopedCounts(items: readonly VerifyItem[]): VerifyQueue["counts"] {
+    const claims = items.filter((i) => i.type === "claim");
+    const out = Object.fromEntries(VERIFY_FILTERS.map((f) => [f, items.filter((i) => matchesFilter(i, f)).length]));
+    return { ...out, claims: claims.length, statements: items.length - claims.length,
+        done: claims.filter((i) => i.type === "claim" && i.review?.status === "verified").length } as VerifyQueue["counts"];
+}
 
 export function useVerifyQueue() {
     const a = useAnnotations();
     const api = () => a.store.api();
     const queue = shallowRef<VerifyQueue | null>(null);
     const filter = ref<VerifyFilter>("open");
+    /** The group switch: every item, one validation group (its id) or the ungrouped ones. */
+    const scope = ref<string>(ALL_GROUPS);
     const currentId = ref<string | null>(null);
     const error = ref<string | null>(null);
     const busy = ref(false);
     const loading = ref(true);
 
+    /** The items of the group switch's scope (all loaded: counts per scope stay exact). */
+    const scoped = computed(() => (queue.value?.items ?? []).filter((i) => inScope(i, scope.value)));
+    const listed = (i: VerifyItem) => matchesFilter(i, filter.value) && inScope(i, scope.value);
     /** The filtered list; the current item stays listed after a decision until the view moves on. */
-    const items = computed(() => (queue.value?.items ?? []).filter((i) => matchesFilter(i, filter.value) || i.id === currentId.value));
+    const items = computed(() => scoped.value.filter((i) => matchesFilter(i, filter.value) || i.id === currentId.value));
     const index = computed(() => Math.max(0, items.value.findIndex((i) => i.id === currentId.value)));
     const current = computed<VerifyItem | null>(() => items.value[index.value] ?? null);
-    const counts = computed(() => queue.value?.counts ?? null);
-    const done = computed(() => progress(queue.value));
+    /** The server's counts for the whole queue; within one group counted here over the loaded items. */
+    const counts = computed(() => (scope.value === ALL_GROUPS ? (queue.value?.counts ?? null) : scopedCounts(scoped.value)));
+    const done = computed(() => progress(counts.value ? { counts: counts.value } : null));
 
     async function load(): Promise<void> {
         try {
             queue.value = await api().verify.queue("all");
             error.value = null;
-            const listed = items.value;
-            if (!listed.some((i) => i.id === currentId.value)) currentId.value = listed[0]?.id ?? null;
+            const shown = items.value;
+            if (!shown.some((i) => i.id === currentId.value)) currentId.value = shown[0]?.id ?? null;
         } catch (err) {
             error.value = errorText(err);
         } finally {
@@ -65,9 +80,9 @@ export function useVerifyQueue() {
         off();
         updater.stop();
     });
-    watch(filter, () => {
-        const listed = (queue.value?.items ?? []).filter((i) => matchesFilter(i, filter.value));
-        currentId.value = listed[0]?.id ?? null;
+    watch([filter, scope], () => {
+        if (current.value && listed(current.value)) return;
+        currentId.value = (queue.value?.items ?? []).find(listed)?.id ?? null;
     });
 
     function go(step: number): void {
@@ -79,7 +94,7 @@ export function useVerifyQueue() {
     /** Move on from the current item to the next one the filter still lists. */
     function advance(): void {
         const list = items.value;
-        const next = nextAfter(list, index.value, (i) => i.id !== currentId.value && matchesFilter(i, filter.value));
+        const next = nextAfter(list, index.value, (i) => i.id !== currentId.value && listed(i));
         currentId.value = list[next]?.id !== currentId.value ? (list[next]?.id ?? null) : null;
     }
 
@@ -150,5 +165,5 @@ export function useVerifyQueue() {
     }
 
     void load();
-    return { a, queue, filter, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
+    return { a, queue, filter, scope, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
 }

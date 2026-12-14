@@ -5,13 +5,15 @@
  * the sentence in its source (or, switched to "PDF", in the compiled manuscript, remembered per browser)
  * with the people's state and the checker's verdict, right the evidence
  * with its page and the passage highlighted. Keys: V verify, R reject (+ note), S or → skip, ← back,
- * E open in the editor, A add evidence, D dismiss an unsupported statement.
+ * E open in the editor, A add evidence, D dismiss an unsupported statement, G move to a validation
+ * group. Above the queue the group bar (ADR 2 §11): the group switch, "group by group" with header
+ * rows (sign off, export), "Groups…"; Ctrl/⌘- and Shift-click select several claims for G.
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useEventListener } from "@vueuse/core";
-import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Plus, SkipForward, X } from "@lucide/vue";
+import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Layers, Plus, SkipForward, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,6 +26,13 @@ import QueueList from "@/components/verify/QueueList.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
+import { useVerifyGroups } from "@/components/verify/useVerifyGroups";
+import AssignGroupPopover from "@/components/verify/groups/AssignGroupPopover.vue";
+import GroupPill from "@/components/verify/groups/GroupPill.vue";
+import GroupScopeBar from "@/components/verify/groups/GroupScopeBar.vue";
+import GroupsDialog from "@/components/verify/groups/GroupsDialog.vue";
+import SignOffDialog from "@/components/verify/groups/SignOffDialog.vue";
+import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
 import { useProjectShell } from "@/components/layout/projectShell";
 import { citeCommand } from "@/lib/annotations/display";
 import { keyAction, type VerifyAction } from "@/lib/annotations/review";
@@ -37,6 +46,8 @@ const router = useRouter();
 const shell = useProjectShell();
 const q = useVerifyQueue();
 const { a } = q;
+const vg = useValidationGroups(a);
+const g = useVerifyGroups(q, vg);
 const picking = ref(false);
 const controls = ref<InstanceType<typeof ReviewControls> | null>(null);
 const canReview = computed(() => !a.ctx.shareToken && a.rights.value.comment);
@@ -68,7 +79,14 @@ const ACTIONS: Record<VerifyAction, () => void> = {
     editor: openEditor,
     add: () => canReview.value && (picking.value = true),
     dismiss: () => canReview.value && void q.dismiss(),
+    group: () => vg.canManage.value && g.targets.value.length > 0 && (g.assigning.value = true),
 };
+
+/** Open a claim of the sign-off dialog's blocking list in the queue (whatever the filter). */
+function openClaim(id: string) {
+    q.filter.value = "all";
+    g.select(id, "one");
+}
 
 useEventListener(window, "keydown", (e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
@@ -107,7 +125,25 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
             </div>
             <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="splitterSaveId(a.ctx.projectId, 'verify')" class="min-h-0 flex-1">
                 <ResizablePanel :default-size="22" :min-size="14" :max-size="40" class="flex min-h-0 flex-col">
-                    <QueueList :items="q.items.value" :current-id="q.current.value?.id ?? null" @select="(id) => { picking = false; q.go(q.items.value.findIndex((i) => i.id === id) - q.index.value) }" />
+                    <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))" />
+                    <div v-if="g.selected.value.size > 1" class="flex h-7 shrink-0 items-center gap-1 border-b border-border px-3 text-[11px]" data-verify-selection>
+                        <span class="tabular-nums">{{ t("annotations.groups.selected", { n: g.selected.value.size }) }}</span>
+                        <Button v-if="vg.canManage.value" size="xs" variant="ghost" class="ml-auto" @click="g.assigning.value = true"><Layers />{{ t("annotations.groups.assignKey") }}<kbd class="ml-1 opacity-70">G</kbd></Button>
+                        <Button size="xs" variant="ghost" :class="!vg.canManage.value && 'ml-auto'" @click="g.clearSelection()">{{ t("annotations.groups.clearSelection") }}</Button>
+                    </div>
+                    <QueueList
+                        :items="q.items.value"
+                        :rows="g.rows.value"
+                        :current-id="q.current.value?.id ?? null"
+                        :selected="g.selected.value"
+                        :group-name="g.groupName"
+                        :ungrouped="vg.store.ungrouped"
+                        :can-export="vg.canExport.value"
+                        @select="(id, mode) => { picking = false; g.select(id, mode) }"
+                        @toggle-group="g.toggleGroup"
+                        @signoff="(grp) => (g.signing.value = grp.id)"
+                        @export="(f, grp) => vg.exportReport(f, grp)"
+                    />
                     <p v-if="!q.items.value.length" class="p-3 text-xs text-muted-foreground">{{ t("annotations.verify.empty") }}</p>
                 </ResizablePanel>
                 <ResizableHandle />
@@ -129,12 +165,13 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
                                 <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
                             </div>
                             <SentencePane :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" />
-                            <p v-if="claim?.cite_keys.length" class="font-mono text-[11px] text-muted-foreground">
-                                {{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template>
+                            <p v-if="claim" class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                                <GroupPill :name="g.currentGroup.value?.name ?? null" class="font-sans" />
+                                <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
                             </p>
                             <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
                             <EvidencePicker v-if="picking" @pick="picked" @cancel="picking = false" />
-                            <p v-if="q.error.value" class="text-xs text-destructive">{{ q.error.value }}</p>
+                            <p v-if="q.error.value || a.notice.value" class="text-xs text-destructive">{{ q.error.value || a.notice.value }}</p>
                         </div>
                         <div v-if="canReview" class="flex shrink-0 flex-wrap items-center gap-1.5 bg-panel-header px-2 py-1.5" data-verify-actions>
                             <template v-if="claim">
@@ -144,6 +181,18 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
                             <Button v-else size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="dismiss" @click="ACTIONS.dismiss()">{{ t("annotations.verify.dismiss") }}<kbd class="ml-1 opacity-70">D</kbd></Button>
                             <Button size="xs" variant="ghost" data-verify-action="skip" @click="ACTIONS.skip()"><SkipForward />{{ t("annotations.verify.skip") }}<kbd class="ml-1 opacity-70">S</kbd></Button>
                             <Button size="xs" variant="ghost" data-verify-action="add" @click="ACTIONS.add()"><Plus />{{ t("annotations.verify.addEvidence") }}<kbd class="ml-1 opacity-70">A</kbd></Button>
+                            <AssignGroupPopover
+                                v-if="vg.canManage.value && (claim || g.selected.value.size)"
+                                v-model:open="g.assigning.value"
+                                :groups="vg.store.groups"
+                                :current="g.selected.value.size > 1 ? null : (claim?.group_id ?? null)"
+                                :count="g.targets.value.length"
+                                :busy="a.busy.value === 'group'"
+                                @assign="g.assign"
+                                @create="g.createAndAssign"
+                            >
+                                <Button size="xs" variant="ghost" data-verify-action="group"><Layers />{{ t("annotations.groups.assignKey") }}<kbd class="ml-1 opacity-70">G</kbd></Button>
+                            </AssignGroupPopover>
                         </div>
                         <p class="shrink-0 px-3 py-1 text-[11px] text-muted-foreground">{{ t("annotations.verify.keys") }}</p>
                     </div>
@@ -155,5 +204,14 @@ const openEvidence = (e: Evidence) => a.openEvidence(e.paper_id, e.paper_ref, e.
                 </ResizablePanel>
             </ResizablePanelGroup>
         </div>
+        <GroupsDialog v-model:open="g.managing.value" :vg="vg" />
+        <SignOffDialog
+            :open="!!g.signing.value"
+            :vg="vg"
+            :group="g.signingGroup.value"
+            :claims="a.store.claims"
+            @update:open="(o) => !o && (g.signing.value = null)"
+            @open-claim="openClaim"
+        />
     </div>
 </template>

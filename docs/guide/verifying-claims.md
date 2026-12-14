@@ -66,9 +66,45 @@ Keys (not while typing in a field):
 | E | open the sentence in the editor |
 | A | add evidence: search the project's papers, pick an item |
 | D | (unsupported statement) dismiss: it needs no evidence |
+| G | move the claim (or the selected claims) to a validation group |
 
 Rejecting is not the end: the note is visible to agents (`list_claim_reviews`), so an agent can
 rewrite the sentence or replace the evidence.
+
+## Validation groups
+
+Claims fall into units you are accountable for: a research question, the threats to validity, the
+numbers of the evaluation. A **validation group** collects them; a claim is in at most one group
+(or *Ungrouped*). Each group has its progress (*3 of 5 verified*, rejected, changed, what the checker
+says) and a **sign-off**.
+
+- **Above the queue** the group bar: the switch *All groups* / one group / *Ungrouped* (filter counts
+  and progress follow it), *Group by group* (a header row per group with its progress and sign-off;
+  click it to fold the group; on hover *Sign off* and *Export*), *Groups…* to create, rename,
+  describe, reorder and delete groups (deleting leaves the claims ungrouped), and the report export.
+- **G** (or *Group* in the action bar) moves the current claim to a group or into a new one.
+  Ctrl/⌘-click adds claims to a selection and Shift-click selects a range; G then moves all of them.
+- **In the editor** a claim card shows its group as a pill and *Move to group* (layers icon); the chips
+  under the margin's header show each group's progress and sign-off, and a click shows only that
+  group's claims. The claims overview filters by group too.
+
+**Signing off.** Once every claim of a group is verified, a person with the editor role signs it off,
+with an optional note (the dialog lists the claims that still block it, each opens in the queue).
+The sign-off stores a fingerprint of the members — which claims, what each one says and cites, and
+its review state. When a claim joins or leaves the group, its sentence or evidence changes, or it is
+reviewed again, the sign-off shows **changed since sign-off** until someone signs it off again.
+Every sign-off and revoke is kept in the group's history. Agents can create groups and move claims,
+but never sign off.
+
+**Validation report.** *Export* (per group, or in the group bar for what the switch shows) writes
+the report as Markdown, LaTeX (a fragment to `\input`; it needs `longtable` and `url`), HTML (one
+self-contained page) or a zip with all three and the cited excerpts under `evidence/`. Per group:
+sign-off (who, when, note, current or changed) and counts; per claim: the sentence with file and
+line, who verified or rejected it and when, the checker's verdict and rationale, and every evidence
+item with its address, version, title, BibTeX key and the cited excerpt. Reviewers appear by their
+display name. Evidence from confidential papers is left out (the report says how many items were
+withheld), and so is the checker's rationale of claims that cite them; share-link guests cannot
+export.
 
 ## Changed since verified
 
@@ -95,4 +131,6 @@ verify and reject buttons and the note.
 ## Who may verify
 
 Signed-in project members from the commenter role up. Share-link guests and agents read the states
-and notes but cannot set them: only people verify.
+and notes but cannot set them: only people verify. Signing off a validation group needs the editor
+role; managing groups and moving claims needs the editor role too (agents with `projects:write` may
+do that, guests only read the groups).

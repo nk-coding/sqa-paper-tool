@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { LocateFixed, Plus, ShieldCheck, Sparkles, Trash2 } from "@lucide/vue";
+import { Layers, LocateFixed, Plus, ShieldCheck, Sparkles, Trash2 } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { citeCommand } from "@/lib/annotations/display";
 import { verdictText } from "@/lib/annotations/status";
@@ -18,12 +18,17 @@ import EvidenceRow from "./EvidenceRow.vue";
 import AnchorState from "./AnchorState.vue";
 import QuoteText from "./QuoteText.vue";
 import StatusPill from "./StatusPill.vue";
+import AssignGroupPopover from "@/components/verify/groups/AssignGroupPopover.vue";
+import GroupPill from "@/components/verify/groups/GroupPill.vue";
+import { errorText } from "@/lib/api";
+import { useGroupsStore } from "@/lib/annotations/groupsStore";
 
 /**
  * One claim: status, cite keys, the verdict of the last check, its evidence and — after
  * "suggest evidence" — the candidates to pick from. As a row of the claims overview it also
  * shows the file and the quoted passage; as a margin card (`card`) it sits beside its line,
- * so it skips them and shows only a one-line evidence summary until it is `expanded`.
+ * so it skips them and shows only a one-line evidence summary until it is `expanded`. A grouped
+ * claim shows its validation group as a pill; editors move it to another group ("Move to group").
  */
 const props = defineProps<{
     claim: Claim;
@@ -62,6 +67,25 @@ const summary = computed(() => {
     return t("annotations.claims.evidenceSummary", { n: ev.length, first }, ev.length);
 });
 
+const groups = useGroupsStore();
+const group = computed(() => groups.byId(props.claim.group_id));
+const assigning = ref(false);
+const groupError = ref<string | null>(null);
+/** Only signed-in editors (a session: guests read the group). */
+const canGroup = computed(() => props.canEdit && props.canPick && !!groups.projectId);
+
+async function moveTo(fn: () => Promise<unknown>) {
+    groupError.value = null;
+    try {
+        await groups.change(() => fn() as Promise<unknown>);
+    } catch (err) {
+        groupError.value = errorText(err);
+    }
+}
+const assignTo = (groupId: string | null) => moveTo(() => groups.api().assign([props.claim.id], groupId));
+const createAndAssign = (name: string) =>
+    moveTo(async () => groups.api().assign([props.claim.id], (await groups.api().create(name)).id));
+
 function picked(paper: Paper, item: Item) {
     picking.value = false;
     emit("addEvidence", paper.ref, item.key);
@@ -73,12 +97,16 @@ function picked(paper: Paper, item: Item) {
         <div class="flex items-center gap-1.5">
             <StatusPill :status="claim.status" />
             <ReviewPill v-if="!full && claim.review" :state="markerState(claim)" compact />
+            <GroupPill v-if="group && !full" :name="group.name" />
             <span v-if="claim.cite_keys.length" class="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{{ citeCommand(claim.cite_keys) }}</span>
             <span v-if="full" class="ml-auto flex shrink-0">
                 <TooltipButton v-if="!card" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.jump')" @click="emit('reveal')"><LocateFixed /></TooltipButton>
                 <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.verify')" @click="emit('verify')"><ShieldCheck /></TooltipButton>
                 <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.suggest')" @click="emit('suggest')"><Sparkles /></TooltipButton>
                 <TooltipButton v-if="canEdit && canPick" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.addManually')" @click="picking = !picking"><Plus /></TooltipButton>
+                <AssignGroupPopover v-if="canGroup" v-model:open="assigning" :groups="groups.groups" :current="claim.group_id ?? null" @assign="assignTo" @create="createAndAssign">
+                    <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.groups.assign')" data-claim-assign-group><Layers /></TooltipButton>
+                </AssignGroupPopover>
                 <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.remove')" @click="emit('remove')"><Trash2 /></TooltipButton>
             </span>
         </div>
@@ -88,6 +116,8 @@ function picked(paper: Paper, item: Item) {
         </button>
         <p v-if="!full" class="truncate text-xs text-muted-foreground">{{ summary }}</p>
         <template v-else>
+            <GroupPill v-if="group" :name="group.name" />
+            <p v-if="groupError" class="text-xs text-destructive">{{ groupError }}</p>
             <AnchorState :anchor="claim.anchor" :can-fix="canEdit" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
             <ReviewControls v-if="claim.review" :claim="claim" :can-review="canReview" :busy="busy" show-rationale @review="(s, n) => emit('review', s, n)" />
             <p v-if="verdictText(claim.verdict)" class="text-xs"><span class="font-medium">{{ t("annotations.claims.verdict") }}:</span> {{ verdictText(claim.verdict) }}</p>

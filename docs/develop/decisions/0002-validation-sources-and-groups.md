@@ -414,6 +414,27 @@ with `src:` addresses, plus an optional `group` per claim; older importers ignor
 13. **Checker fix step for sources** (for example finding the rows that hold a sentence's numbers)?
 14. **SVG** images: refuse (proposed) or rasterise on upload?
 
+## Built: groups, their UI and the report (G1, F2, R1)
+
+Validation groups, the Verify and margin UI for them and the validation report are built as
+described in [Claim verification](../claim-verification#validation-groups) (migration
+`019_validation_groups.sql`). Where the build differs from or adds to the text above:
+
+| Topic | Built |
+|---|---|
+| Group fingerprint | sha256 over the sorted lines, truncated to 32 hex digits like the claim fingerprint; an orphaned member contributes `-` as its claim fingerprint. |
+| Sign-off refusal | `PUT …/validation-groups/{id}/signoff` answers 409 with `blocking: [{claim, fingerprint, status, path, sentence}]` (an empty group: `blocking: []`). |
+| Revoke | `DELETE …/signoff`; logged as `revoked` with the members as they are then. |
+| Managing | editor role for people and tokens, as decided; share-link guests (even with an editor link) only read groups. |
+| Tool arguments | `create_validation_group(group, description)` and `update_validation_group(group, new_name, description, position)`: the tool registry's `call(name, …)` reserves the argument `name`. Every tool takes a group by id or by name. |
+| Queue | `GET /verify?group=<id\|none>` and `list_claim_reviews(group=…)` limit items and counts; claims carry `group_id`. |
+| `claim_review_log.evidence` | added here (`IF NOT EXISTS`); it stores the evidence keys the review's fingerprint covered (paper keys now, source keys once sources land). |
+| Report scope | all groups in order, then an *Ungrouped* part when ungrouped claims exist. Reviewer names: display names (open question 4, until decided otherwise). Paper evidence carries the file version, page and the project's BibTeX key; source items render through `validation_report.source_entry` (the hook for S0). |
+| Report formats | route `GET …/validation-groups/report?group=&format=md\|tex\|html\|zip`; members and tokens, guests 403. |
+| Sidecar | `group` is written only for grouped claims; a pushed `null` ungroups, a missing key keeps the group. |
+| Verify UI | the group switch is a select above the queue (*All groups*, each group with `verified/total`, *Ungrouped*); *Group by group* is remembered per browser; header rows fold on click/Enter. Multi-select: Ctrl/⌘-click toggles, Shift-click selects a range; G moves the selection (or the current claim), also into a new group. |
+| Margin | the group chips sit in their own bar under the margin header; an active chip shows only that group's claims (comments and suggestions hide). The claims overview has a group filter too. |
+
 ## Build plan
 
 Phase 1 sets the shared seams. After it, the streams in phase 2 touch disjoint modules and can run in
