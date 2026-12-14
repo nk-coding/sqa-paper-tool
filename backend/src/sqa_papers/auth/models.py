@@ -9,6 +9,14 @@ SCOPES = ("read", "register", "verify", "projects:read", "projects:write", "git"
 # Shorthand a client may send instead of the list: every scope in ``SCOPES`` (stored expanded, so a
 # scope added later never widens an existing token).
 ALL_SCOPES = "all"
+# A scope a token holds implicitly: editing a project includes reading it (the project's REST routes
+# already let a ``projects:write`` token read; the tools follow the same rule).
+IMPLIED_BY = {"projects:read": ("projects:write",)}
+
+
+def holds(scopes, scope: str) -> bool:
+    """Whether ``scopes`` grant ``scope``, directly or through a scope that implies it."""
+    return scope in scopes or any(s in scopes for s in IMPLIED_BY.get(scope, ()))
 ROLES = ("admin", "member")
 
 
@@ -46,7 +54,7 @@ class Principal:
     project_id: str | None = None
 
     def has(self, scope: str) -> bool:
-        return scope in self.scopes
+        return holds(self.scopes, scope)
 
 
 # The caller of the current request, for audit columns (created_by, uploaded_by, ...).

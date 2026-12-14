@@ -33,9 +33,11 @@ guide has the tool table):
 - `projects:write` (Edit project): the same routes and the writing tools **with the user's own
   membership role** (`viewer`, `commenter`, `editor` or `owner`), so it never grants more than the
   person has. Owner-only decisions stay excluded by [agent parity](agent-parity) (members, share
-  links, tokens, archive/delete). It opens the REST project routes for reading too, but the read
-  *tools* check `projects:read`, so the form keeps the two together (`lib/tokenScopes.ts`:
-  ticking write ticks read, unticking read unticks write).
+  links, tokens, archive/delete). It includes `projects:read` (`auth.models.IMPLIED_BY`, used by
+  `Principal.has` and `access.tools.scope_allows`; guard
+  `test_a_token_that_may_edit_the_project_may_also_read_it.py`), so the REST routes and the read
+  tools both accept it. The form still shows them together (`lib/tokenScopes.ts`: ticking write
+  ticks read, unticking read unticks write).
 - `git` (Git clone and push): HTTP Basic with user name + token on `/git/<slug>.git`
   (`gitrepo.access.by_agent_token`); push needs the editor role.
 

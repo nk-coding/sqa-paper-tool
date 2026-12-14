@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .. import agent_guide, db, papers
+from ..auth.models import holds
 from ..config import settings
 from . import audit, budget, items, search, verify, visibility
 from .common import AccessError, Viewer, address, deep_link, jsonable
@@ -51,7 +52,7 @@ TOOLS: dict[str, Tool] = {}
 
 def scope_allows(scopes, scope: str) -> bool:
     """Whether a token holding ``scopes`` may call a tool that needs ``scope``."""
-    return scope == ANY_SCOPE or scope in scopes
+    return scope == ANY_SCOPE or holds(scopes, scope)
 
 
 def tool(name: str, scope: str, description: str):
