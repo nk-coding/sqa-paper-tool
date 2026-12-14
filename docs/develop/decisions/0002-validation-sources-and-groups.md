@@ -383,6 +383,15 @@ with `src:` addresses, plus an optional `group` per claim; older importers ignor
 | Sign-off as stored state reset by triggers | can go stale. A derived fingerprint cannot, which is the reason claims use one. |
 | Agents may sign off | contradicts "only people verify". |
 
+## Decided by the user (2026-12-14)
+
+| Question | Answer |
+|---|---|
+| Default confidentiality of a person's upload | **Open.** Every new source starts open (uploads, links, notes, artefacts, project files); members mark one confidential. This overrides the "people's uploads start confidential" proposal above. |
+| Evidence when a source gets a new version | **Follow the latest version** (as proposed): unchanged span moves silently, changed span makes the claim `changed`. |
+| Who signs off a group | **Editor role** (editor, owner), only when every claim in the group is verified. |
+| Project chat and sources | **Yes, like papers**: chat tools search/read sources and cite `src:` addresses, confidential ones included (internal, behind the llm-proxy). |
+
 ## Open questions
 
 1. **The earlier validation tool**: which of its states, groupings and report sections to adopt.
