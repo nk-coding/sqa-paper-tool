@@ -167,6 +167,8 @@ export interface GroupProgress {
     verified: number;
     rejected: number;
     changed: number;
+    /** Members whose sentence was deleted (anchor orphaned): not verifiable until re-attached. */
+    orphaned: number;
     supports: number;
     partly: number;
     does_not_support: number;

@@ -27,8 +27,8 @@ MAX_NAME = 200
 MAX_DESCRIPTION = 5000
 MAX_ASSIGN = 500
 SIGNOFF_STATUSES = ("none", "signed", "changed")
-COUNT_KEYS = ("total", "unverified", "verified", "rejected", "changed", *review.CHECK_VERDICTS, "pending",
-              "unsupported")
+COUNT_KEYS = ("total", "unverified", "verified", "rejected", "changed", "orphaned", *review.CHECK_VERDICTS,
+              "pending", "unsupported")
 
 
 # ── derived state ──────────────────────────────────────────────────────────────────────────

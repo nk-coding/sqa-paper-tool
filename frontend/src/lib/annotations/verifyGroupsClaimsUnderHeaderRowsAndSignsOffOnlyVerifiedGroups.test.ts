@@ -5,7 +5,7 @@ import { keyAction } from "./review";
 import type { Claim, GroupProgress, ValidationGroup, VerifyItem } from "./types";
 
 const progress = (verified: number, total: number): GroupProgress => ({
-    total, verified, unverified: total - verified, rejected: 0, changed: 0, supports: 0, partly: 0, does_not_support: 0, cannot_judge: 0, pending: total, unsupported: 0,
+    total, verified, unverified: total - verified, rejected: 0, changed: 0, orphaned: 0, supports: 0, partly: 0, does_not_support: 0, cannot_judge: 0, pending: total, unsupported: 0,
 });
 
 const group = (id: string, verified = 0, total = 0): ValidationGroup => ({

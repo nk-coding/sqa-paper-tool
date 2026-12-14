@@ -191,7 +191,7 @@ to by its index, and Home/End reach the ends of the whole queue.
 
 - **Progress** (`groups.progress`) is computed from `claims.list_claims` on every read, in the
   caller's claim view like the queue's counts: `total`, review statuses (`unverified`, `verified`,
-  `rejected`, `changed`), the checker's current verdict (`supports`, `partly`, `does_not_support`,
+  `rejected`, `changed`, `orphaned`: the sentence was deleted), the checker's current verdict (`supports`, `partly`, `does_not_support`,
   `cannot_judge`, or `pending` while none is current) and `unsupported` (no evidence, or the checker
   says `does_not_support`). `GET /verify?group=<id|none>` and `list_claim_reviews(group=…)` limit the
   queue (items and counts) to one group.
