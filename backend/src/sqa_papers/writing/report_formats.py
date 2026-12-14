@@ -106,8 +106,9 @@ def _md_group(g: dict) -> list[str]:
     out = [f"## {g['name']}", ""]
     if g["description"]:
         out += [g["description"], ""]
-    out += [f"**Sign-off:** {signoff_text(g['signoff'])}" + (f" Note: {g['signoff']['note']}"
-                                                            if g["signoff"]["note"] else ""), ""]
+    if g["signoff"]:
+        out += [f"**Sign-off:** {signoff_text(g['signoff'])}" + (f" Note: {g['signoff']['note']}"
+                                                                if g["signoff"]["note"] else ""), ""]
     out += ["| " + " | ".join(label for _, label in COUNTS) + " |", "|" + "---|" * len(COUNTS),
             "| " + " | ".join(str(p[k]) for k, _ in COUNTS) + " |", "", f"Checker: {check_counts(p)}.", ""]
     for n, c in enumerate(g["claims"], 1):
@@ -166,9 +167,10 @@ def _tex_group(g: dict) -> list[str]:
     out = [f"\\subsection*{{{_tex(g['name'])}}}"]
     if g["description"]:
         out += [_tex(g["description"]), ""]
-    note = f" Note: {_tex(g['signoff']['note'])}" if g["signoff"]["note"] else ""
-    out += [f"\\textbf{{Sign-off:}} {_tex(signoff_text(g['signoff']))}{note}", "",
-            "\\begin{longtable}{" + "r" * len(COUNTS) + "}",
+    if g["signoff"]:
+        note = f" Note: {_tex(g['signoff']['note'])}" if g["signoff"]["note"] else ""
+        out += [f"\\textbf{{Sign-off:}} {_tex(signoff_text(g['signoff']))}{note}", ""]
+    out += ["\\begin{longtable}{" + "r" * len(COUNTS) + "}",
             " & ".join(label for _, label in COUNTS) + " \\\\ \\hline\\endhead",
             " & ".join(str(p[k]) for k, _ in COUNTS) + " \\\\", "\\end{longtable}",
             f"Checker: {_tex(check_counts(p))}.", ""]
@@ -221,15 +223,21 @@ def _html_claim(n: int, c: dict) -> str:
             f"<li>Evidence:{'<ul>' + items + '</ul>' if items else ' none'}</li></ul>")
 
 
+def _html_signoff(s: dict | None) -> str:
+    if not s:
+        return ""
+    note = f" Note: {_h(s['note'])}" if s["note"] else ""
+    return f"<p><strong>Sign-off:</strong> {_h(signoff_text(s))}{note}</p>"
+
+
 def _html_group(g: dict) -> str:
     p = g["progress"]
-    note = f" Note: {_h(g['signoff']['note'])}" if g["signoff"]["note"] else ""
     head = "".join(f"<th>{label}</th>" for _, label in COUNTS)
     row = "".join(f"<td>{p[k]}</td>" for k, _ in COUNTS)
     desc = f"<p>{_h(g['description'])}</p>" if g["description"] else ""
     claims = "".join(_html_claim(n, c) for n, c in enumerate(g["claims"], 1))
-    return (f"<section><h2>{_h(g['name'])}</h2>{desc}<p><strong>Sign-off:</strong> "
-            f"{_h(signoff_text(g['signoff']))}{note}</p><table><tr>{head}</tr><tr>{row}</tr></table>"
+    return (f"<section><h2>{_h(g['name'])}</h2>{desc}{_html_signoff(g['signoff'])}"
+            f"<table><tr>{head}</tr><tr>{row}</tr></table>"
             f"<p class=muted>Checker: {_h(check_counts(p))}.</p>{claims}</section>")
 
 

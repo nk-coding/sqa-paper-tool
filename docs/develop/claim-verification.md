@@ -108,7 +108,12 @@ every model call it calls `llm_priority.yield_to_turns()`, so a streaming chat t
 `statements.record_diff` runs after every token write (`edit_project_file`, `write_project_file`)
 and `agent_evidence.on_accept` after a person accepts a project-chat suggestion: the sentences the
 new text touches (`latex.boundaries`, at most 200, at least 5 words, no `\begin`/`\end`/comments) are
-anchored and stored as `pending`. The check job classifies them: a sentence with a cite is literature;
+anchored and stored as `pending`. Floats are not prose (`latex.float_parts`): nothing in the body of a
+figure, table, picture, math or code environment becomes a statement (placement options, `\centering`,
+`\includegraphics`, `\label`, cells), and a caption only when it cites — a caption without a cite
+describes the float. Statements recorded before that rule are left out of the unsupported list on read
+(`statements.is_prose`). A sentence an existing statement of the file already covers (same text, or at
+least half of it) is not recorded again, so writing the same place twice adds no duplicate. The check job classifies them: a sentence with a cite is literature;
 the rest goes to the model in batches of 40 (`STATEMENT_CLASSIFIER`), and when the model gives no
 usable answer (the mock never does) a phrase heuristic decides (`et al.`, "prior work", "has been
 shown", …, not "We …"). A `literature` statement is **unsupported** while no claim with evidence
@@ -212,7 +217,8 @@ to by its index, and Home/End reach the ends of the whole queue.
 `writing/validation_report.py` collects, `writing/report_formats.py` renders (`md`, `tex`, `html`,
 `zip`); `GET …/validation-groups/report?group=&format=` (members and agent tokens; share-link guests
 403) and the tool `export_validation_report` (text, or the zip as base64). One group, or every group
-in order plus an *Ungrouped* part when there are ungrouped claims. The report leaves the house, so it
+in order plus an *Ungrouped* part when there are ungrouped claims (it has no sign-off line, its
+`signoff` is null: nobody signs off ungrouped claims). The report leaves the house, so it
 follows the external rules whoever exports: evidence the project holds confidentially is left out and
 counted (`n evidence items withheld (confidential)`), and the checker's rationale appears only for
 claims whose evidence is all open and whose check is current. Reviewers and signers appear by display

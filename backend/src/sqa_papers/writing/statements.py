@@ -76,25 +76,46 @@ def _worth_it(sentence: str) -> bool:
     return len(plain.split()) >= MIN_WORDS and not sentence.lstrip().startswith(("\\begin", "\\end", "%"))
 
 
+def is_prose(text: str, start: int, end: int, parts=None) -> bool:
+    """Whether ``text[start:end]`` can be a statement: running prose, or a float's caption that cites
+    (a figure's or table's body, math and code never are; a caption without a cite describes the float)."""
+    where = latex.float_place(parts or latex.float_parts(text), start, end)
+    return where == "text" or (where == "caption" and bool(latex.find_cites(text[start:end])))
+
+
+def _recorded(conn, project_id: str, file_id: str) -> tuple[set[str], list[tuple[str, int, int]]]:
+    """The quotes and places of the statements already recorded in the file."""
+    rows = conn.execute("SELECT w.anchor_id FROM written_statements w JOIN anchors a ON a.id = w.anchor_id "
+                        "WHERE w.project_id = %s AND a.file_id = %s", (project_id, file_id)).fetchall()
+    anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows]).values()
+    live = (a for a in anchors if a.get("state") != "orphaned")
+    places = [(file_id, a.get("start") or 0, a.get("end") or 0) for a in live]
+    return {a.get("quote") for a in anchors}, places
+
+
 def record(conn, who: Who, file_id: str, ranges: list[tuple[int, int]]) -> int:
-    """Anchor the sentences an agent's new text touched (tokens and the project chat agent only)."""
+    """Anchor the sentences an agent's new text touched (tokens and the project chat agent only). A
+    sentence an existing statement already covers (same text, or half of it overlapped) is not recorded
+    again."""
     if who.origin not in ("token", "agent") or not ranges:
         return 0
     row = P.text_file(conn, who.project_id, file_id)
     if not row["path"].lower().endswith((".tex", ".ltx")):
         return 0
-    text = P.read_text(conn, row["id"])
+    fid, text = str(row["id"]), P.read_text(conn, row["id"])
+    parts = latex.float_parts(text)
+    quotes, places = _recorded(conn, who.project_id, fid)
     count = 0
     for s, e in _sentences(text, ranges):
-        if not _worth_it(text[s:e]) or conn.execute(
-                "SELECT 1 FROM written_statements w JOIN anchors a ON a.id = w.anchor_id "
-                "WHERE w.project_id = %s AND a.file_id = %s AND a.quote = %s",
-                (who.project_id, str(row["id"]), text[s:e])).fetchone():
+        if (not _worth_it(text[s:e]) or not is_prose(text, s, e, parts) or text[s:e] in quotes
+                or _covered(places, {"file_id": fid, "start": s, "end": e})):
             continue
-        anchor_id = anchored.create(conn, who.project_id, str(row["id"]), s, e)
+        anchor_id = anchored.create(conn, who.project_id, fid, s, e)
         conn.execute("INSERT INTO written_statements (project_id, anchor_id, written_via, token_id, user_id) "
                      "VALUES (%s, %s, %s, %s, %s)", (who.project_id, anchor_id, who.origin, who.token_id,
                                                      who.user_id))
+        quotes.add(text[s:e])
+        places.append((fid, s, e))
         count += 1
     if count:
         conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (who.project_id,))
@@ -172,6 +193,21 @@ def _covered(claim_ranges: list[tuple[str, int, int]], a: dict) -> bool:
     return any(f == str(a.get("file_id")) and min(e, ce) - max(s, cs) >= need for f, cs, ce in claim_ranges)
 
 
+def _prose_check(conn):
+    """``is_prose`` for anchors (each file read once): statements recorded before floats were left out
+    are not listed either."""
+    texts: dict[str, tuple[str, tuple]] = {}
+
+    def check(a: dict) -> bool:
+        fid = str(a.get("file_id"))
+        if fid not in texts:
+            text = P.read_text(conn, fid)
+            texts[fid] = (text, latex.float_parts(text))
+        text, parts = texts[fid]
+        return is_prose(text, a.get("start") or 0, a.get("end") or 0, parts)
+    return check
+
+
 def unsupported(conn, project_id: str) -> list[dict]:
     """Literature statements written by agents that no claim with evidence covers (not dismissed)."""
     rows = conn.execute("SELECT * FROM written_statements WHERE project_id = %s AND state = 'literature' "
@@ -187,10 +223,11 @@ def unsupported(conn, project_id: str) -> list[dict]:
     placed = (anchors.get(str(c["anchor_id"])) for c in claims)
     ranges = [(str(a.get("file_id")), a.get("start") or 0, a.get("end") or 0)
               for a in placed if a and a.get("state") != "orphaned"]
+    prose = _prose_check(conn)
     out = []
     for r in rows:
         a = anchors.get(str(r["anchor_id"])) or {}
-        if a.get("state") == "orphaned" or _covered(ranges, a):
+        if a.get("state") == "orphaned" or _covered(ranges, a) or not prose(a):
             continue
         out.append(jsonable({"id": r["id"], "anchor": a, "sentence": a.get("quote"),
                              "written_via": r["written_via"], "reason": r["reason"],

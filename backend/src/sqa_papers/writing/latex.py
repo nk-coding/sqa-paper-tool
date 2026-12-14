@@ -132,6 +132,63 @@ def sentence_around(text: str, start: int, end: int, bounds: list[tuple[int, int
     return s, e
 
 
+_NON_PROSE = {
+    "figure", "table", "wrapfigure", "wraptable", "sidewaysfigure", "sidewaystable", "subfigure", "subtable",
+    "longtable", "tabular", "tabularx", "tikzpicture", "equation", "align", "gather", "multline", "eqnarray",
+    "lstlisting", "verbatim", "minted", "algorithm", "algorithmic",
+}
+_ENV = re.compile(r"\\(begin|end)\s*\{([A-Za-z]+)\*?\}")
+_CAPTION_ARG = re.compile(r"\\caption\*?\s*(?:\[[^\]\n]*\])?\s*(?=\{)")
+
+
+def _group_end(text: str, at: int) -> int:
+    """End (after ``}``) of the brace group opening at ``text[at] == "{"`` (escaped braces skipped)."""
+    depth, i = 0, at
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        depth += {"{": 1, "}": -1}.get(ch, 0)
+        i += 1
+        if depth == 0:
+            return i
+    return len(text)
+
+
+def float_parts(text: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """Where a manuscript is not running prose: the outermost float, table, picture, math and code
+    environments (``\\begin`` to ``\\end``), and the ``\\caption{…}`` arguments inside them."""
+    masked = mask_comments(text)
+    bodies: list[tuple[int, int]] = []
+    depth, start = 0, 0
+    for m in _ENV.finditer(masked):
+        kind, env = m.groups()
+        if env not in _NON_PROSE or (kind == "end" and not depth):
+            continue
+        if kind == "begin":
+            start = m.start() if not depth else start
+            depth += 1
+            continue
+        depth -= 1
+        if not depth:
+            bodies.append((start, m.end()))
+    if depth:  # unclosed: the rest of the file
+        bodies.append((start, len(text)))
+    captions = [(m.end(), _group_end(masked, m.end())) for m in _CAPTION_ARG.finditer(masked)
+                if any(s <= m.start() < e for s, e in bodies)]
+    return bodies, captions
+
+
+def float_place(parts: tuple[list[tuple[int, int]], list[tuple[int, int]]], start: int, end: int) -> str:
+    """``text`` (running prose), ``caption`` (inside a float's caption) or ``body`` (any other part of a
+    float, table, picture, math or code environment) for the range ``[start, end)``."""
+    bodies, captions = parts
+    if not any(start < e and s < end for s, e in bodies):
+        return "text"
+    return "caption" if any(s <= start and end <= e for s, e in captions) else "body"
+
+
 def line_of(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 

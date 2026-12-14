@@ -94,16 +94,16 @@ def claim_entry(c: dict, keys: dict[str, str]) -> dict:
 
 
 def _group_part(g: dict, members: list[dict], keys: dict[str, str]) -> dict:
+    """One part of the report; ``signoff`` is None for the ungrouped claims (nobody signs them off)."""
     signoff = g["signoff"]
     return {"id": str(g["id"]) if g.get("id") else None, "name": g["name"], "description": g["description"],
-            "signoff": {"status": signoff["status"], "note": signoff["note"],
-                        "by": person_name(signoff.get("by")), "at": signoff.get("at")},
+            "signoff": signoff and {"status": signoff["status"], "note": signoff["note"],
+                                    "by": person_name(signoff.get("by")), "at": signoff.get("at")},
             "progress": groups.progress(members), "claims": [claim_entry(c, keys) for c in members]}
 
 
 def _ungrouped() -> dict:
-    return {"id": None, "name": UNGROUPED, "description": "",
-            "signoff": {"status": "none", "note": "", "by": None, "at": None}}
+    return {"id": None, "name": UNGROUPED, "description": "", "signoff": None}
 
 
 def collect(conn, project_id: str, group: str | None = None) -> dict:
