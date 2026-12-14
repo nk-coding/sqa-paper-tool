@@ -6,6 +6,9 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 SCOPES = ("read", "register", "verify", "projects:read", "projects:write", "git")
+# Shorthand a client may send instead of the list: every scope in ``SCOPES`` (stored expanded, so a
+# scope added later never widens an existing token).
+ALL_SCOPES = "all"
 ROLES = ("admin", "member")
 
 

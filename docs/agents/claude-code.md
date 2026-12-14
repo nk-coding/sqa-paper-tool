@@ -9,8 +9,11 @@ deleting the project, confidential flags, confidential papers whole, the interna
 ## 1. Token
 
 In the project: **Project settings → Agent tokens → New token** (role editor or owner). For writing
-a paper choose the scopes `read`, `register`, `verify`, `projects:read`, `projects:write` and `git`.
-The secret is shown once; put it into the VM's environment, together with your user name for git:
+a paper choose **All permissions** (`read`, `register`, `verify`, `projects:read`, `projects:write`
+and `git`). The secret is shown once. **Copy setup for agent** copies everything below with your
+values filled in (token, addresses, project, the `claude mcp add` command, the git clone); paste it
+into Claude Code and let it set itself up. By hand: put the token into the VM's environment,
+together with your user name for git:
 
 ```bash
 export SQA_PAPERS_TOKEN=sqa_pat_...

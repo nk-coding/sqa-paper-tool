@@ -16,7 +16,8 @@ address the app is served at, path prefix included.
   Markdown (`text/plain`). `GET <base>/api/v1/agent/tools` and `GET <base>/api/v1/agent/ping` name its
   address in `guide`.
 - **People** find it in the app under **Project settings → Agent tokens → Connect an agent**, where
-  the snippets for each client are as well.
+  the snippets for each client are as well. **Copy setup for agent** there copies one text with
+  everything needed to connect (addresses, project, token, scopes, config snippets, git clone).
 
 ## Connecting
 
@@ -33,16 +34,20 @@ Agent tokens** (role editor or owner); the secret (`sqa_pat_…`) is shown once.
 user, **only in that project**: it sees that project's papers (those marked confidential only as
 capped excerpts), its files and claims, and nothing else — no tool takes a project argument. It
 stops working when the user leaves the project or the token is revoked. Tokens from before projects
-owned everything (no project) were revoked and are rejected. Scopes:
+owned everything (no project) were revoked and are rejected. Scopes (the app's labels in brackets):
 
 | Scope | Allows |
 |---|---|
-| `read` | finding the project's papers, structure, figures, tables, references, search, passages; open papers whole (`get_paper_text`, `get_paper_pdf`) |
-| `register` | manage the project's literature (editor role): `register_paper` (without PDF it shows as missing in Literature), `upload_paper_pdf`, `import_bibtex`, `set_paper_note`, `remove_project_paper` |
-| `verify` | `verify_claim`, `verify_status` |
-| `projects:read` | the project: info, read files, compile, diagnostics, claims, papers' BibTeX entries; search, outline, comments, suggestions, history, SyncTeX |
-| `projects:write` | edit project files directly (`write_project_file`, `edit_project_file`), link claim evidence, cite paper items (`cite_item`), edit papers' BibTeX entries and keys (`set_paper_bibtex`, `reset_paper_bibtex`); folders, uploads, move and delete, replace across files, comments, suggestions (propose, accept, reject), restore, versions, settings |
-| `git` | clone/push the project's repository over HTTP (user name + token as password) |
+| `read` (Read papers) | finding the project's papers, structure, figures, tables, references, search, passages; open papers whole (`get_paper_text`, `get_paper_pdf`) |
+| `register` (Manage literature) | manage the project's literature (editor role): `register_paper` (without PDF it shows as missing in Literature), `upload_paper_pdf`, `import_bibtex`, `set_paper_note`, `remove_project_paper` |
+| `verify` (Check claims) | `verify_claim`, `verify_status`: the checker's verdict; only people mark claims verified |
+| `projects:read` (Read project) | the project: info, read files, compile, diagnostics, claims, papers' BibTeX entries; search, outline, comments, suggestions, history, SyncTeX. Read-only: the token acts as a viewer even if its user may edit |
+| `projects:write` (Edit project) | changes to the project **with the user's own role in it** (a viewer's token still cannot edit, a commenter's only comment): edit project files directly (`write_project_file`, `edit_project_file`), link claim evidence, cite paper items (`cite_item`), edit papers' BibTeX entries and keys (`set_paper_bibtex`, `reset_paper_bibtex`); folders, uploads, move and delete, replace across files, comments, suggestions (propose, accept, reject), restore, versions, settings. Give it together with `projects:read` (the read tools ask for that one). Never: members, share links, tokens, archiving or deleting the project |
+| `git` (Git clone and push) | clone/push the project's repository over HTTP (user name + token as password); push needs the editor role |
+
+The app offers presets: **Read only** (`read`, `verify`, `projects:read`), **Read and edit** (all but
+`git`) and **All permissions** (every scope). Creating a token over the API, `"scopes": ["all"]` is
+short for every scope (stored expanded).
 
 `get_agent_guide` needs no particular scope (`any`). A tool whose scope the token lacks answers
 `forbidden` (HTTP 403); `GET <base>/api/v1/agent/tools` marks each tool `allowed` for the token.

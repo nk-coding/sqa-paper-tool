@@ -12,12 +12,47 @@ the user's current role in the project, so leaving the project ends it. Legacy u
 (no `project_id`) were revoked by migration 009 and are rejected.
 
 Each tool needs one scope on the token (`read`, `register`, `verify`, `projects:read`,
-`projects:write`); `get_agent_guide` is the one tool with scope `any` (`access.tools.ANY_SCOPE`,
+`projects:write`; `git` is for the git bridge only); `get_agent_guide` is the one tool with scope `any` (`access.tools.ANY_SCOPE`,
 `scope_allows`), because a token of any scope must be able to learn how to use the platform. The
 complete list with scopes and arguments is the agent guide ([MCP and REST](../agents/mcp)), kept
 complete by `test_every_agent_tool_is_documented_in_the_agent_guide.py`.
 
 Every result carries item addresses and a deep link for a person to check.
+
+## Scopes, presets and the setup text
+
+What a scope unlocks, in plain words (the UI shows these as labels and one-line hints; the agent
+guide has the tool table):
+
+- `read` (Read papers): the paper tools on the project's papers, under the exposure limits below.
+- `register` (Manage literature): add, upload, import and remove the project's papers; the tools
+  still demand the editor role.
+- `verify` (Check claims): run the claim checker (`verify_claim`); it never marks a claim verified.
+- `projects:read` (Read project): the project tools and the token-open project routes, with the role
+  capped at `viewer` (`projects.access._via_token`), whatever the user's membership role is.
+- `projects:write` (Edit project): the same routes and the writing tools **with the user's own
+  membership role** (`viewer`, `commenter`, `editor` or `owner`), so it never grants more than the
+  person has. Owner-only decisions stay excluded by [agent parity](agent-parity) (members, share
+  links, tokens, archive/delete). It opens the REST project routes for reading too, but the read
+  *tools* check `projects:read`, so the form keeps the two together (`lib/tokenScopes.ts`:
+  ticking write ticks read, unticking read unticks write).
+- `git` (Git clone and push): HTTP Basic with user name + token on `/git/<slug>.git`
+  (`gitrepo.access.by_agent_token`); push needs the editor role.
+
+`POST /api/projects/{id}/tokens` accepts `"scopes": ["all"]` as short for every scope
+(`auth.models.ALL_SCOPES`, `auth.tokens.normalise_scopes`); the row stores the expanded list, so a
+scope added later never widens an existing token
+(`test_a_token_asking_for_all_scopes_gets_every_scope.py`). The token form offers presets
+(`SCOPE_PRESETS`): Read only (`read`, `verify`, `projects:read`), Read and edit (the default, all
+but `git`), All permissions; any other choice shows as Custom.
+
+**Copy setup for agent** (`components/settings/CopyAgentSetupButton.vue`) copies the text of
+`lib/agentSetup.ts` `agentSetupText`: app, MCP (Streamable HTTP) and REST addresses from
+`appRoot()`, the guide's URL, the project (title, id, slug), the token (the secret only while it
+is shown after creation; for existing tokens `sqa_pat_<prefix>_<SECRET>`), one line per granted
+scope, the Claude Code command and `mcpServers` entry of `lib/agentClients.ts` (token from
+`SQA_PAPERS_TOKEN`), a ping, and with `git` the clone (server's `clone_url`, credential helper that
+keeps the token out of `.git/config`). Guard: `agentSetupTextCarriesEverythingAnAgentNeeds.test.ts`.
 
 ## Exposure limits
 

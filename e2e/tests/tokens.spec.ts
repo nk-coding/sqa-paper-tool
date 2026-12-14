@@ -21,6 +21,8 @@ test("a project token shows its secret once, authenticates the agent API and see
     await dialog.getByRole("button", { name: "New token" }).click();
 
     await expect(dialog.getByText("Copy the secret now")).toBeVisible();
+    // One button copies everything the agent needs (addresses, token, scopes, snippets).
+    await expect(dialog.getByRole("button", { name: "Copy setup for agent" })).toBeVisible();
     // The secret is url-safe base64 (may contain "-" and "_"): read the whole <code> element.
     const secret = (await page.locator("code", { hasText: "sqa_pat_" }).first().textContent())?.trim();
     expect(secret).toBeTruthy();
@@ -30,6 +32,8 @@ test("a project token shows its secret once, authenticates the agent API and see
     const ping = await agent.get("/api/v1/agent/ping", { headers: auth });
     expect(ping.ok()).toBeTruthy();
     expect((await ping.json()).project_id).toBe(id);
+    // The form starts at the "Read and edit" preset: everything but git.
+    expect((await ping.json()).scopes).toEqual(["read", "register", "verify", "projects:read", "projects:write"]);
     expect((await agent.get(`/api/projects/${other.id}/papers`, { headers: auth })).ok()).toBeFalsy();
     const bad = await agent.get("/api/v1/agent/ping", { headers: { Authorization: "Bearer sqa_pat_nope_nope" } });
     expect(bad.status()).toBe(401);

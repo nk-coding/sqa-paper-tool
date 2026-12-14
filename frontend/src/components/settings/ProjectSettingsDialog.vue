@@ -42,7 +42,7 @@ const { open, section } = useQueryDialog(PROJECT_SETTINGS_QUERY, () => sections.
     >
         <template #general><ProjectGeneralSettings /></template>
         <template #manuscript><ManuscriptSettings /></template>
-        <template #tokens><TokensPanel :project-id="project.id" :can-create="shell.canEdit.value" /></template>
+        <template #tokens><TokensPanel :project="project" :can-create="shell.canEdit.value" /></template>
         <template #danger><ProjectDangerZone /></template>
     </SettingsFrame>
 </template>

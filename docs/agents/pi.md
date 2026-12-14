@@ -7,10 +7,10 @@ verdicts, never for the PDF.
 
 ## 1. Token
 
-Open the project Pi should work in → Project settings → Agent tokens → create one with `read`
-(add `register` and `verify` if Pi should add papers to the project and check claims, and
-`projects:read` / `projects:write` for the manuscript). The token sees only this project's
-papers and files. Put it in your shell environment:
+Open the project Pi should work in → Project settings → Agent tokens → create one. For reviewing,
+**Read only** (`read`, `verify`, `projects:read`) is enough; **Read and edit** adds managing the
+literature (`register`) and changing the manuscript (`projects:write`). The token sees only this
+project's papers and files. Put it in your shell environment:
 
 ```bash
 export SQA_PAPERS_TOKEN=sqa_pat_...

@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 
 from .. import db
 from ..config import settings
-from .models import SCOPES, Principal, user_from_row
+from .models import ALL_SCOPES, SCOPES, Principal, user_from_row
 
 TOKEN_RE = re.compile(r"^sqa_pat_([A-Za-z0-9]{12})_([A-Za-z0-9_-]{20,})$")
 LAST_USED_INTERVAL = timedelta(minutes=1)
@@ -40,7 +40,10 @@ def new_token() -> tuple[str, str, str]:
 
 
 def normalise_scopes(scopes: list[str] | None) -> list[str]:
+    """The stored scope list in ``SCOPES`` order; ``["all"]`` (alone or with others) means every scope."""
     wanted = scopes or ["read"]
+    if ALL_SCOPES in wanted:
+        return list(SCOPES)
     bad = [s for s in wanted if s not in SCOPES]
     if bad:
         raise ValueError(f"unknown scopes: {', '.join(bad)}")
