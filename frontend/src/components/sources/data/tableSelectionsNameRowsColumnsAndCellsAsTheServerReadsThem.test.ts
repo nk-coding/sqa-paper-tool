@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { defineComponent, h } from "vue";
 import { TooltipProvider } from "reka-ui";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
@@ -18,6 +18,11 @@ import { blocksFor, BLOCK } from "./tableRows";
  * it back as the same column. Rows load in blocks as they scroll into view.
  */
 let wrapper: VueWrapper | null = null;
+
+// jsdom lays nothing out and has no scrollIntoView; the grid scrolls a cited column into view.
+beforeAll(() => {
+    Element.prototype.scrollIntoView ??= function scrollIntoView() {};
+});
 afterEach(() => {
     wrapper?.unmount();
     wrapper = null;
