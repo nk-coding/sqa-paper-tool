@@ -64,7 +64,7 @@ function picked(e: Event) {
         data-row
     >
         <div class="min-w-0 flex-1">
-            <RouterLink :to="to" class="block" :aria-current="active ? 'page' : undefined" data-row-main>
+            <RouterLink :to="to" class="block after:absolute after:inset-0 after:content-['']" :aria-current="active ? 'page' : undefined" data-row-main>
                 <span class="line-clamp-2 text-xs leading-snug font-medium break-words">{{ paperTitle(paper) }}</span>
                 <span class="block truncate text-[11px] text-muted-foreground">
                     <MetaParts
@@ -82,7 +82,7 @@ function picked(e: Event) {
                 ref="field"
                 v-model="draft"
                 :placeholder="t('library.row.notePlaceholder')"
-                class="mt-1 h-6 px-2 text-[11px] md:text-[11px]"
+                class="relative z-10 mt-1 h-6 px-2 text-[11px] md:text-[11px]"
                 @keydown.enter.prevent="saveNote"
                 @keydown.esc.prevent="editing = false"
                 @blur="saveNote"
@@ -90,7 +90,7 @@ function picked(e: Event) {
             <button
                 v-else-if="paper.note"
                 type="button"
-                class="block max-w-full truncate text-left text-[11px] text-foreground/80"
+                class="relative z-10 block max-w-full truncate text-left text-[11px] text-foreground/80"
                 :class="canEdit && 'hover:underline'"
                 :disabled="!canEdit"
                 @click="editNote"
@@ -98,10 +98,10 @@ function picked(e: Event) {
         </div>
 
         <div class="flex shrink-0 items-center gap-0.5 pt-px">
-            <TooltipButton v-if="needsPdf" variant="ghost" size="icon-xs" :tooltip="t('library.row.uploadPdf')" data-upload-pdf @click="picker?.click()">
+            <TooltipButton v-if="needsPdf" variant="ghost" size="icon-xs" class="relative z-10" :tooltip="t('library.row.uploadPdf')" data-upload-pdf @click="picker?.click()">
                 <FileUp class="size-3.5" />
             </TooltipButton>
-            <span class="flex items-center gap-1 group-hover:invisible group-has-[[data-row-actions]_:focus-visible]:invisible">
+            <span class="relative z-10 flex items-center gap-1 group-hover:invisible group-has-[[data-row-actions]_:focus-visible]:invisible">
                 <TooltipHint v-if="paper.confidential" :text="t('library.row.confidentialOn')">
                     <Lock class="size-3 text-muted-foreground" :aria-label="t('library.row.confidential')" />
                 </TooltipHint>
@@ -111,7 +111,7 @@ function picked(e: Event) {
                  In the focused row they are laid out but transparent (Tab reaches them), and show
                  only when one of them has the keyboard focus: arrowing through rows never covers a title. -->
             <span
-                class="pointer-events-none absolute top-1 right-2 hidden rounded-md bg-background opacity-0 group-focus-within:flex group-hover:pointer-events-auto group-hover:flex group-hover:opacity-100 has-[:focus-visible]:opacity-100"
+                class="pointer-events-none absolute top-1 right-2 z-10 hidden rounded-md bg-background opacity-0 group-focus-within:flex group-hover:pointer-events-auto group-hover:flex group-hover:opacity-100 has-[:focus-visible]:opacity-100"
                 data-row-actions
             >
                 <span class="flex items-center gap-0.5 rounded-md" :class="active ? 'bg-accent' : 'bg-accent/60'">

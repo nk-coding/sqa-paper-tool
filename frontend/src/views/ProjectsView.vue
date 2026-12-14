@@ -97,8 +97,8 @@ onMounted(load);
         <div class="min-h-0 flex-1 overflow-auto">
             <p v-if="loaded && !shown.length" class="p-6 text-center text-sm text-muted-foreground">{{ t("editor.projects.empty") }}</p>
             <ul ref="list" class="divide-y">
-                <li v-for="p in shown" :key="p.id" class="row-focus flex items-center gap-3 px-3 py-2 hover:bg-accent/60" :class="p.archived ? 'opacity-60' : ''" data-row>
-                    <RouterLink :to="{ name: 'project', params: { projectId: p.id } }" class="flex min-w-0 flex-1 items-center gap-3" data-row-main>
+                <li v-for="p in shown" :key="p.id" class="row-focus flex items-stretch pr-2 hover:bg-accent/60" :class="p.archived ? 'opacity-60' : ''" data-row>
+                    <RouterLink :to="{ name: 'project', params: { projectId: p.id } }" class="flex min-w-0 flex-1 items-center gap-3 py-2 pr-3 pl-3" data-row-main>
                         <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ p.title }}</span>
                         <span v-if="p.manuscript === false" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t("editor.projects.relatedOnly") }}</span>
                         <span v-if="p.archived" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t("editor.projects.archived") }}</span>
@@ -106,7 +106,7 @@ onMounted(load);
                         <span class="w-36 truncate text-xs text-muted-foreground">{{ p.owner.display_name }}</span>
                         <span class="w-28 text-right text-xs text-muted-foreground tabular-nums">{{ formatShortDate(p.updated_at, locale) }}</span>
                     </RouterLink>
-                    <ProjectRowMenu :project="p" @act="act(p, $event)" />
+                    <ProjectRowMenu class="self-center" :project="p" @act="act(p, $event)" />
                 </li>
             </ul>
         </div>
