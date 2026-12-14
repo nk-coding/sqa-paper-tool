@@ -7,6 +7,9 @@
 import { defineAsyncComponent, type Component } from "vue";
 import type { SourcesApi } from "@/lib/sources/api";
 import type { SourceBrief } from "@/lib/sources/types";
+// The viewers' shared marks (cited lines, image rectangles, table cells): loaded with the registry, so
+// every viewer has them, also one that never loads Monaco (images, tables).
+import "./sources.css";
 
 export type SourceViewerMode = "view" | "pick" | "focus";
 

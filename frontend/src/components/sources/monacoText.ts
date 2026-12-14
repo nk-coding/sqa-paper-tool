@@ -8,7 +8,6 @@ import { appMonoFont } from "@/components/editor/monaco/loader";
 import { editorOptions } from "@/components/editor/monaco/options";
 import type { MonacoApi } from "@/components/editor/monaco/types";
 import type { LineSpan } from "@/lib/sources/address";
-import "./sources.css";
 
 /** The Monaco language for a source format (`python`, `markdown`, …), plain text when unknown. */
 export function monacoLanguage(api: MonacoApi | { languages: { getLanguages(): { id: string }[] } }, format: string | null | undefined): string {
