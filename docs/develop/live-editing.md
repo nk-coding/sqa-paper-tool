@@ -175,6 +175,12 @@ any non-ASCII character) and panic at the end of the text, so they are not used.
   in smaller chunks, so a file full of private-use characters still decodes (guard
   `test_anchors_decode_in_a_text_full_of_private_use_characters.py`; before, `StopIteration` failed
   every claims/threads/suggestions call of the project).
+- **Astral characters**: pycrdt splits a string item at a *code point* offset where the origin's
+  clock counts UTF-16 units, so a probe whose origin follows an emoji in the same item lands one
+  character too far right per astral character before it. When the text holds astral characters,
+  decode re-encodes the few candidate offsets left of each landing (encode is exact) and keeps the
+  one whose character carries the referenced id (guard
+  `test_anchors_decode_exactly_after_astral_characters.py`).
 
 `assoc` follows Yjs: `0` sticks to the character right of the offset (range starts), `-1` to the
 one left of it (range ends). Guards: `test_anchors_relative_positions_match_yjs.py` (byte format

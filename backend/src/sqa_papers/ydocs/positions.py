@@ -173,6 +173,10 @@ def _decode_chunk(state: bytes | None, rels: list[bytes | None], chars: list[str
         clock += 2 if ord(char) > 0xFFFF else 1  # Yjs clocks count UTF-16 code units
         probes[i] = (char, _is_deleted(ds, rel.client, rel.clock))
     landed = _landing_offsets(str(text), {c for c, _ in probes.values()})
+    after = {i: landed[char] for i, (char, deleted) in probes.items()}
+    if any(ord(c) > 0xFFFF for c in current):
+        after.update(_astral_fix(state, current, {i: (parsed[i], after[i]) for i, (_, deleted)
+                                                  in probes.items() if not deleted}))
     out: list[int | None] = []
     for i, rel in enumerate(parsed):
         if rel is not None and rel.client is None:
@@ -180,10 +184,36 @@ def _decode_chunk(state: bytes | None, rels: list[bytes | None], chars: list[str
         elif i not in probes:
             out.append(None)
         else:
-            char, deleted = probes[i]
-            at = landed[char]
-            out.append(at - 1 if rel.assoc >= 0 and not deleted else at)
+            at = after[i]
+            out.append(at - 1 if rel.assoc >= 0 and not probes[i][1] else at)
     return out
+
+
+def _astral_fix(state: bytes | None, current: str, landed: dict[int, tuple[Rel, int]]) -> dict[int, int]:
+    """Exact landing offsets (just after the referenced character) where astral characters precede it.
+
+    pycrdt splits a string item at a code point offset where Yjs clocks count UTF-16 units, so a probe
+    whose origin follows an astral character in the same item lands too far right, by at most the
+    number of astral characters before it. The candidates in that window are encoded (which is
+    exact) and the one carrying the referenced id wins.
+    """
+    astral = [0]
+    for ch in current:
+        astral.append(astral[-1] + (ord(ch) > 0xFFFF))
+    window = {i: range(max(0, at - 2 - astral[at]), at) for i, (_, at) in landed.items()}
+    candidates = sorted({k for r in window.values() for k in r if k < len(current)})
+    ids = dict(zip(candidates, map(parse_rel, encode(state, [(k, AFTER) for k in candidates]))))
+    fixed: dict[int, int] = {}
+    for i, (rel, at) in landed.items():
+        hit = next((k for k in window[i] if _covers(ids.get(k), current[k], rel)), None)
+        fixed[i] = at if hit is None else hit + 1
+    return fixed
+
+
+def _covers(char_id: Rel | None, char: str, rel: Rel) -> bool:
+    """Whether the character with id ``char_id`` holds ``rel``'s clock (an astral one holds two)."""
+    width = 2 if ord(char) > 0xFFFF else 1
+    return char_id is not None and char_id.client == rel.client and 0 <= rel.clock - char_id.clock < width
 
 
 def _landing_offsets(probed: str, chars: set[str]) -> dict[str, int]:
