@@ -77,6 +77,7 @@ def test_a_chat_turn_marks_itself_interactive_for_its_whole_run(temp_db, monkeyp
 
     seen = []
     monkeypatch.setattr(engine, "_turn", lambda *_a: seen.append(llm_priority.turns_streaming()))
-    events = list(engine.run_turn_events({"id": "c-priority"}, "hello"))
+    chat = {"id": "c-priority", "project_id": None, "owner_id": None}  # usage is attributed to both
+    events = list(engine.run_turn_events(chat, "hello"))
     assert seen == [True] and not llm_priority.turns_streaming()
     assert events == []
