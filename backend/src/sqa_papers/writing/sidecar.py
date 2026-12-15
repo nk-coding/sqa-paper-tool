@@ -41,7 +41,7 @@ import logging
 
 from ..access.common import AccessError
 from ..sources.address import is_source_address
-from . import anchored, claims, evidence, groups, latex
+from . import anchored, claims, evidence, four_eyes, groups, latex, review
 from . import project as P
 
 log = logging.getLogger(__name__)
@@ -138,8 +138,25 @@ def _new_anchor(conn, project_id: str, anchor: dict) -> str | None:
     return anchored.create(conn, project_id, spot[0], spot[1], spot[2])
 
 
-def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
-    """'updated' | 'created' | 'skipped' for one claim of the file."""
+def _state(conn, cid: str) -> tuple:
+    """What a push may change of a claim: kind, cite keys, note, passage and evidence."""
+    row = conn.execute("SELECT c.kind, c.cite_keys, c.note, a.quote FROM claims c JOIN anchors a "
+                       "ON a.id = c.anchor_id WHERE c.id = %s", (cid,)).fetchone()
+    return (dict(row or {}), sorted(review.evidence_keys(conn, [cid]).get(cid, [])))
+
+
+def _upsert(conn, project_id: str, item: dict, external: bool, user_id: str | None = None) -> str:
+    """'updated' | 'created' | 'skipped' for one claim of the file; a claim the push changed is the
+    pusher's (its author when created, else its last editor: ``four_eyes``)."""
+    outcome = _upsert_row(conn, project_id, item, external, user_id)
+    if outcome[0] != "skipped" and (outcome[0] == "created" or outcome[2] != _state(conn, outcome[1])):
+        four_eyes.record_edit(conn, outcome[1], user_id, "git")
+    return outcome[0]
+
+
+def _upsert_row(conn, project_id: str, item: dict, external: bool,
+                user_id: str | None) -> tuple[str, str, tuple | None]:
+    """(outcome, claim id, its state before the push)."""
     cid = str(item.get("id") or "")
     existing = None
     if P._is_uuid(cid):
@@ -148,6 +165,7 @@ def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
         existing, cid = None, ""  # an id of another project or a deleted claim: never touch it, create afresh
     anchor = item.get("anchor") or {}
     kind, keys, note = _claim_fields(item)
+    before = _state(conn, cid) if existing is not None else None
     if existing is not None:
         if _anchor_moved(conn, existing, anchor) and (new := _new_anchor(conn, project_id, anchor)):
             conn.execute("UPDATE claims SET anchor_id = %s WHERE id = %s", (new, cid))
@@ -158,11 +176,12 @@ def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
     else:
         anchor_id = _new_anchor(conn, project_id, anchor)
         if anchor_id is None:
-            return "skipped"
+            return "skipped", cid, None
         row = conn.execute(
-            "INSERT INTO claims (id, project_id, anchor_id, kind, cite_keys, note) "
-            "VALUES (coalesce(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s) RETURNING id",
-            (cid if P._is_uuid(cid) else None, str(project_id), anchor_id, kind, keys, note)).fetchone()
+            "INSERT INTO claims (id, project_id, anchor_id, kind, cite_keys, note, created_by, created_via) "
+            "VALUES (coalesce(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, %s, 'git') RETURNING id",
+            (cid if P._is_uuid(cid) else None, str(project_id), anchor_id, kind, keys, note,
+             user_id)).fetchone()
         cid = str(row["id"])
         outcome = "created"
     _sync_evidence(conn, str(project_id), cid, list(item.get("evidence") or []), external)
@@ -170,10 +189,11 @@ def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
         name = item.get("group")
         group_id = groups.ensure_by_name(conn, str(project_id), str(name)) if name else None
         conn.execute("UPDATE claims SET group_id = %s WHERE id = %s", (group_id, cid))
-    return outcome
+    return outcome, cid, before
 
 
-def import_claims(conn, project_id: str, data: bytes, *, external: bool = True) -> dict:
+def import_claims(conn, project_id: str, data: bytes, *, external: bool = True,
+                  user_id: str | None = None) -> dict:
     """Apply a pushed sidecar (rules in the module doc); returns counts (D may ignore them).
 
     ``external`` is the pusher's: True for every git login (agent token or share link)."""
@@ -187,7 +207,7 @@ def import_claims(conn, project_id: str, data: bytes, *, external: bool = True) 
     counts = {"created": 0, "updated": 0, "skipped": 0, "deleted": 0}
     for item in doc.get("claims") or []:
         if isinstance(item, dict):
-            counts[_upsert(conn, project_id, item, external)] += 1
+            counts[_upsert(conn, project_id, item, external, user_id)] += 1
     for cid in doc.get("deleted") or []:
         if P._is_uuid(str(cid)):
             counts["deleted"] += claims.soft_delete(conn, project_id, [str(cid)], None)

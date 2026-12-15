@@ -25,7 +25,7 @@ CANDIDATE_LIMIT = 10
 
 _PROJECT_COLS = (
     "p.id, p.slug, p.title, p.description, p.manuscript, p.owner_id, p.main_path, p.engine, p.settings,"
-    " p.archived, p.git_head,"
+    " p.archived, p.git_head, p.review_rule,"
     " p.dirty_at, p.created_at, p.updated_at, u.display_name AS owner_name, u.username AS owner_username"
 )
 
@@ -55,7 +55,7 @@ def to_api(row: dict, role: str | None = None) -> dict:
                   "display_name": row.get("owner_name") or row.get("owner_username") or ""},
         "main_path": row["main_path"], "engine": row["engine"], "settings": row["settings"] or {},
         "archived": row["archived"], "git_head": row.get("git_head"),
-        "dirty": row.get("dirty_at") is not None,
+        "dirty": row.get("dirty_at") is not None, "review_rule": row.get("review_rule") or "relaxed",
         "created_at": row["created_at"], "updated_at": row["updated_at"],
     }
     if role is not None:

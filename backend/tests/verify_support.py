@@ -15,7 +15,10 @@ TEXT = ("\\documentclass{article}\n\\begin{document}\n"
         "We build a new tool.\n\\end{document}\n")
 
 
-def setup_project(app, fakes, *, confidential: bool = False, text: str = TEXT) -> dict:
+def setup_project(app, fakes, *, confidential: bool = False, text: str = TEXT,
+                  review_rule: str = "relaxed") -> dict:
+    """One person writes (through the token), verifies and signs off here: the project's review rule is
+    ``relaxed`` unless a four-eyes guard asks for another (ADR 3 §5)."""
     member, owner = signed_in(app)
     pid = make_project(owner)
     token, created = agent_client(app, member, scopes=("projects:read", "projects:write", "read"),
@@ -23,6 +26,7 @@ def setup_project(app, fakes, *, confidential: bool = False, text: str = TEXT) -
     paper, secret = held_paper(pid), held_paper(pid, confidential=True)
     with db.connection() as conn:
         refs.add(conn, pid, user_id=str(owner["id"]), paper_id=str(paper["id"]), key="k2")
+        conn.execute("UPDATE projects SET review_rule = %s WHERE id = %s", (review_rule, pid))
     fid = add_file(fakes, pid, "main.tex", text)
     return {"member": member, "owner": owner, "token": token, "token_id": created["token"]["id"],
             "pid": pid, "fid": fid, "paper": paper, "secret": secret}

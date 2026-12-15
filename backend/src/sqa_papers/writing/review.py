@@ -24,7 +24,7 @@ import json
 import re
 
 from ..access.common import AccessError, jsonable
-from . import _ext, latex
+from . import _ext, four_eyes, latex
 from .project import Who
 
 STATES = ("unverified", "verified", "rejected")
@@ -185,7 +185,8 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
         claim["review"] = jsonable({
             "state": row.get("review_state") or "unverified", "status": status_of(row, current, orphaned),
             "note": row.get("review_note") or "", "by": people.get(str(row.get("reviewed_by"))),
-            "at": row.get("reviewed_at"),
+            "at": row.get("reviewed_at"), "self": bool(row.get("review_self")),
+            "rule": row.get("review_rule"),
             "original": row.get("review_original")})  # a copy's: reviewed in the original, never current
         claim["check"] = jsonable(_check_view(row, current, external, visible, text_ok))
 
@@ -230,16 +231,18 @@ def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = Non
         raise AccessError("The claim's passage is orphaned; re-attach it first.", "conflict", 409)
     if state != "unverified":
         require_seen(seen, fp, "claim")
+    rule, own = four_eyes.check_review(conn, who.project_id, row, who.user_id, state)
     text = str(note if note is not None else row.get("review_note") or "").rstrip()[:MAX_NOTE]
     if state == "verified" and note is None:
         text = ""  # a fixed claim's old rejection note is done with
     conn.execute(
         "UPDATE claims SET review_state = %s, review_note = %s, reviewed_by = %s, reviewed_at = now(), "
-        "review_fingerprint = %s WHERE id = %s", (state, text, who.user_id, fp, row["id"]))
+        "review_fingerprint = %s, review_self = %s, review_rule = %s WHERE id = %s",
+        (state, text, who.user_id, fp, own, rule, row["id"]))
     seen = sorted(evidence_keys(conn, [str(row["id"])]).get(str(row["id"]), []))
-    conn.execute("INSERT INTO claim_review_log (claim_id, state, note, fingerprint, user_id, evidence) "
-                 "VALUES (%s, %s, %s, %s, %s, %s::jsonb)",
-                 (row["id"], state, text, fp, who.user_id, json.dumps(seen)))
+    conn.execute("INSERT INTO claim_review_log (claim_id, state, note, fingerprint, user_id, evidence, "
+                 "self_review, review_rule) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)",
+                 (row["id"], state, text, fp, who.user_id, json.dumps(seen), own, rule))
     _ext.publish(conn, who.project_id, "claims", {"claim_id": str(row["id"]), "review": state})
 
 
@@ -248,7 +251,8 @@ def history(conn, project_id: str, claim_id: str) -> list[dict]:
 
     claims.claim_row(conn, project_id, claim_id)
     rows = conn.execute(
-        "SELECT l.state, l.note, l.at, u.id AS user_id, u.display_name, u.username FROM claim_review_log l "
+        "SELECT l.state, l.note, l.at, l.self_review, l.review_rule, u.id AS user_id, u.display_name, "
+        "u.username FROM claim_review_log l "
         "LEFT JOIN users u ON u.id = l.user_id WHERE l.claim_id = %s ORDER BY l.at DESC, l.id DESC LIMIT 50",
         (str(claim_id),)).fetchall()
     return jsonable([dict(r) for r in rows])

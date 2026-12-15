@@ -21,7 +21,7 @@ import json
 import re
 
 from ..access.common import AccessError, jsonable
-from . import _ext, claims, evidence, review
+from . import _ext, claims, evidence, four_eyes, review
 from . import project as P
 from .project import Who
 
@@ -124,7 +124,8 @@ def view(row: dict, members: list[dict], people: dict) -> dict:
         "created_via": row["created_via"], "created_at": row["created_at"], "progress": progress(members),
         "signoff": {"status": signoff_status(row, members), "note": row["signoff_note"],
                     "by": people.get(str(row["signed_by"])) if row["signed_by"] else None,
-                    "at": row["signed_at"],
+                    "at": row["signed_at"], "self": bool(row.get("signoff_self")) and bool(row["signed_by"]),
+                    "rule": row.get("signoff_rule"),
                     "original": row.get("signoff_original")},  # a copy's: signed in the original
         "fingerprint": fingerprint(row, members)})
 
@@ -150,8 +151,9 @@ def log(conn, project_id: str, ref: str) -> list[dict]:
     """Every sign-off and revoke of the group, newest first."""
     row = group_row(conn, project_id, ref)
     rows = conn.execute(
-        "SELECT l.state, l.note, l.fingerprint, l.members, l.at, u.id AS user_id, u.display_name, u.username "
-        "FROM validation_group_log l LEFT JOIN users u ON u.id = l.user_id WHERE l.group_id = %s "
+        "SELECT l.state, l.note, l.fingerprint, l.members, l.at, l.self_signoff, l.review_rule, "
+        "u.id AS user_id, u.display_name, u.username FROM validation_group_log l "
+        "LEFT JOIN users u ON u.id = l.user_id WHERE l.group_id = %s "
         "ORDER BY l.at DESC, l.id DESC LIMIT 100", (row["id"],)).fetchall()
     return jsonable([dict(r) for r in rows])
 
@@ -299,10 +301,12 @@ def _signer(who: Who) -> None:
     who.require("editor")
 
 
-def _log(conn, group_id, state: str, note: str, fp: str | None, members: list[dict], user_id) -> None:
-    conn.execute("INSERT INTO validation_group_log (group_id, state, note, fingerprint, members, user_id) "
-                 "VALUES (%s, %s, %s, %s, %s::jsonb, %s)",
-                 (group_id, state, note, fp, json.dumps([member_line(m) for m in members]), user_id))
+def _log(conn, group_id, state: str, note: str, fp: str | None, members: list[dict], user_id,
+         four_eyes_seen: tuple[bool, str | None] = (False, None)) -> None:
+    conn.execute("INSERT INTO validation_group_log (group_id, state, note, fingerprint, members, user_id, "
+                 "self_signoff, review_rule) VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s)",
+                 (group_id, state, note, fp, json.dumps([member_line(m) for m in members]), user_id,
+                  *four_eyes_seen))
 
 
 class SignOffBlocked(AccessError):
@@ -323,12 +327,13 @@ def sign_off(conn, who: Who, ref: str, note: str = "", seen: str | None = None) 
         raise SignOffBlocked("The group has no claims to sign off.", [])
     if stop := blocking(members):
         raise SignOffBlocked(f"{len(stop)} claim(s) of the group are not verified.", stop)
+    rule, own = four_eyes.check_signoff(conn, who.project_id, members, who.user_id)
     fp, text = fingerprint(row, members), str(note or "").strip()[:review.MAX_NOTE]
     review.require_seen(seen, fp, "group")
     conn.execute("UPDATE validation_groups SET signoff_state = 'signed', signoff_fingerprint = %s, "
-                 "signoff_note = %s, signed_by = %s, signed_at = now() WHERE id = %s",
-                 (fp, text, who.user_id, row["id"]))
-    _log(conn, row["id"], "signed", text, fp, members, who.user_id)
+                 "signoff_note = %s, signed_by = %s, signed_at = now(), signoff_self = %s, signoff_rule = %s "
+                 "WHERE id = %s", (fp, text, who.user_id, own, rule, row["id"]))
+    _log(conn, row["id"], "signed", text, fp, members, who.user_id, (own, rule))
     _publish(conn, who.project_id, {"group_id": row["id"], "signoff": "signed"})
     return get_group(conn, who.project_id, str(row["id"]))
 
@@ -340,7 +345,8 @@ def revoke(conn, who: Who, ref: str, note: str = "") -> dict:
     members = _members(conn, who.project_id, row)
     text = str(note or "").strip()[:review.MAX_NOTE]
     conn.execute("UPDATE validation_groups SET signoff_state = 'none', signoff_fingerprint = NULL, "
-                 "signoff_note = '', signed_by = NULL, signed_at = NULL WHERE id = %s", (row["id"],))
+                 "signoff_note = '', signed_by = NULL, signed_at = NULL, signoff_self = false, "
+                 "signoff_rule = NULL WHERE id = %s", (row["id"],))
     _log(conn, row["id"], "revoked", text, None, members, who.user_id)
     _publish(conn, who.project_id, {"group_id": row["id"], "signoff": "none"})
     return get_group(conn, who.project_id, str(row["id"]))

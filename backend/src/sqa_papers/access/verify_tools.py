@@ -153,7 +153,7 @@ def replace_claim_evidence(conn, viewer: Viewer, claim: str, evidence: list[str]
     for e in current:
         if ident(e) not in keep:
             detach_item(conn, claim, e, external=who.hides_confidential)
-    claims.changed(conn, who.project_id, claim)
+    claims.changed(conn, who.project_id, claim, who)
     return _project_result(who, _brief_claim(conn, who, claim))
 
 

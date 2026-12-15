@@ -117,6 +117,22 @@ def patch_project(project_id: UUID, body: ProjectPatch,
         raise http_error(exc) from exc
 
 
+class ReviewRuleBody(BaseModel):
+    review_rule: Literal["relaxed", "non_author_signoff", "strict"]
+
+
+@router.put("/{project_id}/review-rule")
+def set_review_rule(project_id: UUID, body: ReviewRuleBody,
+                    viewer: ProjectViewer = Depends(OWNER_ONLY)) -> dict:
+    """The four-eyes rule of verification and sign-off (ADR 3 §5): the owner only, in person."""
+    from ...writing import four_eyes
+
+    with db.connection() as conn:
+        four_eyes.set_rule(conn, str(project_id), body.review_rule)
+        events.publish(conn, str(project_id), "project", {"fields": ["review_rule"]})
+        return store.to_api(store.require_project(conn, str(project_id)), viewer.role)
+
+
 @router.delete("/{project_id}", status_code=204)
 def delete_project(project_id: UUID, viewer: ProjectViewer = Depends(OWNER_ONLY)) -> None:
     with db.connection() as conn:

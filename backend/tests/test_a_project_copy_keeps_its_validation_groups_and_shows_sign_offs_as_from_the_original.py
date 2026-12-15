@@ -22,6 +22,7 @@ def _ok(resp) -> dict:
 def _project(app):
     owner, _, project = owner_with_project(app)
     pid = project["id"]
+    _ok(owner.put(f"/api/projects/{pid}/review-rule", json={"review_rule": "relaxed"}))  # one person signs
     intro = files_by_path(owner, pid)["sections/introduction.tex"]["id"]
     text = owner.get(f"/api/projects/{pid}/files/{intro}/raw").text + f"\n{SIGNED}\n{CHANGED}\n{LATE}\n"
     _ok(owner.post(f"/api/projects/{pid}/files/upload", data={"path": "sections/introduction.tex"},

@@ -197,7 +197,7 @@ def apply_push(conn, project_id, old: str, new: str, user_id: str | None = None)
                 claims = None if ch.status == "D" else repo_mod.blob(repo, ch.new_sha)
                 continue
             apply_change(conn, repo, pid, ch, actor, out)
-        if claims is not None and bridge.import_claims(conn, pid, claims):
+        if claims is not None and bridge.import_claims(conn, pid, claims, user_id):
             out.applied.append(CLAIMS_PATH)
         bridge.reanchor(conn, pid)
     sha = snapshot(conn, pid, f"Merge live edits into push {new[:8]}", after_push=new)

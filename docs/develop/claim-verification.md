@@ -28,6 +28,11 @@ artefact and image sources ([Sources](#sources), migration `018_sources.sql`); d
 | `claims.group_id` | the claim's validation group (`NULL` = ungrouped; deleting a group ungroups) |
 | `validation_groups` | per project: name (unique, case-insensitive), description, `position`, the stored sign-off (`signoff_state` `none`\|`signed`, `signoff_fingerprint`, note, who, when), `created_via` |
 | `validation_group_log` | every sign-off and revoke with the members its fingerprint covered |
+| `projects.review_rule` | the four-eyes rule: `relaxed` \| `non_author_signoff` \| `strict` ([Four-eyes](#four-eyes)) |
+| `claims.last_edited_by`, `last_edited_via`, `last_edited_at`, `edited_quote` | the claim's last editor and the sha256 of its passage at that edit |
+| `claims.review_self`, `review_rule`; `claim_review_log.self_review`, `review_rule` | a review by the claim's author or a last editor, and the rule it was made under |
+| `validation_groups.signoff_self`, `signoff_rule`; `validation_group_log.self_signoff`, `review_rule` | a sign-off by someone who wrote, last edited or verified a member claim, and its rule |
+| `file_editors` | who wrote to a text file, kept when its update log is compacted |
 
 ## Fingerprint and "changed since verified"
 
@@ -99,6 +104,41 @@ project chat agent (origin `agent`) get 403 ([Accounts and sign-in](./auth#who-i
 (guard `test_verify_agents_can_read_but_never_set_verified.py`, which also scans `access/` and
 `chat/`). Agents read states and notes through `list_claim_reviews`. Parity: row `claims.verify`
 in [Agent parity](./agent-parity).
+
+## Four-eyes
+
+The owner chooses per project how independent verification and sign-off must be (ADR 3 §5; project
+settings → *Review*, `PUT /api/projects/{id}/review-rule`, owner in person only: no token, no share
+link; parity row `project.review_rule` is excluded). `writing/four_eyes.py`:
+
+| `review_rule` | Verify | Sign off a group |
+|---|---|---|
+| `relaxed` | anyone with the role | anyone with the role |
+| `non_author_signoff` | anyone; own claims marked self-verified | someone who neither verified nor last edited any of its claims |
+| `strict` | not the claim's author or a last editor | not anyone who verified or last edited one of its claims |
+
+`strict` keeps the `non_author_signoff` sign-off condition (a last editor may not sign off either), so
+each rule is at least as strict as the one before. The verify rule applies to `verified`; rejecting or
+resetting one's own claim stays open. A refusal is 403 with code `review_rule`.
+
+**Defaults.** Projects created after migration 023 start `non_author_signoff`; projects that existed
+before keep `relaxed`, so nothing changes until their owner chooses (the ADR's proposal). Copies take
+the default of a new project.
+
+**Attribution** is server-side, never by display name. The author is `claims.created_by` (an agent
+token acts as its owner; the project chat as the person chatting; a git push as the authenticated
+pusher). The last editor is `claims.last_edited_by`, set by `four_eyes.record_edit` on every change of
+the claim through the app, a tool or a push (only when the push changed it). The sentence itself is
+edited in the documents, so the claim also stores the sha256 of its passage at that edit
+(`edited_quote`); when the passage differs now, everyone who wrote to its file since
+(`ydoc_updates`, and `file_editors`, which compaction fills) counts as a last editor too. That is
+coarse on purpose: someone who edited elsewhere in the same file after the passage changed counts as
+well. Per-edit attribution is not kept beyond that.
+
+**Marking.** Under every rule a review by the claim's author or a last editor is stored as
+`review_self` (API `review.self`), a sign-off by someone who wrote, last edited or verified a member
+claim as `signoff_self` (API `signoff.self`), each with the rule in force. The validation report states
+the project's rule at its top and marks every self-verification and self-sign-off.
 
 ## The checker
 
@@ -289,6 +329,8 @@ breaks in every format. Image evidence reads as its rect and a note (size and po
 no text); the HTML page embeds the crop of an open image as a `data:` PNG (at most 1200 px a side) and
 the zip adds it as `evidence/<n>-<address>.png`. A review's `claim_review_log.evidence` lists the
 source keys it saw.
+Every format states the project's review rule and marks self-verified reviews and self-sign-offs
+([Four-eyes](#four-eyes)).
 
 ## Sources
 
@@ -721,6 +763,7 @@ over the static text (what the checker judges).
 `test_verify_agent_written_sentences_get_evidence_or_are_flagged.py`,
 `test_verify_queue_updates_the_named_claims_and_keeps_counts_exact.py`,
 `test_agents_can_group_claims_but_never_sign_off_a_group.py`,
+`test_the_review_rule_decides_who_may_verify_and_sign_off.py`,
 `test_a_signed_off_group_shows_changed_when_a_member_claim_changes.py`,
 `test_validation_report_lists_claims_evidence_and_reviewers_without_confidential_items.py`,
 `test_a_claims_validation_group_travels_through_git_by_name.py`,

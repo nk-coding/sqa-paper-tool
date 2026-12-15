@@ -11,7 +11,7 @@ people and agents change kind, cite keys and note.
 from __future__ import annotations
 
 from ..access.common import AccessError, jsonable
-from . import _ext, anchored, evidence, latex, review
+from . import _ext, anchored, evidence, four_eyes, latex, review
 from . import project as P
 from .project import Who
 
@@ -133,7 +133,7 @@ def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int |
         evidence.attach(conn, row["id"], ref.get("paper") or "", ref.get("item_key"),
                         note=ref.get("note") or "", user_id=who.user_id, external=external,
                         via=evidence.via_of(who))
-    changed(conn, who.project_id, row["id"])
+    changed(conn, who.project_id, row["id"], who)
     return get_claim(conn, who.project_id, row["id"], **views(who))
 
 
@@ -155,7 +155,7 @@ def update(conn, who: Who, claim_id: str, fields: dict) -> dict:
     if sets:
         conn.execute(f"UPDATE claims SET {', '.join(sets)}, updated_at = now() WHERE id = %s",
                      [*params, str(claim_id)])
-        changed(conn, who.project_id, claim_id)
+        changed(conn, who.project_id, claim_id, who)
     return get_claim(conn, who.project_id, claim_id, **views(who))
 
 
@@ -194,7 +194,7 @@ def reattach(conn, who: Who, claim_id: str, *, file_id: str, start: int | None =
         conn.execute("UPDATE claims SET status = 'unchecked', verdict = NULL, verified_at = NULL "
                      "WHERE id = %s", (row["id"],))
     conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (row["id"],))
-    changed(conn, who.project_id, claim_id)
+    changed(conn, who.project_id, claim_id, who)
     return get_claim(conn, who.project_id, claim_id, **views(who))
 
 
@@ -214,7 +214,7 @@ def add_evidence(conn, who: Who, claim_id: str, paper: str, item_key: str | None
     claim_row(conn, who.project_id, claim_id)
     added = evidence.attach(conn, claim_id, paper, item_key, note=note, user_id=who.user_id,
                             external=external or who.hides_confidential, via=evidence.via_of(who))
-    changed(conn, who.project_id, claim_id)
+    changed(conn, who.project_id, claim_id, who)
     return added
 
 
@@ -223,7 +223,7 @@ def remove_evidence(conn, who: Who, claim_id: str, paper_id: str, item_key: str)
     claim_row(conn, who.project_id, claim_id)
     if not evidence.detach(conn, claim_id, paper_id, item_key, external=who.hides_confidential):
         raise AccessError("Evidence not found", "not_found", 404)
-    changed(conn, who.project_id, claim_id)
+    changed(conn, who.project_id, claim_id, who)
 
 
 def remove_evidence_item(conn, who: Who, claim_id: str, address: str) -> dict:
@@ -236,12 +236,15 @@ def remove_evidence_item(conn, who: Who, claim_id: str, address: str) -> dict:
     hit = evidence.find(items, address)
     if hit is None or not evidence.detach_item(conn, claim_id, hit, external=who.hides_confidential):
         raise AccessError("This claim has no such evidence", "not_found", 404)
-    changed(conn, who.project_id, claim_id)
+    changed(conn, who.project_id, claim_id, who)
     return hit
 
 
-def changed(conn, project_id: str, claim_id) -> None:
-    """Announce the change and make the project's claims due for the debounced link check."""
+def changed(conn, project_id: str, claim_id, who: Who | None = None) -> None:
+    """Announce the change and make the project's claims due for the debounced link check; with ``who``
+    the change is theirs (the claim's last editor, ``four_eyes.record_edit``)."""
+    if who is not None and claim_id != "*":
+        four_eyes.record_edit(conn, claim_id, who.user_id, evidence.via_of(who))
     conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (str(project_id),))
     _ext.publish(conn, project_id, "claims", {"claim_id": str(claim_id)})
 

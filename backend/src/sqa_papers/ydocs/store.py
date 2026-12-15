@@ -109,6 +109,13 @@ def compact(conn: psycopg.Connection, file_id: str) -> bool:
         "WHERE ydoc_snapshots.upto_update_id < excluded.upto_update_id",
         (file_id, doc.get_update(), upto),
     )
+    # Who wrote to the file outlives the per-update rows (four-eyes attribution, ADR 3 §5).
+    conn.execute(
+        "INSERT INTO file_editors (file_id, user_id, last_at) SELECT file_id, user_id, max(at) "
+        "FROM ydoc_updates WHERE file_id = %s AND id <= %s AND user_id IS NOT NULL "
+        "GROUP BY file_id, user_id ON CONFLICT (file_id, user_id) "
+        "DO UPDATE SET last_at = greatest(file_editors.last_at, excluded.last_at)",
+        (file_id, upto))
     conn.execute("DELETE FROM ydoc_updates WHERE file_id = %s AND id <= %s", (file_id, upto))
     log.debug("compacted ydoc %s up to %s (%d parts)", file_id, upto, len(updates))
     return True

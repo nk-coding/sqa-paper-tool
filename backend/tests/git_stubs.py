@@ -132,7 +132,7 @@ def export_claims(conn, project_id) -> bytes | None:
     return CLAIMS.get(str(project_id))
 
 
-def import_claims(conn, project_id, data: bytes) -> None:
+def import_claims(conn, project_id, data: bytes, user_id: str | None = None) -> None:
     CLAIMS[str(project_id)] = data
 
 

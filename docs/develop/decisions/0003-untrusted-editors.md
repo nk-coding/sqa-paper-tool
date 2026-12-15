@@ -97,6 +97,9 @@ The validation report states the rule that applied, and always marks self-verifi
 self-sign-off. Author and last editor come from server-side attribution (section 9), never from
 display names.
 
+Built: [Claim verification → Four-eyes](../claim-verification#four-eyes) (new projects
+`non_author_signoff`, existing ones `relaxed`).
+
 ### 6. Verification binds to what was seen
 
 These need no decision, only building:

@@ -63,10 +63,26 @@ def _day(at) -> str:
     return str(at or "")[:10]
 
 
+RULE = {"relaxed": "relaxed (anyone with the role verifies and signs off)",
+        "non_author_signoff": "non-author sign-off (a group is signed off by someone who neither "
+                              "verified nor last edited any of its claims)",
+        "strict": "strict (nobody verifies a claim they wrote or last edited; nobody signs off a group "
+                  "in which they verified or last edited a claim)"}
+
+
+def rule_text(report: dict) -> str:
+    """The review rule line every format states (ADR 3 §5)."""
+    rule = report.get("review_rule") or "relaxed"
+    return (f"Review rule: {RULE.get(rule, rule)}. Self-verification and self-sign-off are marked "
+            "whatever the rule.")
+
+
 def signoff_text(s: dict) -> str:
     if s["status"] == "none":
         return "Not signed off."
     when = f"Signed off by {s['by'] or 'a former member'} on {_day(s['at'])}"
+    if s.get("self"):
+        when += " (self-sign-off: the signer wrote, last edited or verified a claim of the group)"
     return when + (" (current)." if s["status"] == "signed" else
                    "; changed since: a member claim changed after the sign-off.")
 
@@ -75,6 +91,8 @@ def review_text(r: dict) -> str:
     text = REVIEW.get(r["status"], r["status"])
     if r["by"]:
         text += f" by {r['by']}" + (f" on {_day(r['at'])}" if r["at"] else "")
+    if r.get("self") and r["status"] in ("verified", "changed"):
+        text += " (self-verified)"
     return text
 
 
@@ -173,7 +191,7 @@ def _md_group(g: dict) -> list[str]:
 def markdown(report: dict) -> str:
     out = [f"# Validation report: {md_text(report['project'])}", "",
            f"Generated {md_text(report['generated_at'])}. Confidential evidence is left out of this report. "
-           f"{md_text(COVERAGE)}", ""]
+           f"{md_text(COVERAGE)}", "", md_text(rule_text(report)), ""]
     for g in report["groups"]:
         out += _md_group(g)
     if not report["groups"]:
@@ -242,7 +260,7 @@ def latex(report: dict) -> str:
     out = ["% Validation report, generated " + report["generated_at"] + ".",
            "% \\input this file; it needs \\usepackage{longtable,url} and nothing else.",
            f"\\section*{{Validation report: {_tex(report['project'])}}}",
-           f"Confidential evidence is left out of this report. {_tex(COVERAGE)}", ""]
+           f"Confidential evidence is left out of this report. {_tex(COVERAGE)}", "", _tex(rule_text(report)), ""]
     for g in report["groups"]:
         out += _tex_group(g)
     return "\n".join(out).rstrip() + "\n"
@@ -316,6 +334,7 @@ def html_page(report: dict) -> str:
             f"<style>{_CSS}</style></head><body><h1>{title}</h1><p class=muted>Generated "
             f"{_h(report['generated_at'])}. Confidential evidence is left out of this report. "
             f"{_h(COVERAGE)}</p>"
+            f"<p>{_h(rule_text(report))}</p>"
             f"{body}</body></html>\n")
 
 

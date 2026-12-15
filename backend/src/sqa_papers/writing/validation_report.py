@@ -9,7 +9,9 @@ address and version, kind, title, BibTeX key (papers) and the cited excerpt.
 A report is made to leave the house (reviewers, a replication package), so it follows the external
 rules whoever exports it: evidence of confidential papers and confidential sources is **left out** and
 counted as withheld; the checker's rationale appears only for claims whose evidence is all open and
-whose check is current (the rule for agent tokens). Reviewers appear by display name.
+whose check is current (the rule for agent tokens). Reviewers appear by display name. The report
+states the project's review rule (ADR 3 §5) and marks every self-verification (the claim's author or
+last editor verified it) and self-sign-off, under any rule.
 Share-link guests get no export.
 """
 
@@ -117,7 +119,8 @@ def claim_entry(c: dict, keys: dict[str, str]) -> dict:
     return {"id": str(c["id"]), "sentence": anchor.get("quote") or "", "path": anchor.get("path"),
             "line": (c.get("context") or {}).get("line"), "anchor_state": anchor.get("state"),
             "review": {"status": review.get("status") or "unverified", "note": review.get("note") or "",
-                       "by": person_name(review.get("by")), "at": review.get("at")},
+                       "by": person_name(review.get("by")), "at": review.get("at"),
+                       "self": bool(review.get("self"))},
             "check": {"verdict": groups.verdict_of(c),
                       "rationale": check.get("rationale") if current and not withheld else None,
                       "checked_at": check.get("checked_at") if current else None},
@@ -129,7 +132,8 @@ def _group_part(g: dict, members: list[dict], keys: dict[str, str]) -> dict:
     signoff = g["signoff"]
     return {"id": str(g["id"]) if g.get("id") else None, "name": g["name"], "description": g["description"],
             "signoff": signoff and {"status": signoff["status"], "note": signoff["note"],
-                                    "by": person_name(signoff.get("by")), "at": signoff.get("at")},
+                                    "by": person_name(signoff.get("by")), "at": signoff.get("at"),
+                                    "self": bool(signoff.get("self")), "rule": signoff.get("rule")},
             "progress": groups.progress(members), "claims": [claim_entry(c, keys) for c in members]}
 
 
@@ -152,7 +156,8 @@ def _pin_images(conn, parts: list[dict]) -> None:
 def collect(conn, project_id: str, group: str | None = None) -> dict:
     """The report of one group (``group``: id or name) or of every group in order (then the ungrouped
     claims follow as a last part, if there are any). Claims in reading order."""
-    title = conn.execute("SELECT title FROM projects WHERE id = %s", (str(project_id),)).fetchone()
+    title = conn.execute("SELECT title, review_rule FROM projects WHERE id = %s",
+                         (str(project_id),)).fetchone()
     if title is None:
         raise AccessError("Project not found", "not_found", 404)
     items = [i for i in verify_queue.queue(conn, project_id)["items"] if i["type"] == "claim"]
@@ -167,4 +172,4 @@ def collect(conn, project_id: str, group: str | None = None) -> dict:
         parts.append(_group_part(_ungrouped(), by_group[None], keys))
     _pin_images(conn, parts)
     return {"project": title["title"], "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "scope": "group" if group else "all", "groups": parts}
+            "scope": "group" if group else "all", "review_rule": title["review_rule"], "groups": parts}

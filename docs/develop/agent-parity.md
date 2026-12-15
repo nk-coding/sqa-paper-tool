@@ -92,6 +92,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Project settings: title, description, spell language, track changes for everyone | tool | projects:write | `update_project_settings` | Editor-level settings of the text. |
 | Project | Add a manuscript (template) to a literature-only project | REST only | projects:write | – | One-time setup a person does when creating the project; PATCH {manuscript: true, template} with projects:write works for agents that need it. |
 | Project | Archive or delete the project | excluded | – | – | The project's lifecycle is its people's decision; a token must not remove the project it works in. |
+| Project | Choose the review rule (four-eyes) in project settings | excluded | – | – | The owner decides how independent verification and sign-off must be; a token must not loosen it. |
 | Project | Copy the project (owners) | excluded | – | – | Creates a project outside the token's one project; people copy only projects they own (ADR 3 §7). |
 | Project | Recent confidentiality changes (owners) | excluded | – | – | The owner's oversight of who flipped the confidential flag; tokens cannot flip it. |
 | Project | See the members | REST only | projects:read | – | Names and roles only; GET members with the token is enough. |
@@ -180,5 +181,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-92 → tool: 70, REST only: 6, git: 1, excluded: 15, in progress: 0
+93 → tool: 70, REST only: 6, git: 1, excluded: 16, in progress: 0
 <!-- parity:end -->

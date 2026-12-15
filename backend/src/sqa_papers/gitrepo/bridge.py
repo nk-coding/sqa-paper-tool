@@ -65,12 +65,12 @@ def export_claims(conn, project_id) -> bytes | None:
     return fn(conn, str(project_id)) if fn else None
 
 
-def import_claims(conn, project_id, data: bytes) -> bool:
+def import_claims(conn, project_id, data: bytes, user_id: str | None = None) -> bool:
     sidecar = optional("sqa_papers.writing.sidecar")
     fn = getattr(sidecar, "import_claims", None) if sidecar else None
     if fn is None:
         return False
-    fn(conn, str(project_id), data)
+    fn(conn, str(project_id), data, user_id=user_id)
     return True
 
 
