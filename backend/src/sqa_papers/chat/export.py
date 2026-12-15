@@ -13,6 +13,10 @@ import zipfile
 
 from . import citations
 
+# Linear on any report (500 kB, written by members): searches stop at the last possible closer.
+_SOURCE_LABEL = re.compile(r"\[(?:Quellen?|Sources?)\s+([^\]]+)\]")
+_EMPH = re.compile(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])")
+_EMPH_CLOSE = re.compile(r"(?<!\s)\*(?![\w*])")
 _LATEX_ESC = {
     "\\": r"\textbackslash{}",
     "&": r"\&",
@@ -100,7 +104,8 @@ def markdown(md: str, sources: list[dict], base_url: str = "") -> str:
     """The report with ``[n]`` markers and a numbered source list (address, page, deep link)."""
     by_no = _by_no(sources)
     body = citations.rewrite(md, lambda n: n if n in by_no else None)
-    body = re.sub(r"\[(?:Quellen?|Sources?)\s+([^\]]+)\]", r"[\1]", body)
+    end = body.rfind("]") + 1  # nothing after the last "]" can match: no opener scans to the end in vain
+    body = _SOURCE_LABEL.sub(r"[\1]", body[:end]) + body[end:]
     lines = []
     for n in sorted(by_no):
         s = by_no[n]
@@ -124,7 +129,8 @@ def _inline(text: str, cite) -> str:
         pos = m.end()
     out = "".join(parts) + latex_escape(text[pos:])
     out = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", out)
-    out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\\emph{\1}", out)
+    closers = [m.end() for m in _EMPH_CLOSE.finditer(out)]  # nothing after the last one can match
+    out = _EMPH.sub(r"\\emph{\1}", out[:closers[-1]]) + out[closers[-1]:] if closers else out
     out = re.sub(r"~~(.+?)~~", r"\\sout{\1}", out)  # struck by verification (needs ulem)
     return re.sub(r"`([^`]+)`", r"\\texttt{\1}", out)
 
@@ -164,7 +170,7 @@ def to_latex(md: str, sources: list[dict], keys: dict[str, str]) -> str:
             out.append(_inline(line, cite))
     if in_list:
         out.append(f"\\end{{{in_list}}}")
-    return re.sub(r" +~\\cite", r"~\\cite", "\n".join(out)).strip() + "\n"
+    return re.sub(r"(?<! ) +~\\cite", r"~\\cite", "\n".join(out)).strip() + "\n"  # (?<! ): linear
 
 
 MAIN_TEX = r"""\documentclass{article}

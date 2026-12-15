@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable
 _WORD = r"(?:Quellen?|Sources?)"
 _ITEM = r"\d+(?:\s*[-–]\s*\d+)?"
 CITE_RE = re.compile(rf"\[\s*({_WORD})\s+({_ITEM}(?:\s*[,;]\s*(?:{_WORD}\s+)?{_ITEM})*)\s*\]", re.IGNORECASE)
-_CITE_WS_RE = re.compile(r"([ \t]*)" + CITE_RE.pattern)
+_CITE_WS_RE = re.compile(r"(?<![ \t])([ \t]*)" + CITE_RE.pattern)  # from a run's start only: linear
 _NUM = re.compile(r"(\d+)\s*[-–]\s*(\d+)|(\d+)")
 MAX_RANGE = 200
 

@@ -68,7 +68,8 @@ _NONE, _SPACE, _CELL, _BREAK = 0, 1, 2, 3
 _SEPARATORS = ("", " ", " | ", "\n")
 _REF_ATTRS = ("src", "href", "srcset", "poster", "data", "action", "formaction", "background", "cite",
               "longdesc", "manifest", "ping", "xlink:href")
-_CSS_URL = re.compile(r"url\(\s*['\"]?\s*([^'\")\s]+)", re.IGNORECASE)
+# Possessive runs: linear on "url(" + spaces (``\s*['"]?\s*`` tried every split of the run).
+_CSS_URL = re.compile(r"url\(\s*+['\"]?+\s*+([^'\")\s]+)", re.IGNORECASE)
 _CSS_IMPORT = re.compile(r"@import\s+['\"]\s*([^'\"]+)", re.IGNORECASE)
 _REFRESH = re.compile(r"url\s*=\s*['\"]?([^'\"\s;]+)", re.IGNORECASE)
 _REMOTE = re.compile(r"\s*(?:https?:)?//", re.IGNORECASE)

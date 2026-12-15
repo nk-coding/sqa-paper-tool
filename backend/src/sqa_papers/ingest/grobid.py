@@ -153,7 +153,7 @@ def _idno(el, kind: str) -> str | None:
 def _clean_arxiv(value: str | None) -> str | None:
     if not value:
         return None
-    m = re.search(r"(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(v\d+)?", value)
+    m = re.search(r"(\d{4}\.\d{4,5}|[a-z\-]{1,20}+(?:\.[A-Z]{2})?/\d{7})(v\d+)?", value)  # bounded: linear
     return m.group(1) if m else None
 
 

@@ -37,7 +37,7 @@ _BLOCK = frozenset(("p", "div", "section", "article", "main", "header", "ul", "o
                     "blockquote", "figure", "figcaption", "table", "thead", "tbody", "tfoot", "caption",
                     "address", "details", "summary", "center", "body", "hr", "hgroup"))
 _HEADINGS = {f"h{n}": n for n in range(1, 7)}
-_ATX = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$")
+_ATX = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*)$")  # closing #s by rstrip: (.*?)[ \t#]*$ was quadratic
 _FENCE = re.compile(r"^ {0,3}(```|~~~)")
 _SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 _BLANK_LINES = re.compile(r"\n(?:[ \t]*\n)+")
@@ -170,8 +170,9 @@ def markdown_blocks(text: str) -> tuple[str, list[Block]]:
         elif heading is not None:
             blocks += _paragraphs(pending)
             pending = []
-            if heading.group(2).strip():
-                blocks.append(Block(_flat(heading.group(2)), len(heading.group(1))))
+            title = heading.group(2).rstrip(" \t#")
+            if title.strip():
+                blocks.append(Block(_flat(title), len(heading.group(1))))
         elif line.strip():
             pending.append(line)
         else:

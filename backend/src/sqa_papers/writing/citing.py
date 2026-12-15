@@ -25,7 +25,7 @@ MAX_QUOTE_CHARS = 400
 _CITE_CMD = r"\\(?!nocite\b)[A-Za-z]*[cC]ite[A-Za-z]*\*?(?:[ \t]*\[[^\]\n]*\]){0,2}[ \t]*"
 _CITE_TAIL = re.compile(_CITE_CMD + r"\{([^{}\n]*)\}[ \t]*$")
 _CITE_OPEN = re.compile(_CITE_CMD + r"\{([^{}\n]*)$")
-_USEPACKAGE = re.compile(r"\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}")
+_USEPACKAGE = re.compile(r"\\(?:usepackage|RequirePackage)\s*+(?:\[[^\]]*\])?\s*+\{([^}]*)\}")
 _SPECIAL = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "%": r"\%",
             "#": r"\#", "_": r"\_", "^": r"\^{}", "~": r"\~{}"}
 

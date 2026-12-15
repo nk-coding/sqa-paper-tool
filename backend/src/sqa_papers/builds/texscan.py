@@ -83,7 +83,7 @@ ENVS = {
 }
 _CITE = re.compile(r"[A-Za-z]*[cC]ite[A-Za-z]*")
 _START_CHARS = "`("
-_ARITY = r"\*?\s*\{?\s*\\([A-Za-z]+)\s*\}?\s*(?:\[(\d)\])?\s*(\[)?"
+_ARITY = r"\*?\s*+\{?\s*+\\([A-Za-z]+)\s*\}?\s*(?:\[(\d)\])?\s*(\[)?"
 _NEWCOMMAND = re.compile(r"\\(?:(?:re|provide)?newcommand|DeclareRobustCommand)" + _ARITY)
 _DEF = re.compile(r"\\[gex]?def\s*\\([A-Za-z]+)((?:#\d)*)\s*\{")
 _NEWENV = re.compile(r"\\(?:re)?newenvironment\*?\s*\{([A-Za-z*]+)\}\s*(?:\[(\d)\])?\s*(\[)?")

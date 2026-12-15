@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 
 from ..access.common import AccessError, jsonable
 from . import _ext, latex
@@ -171,7 +170,7 @@ def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = Non
     fp = current_fingerprint(conn, who.project_id, row) if state != "unverified" else None
     if state != "unverified" and fp is None:
         raise AccessError("The claim's passage is orphaned; re-attach it first.", "conflict", 409)
-    text = re.sub(r"\s+$", "", str(note if note is not None else row.get("review_note") or ""))[:MAX_NOTE]
+    text = str(note if note is not None else row.get("review_note") or "").rstrip()[:MAX_NOTE]
     if state == "verified" and note is None:
         text = ""  # a fixed claim's old rejection note is done with
     conn.execute(

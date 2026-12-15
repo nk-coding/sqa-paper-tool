@@ -138,7 +138,7 @@ _NON_PROSE = {
     "lstlisting", "verbatim", "minted", "algorithm", "algorithmic",
 }
 _ENV = re.compile(r"\\(begin|end)\s*\{([A-Za-z]+)\*?\}")
-_CAPTION_ARG = re.compile(r"\\caption\*?\s*(?:\[[^\]\n]*\])?\s*(?=\{)")
+_CAPTION_ARG = re.compile(r"\\caption\*?\s*+(?:\[[^\]\n]*\])?\s*+(?=\{)")  # possessive: linear
 
 
 def _group_end(text: str, at: int) -> int:
@@ -239,7 +239,7 @@ def strip_cites(text: str) -> str:
     for c in reversed(cites):
         text = text[:c["start"]] + text[c["end"]:]
     text = mask_comments(text).replace("~", " ")
-    text = re.sub(r"\s+([.,;:!?])", r"\1", clean_latex(text))
+    text = re.sub(r"(?<!\s)\s+([.,;:!?])", r"\1", clean_latex(text))  # (?<!\s): linear on long runs
     return " ".join(text.split())
 
 

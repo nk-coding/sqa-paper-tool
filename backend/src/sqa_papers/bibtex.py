@@ -13,8 +13,12 @@ from .access.visibility import project_paper, reusable_for, reusable_sql
 from .identifiers import Identifier
 
 MAX_BIBTEX_BYTES = 5 * 1024 * 1024
+# Linear on any field: possessive separator runs (``\s*:?\s*`` tried every split of a whitespace run) and an
+# old-style archive name of at most 20 letters (an open ``+`` re-read the rest of the field at every
+# "arxiv", quadratic in a field like "arxivarxiv…"). What follows a run never starts with a character of
+# the run, so possessive matching finds what backtracking found.
 _ARXIV_MENTION = re.compile(
-    r"(?:arXiv\s*:?\s*|abs/)(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})", re.IGNORECASE
+    r"(?:arXiv\s*+:?+\s*+|abs/)(\d{4}\.\d{4,5}|[a-z\-]{1,20}+(?:\.[A-Z]{2})?/\d{7})", re.IGNORECASE
 )
 
 

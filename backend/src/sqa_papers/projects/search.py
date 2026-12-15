@@ -16,10 +16,11 @@ anchors on untouched text survive.
 from __future__ import annotations
 
 import bisect
-import glob
+import fnmatch
 import re
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -31,6 +32,7 @@ from .errors import Conflict, Invalid, ProjectError
 MAX_QUERY = 1000
 MAX_REPLACEMENT = 10_000
 MAX_GLOBS = 500
+MAX_WILDCARDS = 16  # per glob: runs of *, ? and [
 MAX_RESULTS = 2000
 MAX_FILE_CHARS = 4_000_000
 FILE_TIMEOUT = 0.5  # seconds one pattern may spend on one file
@@ -42,6 +44,7 @@ _EDGE = r"(?:(?<!\w)|(?!\w))"  # not between two word characters
 _ASTRAL = re.compile("[\U00010000-\U0010ffff]")
 _UNQUOTE = re.compile(r"\\([nrt\\])")
 _DOLLAR = re.compile(r"\$([$&]|\d+)")
+_WILDCARD = re.compile(r"\*+|\?|\[")
 
 Read = Callable[[dict], str]
 
@@ -79,21 +82,118 @@ def compile_query(query: Query) -> regex.Pattern:
 # ---- path filters -------------------------------------------------------------------------------
 
 
+# A glob is matched without a backtracking regex: a run of path segments (or of characters inside a
+# segment) between two wildcards has a fixed width, so placing each run at its leftmost fit is exact and
+# the cost stays linear in the path times the pattern, whatever the pattern (``_pieces_match``).
+
+_SEGMENTS = None  # ``**``: any number of path segments
+
+
+def _pieces_match(pieces: list, length: int, width: Callable, find: Callable) -> bool:
+    """Whether ``pieces[0] * pieces[1] * … * pieces[-1]`` (``*``: any run) matches a sequence of ``length``
+    elements. ``width(piece)`` is fixed; ``find(piece, start, stop)`` is the leftmost offset ≥ ``start``
+    where the piece fits wholly before ``stop``, else None."""
+    head, tail = pieces[0], pieces[-1]
+    if len(pieces) == 1:
+        return width(head) == length and find(head, 0, length) == 0
+    end = length - width(tail)
+    if end < width(head) or find(head, 0, width(head)) != 0 or find(tail, end, length) != end:
+        return False
+    at = width(head)
+    for piece in pieces[1:-1]:
+        found = find(piece, at, end)
+        if found is None:
+            return False
+        at = found + width(piece)
+    return True
+
+
+def _class_end(seg: str, i: int) -> int:
+    """End of the character class opening at ``seg[i] == "["`` (as fnmatch reads it), or -1."""
+    j = i + 1
+    j += j < len(seg) and seg[j] == "!"
+    j += j < len(seg) and seg[j] == "]"
+    j = seg.find("]", j)
+    return -1 if j < 0 else j + 1
+
+
+def _segment_glob(seg: str) -> list[tuple[re.Pattern, int]]:
+    """One path segment's glob as its pieces between ``*``: a quantifier-free regex and its width each."""
+    runs, run, i = [], [], 0
+    while i < len(seg):
+        end = _class_end(seg, i) if seg[i] == "[" else -1
+        if seg[i] == "*":
+            runs.append(run)
+            run = []
+            while i < len(seg) and seg[i] == "*":
+                i += 1
+            continue
+        run.append(seg[i:end] if end > 0 else seg[i])
+        i = end if end > 0 else i + 1
+    runs.append(run)
+    return [(re.compile("".join(map(_atom_regex, r))), len(r)) for r in runs]
+
+
+def _atom_regex(atom: str) -> str:
+    if atom == "?":
+        return "(?s:.)"
+    if atom.startswith("[") and len(atom) > 1:
+        translated = fnmatch.translate(atom)  # "(?s:[...])\\z": one character class
+        return translated[translated.index(":") + 1:translated.rindex(")")]
+    return re.escape(atom)
+
+
+def _segment_matches(pieces: list[tuple[re.Pattern, int]], name: str) -> bool:
+    def find(piece, start, stop):
+        found = piece[0].search(name, start, stop)
+        return found.start() if found else None
+
+    return _pieces_match(pieces, len(name), lambda piece: piece[1], find)
+
+
 @lru_cache(maxsize=256)
-def _glob_regex(pattern: str) -> re.Pattern:
-    """A VS Code-like glob: without a slash it matches a name anywhere; a folder matches its files."""
+def _glob(pattern: str) -> tuple:
+    """A VS Code-like glob: without a slash it matches a name anywhere; a folder matches its files.
+
+    The result is the segment pattern (``_SEGMENTS`` for ``**``) the whole path must match; an empty one
+    (``/``, ``./``) matches nothing."""
     pattern = pattern.strip().removeprefix("./").strip("/")
-    forms = [pattern, f"{pattern}/**"]
-    if "/" not in pattern:
-        forms += [f"**/{pattern}", f"**/{pattern}/**"]
-    return re.compile("|".join(glob.translate(f, recursive=True, include_hidden=True) for f in forms))
+    if not pattern:
+        return ()
+    if len(_WILDCARD.findall(pattern)) > MAX_WILDCARDS:
+        raise Invalid(f"a file filter has more than {MAX_WILDCARDS} wildcards")
+    parts: list = [] if "/" in pattern else [_SEGMENTS]
+    segs = [s for s in pattern.split("/") if s]
+    for i, seg in enumerate(segs):
+        if seg == "**" and i == len(segs) - 1:
+            parts += [_segment_glob("*"), _SEGMENTS]  # a trailing ** needs at least one segment
+        else:
+            parts.append(_SEGMENTS if seg == "**" else _segment_glob(seg))
+    parts.append(_SEGMENTS)  # a folder matches everything in it
+    return tuple(p for i, p in enumerate(parts) if p is not _SEGMENTS or parts[i - 1:i] != [_SEGMENTS])
 
 
-def _globs(spec: str) -> list[re.Pattern]:
+def _glob_matches(glob_parts: tuple, path: str) -> bool:
+    names = path.split("/")
+    pieces: list[list] = [[]]
+    for part in glob_parts:
+        if part is _SEGMENTS:
+            pieces.append([])
+        else:
+            pieces[-1].append(part)
+
+    def find(piece, start, stop):
+        return next((at for at in range(start, stop - len(piece) + 1)
+                     if all(_segment_matches(p, names[at + k]) for k, p in enumerate(piece))), None)
+
+    return _pieces_match(pieces, len(names), len, find)
+
+
+def _globs(spec: str) -> list[tuple]:
     parts = [p.strip() for p in (spec or "").split(",") if p.strip()]
     if len(spec or "") > MAX_GLOBS:
         raise Invalid(f"file filters are longer than {MAX_GLOBS} characters")
-    return [_glob_regex(p) for p in parts]
+    return [_glob(p) for p in parts]
 
 
 def path_filter(include: str, exclude: str) -> Callable[[str], bool]:
@@ -101,9 +201,9 @@ def path_filter(include: str, exclude: str) -> Callable[[str], bool]:
     inc, exc = _globs(include), _globs(exclude)
 
     def keep(path: str) -> bool:
-        if inc and not any(g.match(path) for g in inc):
+        if inc and not any(_glob_matches(g, path) for g in inc):
             return False
-        return not any(g.match(path) for g in exc)
+        return not any(_glob_matches(g, path) for g in exc)
 
     return keep
 
@@ -117,7 +217,7 @@ def candidates(rows: Iterable[dict], query: Query) -> list[dict]:
 # ---- matching -----------------------------------------------------------------------------------
 
 
-class _Clock:
+class Clock:
     def __init__(self, budget: float = TOTAL_BUDGET) -> None:
         self.deadline = time.monotonic() + budget
 
@@ -125,20 +225,55 @@ class _Clock:
         return self.deadline - time.monotonic()
 
 
-def find_all(pattern: regex.Pattern, text: str, clock: _Clock) -> list[regex.Match] | None:
-    """Non-empty matches of ``pattern`` in ``text``; None when the overall budget ran out.
+class OutOfTime(Exception):
+    """The whole search's budget ran out (the result is truncated, not an error)."""
 
-    A file that alone takes longer than ``FILE_TIMEOUT`` raises ``PatternTooSlow``."""
+
+@contextmanager
+def _file_limit(clock: Clock) -> Iterator[float]:
+    """The deadline for one file: ``FILE_TIMEOUT`` or what is left of the budget, whichever is less.
+
+    A file that alone takes longer than ``FILE_TIMEOUT`` raises ``PatternTooSlow``; a budget that ran
+    out raises ``OutOfTime``."""
     left = clock.left()
     if left <= 0:
-        return None
+        raise OutOfTime
     limit = min(FILE_TIMEOUT, left)
     try:
-        return [m for m in pattern.finditer(text, timeout=limit) if m.end() > m.start()]
+        yield time.monotonic() + limit
     except TimeoutError:
         if limit < FILE_TIMEOUT:
-            return None
+            raise OutOfTime from None
         raise PatternTooSlow("the pattern takes too long (catastrophic backtracking?); simplify it") from None
+
+
+def _until(deadline: float) -> float:
+    return max(deadline - time.monotonic(), 0.001)
+
+
+def find_all(pattern: regex.Pattern, text: str, clock: Clock) -> list[regex.Match] | None:
+    """Non-empty matches of ``pattern`` in ``text``; None when the overall budget ran out."""
+    try:
+        with _file_limit(clock) as deadline:
+            return [m for m in pattern.finditer(text, timeout=_until(deadline)) if m.end() > m.start()]
+    except OutOfTime:
+        return None
+
+
+def first_per_line(pattern: regex.Pattern, text: str, clock: Clock) -> Iterator[regex.Match]:
+    """The first non-empty match of each line that has one (grep), under the same time limits as
+    :func:`find_all`; raises ``OutOfTime`` when the overall budget ran out."""
+    with _file_limit(clock) as deadline:
+        pos = 0
+        while True:
+            found = pattern.finditer(text, pos, timeout=_until(deadline))
+            match = next((m for m in found if m.end() > m.start()), None)
+            if match is None:
+                return
+            yield match
+            pos = text.find("\n", match.start()) + 1
+            if pos == 0:
+                return
 
 
 class _Positions:
@@ -173,7 +308,7 @@ def search(rows: Iterable[dict], query: Query, read: Read) -> dict:
     """Matches grouped by file: ``{files: [{file_id, path, generated, count, matches}], total,
     file_count, truncated}``. ``count`` is the file's full count, ``matches`` stop at the cap."""
     pattern = compile_query(query)
-    clock, out, total, truncated = _Clock(), [], 0, False
+    clock, out, total, truncated = Clock(), [], 0, False
     for row in candidates(rows, query):
         if total >= MAX_RESULTS:
             truncated = True
@@ -238,7 +373,7 @@ def _check_expected(target: Target, plans: dict[str, list[regex.Match]]) -> None
 
 def _plan(rows: list[dict], query: Query, target: Target, read: Read) -> tuple[dict, list[str]]:
     """file id → (row, matches) for the writable targets, plus the generated files skipped."""
-    pattern, clock = compile_query(query), _Clock()
+    pattern, clock = compile_query(query), Clock()
     plans, found_by_id, skipped = {}, {}, []
     for row in candidates(rows, query):
         fid = str(row["id"])

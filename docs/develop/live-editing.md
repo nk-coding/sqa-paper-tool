@@ -165,7 +165,12 @@ any non-ASCII character) and panic at the end of the text, so they are not used.
   the start/end of the text.
 - **Decode**: integrate a hand-written probe item whose `origin` is the referenced character
   into a copy and see where it lands; a probe from the smallest unused client id sorts right
-  after its origin. Deleted targets still resolve to where they were.
+  after its origin. Deleted targets still resolve to where they were. Each probe is a character the
+  text does not contain, private use first (BMP, then planes 15–16), then any other code point (an
+  astral probe counts two in the Yjs clock); with fewer free characters than anchors the decode runs
+  in smaller chunks, so a file full of private-use characters still decodes (guard
+  `test_anchors_decode_in_a_text_full_of_private_use_characters.py`; before, `StopIteration` failed
+  every claims/threads/suggestions call of the project).
 
 `assoc` follows Yjs: `0` sticks to the character right of the offset (range starts), `-1` to the
 one left of it (range ends). Guards: `test_anchors_relative_positions_match_yjs.py` (byte format
@@ -199,15 +204,23 @@ The editor's search panel ([user guide](../guide/writing-search)) calls
 - **Semantics** follow the in-file find (Monaco's find widget): plain text is literal, regex mode
   is multi-line, the replacement knows `$&`, `$1`…, `$$` and `\n`/`\r`/`\t`/`\\`; "whole word"
   means a match neither starts nor ends inside a word. Include/exclude are comma-separated,
-  VS Code-like globs. Offsets in results are UTF-16 code units (what the editor counts), lines
+  VS Code-like globs (`*`, `?`, `[…]` within a name, `**` for any folders; without a slash a pattern
+  matches a name in any folder, a folder matches everything in it). Offsets in results are UTF-16 code units (what the editor counts), lines
   1-based.
-- **Caps.** Query ≤ 1000 characters, replacement ≤ 10 000, filters ≤ 500; at most 2000 listed
+- **Caps.** Query ≤ 1000 characters, replacement ≤ 10 000, filters ≤ 500 characters with at most 16
+  wildcards (`*` runs, `?`, `[`) per pattern; at most 2000 listed
   matches (`truncated` beyond); files over 4 M characters are skipped.
 - **Regex timeouts.** Patterns run in the `regex` module with a time limit: 0.5 s per file and
   8 s for the whole search. A single file that exceeds its limit fails the request with 422
   `pattern_too_slow` (catastrophic backtracking fails fast instead of tying up a worker); when
   the total budget runs out the result is `truncated`. Broken or empty patterns are 422
-  `invalid`.
+  `invalid`. The chat's `search_project` grep runs in the same engine and limits
+  (`projects.search.first_per_line`).
+- **Globs never backtrack.** The API is one process and `re` holds the GIL for a whole match, so a
+  glob is not translated into a regex (12 wildcards on a 24-character name took 0.36 s, ten times
+  more per 4 characters). Between two wildcards a run of characters (or of path segments between
+  two `**`) has a fixed width, so placing each run at its leftmost fit is exact; matching is linear
+  in path × pattern (`_pieces_match`; guard `test_hostile_patterns_and_texts_never_stall_the_api.py`).
 - **Replace** is all files or none. The body names the target files, the match counts the user
   saw (`expected_counts`) and optionally one match (`match_from`); any difference is 409 and the
   panel searches again. Each file gets one `ydocs.service.apply_edits` call with the expected

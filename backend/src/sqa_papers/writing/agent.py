@@ -7,7 +7,6 @@ The project chat only reads and *proposes* (``propose_edit`` → suggestion); ex
 from __future__ import annotations
 
 import hashlib
-import re
 
 from .. import db
 from ..access.common import AccessError, jsonable
@@ -66,22 +65,52 @@ def check_version(conn, row: dict, expected_sha256: str | None) -> None:
 
 
 def search(conn, project_id: str, query: str, max_hits: int = MAX_HITS) -> list[dict]:
-    """grep over the project's text files: case-insensitive regex, literal if it is not a valid one."""
+    """grep over the project's text files: case-insensitive regex, literal if it is not a valid one; one hit
+    per line. Runs in the search panel's engine (``projects.search``: the ``regex`` module under its time
+    limits), so a catastrophic pattern fails fast instead of stalling the API."""
+    from ..projects import search as S
+
     query = str(query or "")
     if not query.strip():
         raise AccessError("query is empty", "invalid", 422)
-    try:
-        pattern = re.compile(query, re.IGNORECASE)
-    except re.error:
-        pattern = re.compile(re.escape(query), re.IGNORECASE)
-    hits: list[dict] = []
+    pattern, clock, hits = _grep_pattern(query), S.Clock(), []
     for row in P.files(conn, project_id, "text"):
-        for no, line in enumerate(P.read_text(conn, row["id"]).split("\n"), 1):
-            if pattern.search(line):
-                hits.append({"path": row["path"], "line": no, "text": line[:300]})
+        text = P.read_text(conn, row["id"])
+        if len(text) > S.MAX_FILE_CHARS:
+            continue
+        try:
+            for line, shown in _line_hits(S.first_per_line(pattern, text, clock), text):
+                hits.append({"path": row["path"], "line": line, "text": shown[:300]})
                 if len(hits) >= max_hits:
                     return hits
+        except S.OutOfTime:
+            break
+        except S.PatternTooSlow as exc:
+            raise AccessError(exc.detail, exc.code, exc.status) from exc
     return hits
+
+
+def _grep_pattern(query: str):
+    from ..projects import search as S
+    from ..projects.errors import Invalid
+
+    try:
+        return S.compile_query(S.Query(query, regex=True))
+    except Invalid:
+        try:
+            return S.compile_query(S.Query(query))
+        except Invalid as exc:
+            raise AccessError(exc.detail, exc.code, exc.status) from exc
+
+
+def _line_hits(matches, text: str):
+    """(1-based line, line text) of each match, counting lines as it goes."""
+    at, line = 0, 1
+    for m in matches:
+        line += text.count("\n", at, m.start())
+        at = m.start()
+        end = text.find("\n", at)
+        yield line, text[text.rfind("\n", 0, at) + 1:end if end >= 0 else len(text)]
 
 
 def search_files(conn, project_id: str, query, *, external: bool) -> dict:

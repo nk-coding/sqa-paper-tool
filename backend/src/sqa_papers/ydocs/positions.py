@@ -12,6 +12,8 @@ do not use them. Instead we insert *probe* characters into a throw-away copy of 
   (``origin`` = character left of the offset, ``rightOrigin`` = character right of it);
 - decode: integrate a hand-written probe item whose ``origin`` is the referenced character
   and see where it lands (a probe from the smallest client id stays right after its origin).
+  Each probe is a character the text does not contain: private use first, then any other code
+  point, so a text full of private-use characters still decodes (in smaller chunks if need be).
 
 Assoc follows Yjs: ``AFTER`` (0, default) sticks to the character right of the offset,
 ``BEFORE`` (-1) to the character left of it.
@@ -19,7 +21,9 @@ Assoc follows Yjs: ``AFTER`` (0, default) sticks to the character right of the o
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import chain, islice
 
 from pycrdt import Doc
 
@@ -30,6 +34,8 @@ AFTER = 0
 BEFORE = -1
 _PROBE_BASE = 0xE000  # private use area
 _PROBE_SPAN = 6400
+# Probe candidates, every Unicode scalar value once: private use (BMP, planes 15-16) first.
+_PROBE_RANGES = ((0xE000, 0xF900), (0xF0000, 0x110000), (0x0, 0xD800), (0xF900, 0xF0000))
 _CONTENT_STRING = 4
 
 
@@ -129,24 +135,42 @@ def _probe_update(probe_client: int, clock: int, origin: tuple[int, int], char: 
 
 def decode(state: bytes | None, rels: list[bytes | None]) -> list[int | None]:
     """Code point offsets for RelativePosition bytes (None: malformed or unknown to this document)."""
+    current = str(load_doc(state)[1])
+    chars = list(islice(_free_chars(set(current)), _PROBE_SPAN // 2))
+    if not chars:  # the text holds every Unicode scalar value: no probe can be told apart
+        return [_type_offset(r, len(current)) for r in rels]
     out: list[int | None] = []
-    for start in range(0, len(rels), _PROBE_SPAN // 2):
-        out.extend(_decode_chunk(state, rels[start:start + _PROBE_SPAN // 2]))
+    for start in range(0, len(rels), len(chars)):
+        out.extend(_decode_chunk(state, rels[start:start + len(chars)], chars))
     return out
 
 
-def _decode_chunk(state: bytes | None, rels: list[bytes | None]) -> list[int | None]:
+def _free_chars(used: set[str]) -> Iterator[str]:
+    """Characters the text does not contain, private use first."""
+    codes = chain.from_iterable(range(*r) for r in _PROBE_RANGES)
+    return (ch for ch in map(chr, codes) if ch not in used)
+
+
+def _type_offset(data: bytes | None, length: int) -> int | None:
+    rel = parse_rel(data) if data else None
+    if rel is None or rel.client is not None:
+        return None
+    return length if rel.assoc >= 0 else 0
+
+
+def _decode_chunk(state: bytes | None, rels: list[bytes | None], chars: list[str]) -> list[int | None]:
     probe, doc, text = _probe_doc(state, own=False)
     current = str(text)
     sv, ds = state_vector(doc), delete_set(doc)
-    free = (chr(c) for c in range(_PROBE_BASE, _PROBE_BASE + _PROBE_SPAN) if chr(c) not in current)
     parsed = [parse_rel(r) if r else None for r in rels]
     probes: dict[int, tuple[str, bool]] = {}
+    clock = 0
     for i, rel in enumerate(parsed):
         if rel is None or rel.client is None or rel.clock >= sv.get(rel.client, 0):
             continue
-        char = next(free)
-        doc.apply_update(_probe_update(probe, len(probes), (rel.client, rel.clock), char))
+        char = chars[len(probes)]
+        doc.apply_update(_probe_update(probe, clock, (rel.client, rel.clock), char))
+        clock += 2 if ord(char) > 0xFFFF else 1  # Yjs clocks count UTF-16 code units
         probes[i] = (char, _is_deleted(ds, rel.client, rel.clock))
     landed = _landing_offsets(str(text), {c for c, _ in probes.values()})
     out: list[int | None] = []

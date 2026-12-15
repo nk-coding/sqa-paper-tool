@@ -120,7 +120,7 @@ paper tools (`chat/project_tools.py`):
 |---|---|---|
 | `list_project_files` | viewer | file tree (generated files marked read-only) |
 | `read_project_file` | viewer | numbered lines `start_line..end_line`, ≤ 400 lines / 40k chars |
-| `search_project` | viewer | grep (case-insensitive regex, literal fallback) → `path:line: text` |
+| `search_project` | viewer | grep (case-insensitive regex, literal fallback; the search panel's engine and time limits, 422 `pattern_too_slow`) → `path:line: text` |
 | `get_diagnostics` / `compile` | viewer | latest build / build now, with diagnostics |
 | `list_claims` | viewer | claims with status, cite keys, evidence addresses |
 | `attach_evidence` | commenter | evidence item to a claim (by id, or `path` + unique `quote`; creates the claim) |

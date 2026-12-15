@@ -11,7 +11,8 @@ from .apply import is_text, write_new
 from .snapshot import CLAIMS_PATH, snapshot
 
 RS, US = "\x1e", "\x1f"
-_TRAILER_RE = re.compile(r"^Co-authored-by:\s*(.+?)\s*(<[^>]*>)?\s*$", re.IGNORECASE | re.MULTILINE)
+# The value of a trailer line; its name is cut in Python (``(.+?)\s*(<[^>]*>)?\s*$`` was cubic on spaces).
+_TRAILER_RE = re.compile(r"^Co-authored-by:\s*+(.+)$", re.IGNORECASE | re.MULTILINE)
 LOG_FORMAT = f"{RS}%H{US}%an{US}%cI{US}%s{US}%b{US}"
 
 
@@ -28,6 +29,14 @@ def _status_entries(lines: list[str]) -> list[dict]:
     return files
 
 
+def _trailer_name(value: str) -> str:
+    """``Name <mail>`` → ``Name``: trailing spaces and the shortest name before a final ``<…>`` (no ``>``
+    inside), as the former ``(.+?)\\s*(<[^>]*>)?\\s*$`` read it."""
+    value = value.rstrip()
+    mail = value.find("<", max(value.rfind(">", 0, len(value) - 1) + 1, 1))
+    return value[:mail].rstrip() if value.endswith(">") and mail > 0 else value
+
+
 def log(repo: Path, limit: int = 50, path: str | None = None) -> list[dict]:
     """``[{sha, message, authors, at, files:[{path, status}]}]``, newest first."""
     if repo_mod.main_head(repo) is None:
@@ -37,7 +46,7 @@ def log(repo: Path, limit: int = 50, path: str | None = None) -> list[dict]:
     commits = []
     for chunk in out.decode("utf-8", errors="replace").split(RS)[1:]:
         sha, author, at, subject, body, rest = chunk.split(US, 5)
-        authors = [author] + [m.group(1) for m in _TRAILER_RE.finditer(body)]
+        authors = [author] + [_trailer_name(m.group(1)) for m in _TRAILER_RE.finditer(body)]
         commits.append({"sha": sha, "message": subject, "authors": list(dict.fromkeys(authors)), "at": at,
                         "files": _status_entries(rest.strip("\n").splitlines())})
     return commits

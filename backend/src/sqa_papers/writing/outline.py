@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 LEVELS = ("part", "chapter", "section", "subsection", "subsubsection", "paragraph")
-_HEADING = re.compile(r"\\(" + "|".join(LEVELS) + r")\*?\s*(?:\[[^\]]*\])?\s*\{")
+_HEADING = re.compile(r"\\(" + "|".join(LEVELS) + r")\*?\s*+(?:\[[^\]]*\])?\s*+\{")  # possessive: linear
 _INCLUDE = re.compile(r"\\(?:input|include|subfile)\s*\{([^}]+)\}")
 _LABEL = re.compile(r"\\label\s*\{([^}]+)\}")
 _COMMENT = re.compile(r"(?<!\\)%.*")

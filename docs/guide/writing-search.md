@@ -35,7 +35,8 @@ the file there. The results refresh when files change; *Search again* runs the s
 - **Options**: the three toggles in the field — match case, whole word, regular expression.
 - **Filters**: *Files to include / exclude* opens two fields with comma-separated patterns,
   for example `*.tex, sections` to include and `*.bib` to exclude. A pattern without a slash
-  matches a name in any folder; a folder name includes everything in it.
+  matches a name in any folder; a folder name includes everything in it. `*` and `?` stand for
+  characters within a name, `**` for any number of folders; a pattern has at most 16 wildcards.
 - **Limits**: very long result lists stop after the first 2000 matches ("First 2000 results …;
   narrow the search"). A regular expression that takes too long is refused with a message;
   simplify it.
