@@ -117,7 +117,7 @@ class Settings:
     # Position builds after a build with a PDF (builds/positions.py): on/off, most markers per build.
     pdf_positions: bool
     pdf_positions_max_markers: int
-    # Storage and git quotas (docs/develop/data-model.md, git-bridge.md): per project, per repository, per push.
+    # Storage and git quotas (docs/develop/data-model.md, git-bridge.md): project, repository, push.
     project_max_mb: int
     project_max_files: int
     git_repo_max_mb: int

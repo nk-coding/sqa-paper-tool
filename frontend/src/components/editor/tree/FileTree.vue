@@ -78,7 +78,13 @@ function onDragLeave(e: DragEvent): void {
             </template>
         </PanelHeader>
         <p v-if="actions.error.value" class="px-3 py-1 text-xs text-destructive">
-            {{ actions.error.value === "invalid" ? t("editor.tree.invalidName") : actions.error.value }}
+            {{
+                actions.error.value === "invalid"
+                    ? t("editor.tree.invalidName")
+                    : actions.error.value === "quota"
+                      ? t("editor.tree.quotaExceeded")
+                      : actions.error.value
+            }}
         </p>
         <ContextMenu>
             <ContextMenuTrigger as-child :disabled="!canEdit">

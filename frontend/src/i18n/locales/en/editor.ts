@@ -143,6 +143,7 @@ export default {
         fileName: "File name, e.g. chapter.tex",
         folderName: "Folder name",
         invalidName: "That name is not allowed (no empty parts, “.”, “..”, “.git”, backslashes, control characters or a leading “-”).",
+        quotaExceeded: "The project is full: it has reached its storage limit (size or number of files). Delete files to make room.",
         expand: "Expand",
         collapse: "Collapse",
         mainFile: "Main file",

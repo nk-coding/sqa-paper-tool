@@ -87,3 +87,21 @@ guard `test_reorg_core_no_code_refers_to_dropped_tables.py`).
 `004_chats.sql`: `chats`, `chat_turns`, `chat_messages` (the full model history — there is
 no LangGraph checkpointer), `chat_sources` (citation registry), `reports` (Markdown with
 sources; private, shared with users or with everyone via `shared_all`).
+
+## Storage quotas and housekeeping
+
+**Per-project quota** (`projects.store.check_quota`): every new file or folder and every binary
+write in a project's file tree is checked before anything is stored (no row, no blob) against
+`PROJECT_MAX_FILES` (default 20 000; files and folders, implicit parent folders included) and
+`PROJECT_MAX_MB` (default 2048; blob bytes of the project's binary files plus the text being written;
+replacing a binary counts the difference). Uploads, zips (checked whole before unpacking), git
+pushes, restores, agent tools and project copies all write through the store, so one check covers
+them; a refusal is 413 `quota_exceeded` (the file tree shows `editor.tree.quotaExceeded`; a refused
+change in a git push is reported as ignored, like other refused changes). Live edits of an existing
+text document are not counted (they are bounded per document by ydocs). Two writes racing at the
+limit may overshoot it by what they add together. Git repositories have their own quota
+(`GIT_REPO_MAX_MB`, docs/develop/git-bridge.md).
+
+**Zip download** (`GET /api/projects/{id}/download.zip`): streamed. Text comes from the live
+documents, binaries are read from the blob store in chunks (`materialize.files(lazy_binaries=True)`,
+`zipio.stream`), so a large project never sits in memory whole.

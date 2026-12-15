@@ -42,3 +42,9 @@ class TooLarge(ProjectError):
 
 class Forbidden(ProjectError):
     status, code = 403, "forbidden"
+
+
+class QuotaExceeded(TooLarge):
+    """The write would take the project past ``PROJECT_MAX_MB`` or ``PROJECT_MAX_FILES``."""
+
+    code = "quota_exceeded"

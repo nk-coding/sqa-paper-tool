@@ -4,6 +4,11 @@ Paths are project-relative (``paths.normalise``); parent folders are created imp
 Generated files (``generated`` set, e.g. the managed ``sqa-refs.bib``) are read-only for every
 actor except ``origin='system'``. Every structural change marks the project dirty so the git
 snapshot picks it up (text edits are marked by ydocs itself).
+
+**Quota** (``check_quota``): every new entry and every binary write is checked against the project's
+``PROJECT_MAX_FILES`` (files + folders) and ``PROJECT_MAX_MB`` (blob bytes of its binary files plus
+the text being written) before a blob is stored; uploads, zips, git pushes, restores, agents and
+copies all write through here. Concurrent writes may overshoot by what they add together.
 """
 
 from __future__ import annotations
@@ -11,8 +16,9 @@ from __future__ import annotations
 import psycopg
 
 from .. import blobs
+from ..config import settings
 from . import paths, templates, textdocs
-from .errors import Conflict, HasFiles, Invalid, NotFound, ReadOnly
+from .errors import Conflict, HasFiles, Invalid, NotFound, QuotaExceeded, ReadOnly
 from .registry import (  # noqa: F401 - re-exported: ``projects.store`` is the public facade
     delete_project,
     get_project,
@@ -85,10 +91,28 @@ def ensure_parents(conn, project_id: str, path: str, user_id: str | None) -> Non
             raise Conflict(f"{folder} is a file, not a folder")
 
 
+def usage(conn, project_id: str) -> dict:
+    """``{"files", "bytes"}``: entries (files + folders) and blob bytes of the project's binaries."""
+    return conn.execute(
+        "SELECT count(*) AS files, coalesce(sum(size) FILTER (WHERE kind = 'binary'), 0)::bigint AS bytes"
+        " FROM project_files WHERE project_id = %s", (project_id,)).fetchone()
+
+
+def check_quota(conn, project_id: str, add_bytes: int = 0, add_files: int = 0) -> None:
+    """``QuotaExceeded`` (413) if adding ``add_bytes`` / ``add_files`` passes the project's quota."""
+    used = usage(conn, project_id)
+    if add_files > 0 and used["files"] + add_files > settings.project_max_files:
+        raise QuotaExceeded(f"the project would have more than {settings.project_max_files} files")
+    if add_bytes > 0 and used["bytes"] + add_bytes > settings.project_max_mb * 1024 * 1024:
+        raise QuotaExceeded(f"the project would be larger than {settings.project_max_mb} MB")
+
+
 def _insert(conn, project_id: str, path: str, kind: str, actor, **cols) -> dict:
     path = paths.normalise(path)
     if get_file_by_path(conn, project_id, path) is not None:
         raise Conflict(f"{path} already exists")
+    new_parents = sum(1 for f in paths.parents(path) if get_file_by_path(conn, project_id, f) is None)
+    check_quota(conn, project_id, cols.get("size") or cols.get("text_bytes") or 0, 1 + new_parents)
     user_id = getattr(actor, "user_id", None)
     ensure_parents(conn, project_id, path, user_id)
     mime = paths.mime_for(path, kind) if kind != "folder" else None
@@ -115,7 +139,8 @@ def create_text_file(conn, project_id: str, path: str, text: str, actor,
                      generated: str | None = None) -> dict:
     if generated and not _is_system(actor):
         raise ReadOnly("only the system may create generated files")
-    row = _insert(conn, project_id, path, "text", actor, generated=generated)
+    row = _insert(conn, project_id, path, "text", actor, generated=generated,
+                  text_bytes=len(text.encode("utf-8")))
     textdocs.create_text(conn, str(row["id"]), text, actor)
     return row
 
@@ -136,13 +161,15 @@ def write_text(conn, project_id: str, path: str, text: str, actor) -> dict:
 def write_binary(conn, project_id: str, path: str, data: bytes, actor) -> dict:
     """Store ``data`` as a blob at ``path`` (new file or new content of an existing binary)."""
     path = paths.normalise(path)
-    sha = blobs.put(data)
     row = get_file_by_path(conn, project_id, path)
     if row is None:
-        return _insert(conn, project_id, path, "binary", actor, sha256=sha, size=len(data))
+        check_quota(conn, project_id, len(data), 1)  # before the blob is written
+        return _insert(conn, project_id, path, "binary", actor, sha256=blobs.put(data), size=len(data))
     if row["kind"] != "binary":
         raise Conflict(f"{path} exists and is not a binary file")
     check_writable(row, actor)
+    check_quota(conn, project_id, len(data) - (row["size"] or 0))
+    sha = blobs.put(data)
     row = conn.execute(
         "UPDATE project_files SET sha256 = %s, size = %s, updated_at = now()"
         f" WHERE id = %s RETURNING {_FILE_COLS}",
@@ -181,7 +208,9 @@ def upload_zip(conn, project_id: str, folder: str, data: bytes, actor) -> dict:
 
     base = paths.normalise(folder) if folder.strip().strip("/") else ""
     written, skipped = [], []
-    for rel, content in zipio.unpack(data):
+    entries = zipio.unpack(data)
+    check_quota(conn, project_id, sum(len(c) for _, c in entries if c), len(entries))
+    for rel, content in entries:
         path = f"{base}/{rel}" if base else rel
         existing = get_file_by_path(conn, project_id, path)
         if existing is not None and existing["generated"]:

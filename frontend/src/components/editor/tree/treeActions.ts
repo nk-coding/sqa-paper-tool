@@ -3,7 +3,7 @@
  * view state (open folders, focus, the row being named, the drag) lives in `useFileTree`.
  */
 import { ref } from "vue";
-import { errorText } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { diagramFormatById } from "@/lib/diagrams/formats";
 import { baseName, dirName, isInside, joinPath, isValidPath, movedPath } from "@/lib/writing/tree";
 import type { EditorFile } from "@/lib/writing/types";
@@ -27,7 +27,8 @@ export function createTreeActions(session: EditorSession) {
             await session.refreshFiles();
             return true;
         } catch (err) {
-            error.value = errorText(err);
+            // "quota": the project's storage quota (files or bytes) is full; FileTree explains it.
+            error.value = err instanceof ApiError && err.code === "quota_exceeded" ? "quota" : errorText(err);
             return false;
         } finally {
             busy.value = false;

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ... import db
@@ -155,7 +155,7 @@ def download_zip(project_id: UUID, viewer: ProjectViewer = Depends(VIEWER)) -> R
     """The live sources; tokens and guests get sqa-refs.bib without confidential papers."""
     with db.connection() as conn:
         project = store.require_project(conn, str(project_id))
-        files = materialize.files(conn, str(project_id), external=Who.of(viewer).is_external)
-        data = zipio.build(files)
-    return Response(data, media_type="application/zip", headers={
+        files = materialize.files(conn, str(project_id), external=Who.of(viewer).is_external,
+                                  lazy_binaries=True)
+    return StreamingResponse(zipio.stream(files), media_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{project["slug"]}.zip"'})

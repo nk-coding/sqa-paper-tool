@@ -1,9 +1,16 @@
-"""Zip in (upload, with limits and path checks) and out (download of the live sources)."""
+"""Zip in (upload, with limits and path checks) and out (download of the live sources).
+
+The download is streamed (``stream``): binaries are read from the blob store in chunks and the zip
+is written to a non-seekable sink (entries with data descriptors), so a large project never sits
+in memory whole (review M7c).
+"""
 
 from __future__ import annotations
 
 import io
+import time
 import zipfile
+from collections.abc import Iterator
 
 from . import paths
 from .errors import Invalid, TooLarge
@@ -78,12 +85,62 @@ def unpack(data: bytes) -> list[tuple[str, bytes | None]]:
 
 
 def build(files: list[dict]) -> bytes:
-    """Zip of materialized files (``materialize.files``); folders become directory entries."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    """Zip of materialized files (``materialize.files``) in memory; folders become directory entries."""
+    return b"".join(stream(files))
+
+_STREAM_CHUNK = 256 * 1024
+
+
+class _Sink(io.RawIOBase):
+    """Write-only, non-seekable buffer the zip writer fills and ``stream`` drains."""
+
+    def __init__(self) -> None:
+        self._chunks: list[bytes] = []
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, b) -> int:
+        self._chunks.append(bytes(b))
+        return len(b)
+
+    def take(self) -> bytes:
+        out = b"".join(self._chunks)
+        self._chunks.clear()
+        return out
+
+
+def _entry(path: str, size: int) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(path, date_time=time.localtime()[:6])
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.file_size = size  # lets the writer pick zip64 for large entries up front
+    return info
+
+
+def _chunks(f: dict) -> Iterator[bytes]:
+    if f.get("data") is not None:
+        yield f["data"]
+        return
+    with open(f["blob"], "rb") as fh:
+        while chunk := fh.read(_STREAM_CHUNK):
+            yield chunk
+
+
+def stream(files: list[dict]) -> Iterator[bytes]:
+    """The zip of ``build``, yielded piece by piece; binaries may come lazily as ``{"blob", "size"}``
+    (``materialize.files(lazy_binaries=True)``)."""
+    sink = _Sink()
+    with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for f in files:
             if f["kind"] == "folder":
                 zf.writestr(f["path"] + "/", b"")
-            else:
-                zf.writestr(f["path"], f["data"])
-    return buf.getvalue()
+                continue
+            size = len(f["data"]) if f.get("data") is not None else f["size"]
+            with zf.open(_entry(f["path"], size), "w") as out:
+                for chunk in _chunks(f):
+                    out.write(chunk)
+                    if data := sink.take():
+                        yield data
+            if data := sink.take():
+                yield data
+    yield sink.take()
