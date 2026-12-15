@@ -11,8 +11,11 @@ export const ARTEFACT_FRAME_CSP =
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; " +
     "font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
-/** The meta element that must open the srcdoc (after an optional doctype and comments). */
+/** The policy's meta element (`sources/artefacts.py` `CSP_META`). */
 export const ARTEFACT_CSP_META = `<meta http-equiv="Content-Security-Policy" content="${ARTEFACT_FRAME_CSP}">`;
+
+/** What every srcdoc must start with, literally (`sources/artefacts.py` `SRCDOC_PREFIX`): our doctype, then the policy. */
+export const ARTEFACT_SRCDOC_PREFIX = `<!DOCTYPE html>${ARTEFACT_CSP_META}`;
 
 /** One citable element: the static text the checker judges (`chars == 0`: only scripts fill it). */
 export interface ArtefactElement {
@@ -50,18 +53,15 @@ export interface ArtefactDocument {
     blocked: string | null;
 }
 
-/** Leading doctype and comments the server may keep in front of the policy (as `artefacts._DOCTYPE`). */
-const PREAMBLE = /^\s*(?:<!--[\s\S]*?-->\s*)*(?:<!doctype[^>]*>)?/i;
-
 /**
- * Whether the frame may render this document: its policy is the ADR's literal, and the srcdoc starts
- * with that policy's meta element (after an optional doctype and comments), so the parser applies it
- * before anything the page says.
+ * Whether the frame may render this document: its policy is the ADR's literal, and the srcdoc starts with
+ * exactly {@link ARTEFACT_SRCDOC_PREFIX}, so the parser applies the policy before anything the page says.
+ * A plain prefix comparison: nothing of the author's text is parsed (a leading "comment" can end at `<!-->`
+ * and run a script before a policy placed after it).
  */
 export function artefactFrameIsSafe(doc: Pick<ArtefactDocument, "frame_csp" | "srcdoc"> | null | undefined): boolean {
     if (!doc || typeof doc.srcdoc !== "string" || doc.frame_csp !== ARTEFACT_FRAME_CSP) return false;
-    const rest = doc.srcdoc.slice(PREAMBLE.exec(doc.srcdoc)?.[0].length ?? 0);
-    return rest.startsWith(ARTEFACT_CSP_META);
+    return doc.srcdoc.startsWith(ARTEFACT_SRCDOC_PREFIX);
 }
 
 /** The selector of an element (`el:<key>`) and back. */

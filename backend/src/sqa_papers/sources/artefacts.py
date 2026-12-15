@@ -12,8 +12,6 @@ docs/develop/claim-verification.md "HTML artefacts" for the viewer's rules and i
 
 from __future__ import annotations
 
-import re
-
 from ..access.common import AccessError, jsonable
 from ..writing import evidence as paper_evidence
 from ..writing.project import Who
@@ -25,16 +23,16 @@ FRAME_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-
              "img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; "
              "form-action 'none'; base-uri 'none'")
 CSP_META = f'<meta http-equiv="Content-Security-Policy" content="{FRAME_CSP}">'
-_DOCTYPE = re.compile(r"\A\s*(?:<!--.*?-->\s*)*<!doctype[^>]*>", re.IGNORECASE | re.DOTALL)
+SRCDOC_PREFIX = "<!DOCTYPE html>" + CSP_META
 
 
 def srcdoc(text: str) -> str:
-    """The page with :data:`CSP_META` in front: right after a leading doctype (the page keeps standards
-    mode), else first. The parser moves the meta into ``head`` before anything the page says, and a meta
-    policy only adds restrictions, so the page cannot loosen it."""
-    found = _DOCTYPE.match(text)
-    cut = found.end() if found else 0
-    return text[:cut] + CSP_META + text[cut:]
+    """The page behind :data:`SRCDOC_PREFIX`: our own doctype (standards mode) and the policy at offset 0,
+    then the author's text unchanged. Nothing of the author's is parsed to find a place for the meta: a
+    leading comment can end earlier than it seems (``<!-->``, ``--!>``) and run a script before a policy
+    placed after it. The parser ignores a later doctype of the page and moves the meta into ``head`` before
+    anything the page says; a meta policy only adds restrictions, so the page cannot loosen it."""
+    return SRCDOC_PREFIX + text
 
 
 def publish(conn, who: Who, text: str, *, title: str | None = None, key: str | None = None) -> dict:

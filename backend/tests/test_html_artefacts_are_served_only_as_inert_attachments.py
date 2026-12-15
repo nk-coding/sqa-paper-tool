@@ -1,8 +1,8 @@
 """Guard (ADR 2 §9 "HTML artefacts"): an HTML artefact, published by an agent or uploaded by a person,
 never reaches a browser as ``text/html`` of the app origin. The raw route answers a ``text/plain;
 charset=utf-8`` attachment with ``nosniff`` and ``Content-Security-Policy: sandbox; default-src 'none'``;
-the viewer's ``/document`` route answers JSON whose ``srcdoc`` carries the no-network policy in front of
-the page (after its doctype); no source route answers ``text/html``. The page is parsed, never run: its
+the viewer's ``/document`` route answers JSON whose ``srcdoc`` opens with our doctype and the no-network
+policy, then the page unchanged; no source route answers ``text/html``. The page is parsed, never run: its
 script text is not part of the static text. External references are listed in the publish answer as
 blocked at view time. Tokens use the tools (the browser routes are closed to them); guests see open
 artefacts only."""
@@ -72,7 +72,7 @@ def test_a_published_artefact_is_raw_only_as_an_inert_attachment_and_json_for_th
     body = doc.json()
     meta = f'<meta http-equiv="Content-Security-Policy" content="{ADR_FRAME_CSP}">'
     assert body["frame_csp"] == ADR_FRAME_CSP
-    assert body["srcdoc"] == "<!DOCTYPE html>" + meta + PAGE[len("<!DOCTYPE html>"):]
+    assert body["srcdoc"] == "<!DOCTYPE html>" + meta + PAGE
     intro = next(e for e in body["elements"] if e["key"] == "intro")
     assert intro["text"] == "Precision is 0.87 on the test split." and intro["generated"] is False
     assert body["scripts"] == 1

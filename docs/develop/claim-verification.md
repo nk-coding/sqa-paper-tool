@@ -512,9 +512,13 @@ file name). Kind `html`, origin `artefact` or `upload`; resolver `sources/resolv
    "external_ref_count": 1, "blocked": "External references are blocked at view time: …"}
   ```
 
-  `srcdoc` is the page with `<meta http-equiv="Content-Security-Policy" content="<frame_csp>">` inserted
-  right after a leading doctype (else first), so the page keeps standards mode and the parser puts the
-  policy into `head` before anything the page says; a meta policy only adds restrictions.
+  `srcdoc` is always `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="<frame_csp>">`
+  followed by the page unchanged (`SRCDOC_PREFIX` in `sources/artefacts.py`): our doctype gives standards
+  mode (the parser ignores a later doctype of the page) and the parser puts the policy into `head` before
+  anything the page says; a meta policy only adds restrictions. Nothing of the page is parsed to find a
+  place for the meta: HTML ends a comment at `<!-->` or `--!>`, so a page opening with
+  `<!--><script>…</script>--><!doctype html>` would run its script before a policy placed "after the
+  leading comments and doctype" (guard `test_an_artefact_srcdoc_opens_with_the_policy_before_any_author_text.py`).
 
 #### The sandboxed viewer
 
@@ -533,9 +537,9 @@ the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/
    origin) or `document.write` into a frame.
 2. **Check before rendering.** The frontend holds the ADR policy as a constant (the literal string of
    §9 "No network"). Render the frame only when `doc.frame_csp` equals that constant and `doc.srcdoc`
-   starts, after an optional leading doctype (and comments), with
-   `<meta http-equiv="Content-Security-Policy" content="<constant>">`; otherwise show an error and no
-   frame.
+   starts with exactly `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="<constant>">`
+   (`ARTEFACT_SRCDOC_PREFIX`; a plain string prefix comparison, no pattern over the page's text);
+   otherwise show an error and no frame.
 3. **No channel back.** No `message` listener for the frame; the element choice comes from the
    *Elements* list (`doc.elements`), never from anything the frame sends. Selecting an element gives
    the selector `el:<key>` and the address `src:<source key>@<version>#el:<key>` (pick mode: *Attach*).

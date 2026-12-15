@@ -3,7 +3,7 @@ import { defineComponent, h, nextTick } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ARTEFACT_CSP_META, ARTEFACT_FRAME_CSP, artefactFrameIsSafe, type ArtefactDocument } from "@/lib/sources/artefact";
+import { ARTEFACT_CSP_META, ARTEFACT_FRAME_CSP, ARTEFACT_SRCDOC_PREFIX, artefactFrameIsSafe, type ArtefactDocument } from "@/lib/sources/artefact";
 import type { SourcesApi } from "@/lib/sources/api";
 import type { SourceBrief } from "@/lib/sources/types";
 import adr from "../../../../../docs/develop/decisions/0002-validation-sources-and-groups.md?raw";
@@ -41,7 +41,7 @@ const source: SourceBrief = {
 function documentOf(over: Partial<ArtefactDocument> = {}): ArtefactDocument {
     return {
         source, version: "3f2a9c1b04de", seq: 1, head: true, address: source.address, title: "RQ1",
-        srcdoc: `<!DOCTYPE html>${ARTEFACT_CSP_META}<html><body><p id="intro">Precision is 0.87.</p><div id="chart"></div><script>1</script></body></html>`,
+        srcdoc: `${ARTEFACT_SRCDOC_PREFIX}<!DOCTYPE html><html><body><p id="intro">Precision is 0.87.</p><div id="chart"></div><script>1</script></body></html>`,
         frame_csp: ARTEFACT_FRAME_CSP,
         elements: [
             { key: "intro", selector: "el:intro", tag: "p", generated: false, chars: 18, text: "Precision is 0.87.", truncated: false },
@@ -117,18 +117,35 @@ describe("the no-network policy", () => {
         expect(backendPolicy).toBe(adrPolicy);
     });
 
-    it("is checked before the frame renders: the exact policy, its meta element first", () => {
-        const page = "<html><body>x</body></html>";
-        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: ARTEFACT_CSP_META + page })).toBe(true);
-        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!doctype html>${ARTEFACT_CSP_META}${page}` })).toBe(true);
-        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!-- a -->\n<!DOCTYPE html>${ARTEFACT_CSP_META}${page}` })).toBe(true);
+    it("is put first by the server: its doctype, then the meta, then the page unchanged", () => {
+        expect(ARTEFACT_SRCDOC_PREFIX).toBe(`<!DOCTYPE html>${ARTEFACT_CSP_META}`);
+        expect(backendArtefacts).toContain('SRCDOC_PREFIX = "<!DOCTYPE html>" + CSP_META');
+        expect(backendArtefacts).toMatch(/return SRCDOC_PREFIX \+ text\n/);
+    });
+
+    it("is checked before the frame renders: the exact policy, the srcdoc starting with exactly the prefix", () => {
+        const page = "<!doctype html><html><body>x</body></html>";
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: ARTEFACT_SRCDOC_PREFIX + page })).toBe(true);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: ARTEFACT_SRCDOC_PREFIX })).toBe(true);
         // A looser policy, a missing meta, a meta after content, a different meta: no frame.
         const loose = ARTEFACT_FRAME_CSP.replace("connect-src 'none'", "connect-src *");
-        expect(artefactFrameIsSafe({ frame_csp: loose, srcdoc: ARTEFACT_CSP_META.replace(ARTEFACT_FRAME_CSP, loose) + page })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: loose, srcdoc: `<!DOCTYPE html>${ARTEFACT_CSP_META.replace(ARTEFACT_FRAME_CSP, loose)}${page}` })).toBe(false);
         expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!DOCTYPE html>${page}` })).toBe(false);
         expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!DOCTYPE html><script>fetch("x")</script>${ARTEFACT_CSP_META}` })).toBe(false);
-        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: ARTEFACT_CSP_META.replace("'none'", "*") + page })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!DOCTYPE html>${ARTEFACT_CSP_META.replace("'none'", "*")}${page}` })).toBe(false);
         expect(artefactFrameIsSafe(null)).toBe(false);
+    });
+
+    it("refuses anything in front of the prefix, the comment that ends at <!--> included", () => {
+        const page = "<p>x</p>";
+        // HTML ends this "comment" at `<!-->`: the script would run before a meta placed after the comments.
+        const trick = `<!--><script>fetch("//x")</script>--><!doctype html>${ARTEFACT_CSP_META}${page}`;
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: trick })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!-- a --!><script>1</script>--><!DOCTYPE html>${ARTEFACT_CSP_META}` })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!-- a -->\n${ARTEFACT_SRCDOC_PREFIX}${page}` })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: ` ${ARTEFACT_SRCDOC_PREFIX}${page}` })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: ARTEFACT_CSP_META + page })).toBe(false);
+        expect(artefactFrameIsSafe({ frame_csp: ARTEFACT_FRAME_CSP, srcdoc: `<!doctype html>${ARTEFACT_CSP_META}${page}` })).toBe(false);
     });
 });
 
