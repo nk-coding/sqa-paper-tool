@@ -45,7 +45,10 @@ sentences (`~~…~~`).
 `done`, `error` (payloads documented in `chat/engine.py`). Limits: `AGENT_MAX_STEPS`,
 `AGENT_MAX_SUBAGENTS`, `AGENT_CONTEXT_CHARS`; `CHAT_VERIFY=0` turns the verification pass
 off. Reports export as Markdown, BibTeX or a LaTeX zip (`report.tex` with `\cite`,
-`references.bib`, `main.tex`; keys from the project's managed keys, else generated).
+`references.bib`, `main.tex`; keys from the project's managed keys, else generated). The
+export looks papers up only among those the report's project holds (`chat.store.papers_by_id`):
+report sources are client-written, so a foreign paper id adds nothing (guard
+`test_report_export_names_only_papers_of_the_reports_project.py`).
 
 **Interactive turns first.** A chat turn and the worker's background model calls (embeddings,
 figure descriptions, queued `verify_claim` jobs) share the llm-proxy. While a turn runs (its

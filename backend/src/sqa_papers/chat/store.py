@@ -247,14 +247,17 @@ def delete_report(report_id: str) -> None:
         conn.execute("DELETE FROM reports WHERE id = %s", (report_id,))
 
 
-def papers_by_id(paper_ids: list[str], project_id: str | None = None) -> dict[str, dict]:
-    """Paper metadata for exports, with the project's managed citation key where there is one."""
+def papers_by_id(paper_ids: list[str], project_id: str) -> dict[str, dict]:
+    """Paper metadata for exports, with the project's managed citation key where there is one. Only
+    papers the project holds: a report's sources are client-written, so a foreign paper id must not
+    return another project's (possibly confidential) title, authors or DOI."""
     if not paper_ids:
         return {}
     with db.connection() as conn:
         rows = conn.execute(
             "SELECT p.id, p.ref, p.title, p.authors, p.year, p.venue, p.doi, p.arxiv_id, k.key AS bibtex_key "
-            "FROM papers p LEFT JOIN project_bib_keys k ON k.paper_id = p.id AND k.project_id = %s "
+            "FROM papers p JOIN project_papers pp ON pp.paper_id = p.id AND pp.project_id = %s "
+            "LEFT JOIN project_bib_keys k ON k.paper_id = p.id AND k.project_id = pp.project_id "
             "AND k.source = 'managed' WHERE p.id = ANY(%s::uuid[])",
             (project_id, list(paper_ids)),
         ).fetchall()
