@@ -30,6 +30,8 @@ export interface Comment {
     /** Author as a user object (or a bare id from older payloads); null for guests. */
     author: Person | string | null;
     guest_name: string | null;
+    /** What it came through (ADR 3 §9): a share link (a guest, signed in or not), an agent token, or null. */
+    via?: "share_link" | "token" | null;
     body: string;
     created_at: string;
     edited_at: string | null;

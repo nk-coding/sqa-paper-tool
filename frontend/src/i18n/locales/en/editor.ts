@@ -249,6 +249,7 @@ export default {
     },
     history: {
         title: "History",
+        pushedBy: "pushed by {pusher} (authors unverified: {authors})",
         clone: "Git clone URL",
         dirty: "changes not yet in git",
         versionLabel: "Name of this version, e.g. Submitted",

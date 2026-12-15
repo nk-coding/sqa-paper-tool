@@ -210,6 +210,9 @@ export interface Commit {
     authors: string[];
     at: string;
     files: { path: string; status: ChangeStatus }[];
+    /** A pushed commit: who pushed it, as the server knows (ADR 3 §9); its `authors` are the pusher's claim. */
+    pushed_by?: { name: string; via: "user" | "token" | "share_link" } | null;
+    authors_verified?: boolean;
 }
 
 export interface CommitDiff {

@@ -249,6 +249,7 @@ export default {
     },
     history: {
         title: "Verlauf",
+        pushedBy: "gepusht von {pusher} (Autoren ungeprüft: {authors})",
         clone: "Git-Clone-URL",
         dirty: "Änderungen noch nicht in Git",
         versionLabel: "Name dieser Version, z. B. Eingereicht",

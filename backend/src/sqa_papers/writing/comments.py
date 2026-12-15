@@ -45,6 +45,7 @@ def list_threads(conn, project_id: str, file_id: str | None = None,
     for c in comments:
         by_thread.setdefault(str(c["thread_id"]), []).append({
             "id": c["id"], "author": users.get(str(c["author_id"])), "guest_name": c["guest_name"],
+            "via": "share_link" if c["share_link_id"] else "token" if c.get("token_id") else None,
             "body": c["body"], "created_at": c["created_at"], "edited_at": c["edited_at"]})
     return jsonable([{
         "id": t["id"], "anchor": anchors.get(str(t["anchor_id"])),

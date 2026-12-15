@@ -59,7 +59,9 @@ async function restore(path: string | null) {
             <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium">{{ commit.message || commit.sha.slice(0, 8) }}</span>
                 <span class="block truncate text-[11px] text-muted-foreground">
-                    {{ commit.authors.join(", ") }} · {{ formatDateTime(commit.at, locale) }}
+                    <template v-if="commit.pushed_by">{{ t("editor.history.pushedBy", { pusher: commit.pushed_by.name, authors: commit.authors.join(", ") }) }}</template>
+                    <template v-else>{{ commit.authors.join(", ") }}</template>
+                    · {{ formatDateTime(commit.at, locale) }}
                 </span>
             </span>
             <span v-if="version" class="shrink-0 rounded-full bg-accent-blue/15 px-1.5 py-0.5 text-[10px] text-accent-blue">{{ version }}</span>

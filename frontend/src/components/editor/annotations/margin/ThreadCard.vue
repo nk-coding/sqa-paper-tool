@@ -54,6 +54,8 @@ function saveEdit(c: Comment) {
         <div v-for="c in shown" :key="c.id" class="group text-xs">
             <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span class="truncate font-medium text-foreground">{{ personName(c.author, c.guest_name) }}</span>
+                <span v-if="c.via === 'share_link'" class="shrink-0" data-testid="comment-guest-mark">{{ t("annotations.comments.guest") }}</span>
+                <span v-else-if="c.via === 'token'" class="shrink-0">{{ t("annotations.comments.agent") }}</span>
                 <span class="shrink-0">{{ formatShortDate(c.created_at, locale) }}</span>
                 <span v-if="c.edited_at" class="shrink-0">· {{ t("annotations.comments.edited") }}</span>
                 <span v-if="expanded" class="ml-auto flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">

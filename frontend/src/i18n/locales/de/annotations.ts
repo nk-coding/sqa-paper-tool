@@ -64,6 +64,8 @@ export default {
         noChange: "keine Änderung",
     },
     comments: {
+        guest: "(Gast)",
+        agent: "(Agent)",
         new: "Neuer Kommentar",
         placeholder: "Kommentar schreiben (Strg+Enter speichert)",
         reply: "Antworten …",
