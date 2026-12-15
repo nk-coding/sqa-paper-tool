@@ -65,12 +65,14 @@ def export_claims(conn, project_id) -> bytes | None:
     return fn(conn, str(project_id)) if fn else None
 
 
-def import_claims(conn, project_id, data: bytes, user_id: str | None = None) -> bool:
+def import_claims(conn, project_id, data: bytes, user_id: str | None = None,
+                  base: bytes | None = None) -> bool:
+    """Apply a pushed sidecar; ``base`` is the sidecar of the commit the push builds on."""
     sidecar = optional("sqa_papers.writing.sidecar")
     fn = getattr(sidecar, "import_claims", None) if sidecar else None
     if fn is None:
         return False
-    fn(conn, str(project_id), data, user_id=user_id)
+    fn(conn, str(project_id), data, user_id=user_id, base=base)
     return True
 
 

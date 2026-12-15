@@ -92,7 +92,8 @@ When main moved,
 - generated files, symlinks and submodules are ignored; a change the store refuses is reported
   as ignored instead of failing the push;
 - `.sqa/claims.json` → `writing.sidecar.import_claims` (upsert by id, deletes only via
-  `"deleted"`, status ignored; the pusher is external, so confidential evidence is neither
+  `"deleted"`, status ignored; a claim is re-anchored from the file only when the pusher changed its
+  anchor entry against the sidecar of the commit the push builds on; the pusher is external, so confidential evidence is neither
   attached nor removed; a claim's `group` names its validation group, created if missing, `null`
   ungroups, sign-offs never come from the file);
 - then `anchors.reanchor_project` and a snapshot on top of the pushed commit ("Merge live edits
@@ -100,6 +101,35 @@ When main moved,
 
 The push itself has already succeeded at that point; if applying fails, a `git_apply_push` job
 retries it (skipped if main has moved past it meanwhile).
+
+## What survives a push
+
+Comment threads, claims (evidence, review, validation group, sign-off) and suggestions (tracked
+changes included) are [anchored](./anchors) stand-off: a push never deletes or duplicates one. The
+pushed text reaches the live document as a minimal diff, so characters the push did not touch keep
+their CRDT identity and every anchor on them stays exact; afterwards `reanchor_project` re-finds the
+rest by quote.
+
+| The push … | The annotation |
+|---|---|
+| inserts or deletes text elsewhere in the file, or changes only other files | stays where it was, state `ok`, review and sign-off unchanged (a push to another file leaves the `anchors` rows as they were) |
+| renames or moves the file (`git mv`, git's rename detection, with or without edits) | follows the file, state `ok` |
+| renames the file *and* rewrites it beyond git's rename detection (seen as delete + add) | found again by its quote in the new file, state `fuzzy`; review and sign-off kept |
+| moves the passage within the file (or to another file) | the diff deletes and re-inserts it, so it is found again by its quote: state `fuzzy` ("worth a look"); the claim keeps its review while its sentence is unchanged |
+| edits the passage | followed like a live edit (quote refreshed, state `ok`); a reviewed claim shows `changed`, its signed-off group `changed`; a suggestion on it turns `stale` when accepted |
+| deletes the passage or the file | `orphaned`: still listed (under *Orphaned*, claims with status `orphaned`, the stored review kept) and re-attachable, never deleted |
+| arrives while browsers keep typing | the server merges three-way and browsers merge the result as a CRDT update; anchors on both sides' text stay |
+
+**The sidecar.** `.sqa/claims.json` is applied only when the push changed it. Claims keep their ids,
+reviews, groups and sign-offs (status and sign-offs never come from the file). An anchor entry the
+pusher left as cloned is stale, not an instruction: it never pulls a claim off the passage it
+followed since (a moved passage, a renamed file, a re-attach made live after the clone); only an
+entry whose path, quote or context the pusher changed re-anchors the claim (to the new quote, if it
+is found; the claim then shows `changed`).
+
+Guards: `test_comments_claims_and_suggestions_survive_a_git_push.py`,
+`test_claims_pushed_back_through_the_sidecar_keep_their_ids_reviews_and_passages.py` (real `git`
+against the real live documents, anchors and claims: `git_stubs.real_git_server`).
 
 ## Locking
 

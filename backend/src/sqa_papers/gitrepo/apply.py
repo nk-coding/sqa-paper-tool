@@ -10,7 +10,8 @@ Per changed path (``git diff-tree -M --raw``):
 - new file → ``projects.store.create_text_file`` / ``write_binary``; deleted → ``delete_file``;
   renamed → ``rename`` (+ merge when the content changed as well).
 - generated files (``project_files.generated``) and symlinks/submodules are ignored.
-- ``.sqa/claims.json`` → ``writing.sidecar.import_claims``.
+- ``.sqa/claims.json`` → ``writing.sidecar.import_claims`` (with the old version as ``base``: only
+  anchor entries the pusher changed re-anchor a claim).
 
 Afterwards annotations are re-anchored and a snapshot on top of ``new`` makes main == live.
 """
@@ -191,13 +192,15 @@ def apply_push(conn, project_id, old: str, new: str, user_id: str | None = None)
     actor = bridge.make_actor("git", user_id)
     out = Outcome()
     claims: bytes | None = None
+    base: bytes | None = None
     with conn.transaction():
         for ch in changes(repo, old, new):
             if ch.path == CLAIMS_PATH:
                 claims = None if ch.status == "D" else repo_mod.blob(repo, ch.new_sha)
+                base = None if ch.old_sha == git.ZERO else repo_mod.blob(repo, ch.old_sha)
                 continue
             apply_change(conn, repo, pid, ch, actor, out)
-        if claims is not None and bridge.import_claims(conn, pid, claims, user_id):
+        if claims is not None and bridge.import_claims(conn, pid, claims, user_id, base):
             out.applied.append(CLAIMS_PATH)
         bridge.reanchor(conn, pid)
     sha = snapshot(conn, pid, f"Merge live edits into push {new[:8]}", after_push=new)

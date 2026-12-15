@@ -9,6 +9,7 @@ smart-HTTP routes with uvicorn on a free port so the real ``git`` CLI can talk t
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib
 import os
@@ -132,7 +133,8 @@ def export_claims(conn, project_id) -> bytes | None:
     return CLAIMS.get(str(project_id))
 
 
-def import_claims(conn, project_id, data: bytes, user_id: str | None = None) -> None:
+def import_claims(conn, project_id, data: bytes, user_id: str | None = None,
+                  base: bytes | None = None) -> None:
     CLAIMS[str(project_id)] = data
 
 
@@ -318,24 +320,41 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+@contextlib.contextmanager
+def served(app: FastAPI):
+    """``base_url`` of ``app`` served by uvicorn in a thread until the block ends."""
+    import uvicorn
+
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 10
+    while not server.started and time.time() < deadline:
+        time.sleep(0.05)
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(5)
+
+
 @pytest.fixture(scope="module")
 def git_server(temp_db):
     """``(base_url, app)``: stubs installed, uvicorn serving in a thread for this module."""
-    import uvicorn
-
     with pytest.MonkeyPatch.context() as mp:
         install_stubs(mp)
         app = build_app()
-        port = _free_port()
-        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-        thread = threading.Thread(target=server.run, daemon=True)
-        thread.start()
-        deadline = time.time() + 10
-        while not server.started and time.time() < deadline:
-            time.sleep(0.05)
-        yield f"http://127.0.0.1:{port}", app
-        server.should_exit = True
-        thread.join(5)
+        with served(app) as base:
+            yield base, app
     from sqa_papers.api.routes import project_history
 
     importlib.reload(project_history)
+
+
+@pytest.fixture(scope="module")
+def real_git_server(temp_db):
+    """``base_url`` of the git routes over the real projects, live documents, anchors and claims
+    (no stand-ins): for guards about what a push does to annotations."""
+    with served(build_app()) as base:
+        yield base

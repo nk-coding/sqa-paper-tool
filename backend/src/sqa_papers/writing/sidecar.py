@@ -16,7 +16,10 @@ Import rules (a push that changed the file):
 
 - Claims are upserted by ``id``. A new or unknown id creates a claim; its anchor is found by
   quote in ``anchor.path`` (prefix/suffix, then nearest ``pos_hint``). Claims whose quote is not
-  found are skipped. A changed quote/path re-anchors an existing claim.
+  found are skipped. An existing claim is re-anchored only when the pusher changed its anchor entry
+  (path, quote or context differ from the sidecar of the commit the push builds on, ``base``) and the
+  new quote is found: an entry left as cloned is stale, not an instruction, and must not pull a claim
+  off the passage it followed since (a moved passage, a renamed file, a live re-attach).
 - ``kind``, ``cite_keys``, ``note`` and the evidence set follow the file; evidence addresses that
   do not name an existing item of an analysed paper of the project are skipped.
 - Evidence notes are internal (they may quote paper text, e.g. the project agent's): the export
@@ -91,6 +94,31 @@ def _locate(conn, project_id: str, anchor: dict) -> tuple[str, int, int] | None:
     return None if start is None else (str(row["id"]), start, start + len(quote))
 
 
+ANCHOR_KEYS = ("path", "quote", "prefix", "suffix")
+
+
+def _anchor_entries(data: bytes | str | None) -> dict[str, tuple] | None:
+    """claim id → its anchor entry in a sidecar (None: no readable sidecar to compare with)."""
+    try:
+        doc = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data) if data else None
+    except (UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(doc, dict):
+        return None
+    return {str(item.get("id")): _entry(item.get("anchor")) for item in doc.get("claims") or []
+            if isinstance(item, dict)}
+
+
+def _entry(anchor) -> tuple:
+    anchor = anchor if isinstance(anchor, dict) else {}
+    return tuple(str(anchor.get(k) or "") for k in ANCHOR_KEYS)
+
+
+def _pushed_anchor(cid: str, anchor: dict, base: dict[str, tuple] | None) -> bool:
+    """Did the pusher change this claim's anchor entry (always, without a base to compare with)?"""
+    return base is None or base.get(cid) != _entry(anchor)
+
+
 def _anchor_moved(conn, claim: dict, anchor: dict) -> bool:
     current = conn.execute(
         "SELECT a.quote, f.path FROM anchors a LEFT JOIN project_files f ON f.id = a.file_id "
@@ -145,17 +173,18 @@ def _state(conn, cid: str) -> tuple:
     return (dict(row or {}), sorted(review.evidence_keys(conn, [cid]).get(cid, [])))
 
 
-def _upsert(conn, project_id: str, item: dict, external: bool, user_id: str | None = None) -> str:
+def _upsert(conn, project_id: str, item: dict, external: bool, user_id: str | None = None,
+            base: dict[str, tuple] | None = None) -> str:
     """'updated' | 'created' | 'skipped' for one claim of the file; a claim the push changed is the
     pusher's (its author when created, else its last editor: ``four_eyes``)."""
-    outcome = _upsert_row(conn, project_id, item, external, user_id)
+    outcome = _upsert_row(conn, project_id, item, external, user_id, base)
     if outcome[0] != "skipped" and (outcome[0] == "created" or outcome[2] != _state(conn, outcome[1])):
         four_eyes.record_edit(conn, outcome[1], user_id, "git")
     return outcome[0]
 
 
-def _upsert_row(conn, project_id: str, item: dict, external: bool,
-                user_id: str | None) -> tuple[str, str, tuple | None]:
+def _upsert_row(conn, project_id: str, item: dict, external: bool, user_id: str | None,
+                base: dict[str, tuple] | None) -> tuple[str, str, tuple | None]:
     """(outcome, claim id, its state before the push)."""
     cid = str(item.get("id") or "")
     existing = None
@@ -167,7 +196,8 @@ def _upsert_row(conn, project_id: str, item: dict, external: bool,
     kind, keys, note = _claim_fields(item)
     before = _state(conn, cid) if existing is not None else None
     if existing is not None:
-        if _anchor_moved(conn, existing, anchor) and (new := _new_anchor(conn, project_id, anchor)):
+        if (_pushed_anchor(cid, anchor, base) and _anchor_moved(conn, existing, anchor)
+                and (new := _new_anchor(conn, project_id, anchor))):
             conn.execute("UPDATE claims SET anchor_id = %s WHERE id = %s", (new, cid))
             conn.execute("DELETE FROM anchors WHERE id = %s", (existing["anchor_id"],))
         conn.execute("UPDATE claims SET kind = %s, cite_keys = %s, note = %s, updated_at = now() "
@@ -193,10 +223,11 @@ def _upsert_row(conn, project_id: str, item: dict, external: bool,
 
 
 def import_claims(conn, project_id: str, data: bytes, *, external: bool = True,
-                  user_id: str | None = None) -> dict:
+                  user_id: str | None = None, base: bytes | None = None) -> dict:
     """Apply a pushed sidecar (rules in the module doc); returns counts (D may ignore them).
 
-    ``external`` is the pusher's: True for every git login (agent token or share link)."""
+    ``external`` is the pusher's: True for every git login (agent token or share link). ``base``: the
+    sidecar of the commit the push builds on (None: every anchor entry counts as the pusher's)."""
     try:
         doc = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data)
     except (UnicodeDecodeError, ValueError):
@@ -205,9 +236,10 @@ def import_claims(conn, project_id: str, data: bytes, *, external: bool = True,
     if not isinstance(doc, dict):
         return {"error": "not an object"}
     counts = {"created": 0, "updated": 0, "skipped": 0, "deleted": 0}
+    entries = _anchor_entries(base)
     for item in doc.get("claims") or []:
         if isinstance(item, dict):
-            counts[_upsert(conn, project_id, item, external, user_id)] += 1
+            counts[_upsert(conn, project_id, item, external, user_id, entries)] += 1
     for cid in doc.get("deleted") or []:
         if P._is_uuid(str(cid)):
             counts["deleted"] += claims.soft_delete(conn, project_id, [str(cid)], None)

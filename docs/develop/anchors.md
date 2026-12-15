@@ -89,6 +89,11 @@ probe pass per file for all of them). Orphans are not searched again there; the 
 `reanchor_project` (after a git push and after a restore) retries them too and returns counts
 per state plus how many moved to another file.
 
+**After a git push** every anchor is resolved again (`reanchor_project`); what that means for each
+kind of push (renamed file, moved or edited passage, sidecar) is listed in
+[Git bridge: What survives a push](./git-bridge#what-survives-a-push). A passage a push moved is
+deleted and re-inserted by the text diff, so it comes back `fuzzy`, not `ok`.
+
 **Why anchors get orphaned.** The quoted text was deleted, or rewritten so far that no place in
 the project scores above the thresholds. A typical case is a push that rewrote a paragraph
 wholesale: the CRDT identity of its characters is gone (the push is applied as a minimal diff,
