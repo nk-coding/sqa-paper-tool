@@ -2,9 +2,13 @@
 
 - ``info/refs?service=git-upload-pack`` snapshots the project first, so clones and fetches
   see the live state.
-- ``git-receive-pack`` (editors only) runs while holding the project's git lock; when main
-  moved, the push is applied to the live documents before the response is sent (on failure
-  a ``git_apply_push`` job retries).
+- ``git-receive-pack`` (editors only): the body is first received in full (``incoming``: size cap,
+  no compression, per-repository quota) without a lock or a database connection; only then does
+  ``receive-pack`` run, from that file, while holding the project's git lock; when main moved, the
+  push is applied to the live documents before the response is sent (on failure a
+  ``git_apply_push`` job retries).
+- ``git-upload-pack`` request bodies are capped at ``UPLOAD_BUFFER_BYTES`` (``http-backend``
+  buffers them whole in memory).
 - Only the smart endpoints are served (no dumb-protocol file access).
 """
 
@@ -14,13 +18,14 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 from fastapi import HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import db, jobs
-from . import git, lock
+from . import git, incoming, lock
 from . import repo as repo_mod
 from .access import GitAccess, audit
 from .apply import apply_push
@@ -30,6 +35,7 @@ log = logging.getLogger(__name__)
 
 UPLOAD, RECEIVE = "git-upload-pack", "git-receive-pack"
 CHUNK = 64 * 1024
+UPLOAD_BUFFER_BYTES = 10 * 1024 * 1024  # fetch negotiation; git's own default buffer
 
 
 def classify(method: str, git_path: str, service: str | None) -> str | None:
@@ -51,20 +57,26 @@ def cgi_env(request: Request, access: GitAccess, git_path: str, service: str) ->
         "CONTENT_TYPE": request.headers.get("content-type", ""),
         "REMOTE_USER": access.remote_user,
         "REMOTE_ADDR": request.client.host if request.client else "",
-        "GIT_HTTP_MAX_REQUEST_BUFFER": str((repo_mod.MAX_TOTAL_MB + 10) * 1024 * 1024),
+        "GIT_HTTP_MAX_REQUEST_BUFFER": str(UPLOAD_BUFFER_BYTES),
     }
-    optional = {"CONTENT_LENGTH": "content-length", "GIT_PROTOCOL": "git-protocol",
-                "HTTP_CONTENT_ENCODING": "content-encoding"}
+    optional = {"CONTENT_LENGTH": "content-length", "GIT_PROTOCOL": "git-protocol"}
+    if service == UPLOAD:  # receive-pack bodies are never inflated (incoming.check_headers)
+        optional["HTTP_CONTENT_ENCODING"] = "content-encoding"
     env.update({k: request.headers[h] for k, h in optional.items() if h in request.headers})
     if service == RECEIVE and access.can_push:
-        env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.receivepack",
-                    "GIT_CONFIG_VALUE_0": "true"})
+        env.update({"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "http.receivepack",
+                    "GIT_CONFIG_VALUE_0": "true", "GIT_CONFIG_KEY_1": "receive.maxInputSize",
+                    "GIT_CONFIG_VALUE_1": str(incoming.push_max_bytes())})
     return git.base_env(env)
 
 
 async def _feed(request: Request, proc: asyncio.subprocess.Process) -> None:
+    fed = 0
     try:
         async for chunk in request.stream():
+            fed += len(chunk)
+            if fed > UPLOAD_BUFFER_BYTES:  # only upload-pack is fed from the request
+                break
             if chunk:
                 proc.stdin.write(chunk)
                 await proc.stdin.drain()
@@ -94,12 +106,19 @@ async def _read_headers(stdout: asyncio.StreamReader) -> tuple[int, dict[str, st
     return status, headers, rest
 
 
-async def start_backend(request: Request, env: dict[str, str]):
-    """Run ``git http-backend``; returns (process, status, headers, first body bytes, feeder)."""
-    proc = await asyncio.create_subprocess_exec(
-        "git", "http-backend", env=env, stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-    feeder = asyncio.create_task(_feed(request, proc))
+async def _nothing() -> None:
+    return None
+
+
+async def start_backend(request: Request, env: dict[str, str], body: Path | None = None):
+    """Run ``git http-backend`` with the request (or the spooled ``body`` file) as its input;
+    returns (process, status, headers, first body bytes, feeder)."""
+    with contextlib.ExitStack() as files:
+        stdin = files.enter_context(body.open("rb")) if body else asyncio.subprocess.PIPE
+        proc = await asyncio.create_subprocess_exec(
+            "git", "http-backend", env=env, stdin=stdin,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    feeder = asyncio.create_task(_nothing() if body else _feed(request, proc))
     stderr = asyncio.create_task(proc.stderr.read())
     status, headers, first = await _read_headers(proc.stdout)
     return proc, status, headers, first, (feeder, stderr)
@@ -177,20 +196,34 @@ async def serve_receive(request: Request, access: GitAccess, git_path: str) -> R
         proc, status, headers, first, tasks = await start_backend(
             request, cgi_env(request, access, git_path, RECEIVE))
         return StreamingResponse(_stream(proc, first, tasks), status_code=status, headers=headers)
+    try:
+        async with incoming.spooled(request, access.project_id) as (body, size):
+            return await _receive_received(request, access, git_path, body, size)
+    except HTTPException as exc:
+        if exc.status_code in (413, 415, 429):
+            code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
+            await run_in_threadpool(audit, access, RECEIVE, "refused", {"reason": code})
+        raise
+
+
+async def _receive_received(request: Request, access: GitAccess, git_path: str, body: Path,
+                            size: int) -> Response:
+    """The body is on disk: only now take the project's lock (and its pooled connection)."""
     with contextlib.ExitStack() as stack:
         conn = await run_in_threadpool(stack.enter_context, lock.held(access.project_id))
         try:
-            return await _receive_locked(request, access, git_path, conn)
+            return await _receive_locked(request, access, git_path, conn, body, size)
         finally:
             await run_in_threadpool(stack.close)
 
 
-async def _receive_locked(request: Request, access: GitAccess, git_path: str, conn) -> Response:
+async def _receive_locked(request: Request, access: GitAccess, git_path: str, conn, body: Path,
+                          size: int) -> Response:
     repo = await run_in_threadpool(repo_mod.ensure, access.project_id)
     before = await run_in_threadpool(repo_mod.main_head, repo)
-    proc, status, headers, first, tasks = await start_backend(
-        request, cgi_env(request, access, git_path, RECEIVE))
-    body = first + await proc.stdout.read()
+    env = {**cgi_env(request, access, git_path, RECEIVE), "CONTENT_LENGTH": str(size)}
+    proc, status, headers, first, tasks = await start_backend(request, env, body)
+    out = first + await proc.stdout.read()
     err = await _finish(proc, tasks)
     if proc.returncode:
         log.warning("git receive-pack for %s exited %s: %s", access.project_id, proc.returncode, err[:300])
@@ -199,7 +232,7 @@ async def _receive_locked(request: Request, access: GitAccess, git_path: str, co
     if after and after != before:
         detail["apply"] = await run_in_threadpool(after_push, conn, access, after)
     await run_in_threadpool(audit, access, RECEIVE, "ok" if status < 400 else "error", detail)
-    return Response(body, status_code=status, headers=headers)
+    return Response(out, status_code=status, headers=headers)
 
 
 async def handle(request: Request, access: GitAccess, git_path: str) -> Response:

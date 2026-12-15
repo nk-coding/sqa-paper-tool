@@ -33,8 +33,27 @@ clone is logged and the last committed state is served.
 ## Smart HTTP
 
 `/git/<slug>.git/…` and `/git/s/<share token>/<slug>.git/…` run `git http-backend` as a CGI
-subprocess (`smart_http.py`); the request body streams to its stdin, the response streams back.
-Only the smart endpoints (`info/refs`, `git-upload-pack`, `git-receive-pack`) are served.
+subprocess (`smart_http.py`); the response streams back. Only the smart endpoints (`info/refs`,
+`git-upload-pack`, `git-receive-pack`) are served.
+
+**Request bodies.** An `upload-pack` body (fetch negotiation) streams to `http-backend`, which
+buffers it in memory: both our feeder and `GIT_HTTP_MAX_REQUEST_BUFFER` stop at 10 MB
+(`UPLOAD_BUFFER_BYTES`, git's own default). A `receive-pack` body is first **received in full**
+into `DATA_DIR/git/.incoming/` (`incoming.py`) — no lock, no database connection — and only then
+fed to `receive-pack` from that file, so a client that trickles its pack ties up a file and a slot,
+never the project's git lock or a pooled connection. Before anything reaches the repository it is
+refused with:
+
+- 415 for any `Content-Encoding` but identity: `http-backend` would inflate gzip without a cap
+  (git clients compress only `upload-pack` requests, never pushes);
+- 413 over `GIT_PUSH_MAX_MB` (default 200), by `Content-Length` or while it streams in; the same
+  number is `receive.maxInputSize` in the repository config and in the request's `GIT_CONFIG_*`;
+- 413 (`quota_exceeded`) when the repository on disk plus the received body would exceed
+  `GIT_REPO_MAX_MB` (default 1024);
+- 429 while another push to the same project is still being received (one slot per project, a
+  non-blocking `flock` on `.locks/<project_id>.push`).
+
+Refusals are written to `audit_log` (status `refused`, `detail.reason`).
 
 Access (`access.py`): HTTP Basic with user name + agent token with scope `git` of a project
 member (role = membership), or user `share` + share token, or the share token in the path
@@ -44,7 +63,8 @@ tokens in paths are scrubbed from the access log. A 401 carries `WWW-Authenticat
 path tokens) so git prompts.
 
 **Push rules** live in the repository (`repo.ensure` rewrites them on every use):
-`receive.denyNonFastForwards`, `receive.denyDeletes`, `receive.fsckObjects`, and a `pre-receive`
+`receive.denyNonFastForwards`, `receive.denyDeletes`, `receive.fsckObjects`,
+`receive.maxInputSize` (a changed `GIT_PUSH_MAX_MB` rewrites hook and config), and a `pre-receive`
 hook that accepts only `refs/heads/main`, only fast-forward, no blob over 20 MB and no tree over
 200 MB.
 
@@ -57,7 +77,8 @@ may already hold that one on another database connection.
 
 ## Applying a push
 
-`receive-pack` runs while the request holds the project's git lock. When main moved,
+`receive-pack` runs (from the received body) while the request holds the project's git lock.
+When main moved,
 `apply_push(old, new)` (`apply.py`) runs before the response is sent:
 
 - per changed path (`git diff-tree -M --raw`): text → three-way merge of (old version, pushed
@@ -84,7 +105,8 @@ retries it (skipped if main has moved past it meanwhile).
 
 One advisory lock per project (`hashtext('sqa-git:<id>')`, `lock.py`) is shared by snapshots,
 pushes and restores. Snapshots take it transaction-level. Push handling holds it session-level
-on a dedicated connection from before `receive-pack` starts until the push is applied, and does
+on a dedicated connection from after the body has been received, before `receive-pack` starts,
+until the push is applied, and does
 its database work on that connection (advisory locks are re-entrant per session), so no
 snapshot can commit between the ref update and the merge.
 

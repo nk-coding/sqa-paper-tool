@@ -117,6 +117,12 @@ class Settings:
     # Position builds after a build with a PDF (builds/positions.py): on/off, most markers per build.
     pdf_positions: bool
     pdf_positions_max_markers: int
+    # Storage and git quotas (docs/develop/data-model.md, git-bridge.md): per project, per repository, per push.
+    project_max_mb: int
+    project_max_files: int
+    git_repo_max_mb: int
+    git_push_max_mb: int
+    blob_gc_grace_hours: int
     # Web link sources (ADR 2 §9, sources/fetch.py): admin switch, host patterns, ports, egress proxy.
     sources_web_fetch: bool
     sources_fetch_allow: tuple[str, ...]
@@ -214,9 +220,20 @@ def load_settings() -> Settings:
         pdf_positions=_bool("PDF_POSITIONS", True),
         pdf_positions_max_markers=_int("PDF_POSITIONS_MAX_MARKERS", 20000),
         spell_dict_dirs=_spell_dirs(),
+        **_quota_settings(),
         **_fetch_settings(),
         **_auth_settings(_public_base),
     )
+
+
+def _quota_settings() -> dict:
+    return {
+        "project_max_mb": _int("PROJECT_MAX_MB", 2048),
+        "project_max_files": _int("PROJECT_MAX_FILES", 20000),
+        "git_repo_max_mb": _int("GIT_REPO_MAX_MB", 1024),
+        "git_push_max_mb": _int("GIT_PUSH_MAX_MB", 200),
+        "blob_gc_grace_hours": _int("BLOB_GC_GRACE_HOURS", 24),
+    }
 
 
 def _patterns(name: str) -> tuple[str, ...]:

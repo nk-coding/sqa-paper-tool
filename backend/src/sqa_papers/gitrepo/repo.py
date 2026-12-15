@@ -38,6 +38,7 @@ CONFIG = (
 
 PRE_RECEIVE = """#!/bin/sh
 # Installed by sqa_papers.gitrepo.repo.ensure - rewritten on every ensure().
+# receive.maxInputSize={max_input} (a changed setting rewrites this hook and the config)
 zero={zero}
 max_file={max_file}
 max_total={max_total}
@@ -75,10 +76,19 @@ def path(project_id) -> Path:
     return root() / f"{uuid.UUID(str(project_id))}.git"
 
 
+def max_input_bytes() -> int:
+    """``receive.maxInputSize``: the largest pack ``receive-pack`` accepts (``GIT_PUSH_MAX_MB``)."""
+    return settings.git_push_max_mb * 1024 * 1024
+
+
+def config() -> tuple[tuple[str, str], ...]:
+    return (*CONFIG, ("receive.maxInputSize", str(max_input_bytes())))
+
+
 def hook_script() -> str:
     return PRE_RECEIVE.format(
-        zero=git.ZERO, max_file=MAX_FILE_MB * 1024 * 1024, max_total=MAX_TOTAL_MB * 1024 * 1024,
-        max_file_mb=MAX_FILE_MB, max_total_mb=MAX_TOTAL_MB,
+        zero=git.ZERO, max_input=max_input_bytes(), max_file=MAX_FILE_MB * 1024 * 1024,
+        max_total=MAX_TOTAL_MB * 1024 * 1024, max_file_mb=MAX_FILE_MB, max_total_mb=MAX_TOTAL_MB,
     )
 
 
@@ -104,7 +114,7 @@ def _init_lock(project_id) -> Iterator[None]:
 
 
 def _configure(repo: Path) -> None:
-    for key, value in CONFIG:
+    for key, value in config():
         current = git.text(repo, "config", "--get", key, ok_codes=(0, 1))
         if current != value:
             git.run(repo, "config", key, value)
