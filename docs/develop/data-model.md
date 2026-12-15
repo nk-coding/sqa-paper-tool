@@ -81,7 +81,10 @@ Migration 020 split every row held by several projects (counting bibliography ke
 as holding): the first holder (oldest link) keeps the row, every other holder gets a clone with the
 metadata as last seen, the aliases and every file version (same sha256, same version number, no
 uploader) with a copy of its analysis; its link, keys, claim evidence (on the clone's file version),
-chats, chat sources and audit rows move to the clone. Guards:
+chats, chat sources and audit rows move to the clone. Each split is recorded in `paper_split_clones`
+(clone, original row, project) for the data step of migration 022, whose old fingerprint formula names
+the original row (see [Claim verification](./claim-verification#fingerprint-and-changed-since-verified));
+that step drops the table, so no lasting link between two projects' rows remains. Guards:
 `test_splitting_shared_papers_keeps_every_holders_evidence_and_keys.py`,
 `test_adding_a_paper_another_project_holds_makes_an_own_row.py`.
 

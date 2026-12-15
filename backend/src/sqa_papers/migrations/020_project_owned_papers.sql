@@ -6,7 +6,8 @@
 -- project (triggers below). Every row held by several projects is split: the first holder keeps it,
 -- every other holder gets a clone (metadata as last seen, aliases, file versions with the same
 -- sha256 and a copy of their analysis) and its links, keys, evidence, chats and audit rows move to
--- the clone. Refs and aliases are unique per project, no longer across the house.
+-- the clone. Refs and aliases are unique per project, no longer across the house. Each split is
+-- recorded in `paper_split_clones` for the data step of 022, which drops the table.
 
 ALTER TABLE papers ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES projects (id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS papers_project_idx ON papers (project_id);
@@ -112,6 +113,16 @@ SELECT paper_id, project_id, min(rank) AS rank, min(at) AS at FROM (
     SELECT e.paper_id, c.project_id, 1, e.added_at FROM claim_evidence e JOIN claims c ON c.id = e.claim_id
 ) u GROUP BY paper_id, project_id;
 
+-- clone → the row it was split from. The fingerprints stored before 022 name the original row in
+-- their evidence keys; the data step of 022 evaluates its old formula with that id for evidence on a
+-- clone (so every holder's verifications stay current, not only the first holder's) and then drops
+-- this table: nothing else may link one project's row to another's (ADR 3 §2).
+CREATE TABLE IF NOT EXISTS paper_split_clones (
+    clone_id    uuid PRIMARY KEY,
+    original_id uuid NOT NULL,
+    project_id  uuid NOT NULL
+);
+
 DO $$
 DECLARE
     r       record;
@@ -127,6 +138,8 @@ BEGIN
         ELSE
             new_id := sqa_clone_paper(r.paper_id, r.project_id);
             PERFORM sqa_move_project_paper(r.project_id, r.paper_id, new_id);
+            INSERT INTO paper_split_clones (clone_id, original_id, project_id)
+            VALUES (new_id, r.paper_id, r.project_id);
         END IF;
     END LOOP;
 END $$;

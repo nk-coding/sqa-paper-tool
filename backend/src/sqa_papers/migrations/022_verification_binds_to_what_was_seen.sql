@@ -21,4 +21,5 @@ CREATE UNIQUE INDEX validation_groups_name ON validation_groups (project_id, low
 -- fingerprint covers the enclosing sentence with comments, the group fingerprint its name and
 -- description). The data step `022_verification_binds_to_what_was_seen.py` recomputes the stored
 -- review, check and sign-off fingerprints that matched the old formula, so nothing shows "changed"
--- only because the formula did.
+-- only because the formula did. Evidence that 020 moved to a clone is compared under the id of the
+-- row it was split from (`paper_split_clones`, dropped by the data step).

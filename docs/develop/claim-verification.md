@@ -70,7 +70,13 @@ run by `db.run_migrations` after the SQL files) recomputes every stored `review_
 `check_fingerprint` and sign-off fingerprint that matched the old formula, so existing verifications
 and sign-offs stay current and no check is due again; one that was already stale stays `changed`
 (guard `test_existing_verifications_survive_the_fingerprint_change.py`, which pins the frozen old
-formula with the literal of migration 013).
+formula with the literal of migration 013). The old formula names the evidence's paper row, and
+migration 020 (applied before, as every SQL file runs before the data steps) had moved the evidence of
+all holders of a shared paper but the first to a clone. So the step evaluates the old formula with the
+id of the row a clone was split from (`paper_split_clones`, written by 020) and then drops that table:
+it served only this comparison, and keeping it would leave a link from one project's rows to another's
+(ADR 3 §2). Every holder's verified claims and signed groups stay current (guard
+`test_a_split_paper_keeps_every_holders_verifications_current.py`).
 
 An orphaned anchor (the sentence was deleted) has no fingerprint: the claim's derived status is
 **`orphaned`**, whatever its stored state. It is not counted as verified (`counts.done`), it matches
