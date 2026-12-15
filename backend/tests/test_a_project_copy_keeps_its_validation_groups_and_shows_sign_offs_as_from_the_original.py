@@ -102,6 +102,7 @@ def test_re_verifying_in_the_copy_makes_the_review_current_there(app, live_text)
     owner, pid, ids = _project(app)
     cid = _ok(owner.post(f"/api/projects/{pid}/copy", json={"title": "Copy"}))["id"]
     claim = next(c for c in _ok(owner.get(f"/api/projects/{cid}/claims")) if c["anchor"]["quote"] == SIGNED)
-    _ok(owner.put(f"/api/projects/{cid}/claims/{claim['id']}/review", json={"state": "verified"}))
+    seen = {"state": "verified", "fingerprint": claim["fingerprint"]}  # ADR 3 §6: what was seen
+    _ok(owner.put(f"/api/projects/{cid}/claims/{claim['id']}/review", json=seen))
     again = next(c for c in _ok(owner.get(f"/api/projects/{cid}/claims")) if c["id"] == claim["id"])
     assert again["review"]["status"] == "verified" and again["review"]["by"] is not None
