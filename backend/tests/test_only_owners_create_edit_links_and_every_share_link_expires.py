@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from db_fixtures import app, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
 from fastapi.testclient import TestClient
 from test_projects_support import live_text, owner_with_project, share_link  # noqa: F401
 
@@ -20,7 +20,7 @@ def _with_editor(app, role: str = "editor"):
     owner, _, project = owner_with_project(app)
     pid = project["id"]
     member, user = signed_in(app)
-    assert owner.put(f"/api/projects/{pid}/members/{user['id']}", json={"role": role}).status_code == 200
+    add_member(owner, pid, user["id"], role)
     return owner, member, user, pid
 
 

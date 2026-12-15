@@ -65,7 +65,7 @@ def test_revoking_a_share_link_closes_its_websocket(live, app):
 def test_removing_a_links_creator_closes_the_links_websocket(live, app):
     owner, pid, file_id = _project(app)
     member, user = signed_in(app)
-    assert owner.put(f"/api/projects/{pid}/members/{user['id']}", json={"role": "editor"}).status_code == 200
+    add_member(owner, pid, user["id"], "editor")
     link = member.post(f"/api/projects/{pid}/share-links", json={"role": "viewer"}).json()
 
     async def scenario() -> None:
