@@ -33,12 +33,11 @@ _read_scope = require_scope("read")
 
 
 def _run(principal: Principal, name: str, args: dict[str, Any]) -> agent_tools.Result:
+    """``call`` validates ``args`` against the tool's signature (as MCP does) and audits refusals."""
     try:
         return agent_tools.call(name, Viewer.of(principal), **args)
     except AccessError as exc:
         raise api_error(exc.status, exc.detail, exc.code) from exc
-    except TypeError as exc:  # wrong/missing arguments
-        raise api_error(422, f"bad arguments for {name}: {exc}", "invalid") from exc
 
 
 @router.get("/tools")

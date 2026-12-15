@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import inspect
 import json
-import typing
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
@@ -98,12 +97,9 @@ def _content(result: agent_tools.Result) -> ToolResult:
 
 
 def _mcp_function(spec: agent_tools.Tool):
-    """A function with the tool's own parameters (minus conn/viewer) for FastMCP's schema."""
-    hints = typing.get_type_hints(spec.fn)
-    params = [
-        p.replace(annotation=hints.get(p.name, str))
-        for p in list(inspect.signature(spec.fn).parameters.values())[2:]
-    ]
+    """A function with the tool's own parameters (minus conn/viewer) for FastMCP's schema; REST
+    validates against the same list (:func:`sqa_papers.access.tools.validate_args`)."""
+    params = agent_tools.parameters(spec)
 
     def run(**kwargs) -> ToolResult:
         try:

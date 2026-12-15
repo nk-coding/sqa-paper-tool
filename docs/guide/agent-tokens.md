@@ -19,7 +19,8 @@ name, scopes and expiry.
 
 The secret is shown **once**; copy it into your agent's configuration. Revoke a token at any
 time in the project settings (your own; the project owner can revoke any token of the project);
-its call log shows every request with paper, item and size. A token stops working when you
+its call log shows every request with paper, item and size, refused ones too. A request that
+cannot be logged gets no answer. A token stops working when you
 leave the project. For another project, create a token there.
 
 **Settings → Agent tokens** (global settings) lists all your tokens across projects, read-only.

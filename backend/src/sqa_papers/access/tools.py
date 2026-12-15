@@ -1,9 +1,10 @@
 """The external-agent tools (PLAN §4), one plain function each, shared by REST and MCP.
 
-``call(name, viewer, **args)`` is the only entry point: it checks the tool's scope, opens a
-transaction, runs the tool, charges the budget and writes ``audit_log`` (with the token's
-project). Text excerpts are capped (:mod:`.budget`); figures, tables, outlines and verdicts are
-not charged.
+``call(name, viewer, **args)`` is the only entry point: it opens a transaction, checks the tool's
+scope and its arguments (against the signature, as MCP does), runs the tool, charges the budget and
+writes ``audit_log`` (with the token's project) in that transaction: refusals are audited too, and a
+call whose row cannot be written returns nothing. Text excerpts are capped (:mod:`.budget`);
+figures, tables, outlines and verdicts are not charged.
 
 Every token belongs to one project (``viewer.project_id``, REORG §1): paper tools see only that
 project's non-confidential papers (:func:`sqa_papers.access.visibility.can_see_paper`), project
@@ -13,9 +14,14 @@ tools work on that project and take no project argument.
 from __future__ import annotations
 
 import base64
+import functools
+import inspect
 import re
+import typing
 from collections.abc import Callable
 from dataclasses import dataclass, field
+
+from pydantic import TypeAdapter, ValidationError
 
 from .. import agent_guide, db, papers
 from ..auth.models import holds
@@ -64,26 +70,64 @@ def tool(name: str, scope: str, description: str):
     return wrap
 
 
-def call(name: str, viewer: Viewer, **args) -> Result:
-    """Run tool ``name`` for ``viewer``; raises ``AccessError`` on refusal (also audited)."""
+def parameters(spec: Tool) -> list[inspect.Parameter]:
+    """The tool's own parameters (without ``conn`` and ``viewer``), unannotated ones as ``str``: the
+    one schema MCP serves (:mod:`sqa_papers.mcp_server`) and REST validates against."""
+    hints = typing.get_type_hints(spec.fn)
+    return [p.replace(annotation=hints.get(p.name, str))
+            for p in list(inspect.signature(spec.fn).parameters.values())[2:]]
+
+
+@functools.cache
+def _validator(name: str) -> TypeAdapter:
+    def bound(**kwargs) -> dict:
+        return kwargs
+
+    params = parameters(TOOLS[name])
+    bound.__signature__ = inspect.Signature(params)
+    bound.__annotations__ = {p.name: p.annotation for p in params}
+    return TypeAdapter(bound)
+
+
+def validate_args(name: str, args: dict) -> dict:
+    """``args`` checked and coerced against tool ``name``'s signature as FastMCP does for MCP (unknown
+    names, missing or wrongly typed values → 422)."""
+    try:
+        return _validator(name).validate_python(args)
+    except ValidationError as exc:
+        wrong = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}"
+                          for e in exc.errors(include_url=False, include_input=False))
+        raise AccessError(f"bad arguments for {name}: {wrong}", "invalid", 422) from None
+
+
+def _admit(name: str, viewer: Viewer, args: dict) -> tuple[Tool, dict]:
     spec = TOOLS.get(name)
     if spec is None:
         raise AccessError(f"Unknown tool {name!r}", "unknown_tool", 404)
     if viewer.external and not scope_allows(viewer.scopes, spec.scope):
         raise AccessError(f"Token lacks scope {spec.scope!r}", "forbidden", 403)
+    return spec, validate_args(name, args)
+
+
+def call(name: str, viewer: Viewer, /, **args) -> Result:
+    """Run tool ``name`` for ``viewer``; raises ``AccessError`` on refusal (also audited).
+
+    The audit row is part of the call's transaction (ADR 3 §8): when it cannot be written
+    (``audit.AuditFailed``) the transaction rolls back and the call returns nothing."""
     refusal: AccessError | None = None
     with db.connection() as conn:
         budget.lock_user(conn, viewer)  # budget check and charge below are atomic per user
         try:
+            spec, kwargs = _admit(name, viewer, args)
             with conn.transaction():  # savepoint: the refusal's audit row must survive
                 try:
-                    result = spec.fn(conn, viewer, **args)
+                    result = spec.fn(conn, viewer, **kwargs)
                 except (ValueError, TypeError) as exc:  # bad argument values → 422, not 500
                     raise AccessError(f"bad arguments for {name}: {exc}", "invalid", 422) from exc
         except AccessError as exc:
             refusal = exc
             audit.record(conn, viewer, name, status=exc.code, project_id=viewer.project_id,
-                         detail={"args": _short(args), "error": exc.detail})
+                         detail={"args": args, "error": exc.detail, "http": exc.status})
         else:
             _audit(conn, viewer, name, args, result)
     if refusal is not None:
@@ -100,11 +144,7 @@ def _audit(conn, viewer: Viewer, name: str, args: dict, result: Result) -> None:
     for paper_id, source_id, chars in rows or [(result.data.get("paper_id"), None, 0)]:
         audit.record(conn, viewer, name, paper_id=paper_id, item_key=result.item_key, chars=chars,
                      project_id=viewer.project_id, source_id=source_id,
-                     detail={"args": _short(args), "paper_ref": result.data.get("paper")})
-
-
-def _short(args: dict) -> dict:
-    return {k: (v[:300] if isinstance(v, str) else v) for k, v in args.items()}
+                     detail={"args": args, "paper_ref": result.data.get("paper")})
 
 
 # ── helpers ────────────────────────────────────────────────────────────────────────────

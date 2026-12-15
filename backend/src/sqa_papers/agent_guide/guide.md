@@ -52,7 +52,8 @@ short for every scope (stored expanded).
 `get_agent_guide` needs no particular scope (`any`). A tool whose scope the token lacks answers
 `forbidden` (HTTP 403); `GET <base>/api/v1/agent/tools` marks each tool `allowed` for the token.
 Every call is logged with the project and visible to the token's user in its call log (project
-settings).
+settings); refusals too. A call that cannot be logged returns nothing: `audit_failed` (HTTP 500),
+try again.
 
 ## Rules agents must expect
 
@@ -364,7 +365,8 @@ curl -s -H "Authorization: Bearer $SQA_PAPERS_TOKEN" -o fig3.png \
   "<base>/api/v1/agent/figure?paper=arxiv:1706.03762&figure=1"
 ```
 
-`POST <base>/api/v1/agent/tools/{name}` takes the tool's arguments as a JSON object; images come
-back base64 in `image_png`. `GET <base>/api/v1/agent/ping` checks a token and names its
+`POST <base>/api/v1/agent/tools/{name}` takes the tool's arguments as a JSON object, checked against
+the tool's parameters as over MCP (an unknown or missing argument or a value of the wrong type answers
+`invalid`, HTTP 422); images come back base64 in `image_png`. `GET <base>/api/v1/agent/ping` checks a token and names its
 `project_id`. Refusals are JSON with a stable `code` (`forbidden`, `not_found`, `not_ready`,
-`confidential`, `budget_exhausted`, `conflict`, …) and the matching HTTP status.
+`confidential`, `budget_exhausted`, `invalid`, `conflict`, `audit_failed`, …) and the matching HTTP status.

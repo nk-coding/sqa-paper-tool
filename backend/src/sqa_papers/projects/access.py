@@ -35,6 +35,7 @@ from uuid import UUID
 from fastapi import HTTPException, Request
 
 from .. import db
+from ..access import audit as audit_log
 from ..access.common import is_external, is_guest, origin_of
 from ..auth import sessions, tokens
 from ..auth.deps import bearer_token
@@ -184,7 +185,10 @@ def check_role(viewer: ProjectViewer, principal: Principal | None, min_role: str
 
 
 def audit(conn, viewer: ProjectViewer, action: str, status: str = "ok") -> None:
-    """One ``audit_log`` row for share-link and agent-token access; members are not logged."""
+    """One ``audit_log`` row for share-link and agent-token access; members are not logged.
+
+    The upload allowance counts these rows (``access.project_tools.limits``), so the request fails
+    (500 ``audit_failed``) when its row cannot be written (ADR 3 §8); the values are sanitised first."""
     if not viewer.external:
         return
     detail = {"role": viewer.role, "share_link_id": viewer.share_link_id, "guest_name": viewer.guest_name}
@@ -193,11 +197,14 @@ def audit(conn, viewer: ProjectViewer, action: str, status: str = "ok") -> None:
             conn.execute(
                 "INSERT INTO audit_log (user_id, token_id, tool, project_id, status, detail)"
                 " VALUES (%s, %s, %s, %s, %s, %s::jsonb)",
-                (viewer.user.id if viewer.user else None, viewer.token_id, f"project:{action}"[:200],
-                 viewer.project_id, status, json.dumps(detail)),
+                (viewer.user.id if viewer.user else None, viewer.token_id,
+                 audit_log.clean_text(f"project:{action}", 200), viewer.project_id,
+                 audit_log.clean_text(status, 100), json.dumps(audit_log.clean_detail(detail))),
             )
-    except Exception:  # noqa: BLE001 - never fail the request because the log row failed
-        log.exception("audit_log insert failed for project %s", viewer.project_id)
+    except Exception as exc:
+        log.exception("audit_log insert failed for project %s; the request fails", viewer.project_id)
+        raise AccessDenied(500, "the request could not be logged, so nothing was done",
+                           "audit_failed") from exc
 
 
 def _publish_context(viewer: ProjectViewer, principal: Principal | None) -> None:

@@ -80,7 +80,39 @@ tokens: non-confidential project papers; share-link guests: never), `access.budg
 - New uploads: `project_papers.starts_confidential` — a PDF without a public identifier (DOI,
   arXiv id) starts confidential; papers added by identifier start open. Tokens never flip the flag.
 - Every call writes an `audit_log` row with its `project_id`, visible to the token owner (the
-  token's call log in the project settings) and administrators.
+  token's call log in the project settings) and administrators. See [Audit](#audit).
+
+## Audit
+
+The budget above, the upload allowance (`access.project_tools.limits`) and the `verify_claim` rate
+are all counted from `audit_log`, so a call that leaves no row would cost nothing. The row is
+therefore part of the call ([ADR 3](decisions/0003-untrusted-editors) §8):
+
+- **Fail closed.** `access.tools.call` runs the tool, charges the budget and writes the row (or one row
+  per paper or source it returned text of) in one transaction, under the per-user lock
+  (`budget.lock_user`), so check and charge stay atomic. `access.audit.record` raises `AuditFailed`
+  when the insert fails: the transaction rolls back (the tool's database writes too) and the agent gets
+  `audit_failed` (HTTP 500) instead of the answer. The evidence charge of `verify_claim` (its own
+  transaction after the verdict) fails the same way: no quotes without their row. This holds for
+  every external viewer (tokens, share-link guests); member calls are not audited. Project routes a
+  token or share link calls directly (`projects.access.audit`, counted for REST uploads) fail the same
+  way before their body runs.
+- **Sanitised and capped.** Postgres refuses NUL in `text` and `jsonb` and lone surrogates in `jsonb`,
+  so before the insert `audit.clean_text` (tool, item key, status) and `audit.clean_detail` (the
+  `detail` with the call's arguments) drop NUL, replace lone surrogates and non-finite numbers, and cap
+  strings (300 characters), lists and objects (20 entries) and nesting (4 levels); a detail still
+  longer than `MAX_DETAIL_CHARS` (2000) keeps its plain top-level values and a preview, marked
+  `cut: true`. The git service's rows (`gitrepo.access.audit`) use the same sanitiser.
+- **Refusals are audited.** An unknown tool (`unknown_tool`, 404), a scope the token lacks
+  (`forbidden`, 403) and bad arguments (`invalid`, 422) leave a row with the error code as `status`
+  (and the HTTP status in `detail.http`), like every refusal a tool raises.
+- **Arguments.** REST (`POST /api/v1/agent/tools/{name}`) and MCP accept the same calls: `call`
+  validates the arguments against the tool function's signature with pydantic
+  (`tools.validate_args`), from the same parameter list FastMCP builds the MCP schema from
+  (`tools.parameters`). Unknown names, missing arguments and values of the wrong type answer
+  `invalid` (422); values are coerced as FastMCP's lax mode does (`"5"` for an `int`).
+
+Guard: `test_a_token_call_that_cannot_be_audited_returns_nothing.py`.
 
 ## Claim verification
 

@@ -17,6 +17,7 @@ import logging
 from dataclasses import dataclass
 
 from .. import db
+from ..access import audit as audit_log
 from ..auth import tokens
 from ..logscrub import ScrubSecrets as ScrubShareTokens  # noqa: F401 - re-exported
 from ..logscrub import install as install_log_scrubber  # noqa: F401 - re-exported
@@ -111,7 +112,8 @@ def audit(access: GitAccess, tool: str, status: str, detail: dict | None = None)
             conn.execute(
                 "INSERT INTO audit_log (user_id, token_id, tool, project_id, status, detail)"
                 " VALUES (%s, %s, %s, %s, %s, %s::jsonb)",
-                (access.user_id, access.token_id, tool, access.project_id, status, json.dumps(info)),
+                (access.user_id, access.token_id, audit_log.clean_text(tool, 200), access.project_id,
+                 audit_log.clean_text(status, 100), json.dumps(audit_log.clean_detail(info))),
             )
     except Exception:  # noqa: BLE001
         log.exception("git audit row failed for project %s", access.project_id)
