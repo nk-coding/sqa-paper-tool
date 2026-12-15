@@ -80,6 +80,26 @@ export interface Member {
     role: ProjectRole;
 }
 
+/** GET /projects/{id}/invitations (owners): a pending invitation (ADR 3 §11). */
+export interface ProjectInvitation {
+    id: string;
+    user_id: string;
+    username: string;
+    display_name: string;
+    role: ProjectRole;
+    invited_by: string;
+    created_at: string;
+}
+
+/** GET /invitations: the caller's own pending invitations (projects page). */
+export interface MyInvitation {
+    id: string;
+    project: { id: string; title: string; owner: { display_name: string } };
+    role: ProjectRole;
+    invited_by: string;
+    created_at: string;
+}
+
 /** GET /projects/{id}/member-candidates (owners): nothing but names. */
 export interface MemberCandidate {
     id: string;

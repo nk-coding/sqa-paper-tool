@@ -1,22 +1,25 @@
 <script setup lang="ts">
 /**
- * Members of the project with their roles (Share & members panel). The owner adds people
- * (MemberAdd), changes roles and removes members; everybody else sees the list read-only.
+ * Members of the project with their roles (Share & members panel). The owner invites people
+ * (MemberAdd), sees and withdraws pending invitations, changes roles and removes members;
+ * everybody else sees the member list read-only (ADR 3 §11).
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { X } from "@lucide/vue";
+import { Undo2, X } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { errorText } from "@/lib/api";
-import type { Member, ProjectRole } from "@/lib/writing/types";
+import { formatShortDate } from "@/lib/format";
+import type { Member, ProjectInvitation, ProjectRole } from "@/lib/writing/types";
 import { useSession } from "../shell/inject";
 import MemberAdd from "./MemberAdd.vue";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const session = useSession();
 const { ctx } = session;
 const members = ref<Member[]>([]);
+const pending = ref<ProjectInvitation[]>([]);
 const error = ref<string | null>(null);
 const isOwner = computed(() => ctx.role.value === "owner" && !ctx.shareToken);
 const ROLES: ProjectRole[] = ["editor", "commenter", "viewer"];
@@ -24,7 +27,9 @@ const ROLES: ProjectRole[] = ["editor", "commenter", "viewer"];
 async function load() {
     error.value = null;
     try {
-        members.value = await session.api.members();
+        const [list, invited] = await Promise.all([session.api.members(), isOwner.value ? session.api.invitations() : []]);
+        members.value = list;
+        pending.value = invited;
     } catch (err) {
         error.value = errorText(err);
     }
@@ -77,5 +82,20 @@ onBeforeUnmount(() => off?.());
                 <span v-else class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t(`editor.role.${m.role}`) }}</span>
             </li>
         </ul>
+        <template v-if="isOwner && pending.length">
+            <h4 class="pt-1 text-[11px] font-medium text-muted-foreground">{{ t("editor.members.pending") }}</h4>
+            <ul class="divide-y divide-border" data-testid="pending-invitations">
+                <li v-for="i in pending" :key="i.id" class="flex min-h-9 items-center gap-2 py-1 text-xs">
+                    <span class="min-w-0 flex-1 truncate">
+                        {{ i.display_name }} <span class="text-muted-foreground">@{{ i.username }}</span>
+                        <span class="block truncate text-[11px] text-muted-foreground">{{ t("editor.members.invitedBy", { name: i.invited_by, date: formatShortDate(i.created_at, locale) }) }}</span>
+                    </span>
+                    <span class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t("editor.members.invited") }} · {{ t(`editor.role.${i.role}`) }}</span>
+                    <TooltipButton variant="ghost" size="icon-sm" align="end" :tooltip="t('editor.members.withdraw')" @click="run(() => session.api.withdrawInvitation(i.id))">
+                        <Undo2 class="size-3.5" />
+                    </TooltipButton>
+                </li>
+            </ul>
+        </template>
     </section>
 </template>

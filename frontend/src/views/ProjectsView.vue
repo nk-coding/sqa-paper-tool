@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * `/`: the projects the user is a member of — the unit of everything (docs/REORG.md): rows, create
- * (from a template or "related work only"), copy, archive, delete.
+ * (from a template or "related work only"), copy, archive, delete; pending invitations above them
+ * (ADR 3 §11).
  */
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -14,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import PageShell from "@/components/layout/PageShell.vue";
 import CopyProjectDialog from "@/components/editor/shell/CopyProjectDialog.vue";
+import PendingInvitations from "@/components/editor/shell/PendingInvitations.vue";
 import ProjectRowMenu from "@/components/editor/shell/ProjectRowMenu.vue";
 import TemplatePicker from "@/components/editor/shell/TemplatePicker.vue";
 import { errorText } from "@/lib/api";
@@ -95,6 +97,7 @@ onMounted(load);
         </template>
         <p v-if="error" class="px-3 py-2 text-xs text-destructive">{{ error }}</p>
         <div class="min-h-0 flex-1 overflow-auto">
+            <PendingInvitations @joined="load" />
             <p v-if="loaded && !shown.length" class="p-6 text-center text-sm text-muted-foreground">{{ t("editor.projects.empty") }}</p>
             <ul ref="list" class="divide-y">
                 <li v-for="p in shown" :key="p.id" class="row-focus flex items-stretch pr-2 hover:bg-accent/60" :class="p.archived ? 'opacity-60' : ''" data-row>

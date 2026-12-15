@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Owner only: find users by name (GET member-candidates, from two characters, at most ten
- * hits, names only) and add one with the chosen role.
+ * Owner only: find users by the start of their name (GET member-candidates, from two characters,
+ * at most ten hits, names only) and invite one with the chosen role; they join once they accept
+ * (ADR 3 §11).
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -46,7 +47,7 @@ watchDebounced(
 async function add(c: MemberCandidate) {
     error.value = null;
     try {
-        await session.api.setMember(c.id, role.value);
+        await session.api.invite(c.id, role.value);
         query.value = "";
         candidates.value = [];
         emit("added");

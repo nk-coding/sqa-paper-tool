@@ -7,7 +7,8 @@
 import { apiUrl } from "@/lib/api";
 import { shareQuery, writingRequest, type ShareAuth } from "./http";
 import type {
-    Build, Commit, CommitDiff, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate, Project, ProjectPatch, ProjectRole,
+    Build, Commit, CommitDiff, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate, MyInvitation, Project,
+    ProjectInvitation, ProjectPatch, ProjectRole,
     ProjectSummary, ProjectTemplate, ProjectToken, ProjectVersion, ShareLink, ShareResolve, ShareRole, UploadResult,
     WordCount,
 } from "./types";
@@ -43,6 +44,10 @@ export const projectsApi = {
     update: (id: string, patch: ProjectPatch) =>
         writingRequest<Project>(`/projects/${enc(id)}`, { method: "PATCH", body: patch }),
     remove: (id: string) => writingRequest<void>(`/projects/${enc(id)}`, { method: "DELETE" }),
+    /** The caller's pending invitations (ADR 3 §11); accepting joins the project. */
+    invitations: () => writingRequest<MyInvitation[]>("/invitations"),
+    acceptInvitation: (id: string) => writingRequest<Project>(`/invitations/${enc(id)}/accept`, { method: "POST" }),
+    declineInvitation: (id: string) => writingRequest<void>(`/invitations/${enc(id)}/decline`, { method: "POST" }),
     /** Public, token-gated: what a share link opens. */
     resolveShare: (token: string) =>
         writingRequest<ShareResolve>(`/share/${enc(token)}`, { quiet401: true }),
@@ -59,6 +64,11 @@ function projectRoutes(base: string, auth: ShareAuth | null) {
             req<Member[]>(`/members/${enc(userId)}`, { method: "PUT", body: { role } }),
         removeMember: (userId: string) => req<void>(`/members/${enc(userId)}`, { method: "DELETE" }),
         memberCandidates: (q: string) => req<MemberCandidate[]>("/member-candidates", { query: { q } }),
+        /** Owner: pending invitations; inviting is the only way to add someone (ADR 3 §11). */
+        invitations: () => req<ProjectInvitation[]>("/invitations"),
+        invite: (userId: string, role: ProjectRole) =>
+            req<ProjectInvitation>("/invitations", { body: { user_id: userId, role } }),
+        withdrawInvitation: (id: string) => req<void>(`/invitations/${enc(id)}`, { method: "DELETE" }),
         files: () => req<EditorFile[]>("/files"),
         createFile: (path: string, kind: "text" | "folder", content?: string) =>
             req<EditorFile>("/files", { body: { path, kind, content } }),
