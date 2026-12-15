@@ -159,7 +159,7 @@ Evidence can only name items of the project's papers or spans of its sources (`s
 | `replace_claim_evidence` | projects:write | `claim`, `evidence` | sets the claim's evidence to exactly these addresses (papers and sources) |
 | `remove_claim_evidence` | projects:write | `claim`, `address` | removes one evidence item (a source address matches whatever version it is at now) |
 | `update_claim` | projects:write | `claim`, `kind`, `cite_keys`, `note` | changes kind, cite keys or note |
-| `delete_claim` | projects:write | `claim` | deletes the claim (the text stays) |
+| `delete_claim` | projects:write | `claim` | deletes the claim (editor role; the text and its review history stay) |
 | `reattach_claim` | projects:write | `claim`, `path`, `quote` | moves the claim to the sentence `quote` (exact, unique); it keeps its evidence |
 | `list_validation_groups` | projects:read | – | the validation groups in order: name, description, `progress` (total, unverified, verified, rejected, changed; the checker's supports / partly / does_not_support / cannot_judge / pending; unsupported) and the people's `signoff` (`none`, `signed`, `changed` = a member changed since; note, who, when); plus the `ungrouped` counts |
 | `create_validation_group` | projects:write | `group`, `description` | creates a group named `group` (unique in the project, case-insensitive) at the end of the order |
