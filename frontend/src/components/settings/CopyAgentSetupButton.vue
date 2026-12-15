@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * "Copy setup for agent": copies the one text an agent sets itself up from (lib/agentSetup.ts) for
- * this token. With `secret` (right after creation) the text holds the token; for an existing token
- * a placeholder with its prefix. `compact` = an icon button with the label as tooltip (token rows).
+ * this token. The text never holds the secret (people keep it in a file): a placeholder with the
+ * token's prefix stands in for it. `compact` = an icon button with the label as tooltip (token rows).
  */
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -17,7 +17,6 @@ const props = defineProps<{
     token: { prefix: string; scopes: TokenScope[] };
     project: { id: string; title: string; slug: string };
     username: string;
-    secret?: string | null;
     cloneUrl?: string | null;
     compact?: boolean;
 }>();
@@ -29,7 +28,6 @@ async function copy() {
         base: appRoot(),
         project: props.project,
         scopes: props.token.scopes,
-        token: props.secret ?? null,
         prefix: props.token.prefix,
         username: props.username,
         cloneUrl: props.cloneUrl,

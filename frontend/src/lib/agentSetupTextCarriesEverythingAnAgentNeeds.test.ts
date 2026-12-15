@@ -9,7 +9,6 @@ const input = (over: Partial<AgentSetupInput> = {}): AgentSetupInput => ({
     base: `${BASE}/`,
     project: { id: "p-123", title: "My survey", slug: "my-survey" },
     scopes: [...TOKEN_SCOPES],
-    token: TOKEN,
     prefix: "abcdefABCDEF",
     username: "alice",
     ...over,
@@ -18,7 +17,7 @@ const input = (over: Partial<AgentSetupInput> = {}): AgentSetupInput => ({
 describe("the agent setup text carries everything an agent needs", () => {
     it("names the token, the MCP endpoint with its transport, REST, the guide and the project", () => {
         const text = agentSetupText(input());
-        expect(text).toContain(`export SQA_PAPERS_TOKEN='${TOKEN}'`);
+        expect(text).toContain("export SQA_PAPERS_TOKEN='sqa_pat_abcdefABCDEF_<SECRET>'");
         expect(text).toContain(mcpUrl(BASE));
         expect(text).toContain("Streamable HTTP");
         expect(text).toContain(`${BASE}/api/v1/agent`);
@@ -52,10 +51,11 @@ describe("the agent setup text carries everything an agent needs", () => {
         expect(noGit).not.toContain("credential.helper");
     });
 
-    it("puts a placeholder with the prefix where an existing token's secret would go", () => {
-        const text = agentSetupText(input({ token: null }));
-        expect(text).toContain("export SQA_PAPERS_TOKEN='sqa_pat_abcdefABCDEF_<SECRET>'");
+    it("never carries the secret, so the text can be kept in a file", () => {
+        const text = agentSetupText(input());
         expect(text).not.toContain(TOKEN);
-        expect(text).toContain("shown once");
+        expect(text).not.toContain("secretsecret");
+        expect(text).toContain("export SQA_PAPERS_TOKEN='sqa_pat_abcdefABCDEF_<SECRET>'");
+        expect(text).toContain("never in a file");
     });
 });

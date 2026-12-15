@@ -38,8 +38,9 @@ test("screenshots of projects, related work, reader, editor and project settings
     await railItem(page, "settings").click();
     const dialog = page.getByTestId("project-settings-dialog");
     await dialog.getByRole("tab", { name: "Agent tokens" }).click();
-    await dialog.getByLabel("Name", { exact: true }).fill(uniq("pi"));
     await dialog.getByRole("button", { name: "New token" }).click();
+    await dialog.getByLabel("Name", { exact: true }).fill(uniq("pi"));
+    await dialog.getByRole("button", { name: "Create token" }).click();
     await expect(dialog.getByText("Copy the secret now")).toBeVisible();
     await page.screenshot({ path: path.join(dir, "project-settings.png"), fullPage: true });
 });

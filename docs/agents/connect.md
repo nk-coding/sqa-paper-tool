@@ -10,17 +10,19 @@ address filled in and remembers the client you chose last.
 
 ## 1. Token
 
-In the project: **Project settings → Agent tokens → New token** (role editor or owner). Pick the
+In the project: **Project settings → Agent tokens**, which lists the project's tokens first; **New
+token** in its header opens the form above the list (role editor or owner). Pick the
 permissions with a preset — **Read only**, **Read and edit** (the default: everything but git) or
 **All permissions** (for an agent that writes the paper: `read`, `register`, `verify`,
 `projects:read`, `projects:write` and `git`) — or tick scopes one by one; each row says what it
 unlocks ([table](mcp#token)). Over the API, `"scopes": ["all"]` asks for every scope. The secret is
-shown once.
+shown once, at the top of the panel; put it into the agent's environment.
 
 **Copy setup for agent** (next to the secret, and as an icon on every active token) copies one
-self-contained text to paste into the agent: the app, MCP (Streamable HTTP) and REST addresses, the
-guide's URL, the project, the token (for an existing token a placeholder, since the secret is shown
-only once), what each granted scope allows, the Claude Code command and `.mcp.json` entry below, and
+self-contained text for the agent, which you can keep in a file: the app, MCP (Streamable HTTP) and
+REST addresses, the guide's URL, the project, the token as a placeholder `sqa_pat_<prefix>_<SECRET>`
+(the text never contains the secret; the agent reads it from `SQA_PAPERS_TOKEN`), what each granted
+scope allows, the Claude Code command and `.mcp.json` entry below, and
 the git clone when the token has `git`. Or set things up by hand: put the token into the
 environment the agent starts from, never into a config file:
 

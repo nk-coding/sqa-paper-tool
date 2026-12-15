@@ -1,7 +1,8 @@
 /**
  * "Copy setup for agent" (TokensPanel): one self-contained text an agent can set itself up from —
- * addresses (app, MCP, REST, the guide), the project, the token (the secret right after creation,
- * else a placeholder naming its prefix), what the granted scopes allow, ready-to-paste Claude Code
+ * addresses (app, MCP, REST, the guide), the project, the token as a placeholder naming its prefix
+ * (never the secret: people keep this text in a file, the secret goes only into the environment),
+ * what the granted scopes allow, ready-to-paste Claude Code
  * and `mcpServers` snippets, and the git clone when the token has `git`. English, like the guide the
  * agent reads next. Connection details as in docs/agents/connect.md and claude-code.md; the
  * snippets are the ones of lib/agentClients.ts (they read the token from `SQA_PAPERS_TOKEN`).
@@ -19,9 +20,7 @@ export interface AgentSetupInput {
     base: string;
     project: { id: string; title: string; slug: string };
     scopes: readonly TokenScope[];
-    /** The full token right after creation; null for an existing token (placeholder instead). */
-    token: string | null;
-    /** The token's prefix, for the placeholder. */
+    /** The token's prefix, for the placeholder (the secret itself never enters the text). */
     prefix: string;
     /** The token user's login: git's user name. */
     username: string;
@@ -29,9 +28,9 @@ export interface AgentSetupInput {
     cloneUrl?: string | null;
 }
 
-/** The token as it goes into the export line: the secret, or a placeholder that says where it went. */
-export function tokenValue(input: Pick<AgentSetupInput, "token" | "prefix">): string {
-    return input.token ?? `sqa_pat_${input.prefix}_<SECRET>`;
+/** The token as it goes into the export line: a placeholder with the token's prefix. */
+export function tokenValue(input: Pick<AgentSetupInput, "prefix">): string {
+    return `sqa_pat_${input.prefix}_<SECRET>`;
 }
 
 function header(i: AgentSetupInput): string[] {
@@ -53,11 +52,12 @@ function header(i: AgentSetupInput): string[] {
 }
 
 function tokenSection(i: AgentSetupInput): string[] {
-    const lines = ["", "## Token", "Keep it in the environment, never in a file you commit:", "", "```bash",
+    const lines = ["", "## Token", "The token is not in this text. It lives only in the environment, never in a file:", "",
+        "```bash",
         `export ${TOKEN_ENV}='${tokenValue(i)}'`, `export ${URL_ENV}=${i.base.replace(/\/+$/, "")}`];
     if (i.scopes.includes("git")) lines.push(`export ${USER_ENV}=${i.username}`);
     lines.push("```");
-    if (!i.token) lines.push("", "<SECRET>: the secret was shown once when the token was created; ask the user for the full token.");
+    lines.push("", `<SECRET>: the user sets ${TOKEN_ENV} to the full token (shown to them once, at creation); if it is unset, ask them.`);
     return lines;
 }
 

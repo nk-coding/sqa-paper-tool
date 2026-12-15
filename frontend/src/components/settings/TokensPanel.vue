@@ -1,15 +1,16 @@
 <script setup lang="ts">
 /**
- * Agent tokens of one project (project settings): create (name, permissions as presets or one by
- * one, expiry), the secret shown exactly once, revoke, and the call log (audit rows) per token. A
- * token sees only this project (docs/REORG.md §1). Right after creation and on every active token:
- * "Copy setup for agent" (CopyAgentSetupButton: addresses, project, permissions, config snippets,
- * git clone; the secret only while it is shown). Ends with "Connect an agent" (AgentConnect: one
- * snippet per client).
+ * Agent tokens of one project (project settings). The existing tokens come first; "New token" in the
+ * header opens the form (name, permissions as presets or one by one, expiry) at the top, and the new
+ * secret is shown there exactly once, above the list. Per token: revoke and the call log (audit
+ * rows). A token sees only this project (docs/REORG.md §1). Right after creation and on every active
+ * token: "Copy setup for agent" (CopyAgentSetupButton: addresses, project, permissions, config
+ * snippets, git clone; never the secret, so the text can be kept in a file). Ends with "Connect an
+ * agent" (AgentConnect: one snippet per client).
  */
-import { onMounted, ref } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Copy, Plus } from "@lucide/vue";
+import { Copy, Plus, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +40,7 @@ const name = ref("");
 const scopes = ref<TokenScope[]>([...SCOPE_PRESETS[DEFAULT_SCOPE_PRESET]]);
 const expires = ref<number | undefined>();
 const created = ref<{ token: ProjectToken; secret: string } | null>(null);
+const formOpen = ref(false);
 const cloneUrl = ref<string | null>(null);
 const callsFor = ref<string | null>(null);
 const calls = ref<AuditRow[]>([]);
@@ -58,12 +60,19 @@ async function loadCloneUrl() {
         cloneUrl.value = null;
     }
 }
+async function openForm() {
+    formOpen.value = true;
+    created.value = null;
+    await nextTick();
+    document.getElementById("tok-name")?.focus();
+}
 async function create() {
     error.value = null;
     try {
         const made = await api.createToken({ name: name.value.trim(), scopes: scopes.value, expires_days: expires.value ?? null });
         created.value = { token: made.token, secret: made.secret };
         name.value = "";
+        formOpen.value = false;
         await load();
     } catch (err) {
         error.value = errorText(err);
@@ -93,12 +102,15 @@ onMounted(() => Promise.all([load(), loadCloneUrl(), auth.load()]));
 
 <template>
     <section class="space-y-3">
-        <div>
-            <h2 class="text-sm font-semibold">{{ t("settings.tokens.title") }}</h2>
-            <p class="text-xs text-muted-foreground">{{ t("settings.tokens.hint") }}</p>
+        <div class="flex items-start gap-3">
+            <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold">{{ t("settings.tokens.title") }}</h2>
+                <p class="text-xs text-muted-foreground">{{ t("settings.tokens.hint") }}</p>
+            </div>
+            <Button v-if="canCreate && !formOpen" size="sm" data-testid="new-token" @click="openForm"><Plus />{{ t("settings.tokens.create") }}</Button>
         </div>
 
-        <form v-if="canCreate" class="space-y-3 rounded-lg border p-3" @submit.prevent="create">
+        <form v-if="canCreate && formOpen" class="space-y-3 rounded-lg border p-3" data-testid="new-token-form" @submit.prevent="create">
             <div class="flex flex-wrap items-end gap-3">
                 <div class="space-y-1">
                     <Label for="tok-name" class="text-xs">{{ t("settings.tokens.name") }}</Label>
@@ -108,7 +120,10 @@ onMounted(() => Promise.all([load(), loadCloneUrl(), auth.load()]));
                     <Label for="tok-exp" class="text-xs">{{ t("settings.tokens.expires") }}</Label>
                     <NumberInput id="tok-exp" v-model="expires" :min="1" :max="3650" size="sm" class="w-28" :placeholder="t('settings.tokens.expiresNever')" />
                 </div>
-                <Button type="submit" size="sm" class="ml-auto" :disabled="!name.trim() || !scopes.length"><Plus />{{ t("settings.tokens.create") }}</Button>
+                <div class="ml-auto flex gap-2">
+                    <Button type="button" variant="ghost" size="sm" @click="formOpen = false">{{ t("shell.common.cancel") }}</Button>
+                    <Button type="submit" size="sm" :disabled="!name.trim() || !scopes.length"><Plus />{{ t("settings.tokens.createSubmit") }}</Button>
+                </div>
             </div>
             <TokenScopePicker v-model="scopes" />
         </form>
@@ -119,7 +134,8 @@ onMounted(() => Promise.all([load(), loadCloneUrl(), auth.load()]));
                     <p class="text-xs font-medium">{{ t("settings.tokens.secretTitle") }}</p>
                     <p class="text-xs text-muted-foreground">{{ t("settings.tokens.secretHint") }}</p>
                 </div>
-                <CopyAgentSetupButton :token="created.token" :secret="created.secret" :project="project" :username="auth.me?.username ?? ''" :clone-url="cloneUrl" />
+                <CopyAgentSetupButton :token="created.token" :project="project" :username="auth.me?.username ?? ''" :clone-url="cloneUrl" />
+                <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('shell.common.close')" @click="created = null"><X class="size-3.5" /></TooltipButton>
             </div>
             <div class="flex items-center gap-2">
                 <code class="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 font-mono text-xs">{{ created.secret }}</code>

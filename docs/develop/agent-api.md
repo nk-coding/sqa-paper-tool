@@ -50,8 +50,9 @@ but `git`), All permissions; any other choice shows as Custom.
 
 **Copy setup for agent** (`components/settings/CopyAgentSetupButton.vue`) copies the text of
 `lib/agentSetup.ts` `agentSetupText`: app, MCP (Streamable HTTP) and REST addresses from
-`appRoot()`, the guide's URL, the project (title, id, slug), the token (the secret only while it
-is shown after creation; for existing tokens `sqa_pat_<prefix>_<SECRET>`), one line per granted
+`appRoot()`, the guide's URL, the project (title, id, slug), the token as `sqa_pat_<prefix>_<SECRET>`
+(never the secret, also not right after creation, so the text can be kept in a file; the agent takes
+the secret from `SQA_PAPERS_TOKEN`), one line per granted
 scope, the Claude Code command and `mcpServers` entry of `lib/agentClients.ts` (token from
 `SQA_PAPERS_TOKEN`), a ping, and with `git` the clone (server's `clone_url`, credential helper that
 keeps the token out of `.git/config`). Guard: `agentSetupTextCarriesEverythingAnAgentNeeds.test.ts`.

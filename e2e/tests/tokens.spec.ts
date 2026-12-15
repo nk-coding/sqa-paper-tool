@@ -16,14 +16,16 @@ test("a project token shows its secret once, authenticates the agent API and see
     const dialog = page.getByTestId("project-settings-dialog");
     await dialog.getByRole("tab", { name: "Agent tokens" }).click();
     await expect(page).toHaveURL(/projectSettings=tokens/);
-    // Inline form: name first, then "New token" submits it.
-    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    // The list comes first; "New token" in the header opens the form above it, "Create token" submits.
+    await expect(dialog.getByLabel("Name", { exact: true })).toHaveCount(0);
     await dialog.getByRole("button", { name: "New token" }).click();
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Create token" }).click();
 
     await expect(dialog.getByText("Copy the secret now")).toBeVisible();
-    // One button next to the secret copies everything the agent needs (addresses, token, scopes,
-    // snippets). The new token's row has its own icon button, which copies the same text with a
-    // placeholder instead of the secret (docs/agents/connect.md).
+    // One button next to the secret copies everything else the agent needs (addresses, scopes,
+    // snippets), never the secret itself, so the text can be kept in a file; the new token's row has
+    // the same as an icon button (docs/agents/connect.md).
     const secretBox = dialog.getByTestId("token-secret");
     await expect(secretBox.getByRole("button", { name: "Copy setup for agent", exact: true })).toBeVisible();
     await expect(dialog.locator("li", { hasText: name }).getByTestId("copy-agent-setup")).toBeVisible();
