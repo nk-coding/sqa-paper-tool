@@ -179,5 +179,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-90 → tool: 70, REST only: 6, git: 1, excluded: 13, in progress: 0
+91 → tool: 70, REST only: 6, git: 1, excluded: 14, in progress: 0
 <!-- parity:end -->
