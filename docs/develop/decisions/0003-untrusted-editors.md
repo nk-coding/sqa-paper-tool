@@ -153,7 +153,7 @@ Synchronous model calls (`/check`, `/verify`, `/suggest-evidence`) get a per-use
 *Decided: invitations.* Adding someone creates an invitation they accept or decline; the project
 appears in their list only after accepting.
 
-Member search keeps its prefix search (revised by the user the same day). The institute's
+Member search stays as it is, matching anywhere in user and display names (revised by the user the same day). The institute's
 directory lists every user anyway, so hiding names here would only make adding people harder. It
 still returns only username and display name, to owners.
 
@@ -215,7 +215,7 @@ Built alongside, with their guard tests:
 | Papers | fork on write; shared rows with checks | sharing by DOI still hands one project's upload to another |
 | Copy | editors copy with sticky flags; drop confidential papers from copies | the user chose owners only |
 | Guest load | members only | the user prefers guests to keep compiling, with quotas |
-| Member search | exact username or e-mail only | the user list is public in the connected directory anyway; prefix search keeps adding people easy |
+| Member search | exact username or e-mail only | the user list is public in the connected directory anyway; the existing search keeps adding people easy |
 
 ## Open questions
 

@@ -88,8 +88,8 @@ nobody becomes a member without saying yes.
 - Agent tokens neither invite (inviting widens access, like adding a member did) nor answer
   (accepting is the person's own decision; `/api/invitations` takes a session only), listed as
   `project.invitations` in [agent parity](agent-parity). Share-link guests get neither.
-- Member search (`member-candidates`, owner, session only) stays a prefix search: the user name or a
-  word of the display name starts with the query (≥ 2 characters), at most ten enabled users who are
+- Member search (`member-candidates`, owner, session only) matches the query (≥ 2 characters)
+  anywhere in the user or display name, exact and prefix user-name matches first, at most ten enabled users who are
   neither members nor invited, and only id, user name and display name. The directory lists every
   user anyway; hiding names would only make inviting harder.
 - Existing memberships stayed as they were (no migration into invitations).

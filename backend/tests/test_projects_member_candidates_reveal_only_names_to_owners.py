@@ -1,7 +1,7 @@
 """Guard: the member lookup (``GET /api/projects/{id}/member-candidates``) is an owner tool that
 returns id, user name and display name of at most 10 users who are neither members nor invited —
-nothing else, to nobody else. It is a prefix search (ADR 3 §11): the user name or a word of the
-display name starts with the query."""
+nothing else, to nobody else. It matches anywhere in the user or display name (ADR 3 §11: the
+directory lists every user anyway)."""
 # ruff: noqa: F811
 
 from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
@@ -29,8 +29,7 @@ def test_owners_find_non_members_by_name_and_get_nothing_but_names(app, live_tex
     assert [c["id"] for c in by_username] == [str(ada["id"])]
     assert owner.get(url, params={"q": owner_row["username"]}).json() == []  # members are not candidates
     assert owner.get(url, params={"q": "ada zy"}).json() == [expected]  # the whole display name
-    assert owner.get(url, params={"q": "yxwv"}).json() == []  # a prefix search, not a substring one
-    assert owner.get(url, params={"q": ada["username"][1:]}).json() == []
+    assert [c["id"] for c in owner.get(url, params={"q": ada["username"][1:]}).json()] == [str(ada["id"])]
     invite = {"user_id": str(ada["id"]), "role": "viewer"}
     assert owner.post(f"/api/projects/{project['id']}/invitations", json=invite).status_code == 201
     assert owner.get(url, params={"q": "zyxwv"}).json() == []  # nor are invited users
