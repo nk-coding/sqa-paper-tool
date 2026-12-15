@@ -11,6 +11,8 @@ files whose recorded hash differs (or that a run modified) are reported as missi
 resends them. Paths are project-relative, ``/``-separated, without ``..`` or dot components,
 control characters or segments starting with ``-`` (they would read as options to latexmk/texcount).
 The main file is stricter still (``safe_main``): latexmk puts it into ``sh -c`` command lines.
+What a run leaves under ``work/`` is untrusted: every manifest check, write and delete goes through
+``nofollow`` (no symlink is ever followed), and a sync removes symlinks and other special files.
 """
 
 from __future__ import annotations
@@ -21,10 +23,13 @@ import json
 import os
 import re
 import shutil
+import stat
 import tarfile
 import threading
 import time
 from pathlib import Path
+
+from . import nofollow
 
 OUTDIR = "sqa-out"
 REQUEST_MEMBER = ".sqa-request.json"
@@ -117,14 +122,13 @@ class Project:
         tmp.replace(self.state_file)
 
     def current_manifest(self) -> dict[str, str]:
-        """Recorded hashes of files that are still unchanged on disk."""
+        """Recorded hashes of files that are still unchanged on disk (plain files, found without
+        following a link)."""
+        on_disk = nofollow.regular_files(self.work, skip=OUTDIR)
         out = {}
         for path, (sha, size, mtime) in self.load_state().items():
-            try:
-                st = (self.work / path).lstat()
-            except OSError:
-                continue
-            if st.st_size == size and st.st_mtime_ns == mtime and not os.path.islink(self.work / path):
+            st = on_disk.get(path)
+            if st is not None and st.st_size == size and st.st_mtime_ns == mtime:
                 out[path] = sha
         return out
 
@@ -136,7 +140,7 @@ class Project:
             sha = hashlib.sha256(data).hexdigest()
             if manifest.get(path) != sha:
                 raise SyncError(f"{path}: content does not match the manifest")
-            st = _write_file(self.work, path, data)
+            st = nofollow.write_file(self.work, path, data)
             state[path] = [sha, st.st_size, st.st_mtime_ns]
         _delete_unlisted(self.work, set(manifest))
         self.save_state(state)
@@ -147,49 +151,19 @@ class Project:
         return missing
 
 
-def _write_file(work: Path, rel: str, data: bytes) -> os.stat_result:
-    target = work / rel
-    for parent in reversed(target.relative_to(work).parents):
-        p = work / parent
-        if p.is_symlink() or (p.exists() and not p.is_dir()):
-            p.unlink()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.is_symlink():
-        target.unlink()
-    elif target.is_dir():
-        shutil.rmtree(target)
-    tmp = target.with_name(target.name + ".sqa-tmp")
-    tmp.write_bytes(data)
-    tmp.replace(target)
-    return target.lstat()
-
-
 def _delete_unlisted(work: Path, keep: set[str]) -> None:
-    """Remove files outside the manifest (except build output) and then empty directories."""
-    for dirpath, dirnames, filenames in os.walk(work, topdown=True):
-        rel_dir = os.path.relpath(dirpath, work)
-        if rel_dir == ".":
-            dirnames[:] = [d for d in dirnames if d != OUTDIR]
-        for name in filenames:
-            rel = name if rel_dir == "." else f"{rel_dir}/{name}"
-            if rel not in keep:
-                os.unlink(os.path.join(dirpath, name))
-    for dirpath, _dirs, _files in os.walk(work, topdown=False):
-        if dirpath != str(work) and not os.path.relpath(dirpath, work).startswith(OUTDIR):
-            try:
-                os.rmdir(dirpath)
-            except OSError:
-                pass
+    """Remove files outside the manifest (build output stays), anything that is not a plain file or
+    directory (also in the build output), and then empty directories; never through a link."""
+    out = OUTDIR + "/"
+    nofollow.prune(work, lambda rel, st: not stat.S_ISREG(st.st_mode)
+                   or (rel not in keep and not rel.startswith(out)))
+    nofollow.remove_empty_dirs(work, keep=OUTDIR)
 
 
 def _mirror_dirs(work: Path, manifest: dict[str, str]) -> None:
     """latexmk -outdir: \\include{sec/a} writes sqa-out/sec/a.aux, so the folders must exist."""
-    out = work / OUTDIR
-    out.mkdir(exist_ok=True)
-    for path in manifest:
-        parent = Path(path).parent
-        if str(parent) != ".":
-            (out / parent).mkdir(parents=True, exist_ok=True)
+    for parent in {str(Path(path).parent) for path in manifest} | {"."}:
+        os.close(nofollow.open_dir(work, OUTDIR if parent == "." else f"{OUTDIR}/{parent}", create=True))
 
 
 class Registry:

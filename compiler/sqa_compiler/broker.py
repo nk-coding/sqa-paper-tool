@@ -10,15 +10,13 @@ its build's input token is revoked before any pod could see it.
 from __future__ import annotations
 
 import hmac
-import os
 import secrets
 import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import transfer
+from . import nofollow, transfer
 from .sandbox import Limits
-from .workspace import _write_file
 
 INPUT_META = "build.json"
 OUTPUT_META = "result.json"
@@ -119,16 +117,13 @@ class Broker:
 def apply_output(build: Build, roots: dict[str, Path]) -> None:
     """Write a build's changed files into the warm directory and drop what the run deleted.
 
-    Every written file is stamped with this service's clock: ``jobs._collect`` decides which outputs
-    are fresh by mtime against the service's clock, and the build pod's node clock must not decide.
+    Every written file is new, so it carries this service's clock: ``jobs._collect`` decides which
+    outputs are fresh by mtime against the service's clock, and the build pod's node clock must not
+    decide. Writes and deletes never follow a link (``nofollow``).
     """
     for name, data in build.files.items():
         key, rel = transfer.split(name)
-        _write_file(roots[key], rel, data)
-        os.utime(roots[key] / rel)
+        nofollow.write_file(roots[key], rel, data)
     for name in build.result["deleted"]:
         key, rel = transfer.split(name)
-        target = roots[key] / rel
-        inside = target.parent.resolve().is_relative_to(roots[key].resolve())
-        if inside and (target.is_symlink() or target.is_file()):
-            target.unlink()
+        nofollow.remove_file(roots[key], rel)

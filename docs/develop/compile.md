@@ -253,6 +253,22 @@ request manifest are deleted, files a run modified are reported missing. One run
 a time (otherwise 429), at most `COMPILER_MAX_PARALLEL` (2) runs overall, least recently used
 directories are evicted beyond `COMPILER_MAX_WARM` (50).
 
+**Nothing a run leaves is followed** (`nofollow.py`). The service works on the warm directory outside
+the sandbox, in its own mount namespace, where `/var/lib/compiler` holds every project; a run could
+leave `sqa-out/output.blg` as a symlink to another project's `main.tex` (it would come back as this
+build's log) or a symlinked folder or temp file (the next sync would write into another project). So
+the service opens every path component itself, from a directory it opened, with `O_NOFOLLOW`: a
+symlink anywhere on the way is an error, and what it opens cannot lie outside the project. Outputs are
+read only from `sqa-out/` itself and only if `fstat` says regular file (a FIFO would block); a synced
+file is written to an `O_EXCL` temp name (`.sqa-tmp-<random>`, a name no project path can have) and
+renamed over the target, which replaces a symlink instead of writing through it; the manifest check,
+the deletion of unlisted files and of what a build pod deleted, and the transfer tar of mode `k8s` do
+not follow links either. After every run symlinks, FIFOs, sockets and devices under the project
+directory and its home are deleted, and every sync removes them from the project directory again. Guard:
+`test_builds_the_compile_service_never_follows_a_symlink_a_run_left_behind.py`. The image itself runs
+Python from read-only `/opt/compiler` (`WORKDIR`, `PYTHONSAFEPATH=1`, `PYTHONNOUSERSITE=1`), so not
+even a file written into the work volume could be imported as code.
+
 **The run.**
 
 ```
@@ -261,17 +277,34 @@ latexmk -norc -r /usr/local/share/sqa-compiler/latexmkrc -pdf|-xelatex|-lualatex
 ```
 
 `-norc` because a project `latexmkrc` would be Perl code; `-r` then loads only the service's own
-fixed rules (`compiler/latexmkrc`, copied into the image under `/usr` so every sandbox can read it):
-glossaries (`\makeglossaries`: `.glo`/`.acn`/`.slo`) and nomenclature (nomencl: `.nlo`) run
-`makeindex` with fixed argument lists on the job's own files, without a shell; and every `.eps` of
+fixed rules (`compiler/latexmkrc`, copied into the image under `/usr` so every sandbox can read it).
+**No program latexmk starts on its own goes through a shell.** latexmk runs a rule's command string
+with Perl's one-argument `system`, i.e. `/bin/sh`, with the file names in double quotes, where `$(…)`
+and backquotes still expand, and several names come from the document: every `.idx` file it writes
+(`\immediate\openout` to any name) gets latexmk's built-in makeindex rule, a `.bbl` it reads next to
+an `.aux` of the same name gets a bibtex rule, and `\bibliography` and graphics names it cannot find
+go to latexmk's kpsewhich pipe (`x$(sh<p.sh).idx` and `\bibliography{z$(sh<q.sh)}` ran commands).
+So the rc file sets `$makeindex`, `$bibtex` and `$biber` to `internal` Perl subs that take the rule's
+source and destination from latexmk's rule variables and call the program with an argument list,
+replaces latexmk's `kpsewhich()` with a list-form pipe (and refuses to run if a latexmk update renamed
+it), and turns the `fudge` options off (the subs run from the project root on `sqa-out/…` paths). A
+name starting with `-` reaches a program as `./-name`. What still goes through a shell is constant:
+the engine command (latexmk's options from the command line above and `./<main>`) and xdvipdfmx on
+`sqa-out/output.xdv`; dvipdf, ps2pdf, previewers, `make` and the success/failure commands never run in
+this configuration (the rc file's comment lists each). Glossaries (`\makeglossaries`:
+`.glo`/`.acn`/`.slo`) and nomenclature (nomencl: `.nlo`) run `makeindex` with fixed argument lists on
+the job's own files; and every `.eps` of
 the project is converted beforehand with `repstopdf` (Ghostscript with `-dSAFER`) to
 `sqa-out/<path>-eps-converted-to.pdf`, the name the epstopdf package looks for, so pdfLaTeX and
 LuaLaTeX take EPS figures without shell escape (XeLaTeX's driver converts them itself). The glossaries
 package's `makeglossaries` script is deliberately not used: it takes a style file name from the
-document's `.aux` and passes it to a shell. User input reaches exactly one argv
-position, the main file, validated by `safe_main` and always passed as `./<main>` so it can never
-read as an option (latexmk has no `--` and turns `--x` into `-x`). The engine is a whitelisted
-flag; jobname and outdir are constants, so bibtex/biber/makeindex see no user input. The service
+document's `.aux` and passes it to a shell. Of the request, only the main file reaches latexmk's
+command line, validated by `safe_main` and always passed as `./<main>` so it can never read as an
+option (latexmk has no `--` and turns `--x` into `-x`); the engine is a whitelisted flag, jobname and
+outdir are constants. File names the document chooses do reach makeindex, bibtex, biber and
+kpsewhich, but only as list arguments (above); guard
+`test_builds_a_main_file_cannot_inject_latexmk_options.py`, which replays both kinds of attack in the
+image. The service
 repeats the path checks of the backend: no `..`, dot or control characters, no `-` at the start
 of a segment, nothing under `sqa-out/` or named `.sqa*`. When latexmk skips a rerun (sources
 unchanged since a run with the same errors) and there is no log, one forced pass (`-g`) runs.

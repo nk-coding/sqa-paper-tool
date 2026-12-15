@@ -2,10 +2,62 @@
 # /usr/local/share/sqa-compiler/latexmkrc; jobs.latexmk_cmd passes it with -r after -norc, so no
 # project or user rc file is ever read). Perl, but ours: documents cannot change it.
 #
+# No shell for anything a document can name. latexmk runs a rule's command string through Perl's
+# one-argument system, that is /bin/sh, with the file names substituted in double quotes, and its
+# kpsewhich() reads from a "kpsewhich \"name\"|" pipe, also a shell. Inside double quotes the shell
+# still expands $(...) and backquotes, and several of those names come from the document: an .idx
+# file it writes (\immediate\openout to any name) gets the built-in makeindex rule, a .bbl it reads
+# with an .aux of the same name gets a bibtex rule, and \bibliography and \includegraphics names
+# that are not found go to kpsewhich. So every program latexmk starts on its own is started here as
+# a list (system('prog', @args), open '-|' with a list), never as a string:
+#
+#   $makeindex, $bibtex, $biber   'internal' subs below; they take the rule's source and destination
+#                                 from latexmk's rule variables ($$Psource, $$Pdest), so no name is
+#                                 ever substituted into a string or split again. The fudge options
+#                                 (cd into sqa-out first) are off: the subs run from the project root
+#                                 with paths relative to it, as the cus-dep rules do.
+#   kpsewhich()                   replaced by sqa_kpsewhich (list form, same results).
+#   glossaries, nomencl           cus-dep subs below (makeindex as a list).
+#   EPS figures                   repstopdf as a list (sqa_convert_eps).
+#
+# What still goes through a shell is constant: $pdflatex/$xelatex/$lualatex get only latexmk's
+# options from jobs.latexmk_cmd (-jobname=output, -outdir=sqa-out and fixed flags) and %S, the main
+# file, which the service passes as ./<main> after safe_main allowed only letters, digits, '_', '.',
+# '+', '-' and inner spaces (nothing a shell expands inside double quotes); xdvipdfmx (xelatex) gets
+# sqa-out/output.xdv and sqa-out/output.pdf. $dvipdf, $ps2pdf, $dvips, previewers, $lpr, $make and
+# the success/failure/warning commands are never run in this mode (-pdf/-xelatex/-lualatex, no -pv,
+# -pvc or -use-make, and no rc file sets them). A file name starting with '-' reaches a program as
+# ./-name (sqa_arg), never as an option.
+#
 # Glossaries (\makeglossaries) and nomenclature (nomencl) need makeindex between TeX runs. The
 # glossaries package's own makeglossaries script is not used: it takes the style file name from
 # the document's .aux and hands it to a shell. These rules call makeindex with fixed argument
 # lists (no shell) on the job's own files: <job>.ist is the style file glossaries writes.
+
+sub sqa_arg { my ($name) = @_; return $name =~ /\A-/ ? "./$name" : $name; }
+
+$makeindex = 'internal sqa_index %O';
+$bibtex = 'internal sqa_bibtex %O';
+$biber = 'internal sqa_biber %O';
+$makeindex_fudge = 0;
+$bibtex_fudge = 0;
+
+# %O holds only latexmk's own switches for the program (none in this configuration).
+sub sqa_index  { return system('makeindex', @_, '-o', sqa_arg($$Pdest), sqa_arg($$Psource)); }
+sub sqa_bibtex { return system('bibtex', @_, sqa_arg($$Psource)); }
+sub sqa_biber  { return system('biber', @_, sqa_arg($$Psource)); }
+
+# latexmk's kpsewhich() (see above) in list form. Fail closed if a latexmk update renamed it: the
+# replacement would then not apply, so refuse to run at all.
+die "compiler/latexmkrc: this latexmk has no kpsewhich() to replace\n" unless defined &kpsewhich;
+sub sqa_kpsewhich {
+    my @args = map { /\A-format=\w+\z/ ? $_ : sqa_arg($_) } @_;
+    open(my $fh, '-|', 'kpsewhich', @args) or return ();
+    my @found = map { s/\r?\n\z//r } <$fh>;
+    close $fh;
+    return @found;
+}
+{ no warnings 'redefine'; *kpsewhich = \&sqa_kpsewhich; }
 
 add_cus_dep('glo', 'gls', 0, 'sqa_glossary');
 add_cus_dep('acn', 'acr', 0, 'sqa_acronyms');
@@ -15,7 +67,8 @@ push @generated_exts, qw(ist glo gls glg acn acr alg slo sls slg nlo nls nlg);
 
 sub sqa_makeindex {
     my ($base, $style, $log, $out, $in) = @_;
-    return system('makeindex', '-s', $style, '-t', "$base.$log", '-o', "$base.$out", "$base.$in");
+    return system('makeindex', '-s', $style, '-t', "$base.$log", '-o', sqa_arg("$base.$out"),
+                  sqa_arg("$base.$in"));
 }
 sub sqa_glossary     { return sqa_makeindex($_[0], "$_[0].ist", 'glg', 'gls', 'glo'); }
 sub sqa_acronyms     { return sqa_makeindex($_[0], "$_[0].ist", 'alg', 'acr', 'acn'); }
@@ -42,7 +95,7 @@ sub sqa_convert_eps {
         (my $pdf = "$out/$eps") =~ s/\.(eps)\z/-$1-converted-to.pdf/i;
         next if -e $pdf && -M $pdf <= -M $eps;
         File::Path::make_path(($pdf =~ m{^(.*)/})[0]);
-        system('repstopdf', "--outfile=$pdf", $eps);
+        system('repstopdf', "--outfile=$pdf", sqa_arg($eps));
     }
 }
 sqa_convert_eps();

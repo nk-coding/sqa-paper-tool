@@ -95,9 +95,13 @@ def tex_env(home: str) -> dict[str, str]:
     }
 
 
+def project_home_path(workdir: Path) -> Path:
+    return workdir.parent / "home"
+
+
 def project_home(workdir: Path) -> Path:
-    """Per-project writable HOME/TEXMFVAR next to (not inside) the project tree."""
-    home = workdir.parent / "home"
+    """Per-project writable HOME/TEXMFVAR next to (not inside) the project tree (made on first use)."""
+    home = project_home_path(workdir)
     if not home.is_dir():
         home.mkdir(parents=True)
         if TEXMFVAR_SEED.is_dir():

@@ -5,11 +5,15 @@
   has a conservative character set, and it always reaches latexmk/texcount as ``./<main>``;
 - texcount's two-argument Perl ``open`` ran ``\\input{/usr/bin/touch x|}`` as a command; the image
   ships a patched copy;
-- the engine is whitelisted.
+- the engine is whitelisted;
+- latexmk itself handed file names the *document* chooses to ``/bin/sh``: every ``.idx`` file it
+  writes (``\\immediate\\openout`` to ``x`sh<p.sh`.idx``) got the built-in makeindex rule, and
+  unresolved ``\\bibliography`` names went to its kpsewhich pipe; the service's latexmkrc runs
+  makeindex, bibtex, biber and kpsewhich as argument lists.
 
-The last test replays the attacks in a throw-away ``--network none`` container of the compiler
-image (``sqa-paper-tool/compiler:local``), including with the path checks bypassed; it skips without
-docker or the image."""
+Two tests replay the attacks in a throw-away ``--network none`` container of the compiler image
+(``SQA_TEST_COMPILER_IMAGE``, default ``sqa-paper-tool/compiler:local``; rebuild it after changing
+compiler/latexmkrc), including with the path checks bypassed; they skip without docker or the image."""
 # ruff: noqa: F811
 
 from __future__ import annotations
@@ -136,7 +140,8 @@ print(json.dumps(out))
 '''
 
 
-def test_the_attacks_are_blocked_in_the_real_compiler_image():
+def _run_in_image(probe: str) -> dict:
+    """Run ``probe`` with the image's python (sandbox none: the attacks must fail without it too)."""
     if not shutil.which("docker"):
         pytest.skip("docker not available")
     if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode != 0:
@@ -144,10 +149,14 @@ def test_the_attacks_are_blocked_in_the_real_compiler_image():
     run = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt",
          "no-new-privileges", "-e", "COMPILER_SANDBOX=none", "-e", "COMPILER_WORK_ROOT=/tmp/w",
-         "--entrypoint", "python3", IMAGE, "-c", PROBE],
-        capture_output=True, text=True, timeout=300)
+         "--entrypoint", "python3", IMAGE, "-c", probe],
+        capture_output=True, text=True, timeout=600)
     assert run.returncode == 0, run.stderr[-2000:]
-    out = json.loads(run.stdout.strip().splitlines()[-1])
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
+def test_the_attacks_are_blocked_in_the_real_compiler_image():
+    out = _run_in_image(PROBE)
     assert out["pwned"] == [], out
     assert (out["opt"], out["mainpipe"], out["engine"]) == ("SyncError",) * 3, out
     assert out["pipe"] == 200 and out["bypass_texcount"] == 0, out
@@ -165,3 +174,49 @@ def test_latexmk_reads_no_project_rc_only_the_services_fixed_rules():
     calls = [line for line in rules.splitlines() if "system(" in line]
     assert all("system('" in line for line in calls), f"commands as lists, never a shell: {calls}"
     assert "`" not in rules and "qx" not in rules and "exec(" not in rules
+    for program in ("makeindex", "bibtex", "biber"):  # latexmk's own rules for document-chosen names
+        assert f"${program} = 'internal sqa_" in rules and f"system('{program}', @_," in rules
+    assert "*kpsewhich = \\&sqa_kpsewhich;" in rules and "open(my $fh, '-|', 'kpsewhich', @args)" in rules
+    opens = [line for line in rules.splitlines() if "open(" in line]
+    assert all("'-|'" in line for line in opens), f"pipes only as lists: {opens}"
+
+
+# Documents that choose file names latexmk acts on by itself. Each script would create a PWNED-*
+# file; TeX writes p.sh into sqa-out (where latexmk used to cd for makeindex), q.sh sits in the root.
+NAMED = r"""
+import json
+from sqa_compiler import jobs
+from sqa_compiler.config import load
+from sqa_compiler.sandbox import probe
+from sqa_compiler.server import Service
+cfg = load(); svc = Service(cfg, probe(cfg.sandbox, cfg.work_root / ".probe"))
+HEAD = r"\documentclass{article}\newwrite\f\immediate\openout\f=p.sh "
+def idx(name, mark):
+    return (HEAD + r"\immediate\write\f{touch " + mark + r"; touch ../" + mark + r"}\immediate\closeout\f"
+            + r"\immediate\openout\f=" + name + r" \immediate\write\f{\string\indexentry{a}{1}}"
+            + r"\immediate\closeout\f\begin{document}Hi\end{document}")
+DOCS = {
+    "idx_backtick": idx("x`sh<p.sh`.idx", "PWNED-idx-backtick"),
+    "idx_dollar": idx("x$(sh<p.sh).idx", "PWNED-idx-dollar"),
+    "idx_semicolon": idx('x";sh<p.sh;".idx', "PWNED-idx-semicolon"),
+    "bib_dollar": r"\documentclass{article}\begin{document}Hi \cite{k}\bibliographystyle{plain}"
+                  r"\bibliography{z$(sh<q.sh)}\end{document}",
+    "graphics_dollar": r"\documentclass{article}\usepackage{graphicx}\begin{document}"
+                       r"\includegraphics{y$(sh<q.sh)}\end{document}",
+}
+out, seen = {}, {}
+for name, doc in DOCS.items():
+    work = cfg.work_root / name / "work"; (work / "sqa-out").mkdir(parents=True)
+    (work / "main.tex").write_text(doc); (work / "q.sh").write_bytes(b"touch PWNED-kpsewhich\n")
+    result, _files = jobs.compile_project(svc.sandbox, work, "pdflatex", "main.tex", svc.limits(60), 1 << 20)
+    seen[name] = "' was written" in result["latexmk_output"] or "z$(sh<q.sh)" in result["latexmk_output"]
+out["seen"] = seen
+out["pwned"] = sorted(str(p.relative_to(cfg.work_root)) for p in cfg.work_root.rglob("PWNED*"))
+print(json.dumps(out))
+"""
+
+
+def test_a_file_name_the_document_chooses_never_reaches_a_shell_in_the_real_compiler_image():
+    out = _run_in_image(NAMED)
+    assert out["pwned"] == [], out
+    assert all(out["seen"][name] for name in ("idx_backtick", "idx_dollar", "bib_dollar")), out

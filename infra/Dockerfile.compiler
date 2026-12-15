@@ -61,22 +61,29 @@ RUN tlpdb="$(kpsewhich -var-value SELFAUTOPARENT)/tlpkg/texlive.tlpdb" \
  && sh /usr/local/share/sqa-compiler/third-party-notice.sh "$TL_REPOSITORY" \
       /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md
 
-# The service's fixed latexmk rules (glossaries and nomenclature through makeindex, no shell); under
-# /usr so the sandbox's read-only /usr has it, like texcount.pl. latexmk reads it with -r after -norc.
+# The service's fixed latexmk rules (makeindex, bibtex, biber and kpsewhich as argument lists, never
+# through a shell; glossaries and nomenclature through makeindex); under /usr so the sandbox's
+# read-only /usr has it, like texcount.pl. latexmk reads it with -r after -norc.
 COPY latexmkrc /usr/local/share/sqa-compiler/latexmkrc
 
 # Last, as it changes most often.
 COPY sqa_compiler /opt/compiler/sqa_compiler
 
+# Python imports only from the image: the working directory is the read-only /opt/compiler, not the
+# writable work volume, and PYTHONSAFEPATH keeps the current directory (python3 -m/-c) off sys.path,
+# PYTHONNOUSERSITE ignores ~/.local under HOME (which is the work volume). So even a file the service
+# were tricked into writing under /var/lib/compiler could never be imported as code.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONSAFEPATH=1 \
+    PYTHONNOUSERSITE=1 \
     PYTHONPATH=/opt/compiler \
     HOME=/var/lib/compiler \
     COMPILER_WORK_ROOT=/var/lib/compiler \
     COMPILER_PORT=8060
 
 USER 10002:10002
-WORKDIR /var/lib/compiler
+WORKDIR /opt/compiler
 VOLUME ["/var/lib/compiler"]
 EXPOSE 8060
 

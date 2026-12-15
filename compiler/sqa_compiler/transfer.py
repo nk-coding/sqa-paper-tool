@@ -64,15 +64,31 @@ def pack(meta_name: str, meta: dict, files: Iterable[tuple[str, Path | bytes]]) 
             if isinstance(source, bytes):
                 _add_bytes(tar, name, source)
             else:
-                info = tar.gettarinfo(str(source), arcname=name)
-                info.uid = info.gid = 0
-                info.uname = info.gname = ""
-                if info.isfile():
-                    with source.open("rb") as fh:
-                        tar.addfile(info, fh)
-                else:
-                    tar.addfile(info)
+                _add_path(tar, name, source)
     return buf.getvalue()
+
+
+def _anonymous(info: tarfile.TarInfo) -> tarfile.TarInfo:
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    return info
+
+
+def _add_path(tar: tarfile.TarFile, name: str, source: Path) -> None:
+    """A directory (lstat), or a regular file read through an O_NOFOLLOW descriptor (its mtime
+    kept); a symlink or special file found there instead is left out."""
+    info = tar.gettarinfo(str(source), arcname=name)
+    if info.isdir():
+        tar.addfile(_anonymous(info))
+        return
+    try:
+        fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return
+    with os.fdopen(fd, "rb") as fh:
+        info = tar.gettarinfo(arcname=name, fileobj=fh)
+        if info.isfile():
+            tar.addfile(_anonymous(info), fh)
 
 
 def read(body: bytes, meta_name: str) -> tuple[dict, list[Member]]:
