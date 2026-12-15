@@ -207,6 +207,10 @@ Built alongside, with their guard tests:
   outside development; the first-OIDC-admin rule applies only while no admin exists.
 - **Report export:** looks up papers only within the report's project.
 
+Built (web, auth, deployment): Origin check, headers, draw.io sandbox, SVG sanitising, bib hover,
+request bodies and `limit_req`, login limiter, log redaction, pepper/docs/first-admin, report export
+(docs/develop/auth.md, deployment.md, drawio.md).
+
 ## Consequences
 
 - **Cross-project caching:** two projects working on the same paper share only its analysis, and
