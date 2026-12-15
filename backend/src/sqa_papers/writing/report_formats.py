@@ -260,7 +260,8 @@ def latex(report: dict) -> str:
     out = ["% Validation report, generated " + report["generated_at"] + ".",
            "% \\input this file; it needs \\usepackage{longtable,url} and nothing else.",
            f"\\section*{{Validation report: {_tex(report['project'])}}}",
-           f"Confidential evidence is left out of this report. {_tex(COVERAGE)}", "", _tex(rule_text(report)), ""]
+           f"Confidential evidence is left out of this report. {_tex(COVERAGE)}", "",
+           _tex(rule_text(report)), ""]
     for g in report["groups"]:
         out += _tex_group(g)
     return "\n".join(out).rstrip() + "\n"
