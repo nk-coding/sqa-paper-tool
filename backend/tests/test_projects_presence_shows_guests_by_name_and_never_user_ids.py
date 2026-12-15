@@ -12,6 +12,7 @@ import re
 
 import httpx
 import pytest
+from conftest import app_origin
 from db_fixtures import app, signed_in, temp_db  # noqa: F401
 from live_api_processes import AwareClient, live_apis, until
 
@@ -60,7 +61,8 @@ def test_a_guest_sees_who_is_where_but_no_user_ids(two_apis, app):
         await until(lambda: len(seen) >= 1)  # the stream starts with the current (empty) list
         assert seen[0]["users"] == []
         member = await AwareClient.open(f"{first}/projects/{pid}/ws/{file_id}",
-                                        additional_headers={"Cookie": f"{settings.session_cookie}={cookie}"})
+                                        additional_headers={"Cookie": f"{settings.session_cookie}={cookie}",
+                                                            "Origin": app_origin()})
         await member.set_state({"user": {"name": "The Boss", "color": "#ff0000"}})
         guest_url = f"{second}/projects/{pid}/ws/{file_id}?share={token}&guest=Gast%20Gustav"
         guest = await AwareClient.open(guest_url)

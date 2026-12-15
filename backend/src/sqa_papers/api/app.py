@@ -18,6 +18,7 @@ from fastapi import FastAPI
 from .. import __version__, config, db, logscrub
 from ..auth import users
 from . import errors, routes
+from .origin import OriginCheck
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +61,7 @@ def _load_mcp() -> tuple[object, Lifespan | None] | None:
 def check_settings() -> None:
     """Fail closed before serving (docs/develop/auth.md): insecure transport or incomplete OIDC."""
     s = config.settings
-    problems = config.transport_problems(s)
+    problems = config.transport_problems(s) + config.secret_problems(s)
     if problems:
         raise RuntimeError("refusing to start: " + "; ".join(problems))
     if s.insecure_http_allowed:
@@ -93,8 +94,12 @@ def create_app(with_mcp: bool = True) -> FastAPI:
             yield
         db.close_pool()
 
+    # The interactive API docs (Swagger UI from a CDN, in the app's origin) only in development.
+    docs = config.settings.app_env == "development"
     app = FastAPI(title="SQA Paper Tool", version=__version__, lifespan=lifespan,
-                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+                  docs_url="/api/docs" if docs else None, openapi_url="/api/openapi.json" if docs else None,
+                  redoc_url=None, strict_content_type=True)
+    app.add_middleware(OriginCheck)
     errors.install(app)
     _include_routes(app)
     if mcp is not None:

@@ -13,7 +13,7 @@ def _round_trip_misses(state: bytes) -> list[tuple[tuple[int, int], int | None]]
     text = str(load_doc(state)[1])
     wanted = [(i, assoc) for i in range(len(text) + 1) for assoc in (positions.AFTER, positions.BEFORE)]
     got = positions.decode(state, positions.encode(state, wanted))
-    return [(w, g) for w, g in zip(wanted, got) if w[0] != g]
+    return [(w, g) for w, g in zip(wanted, got, strict=True) if w[0] != g]
 
 
 def test_offsets_after_emoji_in_one_item_decode_exactly():

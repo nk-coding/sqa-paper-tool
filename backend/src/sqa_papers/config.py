@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = BACKEND_DIR.parent
+DEFAULT_PEPPER = "dev-pepper-change-me"  # development only; production refuses it (secret_problems)
 
 
 def _load_dotenv(*paths: Path) -> None:
@@ -185,7 +186,7 @@ def load_settings() -> Settings:
         public_base_url=_public_base,
         session_cookie=_env("SESSION_COOKIE", "sqa_session"),
         session_days=_int("SESSION_DAYS", 14),
-        secret_pepper=_env("SECRET_PEPPER", "dev-pepper-change-me"),
+        secret_pepper=_env("SECRET_PEPPER", DEFAULT_PEPPER),
         # Secure cookies whenever the public URL is https (always in production), unless overridden.
         cookie_secure=_app_env() == "production"
         or _bool("COOKIE_SECURE", _public_base.startswith("https://")),
@@ -303,6 +304,14 @@ def transport_problems(s: Settings) -> list[str]:
 
 
 _BASE_PATH = re.compile(r"(/[A-Za-z0-9._~-]+)*")
+
+
+def secret_problems(s: Settings) -> list[str]:
+    """Production refuses an empty or default ``SECRET_PEPPER``: password and token hashes and the
+    OIDC state-cookie key would be computable from the source."""
+    if s.app_env == "production" and s.secret_pepper.strip() in ("", DEFAULT_PEPPER):
+        return ["SECRET_PEPPER must be set to a long random value with APP_ENV=production"]
+    return []
 
 
 def _oidc_problems(s: Settings, insecure: str) -> list[str]:

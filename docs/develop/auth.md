@@ -234,6 +234,28 @@ exception. Production refuses `ALLOW_INSECURE_HTTP=true` and `COOKIE_SECURE=fals
 sets `Secure` cookies. `create_app()` (and `sqa-papers serve`) refuse to start on any violation
 or on an incomplete OIDC setup (`config.transport_problems`). `scripts/dev.sh` exports
 `APP_ENV=development ALLOW_INSECURE_HTTP=true`, the tests and e2e use `APP_ENV=test`.
+Production also refuses an empty `SECRET_PEPPER` or the development default (`config.secret_problems`;
+the hashes of passwords and agent tokens and the OIDC state-cookie key would be computable), and the
+interactive API docs (`/api/docs`, `/api/openapi.json`; ReDoc is off everywhere) exist only with
+`APP_ENV=development`: Swagger UI loads from a CDN into the app's origin (guard
+`test_production_refuses_a_default_pepper_and_hides_the_api_docs.py`).
+
+### Origin check
+
+The session cookie is `SameSite=Lax`, which keeps it off cross-*site* requests but not off requests
+from a sibling host under the same registrable domain. `api/origin.py` (`OriginCheck`, a pure ASGI
+middleware, so it also sees websockets) therefore refuses every unsafe request (anything but GET,
+HEAD, OPTIONS) and every websocket handshake that **carries the session cookie** unless its `Origin`
+equals the origin of `PUBLIC_BASE_URL`: 403 `origin_mismatch`, or close code 1008 for a socket. A
+missing or `null` Origin is refused too (browsers always send one there). Requests without the
+cookie are not checked: agent tokens, share-link guests, git clients, the sign-in itself. In
+development and test the loopback aliases of a loopback `PUBLIC_BASE_URL` count as well
+(`localhost` ⇄ `127.0.0.1` ⇄ `[::1]`, same port), so the Vite dev server works under either name; open
+it under the host of `PUBLIC_BASE_URL` otherwise (the Vite proxy keeps the browser's Origin). FastAPI's
+`strict_content_type=True` is set explicitly: a JSON body must say `application/json`, so a plain
+form post cannot reach a JSON route without a preflight. Tests: every `TestClient` request sends the
+app's Origin (`tests/conftest.py`), live-socket tests pass `app_origin()`; guard
+`test_cookie_writes_and_sockets_need_the_app_origin.py`.
 
 The Helm chart has no `APP_ENV` value: `allowInsecureHttp: true` renders `APP_ENV=development`
 and `ALLOW_INSECURE_HTTP=true` and prints a loud warning in the install notes; without it the

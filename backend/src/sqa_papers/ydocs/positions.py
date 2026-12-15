@@ -202,7 +202,7 @@ def _astral_fix(state: bytes | None, current: str, landed: dict[int, tuple[Rel, 
         astral.append(astral[-1] + (ord(ch) > 0xFFFF))
     window = {i: range(max(0, at - 2 - astral[at]), at) for i, (_, at) in landed.items()}
     candidates = sorted({k for r in window.values() for k in r if k < len(current)})
-    ids = dict(zip(candidates, map(parse_rel, encode(state, [(k, AFTER) for k in candidates]))))
+    ids = dict(zip(candidates, map(parse_rel, encode(state, [(k, AFTER) for k in candidates])), strict=True))
     fixed: dict[int, int] = {}
     for i, (rel, at) in landed.items():
         hit = next((k for k in window[i] if _covers(ids.get(k), current[k], rel)), None)

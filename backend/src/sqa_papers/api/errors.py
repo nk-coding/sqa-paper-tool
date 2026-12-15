@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -33,4 +34,5 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse({"detail": exc.errors(), "code": "invalid"}, status_code=422)
+        # jsonable_encoder: a body refused for its content type comes back as raw bytes.
+        return JSONResponse({"detail": jsonable_encoder(exc.errors()), "code": "invalid"}, status_code=422)

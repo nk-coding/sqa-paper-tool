@@ -9,6 +9,7 @@ import asyncio
 
 import httpx
 import pytest
+from conftest import app_origin
 from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
 from test_ydocs_two_browsers_and_the_server_share_one_live_room import YClient, server, until  # noqa: F401
 from websockets.asyncio.client import connect
@@ -85,7 +86,8 @@ def test_a_member_demoted_to_viewer_can_no_longer_write(live, app):
 
     async def scenario() -> None:
         ws = await connect(f"{live}/projects/{pid}/ws/{file_id}",
-                           additional_headers={"Cookie": f"{settings.session_cookie}={cookie}"})
+                           additional_headers={"Cookie": f"{settings.session_cookie}={cookie}",
+                                               "Origin": app_origin()})
         client = YClient(ws)
         await ws.send(protocol.sync_step1(client.doc.get_state()))
         await until(lambda: "documentclass" in str(client.text))
