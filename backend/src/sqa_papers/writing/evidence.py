@@ -54,7 +54,8 @@ def resolve_item(conn, project_id: str, paper_ident: str, item_key: str | None, 
 
 
 def _claim_project(conn, claim_id: str) -> str:
-    row = conn.execute("SELECT project_id FROM claims WHERE id = %s", (str(claim_id),)).fetchone()
+    row = conn.execute("SELECT project_id FROM claims WHERE id = %s AND deleted_at IS NULL",
+                       (str(claim_id),)).fetchone()
     if row is None:
         raise AccessError("Claim not found", "not_found", 404)
     return str(row["project_id"])

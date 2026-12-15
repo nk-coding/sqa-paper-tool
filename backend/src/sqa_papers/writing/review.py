@@ -3,12 +3,15 @@
 A claim links a sentence of the manuscript to evidence items. A person checks the link and marks it
 ``verified`` or ``rejected`` (with a note agents can read to fix it) or resets it to ``unverified``.
 The state is shared by the project. With it the claim stores the **fingerprint** of what was
-reviewed: the normalised sentence text plus the sorted evidence item keys (for source evidence the
-hash of the cited span, so a new source version that changes it shows too). When the current
-fingerprint differs (the sentence was rewritten, evidence added or removed), the claim is
-``changed`` since its review — derived on every read, never stored. A claim whose sentence was
-deleted (anchor orphaned) has no fingerprint and the derived status ``orphaned``: it is not counted
-as verified and cannot be reviewed until it is re-attached (its stored state then applies again).
+reviewed (ADR 3 §6): the anchored text and the sentence(s) around it, comments included, plus the
+sorted evidence keys (paper items with the sha256 of the evidence file, source evidence with the hash
+of the cited span), so a new PDF or source version that changes what is cited shows too. When the
+current fingerprint differs (the sentence was rewritten, evidence added, removed or re-read from
+another file), the claim is ``changed`` since its review — derived on every read, never stored. A
+claim whose sentence was deleted (anchor orphaned) has no fingerprint and the derived status
+``orphaned``: it is not counted as verified and cannot be reviewed until it is re-attached (its stored
+state then applies again). A review names the fingerprint the person saw; when the claim moved on
+since, the server answers 409 instead of recording a judgement of other text.
 
 Only people verify: agent tokens, share-link guests and the project chat agent can read the states
 and notes but never set them (guard ``test_verify_agents_can_read_but_never_set_verified.py``).
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from ..access.common import AccessError, jsonable
 from . import _ext, latex
@@ -29,34 +33,79 @@ DISAGREES = ("partly", "does_not_support")
 MAX_NOTE = 5000
 
 
-def normalise(quote: str) -> str:
-    """Sentence text as compared for "changed": comments dropped, whitespace and ties collapsed."""
-    text = latex.mask_comments(quote or "").replace("~", " ")
+_COMMENT_END = re.compile(r"(?<!\\)(%[^\n]*?)[ \t]*\n[ \t]*")
+
+
+def normalise(text: str) -> str:
+    """LaTeX source as compared for "changed": comments kept (with the line break that ends each, so
+    text moved into or out of a comment shows), ties and other whitespace runs collapsed (a reflow of
+    the paragraph does not show)."""
+    text = _COMMENT_END.sub(lambda m: m.group(1) + " \x00 ", (text or "").replace("~", " "))
     return " ".join(text.split())
 
 
-def fingerprint(quote: str, evidence_keys: list[str]) -> str:
-    """sha256 over the normalised sentence and the sorted evidence keys (``<paper id>#<item key>``;
-    source evidence ``src:<source id>=<span sha256>`` or ``src:<source id>#<selector>=lost``)."""
-    body = normalise(quote) + "\n" + "\n".join(sorted(set(evidence_keys)))
+def fingerprint(quote: str, evidence_keys: list[str], sentence: str) -> str:
+    """sha256 over the anchored text, the sentence(s) enclosing it (``sentences``) and the sorted
+    evidence keys (``<paper id>#<item key>=<file sha256>``; source evidence ``src:<source id>=<span
+    sha256>`` or ``src:<source id>#<selector>=lost``). Macros defined elsewhere and ``\\input`` files
+    are not covered (the validation report says so)."""
+    body = "\n".join([normalise(quote), normalise(sentence), *sorted(set(evidence_keys))])
     return hashlib.sha256(body.encode()).hexdigest()[:32]
 
 
 def evidence_keys(conn, claim_ids: list[str]) -> dict[str, list[str]]:
-    """claim id → every evidence key, confidential ones included (the fingerprint covers all). Paper
-    keys are exactly as before sources existed, so a claim with paper evidence only keeps its
-    fingerprint (guard ``test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py``)."""
+    """claim id → every evidence key, confidential ones included (the fingerprint covers all). A paper
+    key names the evidence file by its sha256, so a new PDF version under the same item key changes
+    the fingerprint (ADR 3 §6; ``=none`` when the file is gone)."""
     from ..sources import evidence as source_evidence
 
     if not claim_ids:
         return {}
-    rows = conn.execute("SELECT claim_id, paper_id, item_key FROM claim_evidence "
-                        "WHERE claim_id = ANY(%s::uuid[])", (list(claim_ids),)).fetchall()
+    rows = conn.execute("SELECT e.claim_id, e.paper_id, e.item_key, f.sha256 FROM claim_evidence e "
+                        "LEFT JOIN paper_files f ON f.id = e.file_id "
+                        "WHERE e.claim_id = ANY(%s::uuid[])", (list(claim_ids),)).fetchall()
     out: dict[str, list[str]] = {}
     for r in rows:
-        out.setdefault(str(r["claim_id"]), []).append(f"{r['paper_id']}#{r['item_key']}")
+        key = f"{r['paper_id']}#{r['item_key']}={r['sha256'] or 'none'}"
+        out.setdefault(str(r["claim_id"]), []).append(key)
     for claim_id, keys in source_evidence.keys(conn, claim_ids).items():
         out.setdefault(claim_id, []).extend(keys)
+    return out
+
+
+def sentences(conn, anchors: list[dict]) -> dict[str, str]:
+    """anchor id → the source text of the sentence(s) enclosing the anchored passage
+    (``latex.sentence_around``, widened to the passage), comments included; each file is read once.
+    Orphaned anchors are left out."""
+    from . import project as P
+
+    by_file: dict[str, list[dict]] = {}
+    for a in anchors:
+        if a and a.get("state") != "orphaned" and a.get("file_id") and a.get("start") is not None:
+            by_file.setdefault(str(a["file_id"]), []).append(a)
+    out: dict[str, str] = {}
+    for file_id, placed in by_file.items():
+        text = P.read_text(conn, file_id)
+        around = latex.sentence_finder(text)
+        for a in placed:
+            start, end = int(a["start"]), int(a.get("end") or a["start"])
+            if 0 <= start <= end <= len(text):
+                s, e = around(start, end)
+                out[str(a["id"])] = text[min(s, start):max(e, end)]
+    return out
+
+
+def fingerprints(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, str | None]:
+    """claim id → its current fingerprint (None: orphaned) for claim ``rows`` whose resolved anchors
+    (API JSON) ``anchors`` holds by anchor id."""
+    keys = evidence_keys(conn, [str(r["id"]) for r in rows])
+    around = sentences(conn, list(anchors.values()))
+    out: dict[str, str | None] = {}
+    for r in rows:
+        a = anchors.get(str(r["anchor_id"])) or {}
+        quote = a.get("quote") or ""
+        out[str(r["id"])] = None if a.get("state") == "orphaned" else fingerprint(
+            quote, keys.get(str(r["id"]), []), around.get(str(a.get("id")), quote))
     return out
 
 
@@ -122,12 +171,12 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
     Agent tokens (``external``, not ``guest``) get the checker's rationale for claims whose evidence
     is all non-confidential (they read those papers whole anyway and must learn why a link fails);
     guests never get it."""
-    keys = evidence_keys(conn, [str(r["id"]) for r in rows])
+    current_of = fingerprints(conn, rows, {str(r["anchor_id"]): c.get("anchor") or {}
+                                           for r, c in zip(rows, out, strict=True)})
     people = _people(conn, {r.get("reviewed_by") for r in rows})
     for row, claim in zip(rows, out, strict=True):
-        anchor = claim.get("anchor") or {}
-        orphaned = anchor.get("state") == "orphaned"
-        current = None if orphaned else fingerprint(anchor.get("quote") or "", keys.get(str(row["id"]), []))
+        orphaned = (claim.get("anchor") or {}).get("state") == "orphaned"
+        current = current_of[str(row["id"])]
         evidence = claim.get("evidence") or []
         visible = {e["address"] for e in evidence}
         text_ok = not guest and not any(e.get("confidential") for e in evidence)
@@ -153,15 +202,23 @@ def require_person(who: Who) -> None:
 def current_fingerprint(conn, project_id: str, claim_row: dict) -> str | None:
     from . import anchored
 
-    anchor = anchored.resolve(conn, str(claim_row["anchor_id"]))
-    if anchor.get("state") == "orphaned":
-        return None
-    return fingerprint(anchor.get("quote") or "", evidence_keys(conn, [str(claim_row["id"])]).get(
-        str(claim_row["id"]), []))
+    anchor = anchored.as_json(conn, project_id, [str(claim_row["anchor_id"])])
+    return fingerprints(conn, [claim_row], anchor)[str(claim_row["id"])]
 
 
-def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = None) -> None:
-    """Record a person's decision on the claim's current sentence and evidence."""
+def require_seen(seen: str | None, current: str | None, what: str) -> None:
+    """A verification or sign-off names the fingerprint the person saw (ADR 3 §6)."""
+    if not seen:
+        raise AccessError(f"name the fingerprint of the {what} you reviewed", "invalid", 422)
+    if seen != current:
+        raise AccessError(f"The {what} changed since you opened it; look at it again before deciding.",
+                          "moved", 409)
+
+
+def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = None,
+               seen: str | None = None) -> None:
+    """Record a person's decision on the claim's current sentence and evidence. ``seen``: the claim
+    fingerprint the person reviewed (required for ``verified``/``rejected``; 409 when it moved on)."""
     from . import claims
 
     require_person(who)
@@ -171,6 +228,8 @@ def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = Non
     fp = current_fingerprint(conn, who.project_id, row) if state != "unverified" else None
     if state != "unverified" and fp is None:
         raise AccessError("The claim's passage is orphaned; re-attach it first.", "conflict", 409)
+    if state != "unverified":
+        require_seen(seen, fp, "claim")
     text = str(note if note is not None else row.get("review_note") or "").rstrip()[:MAX_NOTE]
     if state == "verified" and note is None:
         text = ""  # a fixed claim's old rejection note is done with

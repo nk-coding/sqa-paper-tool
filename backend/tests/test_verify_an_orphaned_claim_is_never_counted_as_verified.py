@@ -6,7 +6,7 @@ the stored review holds again."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401
-from verify_support import setup_project, tool
+from verify_support import put_review, setup_project, tool
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
@@ -27,7 +27,7 @@ def _verified_claims(s, fakes) -> list[str]:
             made = claims.create(conn, who, file_id=s["fid"], start=start, end=start + len(line))
             out.append(str(made["id"]))
     for cid in out:
-        done = s["member"].put(f"/api/projects/{s['pid']}/claims/{cid}/review", json={"state": "verified"})
+        done = put_review(s["member"], s["pid"], cid)
         assert done.status_code == 200, done.text
     return out
 

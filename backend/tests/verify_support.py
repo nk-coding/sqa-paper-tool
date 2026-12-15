@@ -33,3 +33,19 @@ def tool(client, name, **args):
 
 
 SENTENCE = "Attention sentence 2 is what prior work reported \\cite{k2}."
+
+
+def put_review(client, pid: str, cid: str, state: str = "verified", note: str | None = None):
+    """``PUT …/claims/{cid}/review`` naming the fingerprint the client sees now (ADR 3 §6)."""
+    listed = client.get(f"/api/projects/{pid}/claims")
+    claims = listed.json() if listed.is_success else []
+    seen = next((c["fingerprint"] for c in claims if c["id"] == cid), None)
+    body = {"state": state, "fingerprint": seen} | ({"note": note} if note is not None else {})
+    return client.put(f"/api/projects/{pid}/claims/{cid}/review", json=body)
+
+
+def put_signoff(client, groups_url: str, gid: str, note: str = ""):
+    """``PUT …/validation-groups/{gid}/signoff`` naming the group fingerprint the client sees now."""
+    listed = client.get(groups_url).json()["groups"]
+    seen = next(g["fingerprint"] for g in listed if g["id"] == gid)
+    return client.put(f"{groups_url}/{gid}/signoff", json={"note": note, "fingerprint": seen})

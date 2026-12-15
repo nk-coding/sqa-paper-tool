@@ -54,7 +54,7 @@ def _export_rows(conn, project_id: str) -> list[dict]:
         "SELECT c.id, c.kind, c.cite_keys, c.status, c.note, a.quote, a.prefix, a.suffix, a.pos_hint, "
         "f.path, g.name AS group_name FROM claims c JOIN anchors a ON a.id = c.anchor_id "
         "LEFT JOIN project_files f ON f.id = a.file_id LEFT JOIN validation_groups g ON g.id = c.group_id "
-        "WHERE c.project_id = %s ORDER BY c.id",
+        "WHERE c.project_id = %s AND c.deleted_at IS NULL ORDER BY c.id",
         (str(project_id),)).fetchall()
 
 
@@ -144,8 +144,8 @@ def _upsert(conn, project_id: str, item: dict, external: bool) -> str:
     existing = None
     if P._is_uuid(cid):
         existing = conn.execute("SELECT * FROM claims WHERE id = %s", (cid,)).fetchone()
-    if existing is not None and str(existing["project_id"]) != str(project_id):
-        existing, cid = None, ""  # an id of another project: never touch it, create a fresh claim
+    if existing is not None and (str(existing["project_id"]) != str(project_id) or existing["deleted_at"]):
+        existing, cid = None, ""  # an id of another project or a deleted claim: never touch it, create afresh
     anchor = item.get("anchor") or {}
     kind, keys, note = _claim_fields(item)
     if existing is not None:
@@ -190,9 +190,7 @@ def import_claims(conn, project_id: str, data: bytes, *, external: bool = True) 
             counts[_upsert(conn, project_id, item, external)] += 1
     for cid in doc.get("deleted") or []:
         if P._is_uuid(str(cid)):
-            cur = conn.execute("DELETE FROM anchors WHERE id = (SELECT anchor_id FROM claims "
-                               "WHERE id = %s AND project_id = %s)", (str(cid), str(project_id)))
-            counts["deleted"] += cur.rowcount
+            counts["deleted"] += claims.soft_delete(conn, project_id, [str(cid)], None)
     if any(counts[k] for k in ("created", "updated", "deleted")):
         claims.changed(conn, project_id, "*")
     return counts

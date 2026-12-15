@@ -2,12 +2,16 @@
 
 Raw SQL, rows as dicts. ``connection()`` commits on a clean exit and rolls back on error.
 Migrations are ``sqa_papers/migrations/NNN_name.sql`` applied in order and recorded in
-``schema_migrations``; each file runs in its own transaction.
+``schema_migrations``; each file runs in its own transaction. A migration that needs application code
+(recomputing fingerprints, say) adds a **data step** ``NNN_name.py`` with ``run(conn)``: data steps run
+after every pending SQL file, in order, each in its own transaction and recorded under its file name,
+so they see the final schema and the code they ship with (on a fresh database they find nothing to do).
 """
 
 from __future__ import annotations
 
 import functools
+import importlib
 import json
 import logging
 import threading
@@ -72,6 +76,24 @@ def migration_files() -> list[Path]:
     return sorted(files, key=lambda p: p.name)
 
 
+def data_steps() -> list[Path]:
+    files = [p for p in MIGRATIONS_DIR.glob("*.py") if p.name[:3].isdigit()]
+    return sorted(files, key=lambda p: p.name)
+
+
+def _run_data_steps(conn: psycopg.Connection, done: set[str]) -> list[str]:
+    applied = []
+    for path in data_steps():
+        if path.name in done:
+            continue
+        log.info("running data step %s", path.name)
+        with conn.transaction():
+            importlib.import_module(f"{__package__}.migrations.{path.stem}").run(conn)
+            conn.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (path.name,))
+        applied.append(path.name)
+    return applied
+
+
 def run_migrations() -> list[str]:
     """Apply pending migrations; returns the names applied."""
     applied: list[str] = []
@@ -90,6 +112,7 @@ def run_migrations() -> list[str]:
                 conn.execute(path.read_text(encoding="utf-8"))
                 conn.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (path.name,))
             applied.append(path.name)
+        applied += _run_data_steps(conn, done)
     return applied
 
 

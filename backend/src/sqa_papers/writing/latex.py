@@ -14,7 +14,9 @@ Offsets are Python string indices into the file text.
 
 from __future__ import annotations
 
+import bisect
 import re
+from collections.abc import Callable
 
 _CITE_CMD = re.compile(r"\\([A-Za-z]*[cC]ite[A-Za-z]*)\*?")
 _COMMENT = re.compile(r"(?<!\\)%[^\n]*")
@@ -123,6 +125,25 @@ def sentence_around(text: str, start: int, end: int, bounds: list[tuple[int, int
     """The sentence containing ``[start, end)``, trimmed of surrounding whitespace."""
     s = max(nxt for prev, nxt in bounds if nxt <= start)
     e = min(prev for prev, nxt in bounds if prev >= end)
+    return _trim_sentence(text, s, e)
+
+
+def sentence_finder(text: str) -> Callable[[int, int], tuple[int, int]]:
+    """:func:`sentence_around` for many ranges of one text: boundaries computed and sorted once, each
+    lookup a bisection (claim fingerprints cover the enclosing sentence of every claim)."""
+    bounds = boundaries(text, find_cites(text))
+    starts = sorted(nxt for _prev, nxt in bounds)
+    ends = sorted(prev for prev, _nxt in bounds)
+
+    def around(start: int, end: int) -> tuple[int, int]:
+        s = starts[bisect.bisect_right(starts, start) - 1]
+        e = ends[bisect.bisect_left(ends, end)]
+        return _trim_sentence(text, s, e)
+
+    return around
+
+
+def _trim_sentence(text: str, s: int, e: int) -> tuple[int, int]:
     while s < e and text[s].isspace():
         s += 1
     while e > s and text[e - 1].isspace():

@@ -272,7 +272,9 @@ def _inputs(project_id: str, claim_id: str) -> dict | None:
         if anchor.get("state") == "orphaned":
             return None
         items = evidence.for_claims(conn, [str(row["id"])]).get(str(row["id"]), [])
-        return {"row": row, "quote": anchor.get("quote") or "", "items": items,
+        quote = anchor.get("quote") or ""
+        return {"row": row, "quote": quote, "items": items,
+                "sentence": review.sentences(conn, [anchor]).get(str(anchor.get("id")), quote),
                 "keys": review.evidence_keys(conn, [str(row["id"])]).get(str(row["id"]), []),
                 "cited": _cited_papers(conn, project_id, row)}
 
@@ -284,6 +286,9 @@ def _apply_fix(project_id: str, claim_id: str, result: dict, found: tuple[dict, 
             added = evidence.attach(conn, claim_id, str(paper["id"]), hit["key"], via="checker")
         except AccessError:
             return None
+        prefix = f"{added['paper_id']}#{added['item_key']}="  # the key names the file (review.evidence_keys)
+        keys = review.evidence_keys(conn, [str(claim_id)])[str(claim_id)]
+        key = next(k for k in keys if k.startswith(prefix))
     item = {"address": added["address"], "paper_id": added["paper_id"], "paper_ref": added["paper_ref"],
             "item_key": added["item_key"], "title": paper.get("title"),
             "locator": {"page": hit.get("page"), "rects": hit.get("rects")}, "text": hit.get("quote")}
@@ -291,7 +296,7 @@ def _apply_fix(project_id: str, claim_id: str, result: dict, found: tuple[dict, 
                   rationale=(hit["rationale"] + " The checker linked this evidence.").strip(),
                   previous=result.get("verdict"))
     result["items"] = [*result["items"], {"address": added["address"], "relevant": True}]
-    return f"{added['paper_id']}#{added['item_key']}"
+    return key
 
 
 def judge_claim(project_id: str, claim_id: str, *, background: bool = False) -> dict | None:
@@ -352,7 +357,7 @@ def finish_claim(project_id: str, judged: dict, background: bool,
             keys.append(key)
             added.append(result["decisive"]["address"])
     result.update(added=added, checked_at=datetime.now(UTC).isoformat(), sentence=text)
-    _store(project_id, judged["id"], result, review.fingerprint(data["quote"], keys))
+    _store(project_id, judged["id"], result, review.fingerprint(data["quote"], keys, data["sentence"]))
     return result
 
 
@@ -375,17 +380,11 @@ def _store(project_id: str, claim_id: str, result: dict, fp: str) -> None:
 def due_claims(conn, project_id: str) -> list[str]:
     """Claims whose sentence or evidence changed since their last check (orphans wait)."""
     rows = conn.execute("SELECT id, anchor_id, check_fingerprint FROM claims WHERE project_id = %s "
-                        "ORDER BY created_at, id", (str(project_id),)).fetchall()
+                        "AND deleted_at IS NULL ORDER BY created_at, id", (str(project_id),)).fetchall()
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
-    keys = review.evidence_keys(conn, [str(r["id"]) for r in rows])
-    out = []
-    for r in rows:
-        a = anchors.get(str(r["anchor_id"])) or {}
-        if a.get("state") == "orphaned":
-            continue
-        if review.fingerprint(a.get("quote") or "", keys.get(str(r["id"]), [])) != r["check_fingerprint"]:
-            out.append(str(r["id"]))
-    return out
+    current = review.fingerprints(conn, rows, anchors)
+    return [str(r["id"]) for r in rows
+            if current[str(r["id"])] is not None and current[str(r["id"])] != r["check_fingerprint"]]
 
 
 def check_project(project_id: str, claim_ids: list[str] | None = None, *, background: bool = True) -> dict:
@@ -440,7 +439,7 @@ WHERE id = (
     WHERE {_CHANGED} > {_SWEPT}
       AND ({_CHANGED} <= now() - make_interval(secs => %(debounce)s)
            OR coalesce(p.claims_checked_at, p.created_at) <= now() - make_interval(secs => %(max)s))
-      AND (EXISTS (SELECT 1 FROM claims c WHERE c.project_id = p.id)
+      AND (EXISTS (SELECT 1 FROM claims c WHERE c.project_id = p.id AND c.deleted_at IS NULL)
            OR EXISTS (SELECT 1 FROM written_statements w WHERE w.project_id = p.id AND w.state = 'pending'))
     ORDER BY {_CHANGED} LIMIT 1 FOR UPDATE SKIP LOCKED)
 RETURNING id

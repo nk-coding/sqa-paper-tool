@@ -12,6 +12,7 @@ import zipfile
 
 from db_fixtures import app, temp_db  # noqa: F401
 from groups_support import assign, call, guest, make_group, two_claims, verify
+from verify_support import put_signoff
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
@@ -31,7 +32,7 @@ def _prepared(app, fakes) -> dict:
     s["member"].patch(f"{s['groups']}/{s['gid']}", json={"description": "Numbers of the evaluation"})
     assign(s, s["gid"], s["a"], s["b"])
     verify(s, s["a"], s["b"])
-    signed = s["member"].put(f"{s['groups']}/{s['gid']}/signoff", json={"note": "checked twice"})
+    signed = put_signoff(s["member"], s["groups"], s["gid"], "checked twice")
     assert signed.status_code == 200, signed.text
     return s
 
@@ -47,7 +48,8 @@ def test_the_markdown_report_names_reviewers_and_leaves_confidential_evidence_ou
     assert out.status_code == 200, out.text
     assert out.headers["content-disposition"].startswith('attachment; filename="validation-report-rq1')
     text = out.text
-    assert "## RQ1 & {accuracy}_50%" in text and "Numbers of the evaluation" in text
+    assert "## RQ1 \\& \\{accuracy\\}\\_50%" in text and "Numbers of the evaluation" in text  # escaped
+    assert text.index("**Sign-off:**") < text.index("Numbers of the evaluation")  # before the description
     assert f"Signed off by {NAME}" in text and "(current)" in text and "checked twice" in text
     assert f"verified by {NAME}" in text and "main.tex:3" in text
     assert f"`{s['paper']['ref']}#s:2`" in text and "Attention sentence 2" in text and "version 1" in text

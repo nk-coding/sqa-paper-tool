@@ -98,9 +98,11 @@ says) and a **sign-off**.
 
 **Signing off.** Once every claim of a group is verified, a person with the editor role signs it off,
 with an optional note (the dialog lists the claims that still block it, each opens in the queue).
-The sign-off stores a fingerprint of the members — which claims, what each one says and cites, and
-its review state. When a claim joins or leaves the group, its sentence or evidence changes, or it is
-reviewed again, the sign-off shows **changed since sign-off** until someone signs it off again.
+The sign-off stores a fingerprint of the group — its name and description, which claims, what each one
+says and cites, and its review state. When the group is renamed or re-described, a claim joins or
+leaves it, its sentence or evidence changes, or it is reviewed again, the sign-off shows **changed
+since sign-off** until someone signs it off again. If the group changed while the dialog was open, the
+sign-off is refused and the dialog shows the group as it is now.
 Every sign-off and revoke is kept in the group's history. Agents can create groups and move claims,
 but never sign off.
 
@@ -117,8 +119,15 @@ export.
 ## Changed since verified
 
 A review holds for exactly what you saw. With the decision the tool stores a fingerprint of the
-sentence (whitespace aside) and of the evidence items. If the sentence is rewritten or evidence is
-added or removed afterwards, the claim shows as **changed since review** and is back in *To verify*.
+sentence around the claim (its LaTeX source with comments, whitespace aside) and of the evidence items,
+including the PDF version of each paper item. If the sentence is rewritten, evidence is added or
+removed, or an item is linked again from a new PDF version afterwards, the claim shows as **changed
+since review** and is back in *To verify*. If the claim changed while you were looking at it, your
+decision is not recorded: the claim reloads and you decide on what it says now. Macros defined
+elsewhere and included files are not part of the fingerprint.
+
+Deleting a claim needs the editor role. A deleted claim disappears from every view, but its review
+history is kept.
 
 ## Text deleted
 

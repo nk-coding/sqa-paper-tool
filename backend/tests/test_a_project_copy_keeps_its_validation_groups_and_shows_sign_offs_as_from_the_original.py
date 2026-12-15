@@ -7,6 +7,7 @@ original's groups are untouched."""
 
 from db_fixtures import app, temp_db  # noqa: F401
 from test_projects_support import files_by_path, live_text, owner_with_project  # noqa: F401
+from verify_support import put_review, put_signoff
 
 SIGNED = "The signed sentence holds."
 CHANGED = "The changed sentence holds."
@@ -32,7 +33,7 @@ def _project(app):
         ids[sentence] = _ok(owner.post(f"/api/projects/{pid}/claims", json={
             "file_id": intro, "start": start, "end": start + len(sentence),
             "evidence": [{"paper": "src:lab#L1"}]}))["id"]
-        _ok(owner.put(f"/api/projects/{pid}/claims/{ids[sentence]}/review", json={"state": "verified"}))
+        _ok(put_review(owner, pid, ids[sentence]))
     return owner, pid, ids
 
 
@@ -42,7 +43,7 @@ def _group(owner, pid: str, name: str, description: str, members: list[str], sig
     if members:
         _ok(owner.post(f"{base}/assign", json={"claims": members, "group_id": gid}))
     if sign:
-        _ok(owner.put(f"{base}/{gid}/signoff", json={"note": f"{name} checked"}))
+        _ok(put_signoff(owner, base, gid, f"{name} checked"))
     return gid
 
 

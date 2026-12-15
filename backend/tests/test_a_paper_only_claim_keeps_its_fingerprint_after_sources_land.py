@@ -1,7 +1,7 @@
-"""Guard (ADR 2 §5, §12): sources extend the claim fingerprint without touching paper evidence. A claim
-whose evidence is papers only gets exactly the hash it had before sources existed (its keys stay
-``<paper id>#<item key>``), so no existing review turns ``changed`` when sources land or when other
-claims cite them; source evidence adds keys that cover the cited span."""
+"""Guard (ADR 2 §5, §12; ADR 3 §6): the claim fingerprint formula is fixed by a literal, and sources
+extend it without touching paper evidence. A paper key is ``<paper id>#<item key>=<file sha256>``, so
+a claim citing papers only keeps its hash while sources land or other claims cite them, and no existing
+review turns ``changed``; source evidence adds keys that cover the cited span."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401
@@ -11,13 +11,15 @@ from writing_fakes import fakes  # noqa: F401
 from sqa_papers import db
 from sqa_papers.writing import anchored, review
 
-PAPER_IDS = ["11111111-1111-1111-1111-111111111111#s:2", "22222222-2222-2222-2222-222222222222#fig:3"]
+PAPER_IDS = ["11111111-1111-1111-1111-111111111111#s:2=" + "a" * 64,
+             "22222222-2222-2222-2222-222222222222#fig:3=none"]
 
 
 def test_the_fingerprint_formula_is_the_one_reviews_were_stored_with():
-    # Literal computed with the formula of migration 013 (normalised sentence + sorted paper keys).
-    assert review.fingerprint("Prior work~reported  it \\cite{k2}. % note", PAPER_IDS) == \
-        "b13bc434c0b8bb3d28da959107a69deb"
+    # Literal of the formula of migration 022 (anchored text + enclosing sentence, comments kept, and
+    # sorted evidence keys). The formula of 013 lives on frozen in the 022 data step (its own guard).
+    quote = "Prior work~reported  it \\cite{k2}. % note"
+    assert review.fingerprint(quote, PAPER_IDS, "So " + quote) == "ef5b61473505be5cf049354491164183"
 
 
 def test_a_paper_only_claim_keeps_its_hash_and_its_review_while_sources_are_cited(app, fakes):
@@ -26,10 +28,13 @@ def test_a_paper_only_claim_keeps_its_hash_and_its_review_while_sources_are_cite
     with db.connection() as conn:
         keys = review.evidence_keys(conn, [paper_claim])[paper_claim]
         row = conn.execute("SELECT anchor_id FROM claims WHERE id = %s", (paper_claim,)).fetchone()
-        quote = anchored.resolve(conn, str(row["anchor_id"]))["quote"]
-    assert keys == [f"{s['paper']['id']}#s:2"]
+        anchor = anchored.resolve(conn, str(row["anchor_id"]))
+        quote = anchor["quote"]
+    [key] = keys
+    assert key.startswith(f"{s['paper']['id']}#s:2=") and len(key.split("=")[1]) == 64
     before = claim(s["member"], s, paper_claim)["fingerprint"]
-    assert before == review.fingerprint(quote, keys)
+    with db.connection() as conn:
+        assert before == review.fingerprint(quote, keys, review.sentences(conn, [anchor])[anchor["id"]])
     verify(s, paper_claim)
 
     assert upload(s["member"], s["pid"], CODE).status_code == 201

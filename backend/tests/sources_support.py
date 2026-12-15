@@ -4,7 +4,7 @@ a claim on its sentence and the calls the guards repeat."""
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-from verify_support import SENTENCE, setup_project, tool
+from verify_support import SENTENCE, put_review, setup_project, tool
 
 from sqa_papers import db
 from sqa_papers.projects import share
@@ -50,7 +50,7 @@ def claim(client: TestClient, s: dict, cid: str) -> dict:
 
 
 def verify(s: dict, cid: str) -> None:
-    done = s["member"].put(f"/api/projects/{s['pid']}/claims/{cid}/review", json={"state": "verified"})
+    done = put_review(s["member"], s["pid"], cid)
     assert done.status_code == 200, done.text
 
 

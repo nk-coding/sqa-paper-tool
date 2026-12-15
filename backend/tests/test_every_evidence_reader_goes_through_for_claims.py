@@ -21,6 +21,7 @@ ALLOWED = {
     "papers.py": "merging duplicate papers rewrites their evidence",
     "projects/copying.py": "copying a project's claims with their paper evidence",
     "sources/copying.py": "copying a project's sources and the source evidence of its copied claims",
+    "migrations/022_verification_binds_to_what_was_seen.py": "the frozen pre-022 fingerprint keys",
 }
 BOTH = {"writing/statements.py"}
 

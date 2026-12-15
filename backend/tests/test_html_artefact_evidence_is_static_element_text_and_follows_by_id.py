@@ -96,4 +96,4 @@ def test_the_validation_report_names_the_element_and_its_static_text(app, fakes)
     out = s["member"].get(f"/api/projects/{s['pid']}/validation-groups/report", params={"format": "md"})
     assert out.status_code == 200, out.text
     assert "element #table-summary, static text" in out.text
-    assert "> RQ | F1\n" in out.text and "> RQ1 | 0.91" in out.text
+    assert "> RQ \\| F1\n" in out.text and "> RQ1 \\| 0.91" in out.text  # escaped: no table

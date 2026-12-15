@@ -32,7 +32,7 @@ SELECT p.id, p.ref, p.title, p.authors, p.year, p.venue, p.abstract, p.doi, p.ar
        p.state IN ('registered', 'failed') AS wanted,
        (SELECT k.key FROM project_bib_keys k WHERE k.project_id = pp.project_id AND k.paper_id = p.id
          ORDER BY (k.source = 'managed') DESC, k.key LIMIT 1) AS key,
-       (SELECT count(*) FROM claims c WHERE c.project_id = pp.project_id AND (
+       (SELECT count(*) FROM claims c WHERE c.project_id = pp.project_id AND c.deleted_at IS NULL AND (
            EXISTS (SELECT 1 FROM claim_evidence e WHERE e.claim_id = c.id AND e.paper_id = p.id)
            OR c.cite_keys && ARRAY(SELECT k.key FROM project_bib_keys k
                                     WHERE k.project_id = pp.project_id AND k.paper_id = p.id))) AS claim_count

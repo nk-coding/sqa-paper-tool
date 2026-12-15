@@ -1,21 +1,31 @@
 """Guard: a person's verdict on a claim holds for exactly the sentence and evidence they reviewed.
-The review stores a fingerprint (normalised sentence text + evidence item keys); when the sentence is
-rewritten or the evidence set changes, the claim shows as ``changed`` until someone reviews it
-again. Whitespace and line breaks alone are not a change. Who and when are recorded."""
+The review stores a fingerprint (anchored text and its enclosing sentence, comments included, plus the
+evidence keys); when the sentence is rewritten, a comment in it changes or the evidence set changes,
+the claim shows as ``changed`` until someone reviews it again. Whitespace and line breaks alone are not
+a change. Who and when are recorded."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401
-from verify_support import SENTENCE, setup_project, tool
+from verify_support import SENTENCE, put_review, setup_project, tool
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers.writing import review
 
 
-def test_the_fingerprint_ignores_whitespace_but_not_words_or_evidence():
-    base = review.fingerprint("A  sentence\n about~X.", ["p#s:1", "p#s:2"])
-    assert base == review.fingerprint("A sentence about X.", ["p#s:2", "p#s:1"])
-    assert base != review.fingerprint("A sentence about Y.", ["p#s:1", "p#s:2"])
-    assert base != review.fingerprint("A sentence about X.", ["p#s:1"])
+def test_the_fingerprint_ignores_whitespace_but_not_words_comments_context_or_evidence():
+    def fp(quote, keys, sentence=None):
+        return review.fingerprint(quote, keys, quote if sentence is None else sentence)
+
+    base = fp("A  sentence\n about~X.", ["p#s:1", "p#s:2"])
+    assert base == fp("A sentence about X.", ["p#s:2", "p#s:1"])
+    assert base != fp("A sentence about Y.", ["p#s:1", "p#s:2"])
+    assert base != fp("A sentence about X.", ["p#s:1"])
+    commented = fp("A sentence % not\nabout X.", ["p#s:1"])
+    assert commented != fp("A sentence about X.", ["p#s:1"])  # a comment is part of what was seen
+    assert commented != fp("A sentence % not about X.", ["p#s:1"])  # moving words into it shows
+    assert commented == fp("A sentence % not \n  about X.", ["p#s:1"])
+    span = "it holds"
+    assert fp(span, [], "We show it holds.") != fp(span, [], "It is not the case that it holds.")
 
 
 def _claim(s, client=None):
@@ -31,7 +41,7 @@ def test_verified_turns_changed_when_evidence_or_sentence_changes(app, fakes):
     assert linked.status_code == 200, linked.text
     cid = linked.json()["claim"]
     url = f"/api/projects/{s['pid']}/claims/{cid}/review"
-    done = s["member"].put(url, json={"state": "verified"})
+    done = put_review(s["member"], s["pid"], cid)
     assert done.status_code == 200, done.text
     assert done.json()["review"]["status"] == "verified"
     assert done.json()["review"]["by"]["id"] == str(s["owner"]["id"]) and done.json()["review"]["at"]
@@ -41,7 +51,7 @@ def test_verified_turns_changed_when_evidence_or_sentence_changes(app, fakes):
     assert more.status_code == 200 and more.json()["claim"] == cid
     assert _claim(s)["review"] == {**_claim(s)["review"], "state": "verified", "status": "changed"}
 
-    s["member"].put(url, json={"state": "rejected", "note": "s:3 is about something else"})
+    put_review(s["member"], s["pid"], cid, "rejected", "s:3 is about something else")
     assert _claim(s)["review"]["status"] == "rejected"
     text = fakes.docs.texts[s["fid"]]
     fakes.docs.texts[s["fid"]] = text.replace("prior work reported", "prior work claimed")

@@ -4,7 +4,7 @@ short calls for the group routes."""
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-from verify_support import SENTENCE, setup_project, tool
+from verify_support import SENTENCE, put_review, setup_project, tool
 
 from sqa_papers import db
 
@@ -39,7 +39,7 @@ def assign(s, group_id: str | None, *claim_ids: str) -> None:
 
 def verify(s, *claim_ids: str) -> None:
     for cid in claim_ids:
-        done = s["member"].put(f"/api/projects/{s['pid']}/claims/{cid}/review", json={"state": "verified"})
+        done = put_review(s["member"], s["pid"], cid)
         assert done.status_code == 200, done.text
 
 

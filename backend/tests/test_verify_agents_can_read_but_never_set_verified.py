@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from db_fixtures import app, temp_db  # noqa: F401
 from fastapi.testclient import TestClient
-from verify_support import SENTENCE, setup_project, tool
+from verify_support import SENTENCE, put_review, setup_project, tool
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import access, chat, db
@@ -50,7 +50,7 @@ def test_tokens_and_guests_are_refused_and_read_the_note(app, fakes):
     guest = TestClient(app, headers={"X-Share-Token": link["token"], "X-Guest-Name": "Gast"})
     assert guest.put(url, json={"state": "verified"}).status_code == 403
 
-    rejected = s["member"].put(url, json={"state": "rejected", "note": "Use the table instead"})
+    rejected = put_review(s["member"], s["pid"], cid, "rejected", "Use the table instead")
     assert rejected.status_code == 200, rejected.text
     seen = tool(s["token"], "list_claim_reviews", filter="rejected").json()
     assert [(i["id"], i["review"]["note"]) for i in seen["items"]] == [(cid, "Use the table instead")]

@@ -23,6 +23,7 @@ artefact and image sources ([Sources](#sources), migration `018_sources.sql`); d
 | `written_statements` | sentences agents wrote (anchored), classified `pending` → `literature` \| `other`, or `dismissed` by a person |
 | `suggestions.evidence` | `[{sentence, address}]` the project chat attaches to a proposed edit |
 | `claim_review_log.evidence` | the evidence keys a review's fingerprint covered |
+| `claims.deleted_at`, `deleted_by`; `validation_groups.deleted_at`, `deleted_by` | soft deletion (migration `022`): the row and its review or sign-off log stay, every reader skips it |
 | `sources`, `source_versions`, `claim_source_evidence` | project sources, their immutable versions and the spans claims cite ([Sources](#sources)) |
 | `claims.group_id` | the claim's validation group (`NULL` = ungrouped; deleting a group ungroups) |
 | `validation_groups` | per project: name (unique, case-insensitive), description, `position`, the stored sign-off (`signoff_state` `none`\|`signed`, `signoff_fingerprint`, note, who, when), `created_via` |
@@ -30,13 +31,41 @@ artefact and image sources ([Sources](#sources), migration `018_sources.sql`); d
 
 ## Fingerprint and "changed since verified"
 
-`review.fingerprint(quote, evidence_keys)` = sha256 over the anchored sentence — LaTeX comments
-dropped, `~` and whitespace runs collapsed — and the sorted evidence keys `<paper id>#<item key>`
-(confidential ones included). A review stores the fingerprint of that moment. On every read
-(`claims.list_claims` → `review.decorate`) the current fingerprint is computed from the resolved
-anchor; a reviewed claim whose fingerprint differs has the derived status **`changed`**. Nothing is
-stored for it, so it cannot go stale: rewording the sentence, re-attaching it to other text, adding
-or removing evidence all show, a reflow of the paragraph does not.
+`review.fingerprint(quote, evidence_keys, sentence)` = sha256 over the anchored text, the sentence(s)
+enclosing it (`review.sentences`: `latex.sentence_around`, widened to the anchored span; each file is
+read once and its boundaries bisected) and the sorted evidence keys (confidential ones included). Text
+is compared with its LaTeX comments **kept** (the line break that ends a comment is kept too, so words
+moved into or out of a comment show); `~` and other whitespace runs are collapsed. A paper evidence key
+is `<paper id>#<item key>=<sha256 of the evidence file>` (`=none` when the file is gone), so a new PDF
+version under the same address changes it (ADR 3 §6, guard
+`test_a_new_pdf_version_under_a_cited_item_marks_the_verified_claim_changed.py`). A review stores the
+fingerprint of that moment. On every read (`claims.list_claims` → `review.decorate` →
+`review.fingerprints`) the current fingerprint is computed from the resolved anchor; a reviewed claim
+whose fingerprint differs has the derived status **`changed`**. Nothing is stored for it, so it cannot
+go stale: rewording the sentence or the words around the anchored span ("It is not the case that …"),
+editing a comment inside it, re-attaching it to other text, adding or removing evidence, or relinking
+an item from a new PDF version all show; a reflow of the paragraph does not. Not covered: macros
+defined elsewhere and `\input` files (the validation report says so).
+
+**Reviews bind to what was seen.** `PUT …/claims/{id}/review {state, note, fingerprint}` names the
+claim fingerprint the person saw (`claim.fingerprint` of the list they read): 422 without it for
+`verified` / `rejected`, **409 `moved`** when the claim changed in between (nothing is recorded; the
+browser reloads the item and the person looks again). Resetting to `unverified` needs none
+(`review.require_seen`, guard
+`test_a_review_names_the_fingerprint_it_saw_and_is_refused_when_the_claim_moved_on.py`).
+
+**Deleting** a claim needs the editor role (REST and `delete_claim`) and is soft (`claims.soft_delete`):
+the claim leaves every view, its row, anchor and `claim_review_log` stay, so deleting and re-creating
+cannot shed a rejection; a git push's `deleted` ids are soft-deleted the same way, and a pushed id of a
+deleted claim creates a fresh claim (guard
+`test_a_deleted_claim_keeps_its_review_log_and_only_editors_delete_claims.py`).
+
+**Migration 022** changed the formula. Its data step (`migrations/022_verification_binds_to_what_was_seen.py`,
+run by `db.run_migrations` after the SQL files) recomputes every stored `review_fingerprint`,
+`check_fingerprint` and sign-off fingerprint that matched the old formula, so existing verifications
+and sign-offs stay current and no check is due again; one that was already stale stays `changed`
+(guard `test_existing_verifications_survive_the_fingerprint_change.py`, which pins the frozen old
+formula with the literal of migration 013).
 
 An orphaned anchor (the sentence was deleted) has no fingerprint: the claim's derived status is
 **`orphaned`**, whatever its stored state. It is not counted as verified (`counts.done`), it matches
@@ -53,8 +82,9 @@ pending re-attach (guards `test_verify_an_orphaned_claim_is_never_counted_as_ver
 Source evidence adds its own keys to the same sorted list: `src:<source id>=<span sha256>` for a
 current span (the hash of the cited text, so a span that only moved to other lines keeps the key) and
 `src:<source id>#<selector>=lost` for a span that could not be followed. A claim with paper evidence
-only has exactly the keys, and so the fingerprint, it had before sources existed (guard
-`test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`, a literal fingerprint).
+only keeps its keys, and so its fingerprint, while sources land or other claims cite them (guard
+`test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`, which also pins the formula with
+a literal fingerprint).
 
 Why a fingerprint and not timestamps: `updated_at` changes for things that do not change what was
 reviewed (notes, checker runs, kind), and a sentence edit does not touch the claim row at all (the
@@ -87,7 +117,9 @@ in [Agent parity](./agent-parity).
    `supports` with `previous` kept. The checker never removes evidence.
 4. Stores `check_result`, `check_fingerprint` (of the sentence it read plus the keys after its own
    additions, so its fix does not make the claim due again) and maps the verdict onto the claim's
-   `status` (`supported` / `partial` / `unsupported` / `unchecked`, `error` on a failed call).
+   `status` (`supported` / `partial` / `unsupported` / `unchecked`, `error` on a failed call). Only
+   the checker writes `status` (and the members-only manual verify, `POST …/claims/{id}/verify`):
+   `PATCH …/claims/{id}` takes kind, cite keys and note and refuses any other field with 422.
 
 Model calls run without a pooled connection held.
 
@@ -213,16 +245,20 @@ to by its index, and Home/End reach the ends of the whole queue.
   `cannot_judge`, or `pending` while none is current) and `unsupported` (no evidence, or the checker
   says `does_not_support`). `GET /verify?group=<id|none>` and `list_claim_reviews(group=…)` limit the
   queue (items and counts) to one group.
-- **Sign-off**: `PUT …/validation-groups/{id}/signoff {note}` needs a person (`review.require_person`:
-  no token, share-link visitor — signed in or not — or chat agent) with the editor role, a group with at least one claim and every
-  member `verified`; otherwise 409 with `blocking: [{claim, fingerprint, status, path, sentence}]`.
-  It stores `groups.fingerprint(members)` — sha256 (first 32 hex, like the claim fingerprint) over
-  the sorted lines `<claim id> <claim fingerprint> <claim status>` — and logs it.
-  `DELETE …/signoff` revokes (logged too). The status `none` / `signed` / `changed` is derived on
-  every read: a member joining or leaving, a rewritten sentence, new or removed evidence, or a new
-  review changes the fingerprint. Nothing is reset by triggers, so it cannot go stale.
+- **Sign-off**: `PUT …/validation-groups/{id}/signoff {note, fingerprint}` needs a person
+  (`review.require_person`: no token, share-link visitor — signed in or not — or chat agent) with the
+  editor role, a group with at least one claim and every member `verified`; otherwise 409 with
+  `blocking: [{claim, fingerprint, status, path, sentence}]`. `fingerprint` is the group fingerprint the
+  person saw (every group in `GET …/validation-groups` carries it): 422 without it, 409 `moved` when the
+  group changed since. It stores `groups.fingerprint(row, members)` — sha256 (first 32 hex, like the
+  claim fingerprint) over the group's name and description (ADR 3 §6) and the sorted lines `<claim id>
+  <claim fingerprint> <claim status>` — and logs it. `DELETE …/signoff` revokes (logged too). The
+  status `none` / `signed` / `changed` is derived on every read: a rename or new description, a member
+  joining or leaving, a rewritten sentence, new or removed evidence, or a new review changes the
+  fingerprint. Nothing is reset by triggers, so it cannot go stale.
 - **Managing** (create, rename, describe, move with `position`, delete, `POST …/assign {claims,
-  group_id}`): editor role, people and agent tokens; share-link guests read only. Events: `groups`
+  group_id}`): editor role, people and agent tokens; share-link guests read only. Deleting is soft:
+  the group's row and `validation_group_log` stay, its claims become ungrouped, its name is free again. Events: `groups`
   (managing, sign-off) and `claims` for the moved claims (no new check: the link is the same).
 - **Git**: `.sqa/claims.json` names a grouped claim's group (`"group": "RQ1"`); a pushed name joins
   that group (created with `created_via = 'git'`), `null` ungroups, a missing key keeps the group.
@@ -240,7 +276,12 @@ in order plus an *Ungrouped* part when there are ungrouped claims (it has no sig
 follows the external rules whoever exports: evidence the project holds confidentially is left out and
 counted (`n evidence items withheld (confidential)`), and the checker's rationale appears only for
 claims whose evidence is all open and whose check is current. Reviewers and signers appear by display
-name (ADR 2 open question 4). LaTeX is a fragment for `\input` (escaped; `longtable` and `url` only),
+name (ADR 2 open question 4). Every format puts a group's sign-off line before its description (no
+description can pose as one) and says that a review does not cover macros defined elsewhere or included
+files. Markdown escapes every interpolated value (`report_formats.md_text`; addresses as code spans,
+`md_code`): no name, description, note or sentence opens a heading, list, link, HTML comment or table
+(guard `test_the_markdown_report_escapes_user_text_and_signs_off_before_the_description.py`).
+LaTeX is a fragment for `\input` (escaped; `longtable` and `url` only),
 HTML one page with inline CSS and no scripts; the zip adds `evidence/<n>-<address>.txt` with each
 cited excerpt. Source evidence (`src:` addresses) goes through `validation_report.source_entry`: the
 project path or name, `v<seq>`, the selector (`L10-L42`) and the cited span; code keeps its line
@@ -685,6 +726,11 @@ over the static text (what the checker judges).
 `test_a_claims_validation_group_travels_through_git_by_name.py`,
 `test_source_addresses_parse_into_one_canonical_form.py`,
 `test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`,
+`test_a_new_pdf_version_under_a_cited_item_marks_the_verified_claim_changed.py`,
+`test_a_review_names_the_fingerprint_it_saw_and_is_refused_when_the_claim_moved_on.py`,
+`test_a_deleted_claim_keeps_its_review_log_and_only_editors_delete_claims.py`,
+`test_existing_verifications_survive_the_fingerprint_change.py`,
+`test_the_markdown_report_escapes_user_text_and_signs_off_before_the_description.py`,
 `test_a_new_source_version_marks_citing_claims_changed_only_when_the_span_changed.py`,
 `test_lost_source_evidence_turns_the_claim_changed_and_cannot_judge.py`,
 `test_confidential_sources_reach_tokens_only_as_capped_budgeted_excerpts.py`,

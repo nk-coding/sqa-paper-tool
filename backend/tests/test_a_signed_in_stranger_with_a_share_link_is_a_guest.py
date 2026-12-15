@@ -16,6 +16,7 @@ import pytest
 from db_fixtures import app, signed_in, temp_db  # noqa: F401
 from fastapi.testclient import TestClient
 from sources_support import CODE, claim_on_sentence, setup, upload
+from verify_support import put_review
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
@@ -193,5 +194,5 @@ def test_a_member_who_also_sends_a_share_token_keeps_the_member_view(app, fakes)
     assert s["secret"]["ref"] in {e.get("paper_ref") for e in claim["evidence"]}
     assert claim["verdict"]["reason"] == VERDICT
     assert s["member"].get(f"{s['base']}/validation-groups/report").status_code == 200
-    review = member.put(f"{s['base']}/claims/{s['cid']}/review", json={"state": "verified"})
+    review = put_review(member, s["pid"], s["cid"])
     assert review.status_code == 200, review.text

@@ -1,6 +1,6 @@
 """Claims: passages linked to evidence items of library papers. Reading, ``scan`` and ``context``
 (what a new claim on a range defaults to): viewer; creating, editing, evidence, verification and
-suggestions of evidence: commenter; re-attaching (``PUT …/{claim_id}/anchor``): editor.
+suggestions of evidence: commenter; re-attaching (``PUT …/{claim_id}/anchor``) and deleting: editor.
 
 Share-link guests never see or attach evidence of confidential papers and get no library text
 (addresses and locators only). Agent tokens see and attach all of the project's papers, with item text
@@ -12,7 +12,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ... import db, hourly_limits
 from ...api.errors import api_error
@@ -40,10 +40,14 @@ class ClaimCreate(Range):
 
 
 class ClaimPatch(BaseModel):
+    """Kind, cite keys and note. The checker's ``status`` is written only by the checker job (ADR 3 §6):
+    a body naming it (or any other field) is refused with 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
     kind: str | None = None
     cite_keys: list[str] | None = Field(default=None, max_length=100)
     note: str | None = Field(default=None, max_length=5000)
-    status: str | None = None
 
 
 def _internal_only(who: Who) -> None:
@@ -97,7 +101,8 @@ def patch_claim(claim_id: UUID, body: ClaimPatch, who: Who = Depends(COMMENTER))
 
 
 @router.delete("/{claim_id}", status_code=204)
-def delete_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> None:
+def delete_claim(claim_id: UUID, who: Who = Depends(EDITOR)) -> None:
+    """Soft delete (editors; the review log stays)."""
     with access_errors(), db.connection() as conn:
         claims.delete(conn, who, str(claim_id))
 

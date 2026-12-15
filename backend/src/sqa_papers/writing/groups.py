@@ -5,10 +5,12 @@ Claims join named, ordered groups of their project (``claims.group_id``: at most
 rename, describe, reorder and delete groups and assign claims. Every group has **progress** counts,
 computed from the claim list on every read (exact, like the Verify queue's counts), and a person's
 **sign-off**: allowed once the group has a claim and every member is ``verified``. The sign-off
-stores the group fingerprint (:func:`fingerprint`); when the current one differs — a member joined or
-left, its sentence or evidence changed, a member was reviewed again — the sign-off shows ``changed``,
-derived and never stored. Only people sign off (``review.require_person`` and the editor role): no
-agent tool calls :func:`sign_off` or :func:`revoke` (guard
+stores the group fingerprint (:func:`fingerprint`); when the current one differs — the group was
+renamed or re-described, a member joined or left, its sentence or evidence changed, a member was
+reviewed again — the sign-off shows ``changed``, derived and never stored. A sign-off names the
+fingerprint the person saw (409 when the group moved on since). Deleting a group is soft
+(``deleted_at``): its sign-off log stays, its claims become ungrouped. Only people sign off
+(``review.require_person`` and the editor role): no agent tool calls :func:`sign_off` or :func:`revoke` (guard
 ``test_agents_can_group_claims_but_never_sign_off_a_group.py``).
 """
 
@@ -40,12 +42,14 @@ def member_line(claim: dict) -> dict:
             "status": (claim.get("review") or {}).get("status") or "unverified"}
 
 
-def fingerprint(members: list[dict]) -> str:
-    """sha256 over the sorted lines ``<claim id> <claim fingerprint> <claim status>`` (ADR 2 §5).
+def fingerprint(row: dict, members: list[dict]) -> str:
+    """sha256 over the group's name and description (ADR 3 §6) and the sorted lines ``<claim id>
+    <claim fingerprint> <claim status>`` of its members (ADR 2 §5).
 
     An orphaned member has no claim fingerprint (``-``); it cannot be verified anyway."""
     lines = sorted(f"{m['claim']} {m['fingerprint'] or '-'} {m['status']}" for m in map(member_line, members))
-    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:32]
+    head = json.dumps([row.get("name") or "", row.get("description") or ""], ensure_ascii=False)
+    return hashlib.sha256("\n".join([head, *lines]).encode()).hexdigest()[:32]
 
 
 def verdict_of(claim: dict) -> str:
@@ -71,7 +75,7 @@ def signoff_status(row: dict, members: list[dict]) -> str:
     """``none`` | ``signed`` (the members are as they were signed) | ``changed``."""
     if row.get("signoff_state") != "signed":
         return "none"
-    return "signed" if row.get("signoff_fingerprint") == fingerprint(members) else "changed"
+    return "signed" if row.get("signoff_fingerprint") == fingerprint(row, members) else "changed"
 
 
 def blocking(members: list[dict]) -> list[dict]:
@@ -85,8 +89,8 @@ def blocking(members: list[dict]) -> list[dict]:
 
 
 def _rows(conn, project_id: str) -> list[dict]:
-    return conn.execute("SELECT * FROM validation_groups WHERE project_id = %s ORDER BY position, created_at",
-                        (str(project_id),)).fetchall()
+    return conn.execute("SELECT * FROM validation_groups WHERE project_id = %s AND deleted_at IS NULL "
+                        "ORDER BY position, created_at", (str(project_id),)).fetchall()
 
 
 def group_row(conn, project_id: str, ref: str) -> dict:
@@ -94,11 +98,12 @@ def group_row(conn, project_id: str, ref: str) -> dict:
     ref = str(ref or "").strip()
     row = None
     if P._is_uuid(ref):
-        row = conn.execute("SELECT * FROM validation_groups WHERE project_id = %s AND id = %s",
-                           (str(project_id), ref)).fetchone()
+        row = conn.execute("SELECT * FROM validation_groups WHERE project_id = %s AND id = %s "
+                           "AND deleted_at IS NULL", (str(project_id), ref)).fetchone()
     if row is None and ref:
         row = conn.execute("SELECT * FROM validation_groups WHERE project_id = %s "
-                           "AND lower(name) = lower(%s)", (str(project_id), ref)).fetchone()
+                           "AND lower(name) = lower(%s) AND deleted_at IS NULL",
+                           (str(project_id), ref)).fetchone()
     if row is None:
         raise AccessError(f"Validation group {ref!r} not found", "not_found", 404)
     return row
@@ -112,14 +117,16 @@ def members_by_group(claim_list: list[dict]) -> dict[str | None, list[dict]]:
 
 
 def view(row: dict, members: list[dict], people: dict) -> dict:
-    """A group as the API shows it: name, place, progress and the derived sign-off."""
+    """A group as the API shows it: name, place, progress, the derived sign-off and the group
+    ``fingerprint`` a sign-off names (it covers every member whatever the caller's view)."""
     return jsonable({
         "id": row["id"], "name": row["name"], "description": row["description"], "position": row["position"],
         "created_via": row["created_via"], "created_at": row["created_at"], "progress": progress(members),
         "signoff": {"status": signoff_status(row, members), "note": row["signoff_note"],
                     "by": people.get(str(row["signed_by"])) if row["signed_by"] else None,
                     "at": row["signed_at"],
-                    "original": row.get("signoff_original")}})  # a copy's: signed in the original
+                    "original": row.get("signoff_original")},  # a copy's: signed in the original
+        "fingerprint": fingerprint(row, members)})
 
 
 def list_groups(conn, project_id: str, *, external: bool = False, guest: bool | None = None) -> dict:
@@ -170,8 +177,8 @@ def _clean_name(name) -> str:
 
 
 def _name_free(conn, project_id: str, name: str, but: str | None = None) -> None:
-    hit = conn.execute("SELECT id FROM validation_groups WHERE project_id = %s AND lower(name) = lower(%s)",
-                       (str(project_id), name)).fetchone()
+    hit = conn.execute("SELECT id FROM validation_groups WHERE project_id = %s AND lower(name) = lower(%s) "
+                       "AND deleted_at IS NULL", (str(project_id), name)).fetchone()
     if hit is not None and str(hit["id"]) != str(but):
         raise AccessError(f"A validation group named {name!r} exists already", "conflict", 409)
 
@@ -191,7 +198,7 @@ def _insert(conn, project_id: str, name: str, description: str, user_id: str | N
     row = conn.execute(
         "INSERT INTO validation_groups (project_id, name, description, position, created_by, created_via) "
         "VALUES (%s, %s, %s, (SELECT coalesce(max(position), -1) + 1 FROM validation_groups "
-        "WHERE project_id = %s), %s, %s) RETURNING *",
+        "WHERE project_id = %s AND deleted_at IS NULL), %s, %s) RETURNING *",
         (str(project_id), name, description, str(project_id), user_id, via)).fetchone()
     _publish(conn, project_id, {"group_id": row["id"]})
     return row
@@ -232,10 +239,12 @@ def update(conn, who: Who, ref: str, *, name: str | None = None, description: st
 
 
 def delete(conn, who: Who, ref: str) -> str:
-    """Delete a group; its claims become ungrouped (``ON DELETE SET NULL``)."""
+    """Delete a group (soft: the row and its sign-off log stay, ADR 3 §6); its claims become ungrouped."""
     _manager(who)
     row = group_row(conn, who.project_id, ref)
-    conn.execute("DELETE FROM validation_groups WHERE id = %s", (row["id"],))
+    conn.execute("UPDATE claims SET group_id = NULL WHERE group_id = %s", (row["id"],))
+    conn.execute("UPDATE validation_groups SET deleted_at = now(), deleted_by = %s WHERE id = %s",
+                 (who.user_id, row["id"]))
     _move_all(conn, who.project_id)
     _publish(conn, who.project_id, {"group_id": row["id"], "deleted": True})
     _claims_event(conn, who.project_id, "*")
@@ -272,8 +281,8 @@ def ensure_by_name(conn, project_id: str, name: str) -> str | None:
         clean = _clean_name(name)
     except AccessError:
         return None
-    hit = conn.execute("SELECT id FROM validation_groups WHERE project_id = %s AND lower(name) = lower(%s)",
-                       (str(project_id), clean)).fetchone()
+    hit = conn.execute("SELECT id FROM validation_groups WHERE project_id = %s AND lower(name) = lower(%s) "
+                       "AND deleted_at IS NULL", (str(project_id), clean)).fetchone()
     return str(hit["id"] if hit else _insert(conn, project_id, clean, "", None, "git")["id"])
 
 
@@ -304,8 +313,9 @@ class SignOffBlocked(AccessError):
         self.blocking = blocking_claims
 
 
-def sign_off(conn, who: Who, ref: str, note: str = "") -> dict:
-    """A person's sign-off: every member verified now; stores the group fingerprint and logs it."""
+def sign_off(conn, who: Who, ref: str, note: str = "", seen: str | None = None) -> dict:
+    """A person's sign-off: every member verified now; stores the group fingerprint and logs it.
+    ``seen``: the group fingerprint the person looked at (409 ``moved`` when it changed since)."""
     _signer(who)
     row = group_row(conn, who.project_id, ref)
     members = _members(conn, who.project_id, row)
@@ -313,7 +323,8 @@ def sign_off(conn, who: Who, ref: str, note: str = "") -> dict:
         raise SignOffBlocked("The group has no claims to sign off.", [])
     if stop := blocking(members):
         raise SignOffBlocked(f"{len(stop)} claim(s) of the group are not verified.", stop)
-    fp, text = fingerprint(members), str(note or "").strip()[:review.MAX_NOTE]
+    fp, text = fingerprint(row, members), str(note or "").strip()[:review.MAX_NOTE]
+    review.require_seen(seen, fp, "group")
     conn.execute("UPDATE validation_groups SET signoff_state = 'signed', signoff_fingerprint = %s, "
                  "signoff_note = %s, signed_by = %s, signed_at = now() WHERE id = %s",
                  (fp, text, who.user_id, row["id"]))

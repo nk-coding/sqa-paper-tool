@@ -28,6 +28,9 @@ router = APIRouter(prefix="/projects/{project_id}", tags=["writing"])
 class ReviewBody(BaseModel):
     state: str = Field(pattern="^(unverified|verified|rejected)$")
     note: str | None = Field(default=None, max_length=review.MAX_NOTE)
+    # The claim fingerprint the person reviewed (``claim.fingerprint``); required to verify or reject,
+    # 409 ``moved`` when the claim changed since (ADR 3 §6).
+    fingerprint: str | None = Field(default=None, max_length=64)
 
 
 def _internal_only(who: Who) -> None:
@@ -58,7 +61,7 @@ def verify_queue_route(filter: str = Query(default="all", pattern=_FILTER),
 @router.put("/claims/{claim_id}/review")
 def set_review(claim_id: UUID, body: ReviewBody, who: Who = Depends(COMMENTER)) -> dict:
     with access_errors(), db.connection() as conn:
-        review.set_review(conn, who, str(claim_id), body.state, body.note)
+        review.set_review(conn, who, str(claim_id), body.state, body.note, body.fingerprint)
         return claims.get_claim(conn, who.project_id, str(claim_id), **claims.views(who))
 
 

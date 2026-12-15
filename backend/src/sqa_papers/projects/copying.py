@@ -101,7 +101,8 @@ def _claim_rows(conn, src: str) -> list[dict]:
         "SELECT c.id, c.anchor_id, c.kind, c.cite_keys, c.status, c.verdict, c.note, c.verified_at, "
         + ", ".join(f"c.{col}" for col in _REVIEW + _CHECK) +
         ", a.file_id, a.quote, a.prefix, a.suffix, a.pos_hint, a.state"
-        " FROM claims c JOIN anchors a ON a.id = c.anchor_id WHERE c.project_id = %s ORDER BY c.created_at",
+        " FROM claims c JOIN anchors a ON a.id = c.anchor_id WHERE c.project_id = %s AND c.deleted_at IS NULL"
+        " ORDER BY c.created_at",
         (src,),
     ).fetchall()
 

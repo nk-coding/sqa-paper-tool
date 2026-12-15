@@ -116,6 +116,9 @@ These need no decision, only building:
 - **The checker's `status`** is written only by the checker job; `PATCH /claims` no longer accepts
   it.
 
+Built: migration 022 and its data step; described in
+[Claim verification](../claim-verification#fingerprint-and-changed-since-verified).
+
 ### 7. Project copies: owners only
 
 *Decided: owners only.*

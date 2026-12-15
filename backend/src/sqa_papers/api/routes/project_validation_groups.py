@@ -42,6 +42,9 @@ class Assign(BaseModel):
 
 class SignOff(BaseModel):
     note: str = Field(default="", max_length=review.MAX_NOTE)
+    # The group fingerprint the person saw (``group.fingerprint``); required to sign off, 409 ``moved``
+    # when the group changed since (ADR 3 §6). Not needed to revoke.
+    fingerprint: str | None = Field(default=None, max_length=64)
 
 
 def _view(who: Who) -> dict:
@@ -50,7 +53,8 @@ def _view(who: Who) -> dict:
 
 @router.get("")
 def list_groups(who: Who = Depends(VIEWER)) -> dict:
-    """``{groups: [{id, name, description, position, progress, signoff}], ungrouped: <progress>}``."""
+    """``{groups: [{id, name, description, position, progress, signoff, fingerprint}],
+    ungrouped: <progress>}``."""
     with access_errors(), db.connection() as conn:
         return groups.list_groups(conn, who.project_id, **_view(who))
 
@@ -107,7 +111,7 @@ def sign_off(group_id: UUID, body: SignOff, who: Who = Depends(EDITOR)) -> dict 
     with access_errors():
         try:
             with db.connection() as conn:
-                return groups.sign_off(conn, who, str(group_id), body.note)
+                return groups.sign_off(conn, who, str(group_id), body.note, body.fingerprint)
         except groups.SignOffBlocked as exc:
             return _blocked(exc)
 

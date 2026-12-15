@@ -1,6 +1,7 @@
 """The validation report (:mod:`.validation_report`) as Markdown, LaTeX, HTML or a zip.
 
-- ``md``: plain Markdown.
+- ``md``: plain Markdown, every interpolated value escaped (:func:`md_text`, :func:`md_code`): a group
+  description or note cannot open a heading, a list, an HTML comment or a fake sign-off block.
 - ``tex``: a fragment to ``\\input`` (no preamble), everything escaped; it needs only ``longtable`` and
   ``url``.
 - ``html``: one self-contained page, inline CSS, no scripts, every value escaped.
@@ -37,6 +38,8 @@ COUNTS = (("total", "Claims"), ("verified", "Verified"), ("rejected", "Rejected"
           ("unverified", "Unverified"), ("unsupported", "Unsupported"))
 CHECKS = ("supports", "partly", "does_not_support", "cannot_judge", "pending")
 CROP_SIDE = 1200
+COVERAGE = ("A review covers the LaTeX source of the claim's sentence, comments included, and its evidence; "
+            "macros defined elsewhere and included files are not covered.")
 
 
 def crop_of(e: dict) -> bytes | None:
@@ -110,30 +113,56 @@ def check_counts(p: dict) -> str:
 
 # ── Markdown ───────────────────────────────────────────────────────────────────────────────
 
+_MD_INLINE = re.compile(r"([\\`*_{}\[\]<>|&~$])")  # emphasis, code, links, HTML, tables, entities
+_MD_LINE_START = re.compile(r"^(\d+(?=[.)])|(?=[-+=#]))")  # a list, a setext underline, a heading
+
+
+def md_text(text, block: bool = False) -> str:
+    """``text`` as literal Markdown: every character with a meaning escaped (``#``, list and setext
+    marks where they mean something: at the start of a line). Inline (default) it is one
+    line (whitespace collapsed); ``block`` keeps its lines (each trimmed, so none becomes code) and
+    its blank lines (paragraphs)."""
+    lines = str(text or "").splitlines() if block else [" ".join(str(text or "").split())]
+    out = []
+    for line in lines:
+        line = _MD_INLINE.sub(r"\\\1", " ".join(line.split()))
+        out.append(_MD_LINE_START.sub(r"\1\\", line))
+    return "\n".join(out).strip("\n")
+
+
+def md_code(text) -> str:
+    """``text`` as an inline code span (fenced by more backticks than it holds)."""
+    text = " ".join(str(text or "").split())
+    fence = "`" * (max((len(m) for m in re.findall(r"`+", text)), default=0) + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
+
 
 def _md_claim(n: int, c: dict) -> list[str]:
-    note = f". Note: {c['review']['note']}" if c["review"]["note"] else ""
-    out = [f"### {n}. {place(c)}", "", "> " + " ".join(c["sentence"].split()), "",
-           f"- Review: {review_text(c['review'])}{note}"]
-    rationale = c["check"]["rationale"]
-    out.append(f"- Checker: {VERDICT[c['check']['verdict']]}" + (f". {rationale}" if rationale else ""))
+    note = f". Note: {md_text(c['review']['note'])}" if c["review"]["note"] else ""
+    out = [f"### {n}. {md_text(place(c))}", "", "> " + md_text(c["sentence"]), "",
+           f"- Review: {md_text(review_text(c['review']))}{note}"]
+    rationale = f". {md_text(c['check']['rationale'])}" if c["check"]["rationale"] else ""
+    out.append(f"- Checker: {VERDICT[c['check']['verdict']]}{rationale}")
     out.append("- Evidence:" if c["evidence"] or c["withheld"] else "- Evidence: none")
     for e in c["evidence"]:
-        out.append(f"  - `{e['address']}` ({', '.join(evidence_facts(e))})")
-        out += [f"    > {line}" for line in e["excerpt"].splitlines()]
+        out.append(f"  - {md_code(e['address'])} ({md_text(', '.join(evidence_facts(e)))})")
+        out += [f"    > {md_text(line)}" for line in e["excerpt"].splitlines()]
     if c["withheld"]:
         out.append(f"  - {withheld_text(c['withheld'])}")
     return [*out, ""]
 
 
 def _md_group(g: dict) -> list[str]:
+    """Heading, then the sign-off line (before the description, so no description can pose as it),
+    then the description and the counts."""
     p = g["progress"]
-    out = [f"## {g['name']}", ""]
-    if g["description"]:
-        out += [g["description"], ""]
+    out = [f"## {md_text(g['name'])}", ""]
     if g["signoff"]:
-        out += [f"**Sign-off:** {signoff_text(g['signoff'])}" + (f" Note: {g['signoff']['note']}"
-                                                                if g["signoff"]["note"] else ""), ""]
+        note = f" Note: {md_text(g['signoff']['note'])}" if g["signoff"]["note"] else ""
+        out += [f"**Sign-off:** {md_text(signoff_text(g['signoff']))}{note}", ""]
+    if g["description"]:
+        out += [md_text(g["description"], block=True), ""]
     out += ["| " + " | ".join(label for _, label in COUNTS) + " |", "|" + "---|" * len(COUNTS),
             "| " + " | ".join(str(p[k]) for k, _ in COUNTS) + " |", "", f"Checker: {check_counts(p)}.", ""]
     for n, c in enumerate(g["claims"], 1):
@@ -142,8 +171,9 @@ def _md_group(g: dict) -> list[str]:
 
 
 def markdown(report: dict) -> str:
-    out = [f"# Validation report: {report['project']}", "",
-           f"Generated {report['generated_at']}. Confidential evidence is left out of this report.", ""]
+    out = [f"# Validation report: {md_text(report['project'])}", "",
+           f"Generated {md_text(report['generated_at'])}. Confidential evidence is left out of this report. "
+           f"{md_text(COVERAGE)}", ""]
     for g in report["groups"]:
         out += _md_group(g)
     if not report["groups"]:
@@ -194,11 +224,11 @@ def _tex_claim(n: int, c: dict) -> list[str]:
 def _tex_group(g: dict) -> list[str]:
     p = g["progress"]
     out = [f"\\subsection*{{{_tex(g['name'])}}}"]
-    if g["description"]:
-        out += [_tex(g["description"]), ""]
     if g["signoff"]:
         note = f" Note: {_tex(g['signoff']['note'])}" if g["signoff"]["note"] else ""
         out += [f"\\textbf{{Sign-off:}} {_tex(signoff_text(g['signoff']))}{note}", ""]
+    if g["description"]:
+        out += [_tex(g["description"]), ""]
     out += ["\\begin{longtable}{" + "r" * len(COUNTS) + "}",
             " & ".join(label for _, label in COUNTS) + " \\\\ \\hline\\endhead",
             " & ".join(str(p[k]) for k, _ in COUNTS) + " \\\\", "\\end{longtable}",
@@ -212,7 +242,7 @@ def latex(report: dict) -> str:
     out = ["% Validation report, generated " + report["generated_at"] + ".",
            "% \\input this file; it needs \\usepackage{longtable,url} and nothing else.",
            f"\\section*{{Validation report: {_tex(report['project'])}}}",
-           "Confidential evidence is left out of this report.", ""]
+           f"Confidential evidence is left out of this report. {_tex(COVERAGE)}", ""]
     for g in report["groups"]:
         out += _tex_group(g)
     return "\n".join(out).rstrip() + "\n"
@@ -274,7 +304,7 @@ def _html_group(g: dict) -> str:
     row = "".join(f"<td>{p[k]}</td>" for k, _ in COUNTS)
     desc = f"<p>{_h(g['description'])}</p>" if g["description"] else ""
     claims = "".join(_html_claim(n, c) for n, c in enumerate(g["claims"], 1))
-    return (f"<section><h2>{_h(g['name'])}</h2>{desc}{_html_signoff(g['signoff'])}"
+    return (f"<section><h2>{_h(g['name'])}</h2>{_html_signoff(g['signoff'])}{desc}"
             f"<table><tr>{head}</tr><tr>{row}</tr></table>"
             f"<p class=muted>Checker: {_h(check_counts(p))}.</p>{claims}</section>")
 
@@ -284,7 +314,8 @@ def html_page(report: dict) -> str:
     title = _h(f"Validation report: {report['project']}")
     return (f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>{title}</title>"
             f"<style>{_CSS}</style></head><body><h1>{title}</h1><p class=muted>Generated "
-            f"{_h(report['generated_at'])}. Confidential evidence is left out of this report.</p>"
+            f"{_h(report['generated_at'])}. Confidential evidence is left out of this report. "
+            f"{_h(COVERAGE)}</p>"
             f"{body}</body></html>\n")
 
 

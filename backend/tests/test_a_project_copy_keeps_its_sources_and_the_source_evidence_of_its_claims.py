@@ -9,6 +9,7 @@ copy (ADR 3 §7: unverified, the original's review kept as ``original``). The or
 from db_fixtures import app, temp_db  # noqa: F401
 from images_support import LEFT, picture
 from test_projects_support import files_by_path, live_text, owner_with_project  # noqa: F401
+from verify_support import put_review
 
 from sqa_papers import db
 from sqa_papers.sources import model, vision
@@ -67,7 +68,7 @@ def _project(app):
     second = _claim(owner, pid, intro, text, SECOND, ["src:results-csv#row:1", f"src:plot-png#{LEFT}"])
     assert owner.delete(f"/api/projects/{pid}/sources/old-py").status_code == 200  # its evidence: lost
     for cid in (first, second):
-        done = owner.put(f"/api/projects/{pid}/claims/{cid}/review", json={"state": "verified"})
+        done = put_review(owner, pid, cid)
         assert done.status_code == 200, done.text
     changed = CSV.replace("0.873", "0.874")  # the cited row changes after the review
     _post(owner, f"/api/projects/{pid}/sources/upload", data={"key": "results-csv"},

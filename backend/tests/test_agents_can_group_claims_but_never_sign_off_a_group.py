@@ -10,7 +10,7 @@ import inspect
 import pytest
 from db_fixtures import app, signed_in, temp_db  # noqa: F401
 from groups_support import assign, call, guest, make_group, two_claims, verify
-from verify_support import tool
+from verify_support import put_signoff, tool
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
@@ -74,7 +74,7 @@ def test_tokens_guests_and_commenters_cannot_sign_off_or_revoke(app, fakes):
     assert guest(app, s).post(s["groups"], json={"name": "Guests"}).status_code == 403  # guests only read
     assert guest(app, s).get(s["groups"]).status_code == 200
 
-    signed = s["member"].put(url, json={"note": "RQ1 holds"})
+    signed = put_signoff(s["member"], s["groups"], gid, "RQ1 holds")
     assert signed.status_code == 200, signed.text
     assert signed.json()["signoff"]["status"] == "signed"
     assert s["token"].delete(url).status_code == 403

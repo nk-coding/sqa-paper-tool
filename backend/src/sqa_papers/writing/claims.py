@@ -2,6 +2,10 @@
 
 ``citation`` claims sit on a sentence with ``\\cite`` (``cite_keys`` set); ``free`` claims on any
 passage. ``scan`` lists every cite site of the .tex files and the claim that covers it, if any.
+
+Deleting a claim is soft (``deleted_at``, ADR 3 §6): the row, its anchor and its review log stay, every
+reader skips it, and only editors delete. The checker's ``status`` is written only by the checker job;
+people and agents change kind, cite keys and note.
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ KINDS = ("citation", "free")
 
 
 def _rows(conn, project_id: str, claim_id: str | None = None, ids: list[str] | None = None) -> list[dict]:
-    sql = "SELECT * FROM claims WHERE project_id = %s"
+    sql = "SELECT * FROM claims WHERE project_id = %s AND deleted_at IS NULL"
     params: list = [str(project_id)]
     if claim_id is not None:
         sql += " AND id = %s"
@@ -148,11 +152,6 @@ def update(conn, who: Who, claim_id: str, fields: dict) -> dict:
     if fields.get("note") is not None:
         sets.append("note = %s")
         params.append(str(fields["note"])[:5000])
-    if fields.get("status") is not None:  # a human may override the verdict
-        if fields["status"] not in STATUSES:
-            raise AccessError(f"status must be one of {', '.join(STATUSES)}", "invalid", 422)
-        sets.append("status = %s")
-        params.append(fields["status"])
     if sets:
         conn.execute(f"UPDATE claims SET {', '.join(sets)}, updated_at = now() WHERE id = %s",
                      [*params, str(claim_id)])
@@ -161,10 +160,19 @@ def update(conn, who: Who, claim_id: str, fields: dict) -> dict:
 
 
 def delete(conn, who: Who, claim_id: str) -> None:
-    who.require("commenter")
+    """Soft-delete the claim (editors; the review log stays)."""
+    who.require("editor")
     row = claim_row(conn, who.project_id, claim_id)
-    conn.execute("DELETE FROM anchors WHERE id = %s", (row["anchor_id"],))  # cascades to the claim
+    soft_delete(conn, who.project_id, [str(row["id"])], who.user_id)
     changed(conn, who.project_id, claim_id)
+
+
+def soft_delete(conn, project_id: str, claim_ids: list[str], user_id: str | None) -> int:
+    """Mark claims of the project deleted (they leave their group); the number marked."""
+    cur = conn.execute("UPDATE claims SET deleted_at = now(), deleted_by = %s, group_id = NULL "
+                       "WHERE project_id = %s AND id = ANY(%s::uuid[]) AND deleted_at IS NULL",
+                       (user_id, str(project_id), [c for c in map(str, claim_ids) if P._is_uuid(c)]))
+    return cur.rowcount
 
 
 def reattach(conn, who: Who, claim_id: str, *, file_id: str, start: int | None = None,
