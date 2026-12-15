@@ -34,8 +34,10 @@ def idle_seconds() -> int:
 
 @jobs.handler("git_snapshot")
 def snapshot_job(payload: dict) -> dict:
+    """``{project_id, message?, allow_empty?}``; the last two come from a confidential-flag flip."""
     with db.connection() as conn:
-        return {"sha": snapshot(conn, payload["project_id"])}
+        return {"sha": snapshot(conn, payload["project_id"], payload.get("message"),
+                                allow_empty=bool(payload.get("allow_empty")))}
 
 
 @jobs.handler("git_apply_push")

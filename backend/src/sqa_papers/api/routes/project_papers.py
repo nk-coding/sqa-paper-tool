@@ -64,6 +64,7 @@ class LookupBody(BaseModel):
 
 class PaperPatch(BaseModel):
     confidential: bool | None = None
+    confirm: bool = False  # un-flagging confidential needs it (``projects.confidentiality``)
     note: str | None = Field(default=None, max_length=5000)
     title: str | None = Field(default=None, max_length=1000)
     authors: list[dict[str, Any]] | None = None
@@ -158,8 +159,15 @@ def get_paper(paper_id: UUID, viewer: ProjectViewer = Depends(READER)) -> dict:
 def patch_paper(paper_id: UUID, body: PaperPatch, viewer: ProjectViewer = Depends(EDITOR)) -> dict:
     with db.connection() as conn:
         fields = body.model_dump(exclude_unset=True)
+        confirm = fields.pop("confirm", False)
         if viewer.token_id and "confidential" in fields:  # docs/develop/agent-parity.md: people decide
             raise api_error(403, "agent tokens cannot change the confidential flag", "forbidden")
+        if fields.get("confidential") is not None:
+            try:
+                project_papers.set_confidential(conn, viewer.project_id, str(paper_id), _uid(viewer),
+                                                fields.pop("confidential"), confirm=confirm)
+            except AccessError as exc:
+                raise api_error(exc.status, exc.detail, exc.code) from exc
         row = project_papers.update(conn, viewer.project_id, str(paper_id), fields)
         if row is None:
             raise api_error(404, "no such paper in this project")

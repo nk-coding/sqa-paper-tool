@@ -136,7 +136,8 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
         claim["review"] = jsonable({
             "state": row.get("review_state") or "unverified", "status": status_of(row, current, orphaned),
             "note": row.get("review_note") or "", "by": people.get(str(row.get("reviewed_by"))),
-            "at": row.get("reviewed_at")})
+            "at": row.get("reviewed_at"),
+            "original": row.get("review_original")})  # a copy's: reviewed in the original, never current
         claim["check"] = jsonable(_check_view(row, current, external, visible, text_ok))
 
 

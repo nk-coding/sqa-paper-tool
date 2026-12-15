@@ -59,8 +59,8 @@ projects' versions name the same blob by its hash.
 
 `009_projects_own_everything.sql`: the paper tables above are a hidden shared store that
 deduplicates by DOI, arXiv id and file sha256. People see papers only through
-`project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `note`, imported
-BibTeX `bibtex_key`/`entry`): a member sees the papers of their projects, agent tokens
+`project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `confidential_locked`, `note`,
+imported BibTeX `bibtex_key`/`entry`): a member sees the papers of their projects, agent tokens
 (`api_tokens.project_id`) all papers of their project (confidential ones only as capped excerpts)
 and share-link guests only the non-confidential ones (`sqa_papers.access.visibility`). A project may link an existing store paper only
 when some project holds it non-confidentially (or it is bare metadata nobody holds);
@@ -73,6 +73,31 @@ item, characters returned, project; the paper ref in `detail`).
 `021_share_link_expiry_and_usage_events.sql`: `project_share_links.expires_at` is `NOT NULL` (every
 link expires, at most 30 days ahead) and `usage_events` (`bucket`, `subject`, `at`) counts hourly
 allowances such as a share link's compiles ([Accounts → Share links](./auth#share-links)).
+
+### The confidential flag
+
+`project_papers.confidential` and `sources.confidential` decide what leaves the house (CLAUDE.md
+invariants). Only people with the editor role flip them, never agent tokens or share-link guests
+(`projects/confidentiality.py`, ADR 3 §3):
+
+- **Un-flagging is confirmed.** `PATCH …/papers/{id}` and `PATCH …/sources/{source}` with
+  `confidential: false` answer 409 `confirm_required` unless the body also says `confirm: true`; the
+  browser asks first and names what then sees it (git clones and pushes, project zips, share-link
+  guests, agent tokens whole). Marking confidential needs no confirmation.
+- **Every flip is audited.** One `audit_log` row (`user_id`, `tool` `confidential:paper` /
+  `confidential:source`, `paper_id` / `source_id`, `detail.confidential` the new value), written in the
+  flip's transaction, and one `git_snapshot` job with `allow_empty` and a message, so the flip is a commit
+  of its own in the project history. A message names the paper or source only when it became open
+  (commits leave with every clone). The owner reads the rows at `GET …/confidentiality-changes`
+  (owners only, people only), shown as *Recent confidentiality changes* in the project settings.
+- **Locked in copies** (ADR 3 §7; `024_confidential_locks_and_carried_reviews.sql`). Only owners copy a
+  project. A paper or source confidential in the original is `confidential_locked` in the copy: it
+  stays confidential (409 `locked`). A copy's claims start `unverified` and its groups unsigned; the
+  original's review and sign-off are kept as `claims.review_original` / `validation_groups.signoff_original`
+  (`{state, note, by, at, project_id}`) and shown as "verified in the original by X on D", never as
+  current.
+
+Guard `test_un_flagging_confidential_is_confirmed_audited_and_locked_in_copies.py`.
 
 The migration turned every collection into a literature-only project (owner and editors
 kept), gave writing projects their linked collections' papers, moved chats and reports into

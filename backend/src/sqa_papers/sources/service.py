@@ -64,7 +64,8 @@ def brief(row: dict, citations: dict | None = None) -> dict:
     return jsonable({
         "id": row["id"], "key": row["key"], "kind": row["kind"], "format": row["format"], "name": row["name"],
         "origin": row["origin"], "path": row.get("file_path"), "url": row.get("url"),
-        "confidential": bool(row["confidential"]), "confidential_locked": row["origin"] == "project_file",
+        "confidential": bool(row["confidential"]),
+        "confidential_locked": row["origin"] == "project_file" or bool(row.get("confidential_locked")),
         "settings": row.get("settings") or {},
         "head": head, "address": (address.format_address(row["key"], row["head_sha256"])
                                   if row.get("head_sha256") else f"src:{row['key']}"),
@@ -230,13 +231,21 @@ def remove(conn, who: Who, ident: str) -> dict:
     return {"key": source["key"], "removed": True, "claims_changed": sorted(lost)}
 
 
-def set_confidential(conn, who: Who, ident: str, confidential: bool) -> dict:
-    """People only (agent parity: excluded): the flag decides what tokens get whole and guests see."""
-    if who.is_external:
+def set_confidential(conn, who: Who, ident: str, confidential: bool, *, confirm: bool = False) -> dict:
+    """People only (agent parity: excluded): the flag decides what tokens get whole and guests see.
+    Un-flagging needs ``confirm``, a copy's locked source stays confidential and every flip is audited
+    (``projects.confidentiality``)."""
+    from ..projects import confidentiality
+
+    if who.is_external or who.user_id is None:
         raise AccessError("only members mark a source confidential", "forbidden", 403)
     who.require("editor")
     source = get(conn, who, ident)
-    model.set_confidential(conn, source, confidential)
+    if confidentiality.check(source["confidential"], confidential, locked=source["confidential_locked"],
+                             confirm=confirm):
+        model.set_confidential(conn, source, confidential)
+        confidentiality.record(conn, who.project_id, who.user_id, "source", str(source["id"]),
+                               f"{source['key']} · {source['name']}", bool(confidential))
     return brief(model.get(conn, who.project_id, str(source["id"])))
 
 

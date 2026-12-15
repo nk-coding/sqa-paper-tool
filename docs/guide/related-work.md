@@ -61,6 +61,14 @@ in capped excerpts (never whole, never the PDF), while they may read the other p
 project whole. A PDF you upload without a DOI or arXiv id starts confidential. The built-in chat
 of the project can still read everything.
 
+Editors may make a confidential paper open again. The app asks first and names what then sees it:
+git clones and pushes, project zips, share-link guests and agent tokens (whole, not excerpts). Every
+change of the flag, either way, is recorded: it appears in **Git & history** as a commit of its own
+(a commit never names a paper that became confidential) and the owner finds it under **Project
+settings → General → Recent confidentiality changes**. Agent tokens cannot change the flag. In a
+[copy](./writing) a paper that was confidential in the original stays confidential: only the
+original's people can open it.
+
 ## Reader
 
 Selecting a paper in the list opens the reader: the PDF beside the extracted structure (outline,

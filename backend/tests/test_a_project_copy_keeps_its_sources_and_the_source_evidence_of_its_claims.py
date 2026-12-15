@@ -2,8 +2,8 @@
 every version (the bytes shared by content hash), their settings (a table's row key), confidential flags,
 notes, removals and vision descriptions; a project-file source points at the copy's file; a web source
 keeps its versions and fetch facts but no queued fetch. The copied claims keep their source evidence on
-the copy's sources, so their review status is exactly the original's (a verified claim stays verified,
-one changed since its review stays changed). The original is untouched."""
+the copy's sources, so the checker's result is exactly the original's; their review is not current in the
+copy (ADR 3 §7: unverified, the original's review kept as ``original``). The original is untouched."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401
@@ -109,7 +109,8 @@ def test_a_copy_keeps_sources_and_its_claims_keep_their_source_evidence_and_revi
     assert set(copy) == set(before)
     for quote, original in before.items():
         twin = copy[quote]
-        assert twin["review"]["status"] == original["review"]["status"], quote
+        assert twin["review"]["status"] == "unverified", quote
+        assert twin["review"]["original"]["state"] == original["review"]["state"], quote
         assert twin["check"] == original["check"]
         addresses = [sorted(e["address"] for e in c["evidence"]) for c in (twin, original)]
         assert addresses[0] == addresses[1], quote

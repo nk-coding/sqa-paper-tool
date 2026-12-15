@@ -1,7 +1,8 @@
-"""Guard (ADR 2 §7, ``writing.group_copying``): a project copy keeps its validation groups (name,
-description, order) with each copied claim in the copy of its group. A sign-off that is current in the
-original stays ``signed`` in the copy, whose group fingerprint names other claim ids; one that already
-shows ``changed`` stays ``changed``. The original's groups are untouched."""
+"""Guard (ADR 2 §7, ADR 3 §7, ``writing.group_copying``): a project copy keeps its validation groups
+(name, description, order) with each copied claim in the copy of its group. No sign-off and no review is
+current in the copy: its groups start unsigned and its claims unverified, each showing who signed off or
+verified in the original and when (``original``) until someone does it again in the copy. The
+original's groups are untouched."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401
@@ -58,7 +59,7 @@ def _members(owner, pid: str) -> dict[str, set[str]]:
     return out
 
 
-def test_a_copy_keeps_groups_their_members_and_current_sign_offs(app, live_text):
+def test_a_copy_keeps_groups_and_members_and_shows_sign_offs_and_reviews_as_from_the_original(app, live_text):
     owner, pid, ids = _project(app)
     _group(owner, pid, "Signed", "All verified.", [ids[SIGNED]], sign=True)
     changed = _group(owner, pid, "Changed", "", [ids[CHANGED]], sign=True)
@@ -75,10 +76,31 @@ def test_a_copy_keeps_groups_their_members_and_current_sign_offs(app, live_text)
     for name, original in before.items():
         twin = copy[name]
         assert twin["id"] != original["id"]
-        assert (twin["description"], twin["position"], twin["progress"]) == \
-            (original["description"], original["position"], original["progress"]), name
-        assert twin["signoff"] == original["signoff"], name  # status, note, who and when
-    assert copy["Signed"]["signoff"]["status"] == "signed"
+        assert (twin["description"], twin["position"], twin["progress"]["total"]) == \
+            (original["description"], original["position"], original["progress"]["total"]), name
+        assert twin["signoff"]["status"] == "none" and twin["signoff"]["by"] is None, name
+        progress = twin["progress"]
+        assert progress["verified"] == 0 and progress["unverified"] == original["progress"]["total"], name
+        kept = twin["signoff"]["original"]
+        if original["signoff"]["by"] is None:
+            assert kept is None, name
+            continue
+        assert (kept["state"], kept["note"], kept["by"]["id"], kept["project_id"]) == \
+            ("signed", original["signoff"]["note"], original["signoff"]["by"]["id"], pid), name
+        assert kept["at"][:19].replace("T", " ") == original["signoff"]["at"][:19].replace("T", " "), name
     assert _members(owner, cid) == before_members == {"Signed": {SIGNED}, "Changed": {CHANGED, LATE}}
+    for claim in _ok(owner.get(f"/api/projects/{cid}/claims")):
+        review = claim["review"]
+        assert (review["state"], review["status"], review["by"]) == ("unverified", "unverified", None)
+        assert review["original"]["state"] == "verified" and review["original"]["project_id"] == pid
 
     assert _groups(owner, pid) == before and _members(owner, pid) == before_members
+
+
+def test_re_verifying_in_the_copy_makes_the_review_current_there(app, live_text):
+    owner, pid, ids = _project(app)
+    cid = _ok(owner.post(f"/api/projects/{pid}/copy", json={"title": "Copy"}))["id"]
+    claim = next(c for c in _ok(owner.get(f"/api/projects/{cid}/claims")) if c["anchor"]["quote"] == SIGNED)
+    _ok(owner.put(f"/api/projects/{cid}/claims/{claim['id']}/review", json={"state": "verified"}))
+    again = next(c for c in _ok(owner.get(f"/api/projects/{cid}/claims")) if c["id"] == claim["id"])
+    assert again["review"]["status"] == "verified" and again["review"]["by"] is not None

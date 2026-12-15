@@ -22,17 +22,19 @@ it is and cites from the managed `sqa-refs.bib` — or *Literature only*:
 A literature-only project has no files, compile or PDF, and its rail has no Files, Search or
 Git & history. **Project settings → Manuscript → Add a manuscript** adds one later from a template.
 
-The row menu offers *Make a copy* (everyone), *Archive* / *Restore* (editors) and *Delete*
+The row menu offers *Make a copy* (owner), *Archive* / *Restore* (editors) and *Delete*
 (owner). Archived projects are hidden unless *Archived* is ticked.
 
-**Make a copy** (row menu, or *Make a copy* in the project settings) creates a new project that
-belongs to you alone: all files with their current text (binaries too), main file, engine and
+**Make a copy** (row menu, or *Make a copy* in the project settings; owners only) creates a new project
+that belongs to you alone: all files with their current text (binaries too), main file, engine and
 settings, the project's papers (with their *confidential* flag) and citation keys, the
 [sources](./sources) with all their versions (and their *confidential* flag), and the claims with their
-evidence, review status and the checker's last verdict (each claim's passage is found again by its
-quote in the copied file; claims whose passage is orphaned stay behind; a verified claim stays verified),
-and the validation groups with their order, members and sign-off (a sign-off that is current stays
-signed; one whose group lost a claim in the copy, or had changed already, shows *changed*).
+evidence and the checker's last verdict (each claim's passage is found again by its quote in the copied
+file; claims whose passage is orphaned stay behind), and the validation groups with their order and
+members. Papers and sources that are confidential in the original stay confidential in the copy and
+cannot be made open there. Reviews and sign-offs are not current in the copy: each claim starts
+*unverified* and each group unsigned, showing "verified in the original by X on D" (or rejected, or
+signed off) until someone verifies or signs off again in the copy.
 Members, share links, comments, suggestions, builds, git history, named versions, project chats and the
 review and sign-off logs are not copied, and a web link that was still being fetched has to be refetched. Guests of a share link cannot
 copy.

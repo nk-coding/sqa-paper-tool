@@ -36,6 +36,8 @@ def test_a_token_cannot_flip_the_confidential_flag(app):
     base = f"/api/projects/{pid}/papers"
     assert agent.patch(f"{base}/{open_['id']}", json={"confidential": True}).status_code == 403
     assert agent.patch(f"{base}/{secret['id']}", json={"confidential": False}).status_code == 403
+    confirmed = agent.patch(f"{base}/{secret['id']}", json={"confidential": False, "confirm": True})
+    assert confirmed.status_code == 403  # ADR 3 §3: confirming changes nothing for tokens
     assert agent.patch(f"{base}/{secret['id']}", json={"note": "seen by the agent"}).status_code == 200
     with db.connection() as conn:
         rows = {str(r["paper_id"]): r["confidential"] for r in conn.execute(

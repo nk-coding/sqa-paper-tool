@@ -139,14 +139,15 @@ def member_candidates(project_id: UUID, q: str = Query(min_length=2, max_length=
         return store.member_candidates(conn, str(project_id), q)
 
 
-_COPIER = project_viewer("viewer", tokens_ok=False, guests_ok=False)
+_COPIER = OWNER_ONLY  # ADR 3 §7: only owners copy a project
 
 
 @router.post("/{project_id}/copy", status_code=201)
 def copy_project(project_id: UUID, body: CopyBody, viewer: ProjectViewer = Depends(_COPIER)) -> dict:
-    """A copy owned by the caller (files, references, claims; no members, links or comments)."""
+    """A copy owned by the caller, who owns the original (files, references, claims; no members, links or
+    comments; confidential papers and sources stay locked confidential, reviews are not current)."""
     user = viewer.user
-    assert user is not None  # guests_ok=False: always a signed-in member
+    assert user is not None  # guests_ok=False: always a signed-in owner
     try:
         with db.connection() as conn:
             row = copying.copy_project(conn, str(project_id), user.id, body.title,

@@ -56,6 +56,7 @@ class NoteBody(BaseModel):
 
 class SourcePatch(BaseModel):
     confidential: bool
+    confirm: bool = False  # un-flagging needs it (``projects.confidentiality``)
 
 
 class SourceSettings(BaseModel):
@@ -201,9 +202,10 @@ def source_image(source: str, version: Annotated[str | None, Query(max_length=64
 
 @router.patch("/{source}")
 def patch_source(source: str, body: SourcePatch, viewer: ProjectViewer = Depends(WRITER)) -> dict:
-    """Mark a source confidential or open again (people only; project files stay open)."""
+    """Mark a source confidential or open again (people only; project files stay open; un-flagging needs
+    ``confirm``; a copy's locked source stays confidential)."""
     with access_errors(), db.connection() as conn:
-        return service.set_confidential(conn, _who(viewer), source, body.confidential)
+        return service.set_confidential(conn, _who(viewer), source, body.confidential, confirm=body.confirm)
 
 
 @router.put("/{source}/settings")

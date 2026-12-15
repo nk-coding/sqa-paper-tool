@@ -118,7 +118,8 @@ def view(row: dict, members: list[dict], people: dict) -> dict:
         "created_via": row["created_via"], "created_at": row["created_at"], "progress": progress(members),
         "signoff": {"status": signoff_status(row, members), "note": row["signoff_note"],
                     "by": people.get(str(row["signed_by"])) if row["signed_by"] else None,
-                    "at": row["signed_at"]}})
+                    "at": row["signed_at"],
+                    "original": row.get("signoff_original")}})  # a copy's: signed in the original
 
 
 def list_groups(conn, project_id: str, *, external: bool = False, guest: bool | None = None) -> dict:

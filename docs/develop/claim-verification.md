@@ -443,15 +443,18 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   copy's file of the same path; a web source keeps its versions and fetch facts, and a fetch queued
   or running for the original is recorded as `failed` in the copy (no job is queued). The copied claims
   get their `claim_source_evidence` on the new source and version ids (selector, span hash, `state`,
-  `prev_version` kept). Their review and the checker's result are copied too (state, note, who, when);
-  because a fingerprint names source ids, a review or check whose fingerprint matched the original's
-  current one is moved to the copy's current one (a verified claim stays verified), one that no longer
-  matched keeps its stale value (a `changed` claim stays `changed`). Guard
-  `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`. Validation groups
-  come along (`writing/group_copying.py`): name, description, order and sign-off, each copied claim in
-  the copy of its group; a sign-off current in the original whose members were all copied gets the
-  copy's group fingerprint (it names claim ids) and stays `signed`, any other shows `changed`; the
-  sign-off log stays behind. Guard `test_a_project_copy_keeps_its_validation_groups_and_current_sign_offs.py`.
+  `prev_version` kept). The checker's result is copied too; because a fingerprint names source ids, a
+  check whose fingerprint matched the original's current one is moved to the copy's current one, one
+  that no longer matched keeps its stale value. A review is **not** current in a copy (ADR 3 §7): the
+  copy's claim starts `unverified` and keeps the original's review (state, note, who, when) as
+  `review.original`, shown as "verified in the original by X on D" until someone reviews it in the
+  copy. Guard `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`.
+  Validation groups come along (`writing/group_copying.py`): name, description and order, each copied
+  claim in the copy of its group; a sign-off is kept as `signoff.original` and the copy's group starts
+  unsigned; the review and sign-off logs stay behind. Only owners copy a project, and what was
+  confidential in the original stays confidential there, locked ([Data model → The confidential
+  flag](./data-model#the-confidential-flag)). Guard
+  `test_a_project_copy_keeps_its_validation_groups_and_shows_sign_offs_as_from_the_original.py`.
 - **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
   attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
 

@@ -1,31 +1,34 @@
 """Copy a project: a new project owned by the caller with the source's files and references.
 
-What is copied (``POST /api/projects/{id}/copy``, any member of the source):
+What is copied (``POST /api/projects/{id}/copy``, owners of the source only, ADR 3 §7):
 
 - every folder, text file (its current live text) and binary (same blob, no byte copy), generated
   files stay generated; main file, engine and settings;
-- the project's papers (``project_papers`` with their confidential flag, source ``reuse``) and the
+- the project's papers (``project_papers`` with their confidential flag, source ``reuse``; a paper
+  confidential in the original is ``confidential_locked`` in the copy: it cannot be un-flagged there) and the
   citation keys (``project_bib_keys``), so ``sqa-refs.bib`` and every ``\\cite`` keep working with
   the same keys;
-- the project's sources (ADR 2) with all their versions, settings, confidential flags and notes
+- the project's sources (ADR 2) with all their versions, settings, confidential flags (locked like
+  papers) and notes
   (``sources.copying``: blobs are shared by content hash, project-file sources point at the copied
   files, web sources keep their fetch facts but no queued fetch);
-- the claims with their evidence (paper and source evidence, the latter on the copied sources), their
-  review (state, note, who and when) and the checker's last result. Each claim's anchor is re-created
-  by its quote in the copied file (prefix/suffix, then nearest position); claims whose passage is
-  orphaned in the source are left out. A claim's fingerprint names source ids, which differ in the
-  copy, so a review (and a check) that matched the original's current fingerprint is carried over to
-  the copy's: a verified claim stays verified, a ``changed`` one stays ``changed``;
-- the validation groups with their order and sign-off, each copied claim in the copy of its group
-  (``writing.group_copying``: a sign-off current in the original stays ``signed`` when all its
-  members were copied, otherwise it shows ``changed``).
+- the claims with their evidence (paper and source evidence, the latter on the copied sources) and the
+  checker's last result. Each claim's anchor is re-created by its quote in the copied file
+  (prefix/suffix, then nearest position); claims whose passage is orphaned in the source are left out.
+  A claim's fingerprint names source ids, which differ in the copy, so a check that matched the
+  original's current fingerprint is carried over to the copy's. A review is **not** carried as
+  current: the copy starts ``unverified`` and keeps "verified (or rejected) in the original by X on D"
+  as ``review_original`` until someone reviews it in the copy;
+- the validation groups with their order, each copied claim in the copy of its group
+  (``writing.group_copying``); a sign-off is kept as ``signoff_original``, the copy starts unsigned.
 
 Not copied: members (the caller becomes the only member, as owner), share links, comments,
 suggestions, builds, git history and named versions, project chats, review, checker and sign-off
 logs. The copy starts unarchived.
 Guards: tests/test_projects_a_copy_has_the_files_but_not_the_people.py,
 tests/test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py,
-tests/test_a_project_copy_keeps_its_validation_groups_and_current_sign_offs.py.
+tests/test_a_project_copy_keeps_its_validation_groups_and_shows_sign_offs_as_from_the_original.py,
+tests/test_un_flagging_confidential_is_confirmed_audited_and_locked_in_copies.py.
 """
 
 from __future__ import annotations
@@ -60,10 +63,11 @@ def _copy_files(conn, src: str, dst: str, actor) -> dict[str, tuple[str, str]]:
 
 
 def _copy_references(conn, src: str, dst: str, user_id: str) -> None:
+    """Papers confidential in the original stay confidential in the copy, locked (ADR 3 §7)."""
     conn.execute(
-        "INSERT INTO project_papers (project_id, paper_id, added_by, source, confidential, note, bibtex_key,"
-        " entry) SELECT %s, paper_id, %s, 'reuse', confidential, note, bibtex_key, entry FROM project_papers"
-        " WHERE project_id = %s",
+        "INSERT INTO project_papers (project_id, paper_id, added_by, source, confidential,"
+        " confidential_locked, note, bibtex_key, entry) SELECT %s, paper_id, %s, 'reuse', confidential,"
+        " confidential, note, bibtex_key, entry FROM project_papers WHERE project_id = %s",
         (dst, user_id, src),
     )
     conn.execute(
@@ -74,8 +78,8 @@ def _copy_references(conn, src: str, dst: str, user_id: str) -> None:
     )
 
 
-_REVIEW = ("review_state", "review_note", "reviewed_by", "reviewed_at", "review_fingerprint", "check_result",
-           "check_fingerprint", "checked_at")
+_REVIEW = ("review_state", "review_note", "reviewed_by", "reviewed_at")
+_CHECK = ("check_result", "check_fingerprint", "checked_at")
 
 
 def _claim_rows(conn, src: str) -> list[dict]:
@@ -84,7 +88,7 @@ def _claim_rows(conn, src: str) -> list[dict]:
     anchors.resolve_many(conn, src)  # refresh quotes/contexts to the live text first
     return conn.execute(
         "SELECT c.id, c.anchor_id, c.kind, c.cite_keys, c.status, c.verdict, c.note, c.verified_at, "
-        + ", ".join(f"c.{col}" for col in _REVIEW) +
+        + ", ".join(f"c.{col}" for col in _REVIEW + _CHECK) +
         ", a.file_id, a.quote, a.prefix, a.suffix, a.pos_hint, a.state"
         " FROM claims c JOIN anchors a ON a.id = c.anchor_id WHERE c.project_id = %s ORDER BY c.created_at",
         (src,),
@@ -106,14 +110,15 @@ def _anchor_in_copy(conn, dst: str, claim: dict, texts: dict[str, tuple[str, str
     return anchors.create(conn, dst, file_id, start, start + len(quote))
 
 
-def _insert_claim(conn, dst: str, claim: dict, anchor_id: str, user_id: str) -> str:
-    review = [_jsonb(claim[c]) if c == "check_result" else claim[c] for c in _REVIEW]
+def _insert_claim(conn, dst: str, src: str, claim: dict, anchor_id: str, user_id: str) -> str:
+    """The copy starts unverified; the original's review is kept as ``review_original`` (ADR 3 §7)."""
+    check = [_jsonb(claim[c]) if c == "check_result" else claim[c] for c in _CHECK]
     new = conn.execute(
         "INSERT INTO claims (project_id, anchor_id, kind, cite_keys, status, verdict, note, created_by,"
-        " verified_at, " + ", ".join(_REVIEW) + ") VALUES (" + ", ".join(["%s"] * (9 + len(_REVIEW))) +
-        ") RETURNING id",
+        " verified_at, review_original, " + ", ".join(_CHECK) + ") VALUES ("
+        + ", ".join(["%s"] * (10 + len(_CHECK))) + ") RETURNING id",
         (dst, anchor_id, claim["kind"], claim["cite_keys"], claim["status"], _jsonb(claim["verdict"]),
-         claim["note"], user_id, claim["verified_at"], *review),
+         claim["note"], user_id, claim["verified_at"], _jsonb(_original_review(conn, src, claim)), *check),
     ).fetchone()
     conn.execute(
         "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by)"
@@ -123,9 +128,30 @@ def _insert_claim(conn, dst: str, claim: dict, anchor_id: str, user_id: str) -> 
     return str(new["id"])
 
 
+def _original_review(conn, src: str, claim: dict) -> dict | None:
+    """``{state, note, by, at, project_id}`` of a reviewed original claim (None if unreviewed)."""
+    if (claim["review_state"] or "unverified") == "unverified":
+        return None
+    return original(conn, src, claim["review_state"], claim["review_note"], claim["reviewed_by"],
+                    claim["reviewed_at"])
+
+
+def original(conn, src: str, state: str, note: str | None, user_id, at) -> dict:
+    """What a copy keeps of a review or sign-off in the original: shown, never current."""
+    by = None
+    if user_id:
+        row = conn.execute("SELECT id, username, display_name FROM users WHERE id = %s",
+                           (user_id,)).fetchone()
+        by = {"id": str(row["id"]), "username": row["username"], "display_name": row["display_name"]} \
+            if row else None
+    return {"state": state, "note": note or "", "by": by, "at": at.isoformat() if at else None,
+            "project_id": str(src)}
+
+
 def _carry_fingerprints(conn, src: str, dst: str, copied: list[tuple[dict, str, str]]) -> None:
-    """A review or check that matched the original's current fingerprint matches the copy's (whose
-    source evidence names the copied sources); one that no longer matched keeps its stale value."""
+    """A check that matched the original's current fingerprint matches the copy's (whose source
+    evidence names the copied sources); one that no longer matched keeps its stale value. Reviews are
+    not carried (the copy starts unverified)."""
     from ..writing import review
 
     for claim, new_id, anchor_id in copied:
@@ -134,9 +160,8 @@ def _carry_fingerprints(conn, src: str, dst: str, copied: list[tuple[dict, str, 
         if before == after or before is None:
             continue
         conn.execute(
-            "UPDATE claims SET review_fingerprint = CASE WHEN review_fingerprint = %s THEN %s "
-            "ELSE review_fingerprint END, check_fingerprint = CASE WHEN check_fingerprint = %s THEN %s "
-            "ELSE check_fingerprint END WHERE id = %s", (before, after, before, after, new_id))
+            "UPDATE claims SET check_fingerprint = CASE WHEN check_fingerprint = %s THEN %s "
+            "ELSE check_fingerprint END WHERE id = %s", (before, after, new_id))
 
 
 def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], user_id: str,
@@ -148,7 +173,7 @@ def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], us
     for claim in _claim_rows(conn, src):
         anchor_id = _anchor_in_copy(conn, dst, claim, texts)
         if anchor_id is not None:
-            copied.append((claim, _insert_claim(conn, dst, claim, anchor_id, user_id), anchor_id))
+            copied.append((claim, _insert_claim(conn, dst, src, claim, anchor_id, user_id), anchor_id))
     claim_map = {str(c["id"]): new for c, new, _a in copied}
     source_copying.copy_evidence(conn, claim_map, sources)
     _carry_fingerprints(conn, src, dst, copied)

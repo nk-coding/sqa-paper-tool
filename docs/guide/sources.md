@@ -42,6 +42,9 @@ Editors add sources with **+** in the panel header:
 Every source starts open. A member with the editor role can mark it **confidential** (row action, or the
 switch in the source view): agent tokens then get only capped excerpts of it and share-link guests
 never see it. A project file stays open, since it is in the tree, git and downloads anyway.
+Making a confidential source open again asks first, every change is recorded, and a source that was
+confidential in the original of a copy stays confidential there, as for
+[papers](./related-work#confidential-papers).
 
 ## Versions
 

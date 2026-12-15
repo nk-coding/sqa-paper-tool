@@ -18,7 +18,7 @@ from . import identifiers, papers
 from .access.visibility import project_paper, reusable_for
 
 SOURCES = ("upload", "reuse", "search", "bibtex", "agent", "migrated")
-PROJECT_FIELDS = {"confidential", "note"}
+PROJECT_FIELDS = {"note"}  # the confidential flag only through set_confidential (audited)
 WANTED_STATES = ("registered", "failed")
 _BRIEF = ("title", "authors", "year", "doi", "arxiv_id", "state")
 _HIDDEN = ("created_by",)  # who created a store row (maybe in another project) stays invisible
@@ -26,7 +26,7 @@ _HIDDEN = ("created_by",)  # who created a store row (maybe in another project) 
 _LIST_SQL = """
 SELECT p.id, p.ref, p.title, p.authors, p.year, p.venue, p.abstract, p.doi, p.arxiv_id, p.state,
        p.metadata, p.current_file_id, p.created_at, p.updated_at, f.page_count, f.version AS file_version,
-       pp.source, pp.confidential, pp.note, pp.added_at, pp.added_by, pp.bibtex_key,
+       pp.source, pp.confidential, pp.confidential_locked, pp.note, pp.added_at, pp.added_by, pp.bibtex_key,
        p.state IN ('registered', 'failed') AS wanted,
        (SELECT k.key FROM project_bib_keys k WHERE k.project_id = pp.project_id AND k.paper_id = p.id
          ORDER BY (k.source = 'managed') DESC, k.key LIMIT 1) AS key,
@@ -263,7 +263,7 @@ def _upload_result(added: Added, *, duplicate: bool, file_id: str | None = None)
 
 
 def update(conn, project_id: str, paper_id: str, fields: dict[str, Any]) -> dict | None:
-    """Project fields (confidential, note) and the shared bibliographic fields of the paper."""
+    """The project note and the shared bibliographic fields of the paper (the flag: set_confidential)."""
     if project_paper(conn, project_id, paper_id) is None:
         return None
     own = {k: v for k, v in fields.items() if k in PROJECT_FIELDS and v is not None}
@@ -275,6 +275,28 @@ def update(conn, project_id: str, paper_id: str, fields: dict[str, Any]) -> dict
     if shared:
         papers.update(conn, str(paper_id), shared)
     return get_for(conn, project_id, paper_id)
+
+
+def set_confidential(conn, project_id: str, paper_id: str, user_id: str | None, confidential: bool, *,
+                     confirm: bool = False) -> bool:
+    """Flip a project paper's flag (people only; ``projects.confidentiality``: un-flagging needs
+    ``confirm``, a copy's locked paper stays confidential, every flip is audited). Whether it changed."""
+    from .projects import confidentiality
+
+    row = conn.execute(
+        "SELECT pp.confidential, pp.confidential_locked, p.title FROM project_papers pp"
+        " JOIN papers p ON p.id = pp.paper_id WHERE pp.project_id = %s AND pp.paper_id = %s FOR UPDATE OF pp",
+        (str(project_id), str(paper_id))).fetchone()
+    if row is None or user_id is None:
+        return False
+    if not confidentiality.check(row["confidential"], confidential, locked=row["confidential_locked"],
+                                 confirm=confirm):
+        return False
+    conn.execute("UPDATE project_papers SET confidential = %s WHERE project_id = %s AND paper_id = %s",
+                 (bool(confidential), str(project_id), str(paper_id)))
+    confidentiality.record(conn, str(project_id), user_id, "paper", str(paper_id), row["title"] or "",
+                           bool(confidential))
+    return True
 
 
 def remove(conn, project_id: str, paper_id: str) -> bool:

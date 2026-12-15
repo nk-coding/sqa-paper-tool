@@ -67,6 +67,8 @@ share-link guests, agent tokens whole). Every flip, either way, is written to `a
 project history, and shows in the owner's project settings as a recent change. Tokens still cannot
 flip it.
 
+Built: [Data model → The confidential flag](../data-model#the-confidential-flag).
+
 ### 4. Share links
 
 *Decided: owner-only edit links.*
@@ -119,6 +121,8 @@ These need no decision, only building:
   un-flagged there** (`project_papers.confidential_locked`).
 - Reviews and sign-offs are carried as "verified in the original by X on D", shown as not current
   until someone re-verifies in the copy.
+
+Built: [Data model → The confidential flag](../data-model#the-confidential-flag) (sources lock too).
 
 ### 8. Token budget for confidential papers
 

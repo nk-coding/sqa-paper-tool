@@ -100,10 +100,13 @@ def _parent(conn, project_id, head: str | None, recorded: str | None, after_push
     return True
 
 
-def snapshot(conn, project_id, message: str | None = None, *, after_push: str | None = None) -> str | None:
+def snapshot(conn, project_id, message: str | None = None, *, after_push: str | None = None,
+             allow_empty: bool = False) -> str | None:
     """Commit the live state if it differs from main; returns the new commit sha or None.
 
-    ``after_push`` (used by push handling) is the pushed commit main must point at.
+    ``after_push`` (used by push handling) is the pushed commit main must point at. ``allow_empty``
+    commits even an unchanged tree, so ``message`` lands in the history (a flip of the confidential
+    flag, ``projects.confidentiality``).
     """
     pid = str(project_id)
     with conn.transaction():
@@ -118,7 +121,7 @@ def snapshot(conn, project_id, message: str | None = None, *, after_push: str | 
         upto = bridge.ydocs().max_update_id(conn, pid)
         new_tree = tree.build(repo, collect(conn, pid))
         sha = None
-        if head is None or new_tree != repo_mod.tree_of(repo, head):
+        if head is None or allow_empty and message or new_tree != repo_mod.tree_of(repo, head):
             people = authors(conn, pid, row["git_synced_upto"], upto)
             sha = commit(repo, new_tree, head, message or default_message(repo, head, new_tree), people)
         _record(conn, pid, sha or head, upto)

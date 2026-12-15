@@ -2,7 +2,8 @@
 copied claims keep their source evidence.
 
 - Each source keeps its key, kind, format, name, origin, URL, settings (a table's ``row_key``),
-  confidential flag, creation facts and removal (a removed source stays removed, its key reserved: lost
+  confidential flag (a confidential one is ``confidential_locked`` in the copy, ADR 3 §7), creation facts
+  and removal (a removed source stays removed, its key reserved: lost
   evidence still names it). A project-file source points at the copy's file of the same path.
 - Each version keeps its sequence number, content hash, text layer and ``meta`` (web fetch facts). The
   bytes are not copied: the blob store is content-addressed (``blobs.put`` stores identical bytes once
@@ -56,10 +57,10 @@ def _file_in_copy(conn, dst: str, path: str | None) -> str | None:
 def _copy_source(conn, row: dict, dst: str) -> str:
     new = conn.execute(
         "INSERT INTO sources (project_id, key, kind, format, name, origin, project_file_id, url, "
-        "confidential, settings, created_by, created_via, created_at, updated_at, removed_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        "confidential, confidential_locked, settings, created_by, created_via, created_at, updated_at, "
+        "removed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (dst, row["key"], row["kind"], row["format"], row["name"], row["origin"],
-         _file_in_copy(conn, dst, row["file_path"]), row["url"], row["confidential"],
+         _file_in_copy(conn, dst, row["file_path"]), row["url"], row["confidential"], row["confidential"],
          Jsonb(_settings(row["settings"])), row["created_by"], row["created_via"], row["created_at"],
          row["updated_at"], row["removed_at"])).fetchone()
     return str(new["id"])
