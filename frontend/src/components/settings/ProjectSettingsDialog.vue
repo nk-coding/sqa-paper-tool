@@ -1,20 +1,22 @@
 <script setup lang="ts">
 /**
  * A project's settings (decision 2026-12-11: a dialog, not a page): General (title, copy),
- * Manuscript (engine, main file, auto-compile, spell check — or adding one), Agent tokens (create
- * with the secret shown once, list, revoke, call log; owners also the lifetime excerpt budgets of
- * confidential papers, ExcerptBudgets), Archive and delete (editors). Opened by the
+ * Manuscript (engine, main file, auto-compile, spell check — or adding one), Review (the four-eyes
+ * rule, owner only), Agent tokens (create with the secret shown once, list, revoke, call log; owners
+ * also the lifetime excerpt budgets of confidential papers, ExcerptBudgets), Archive and delete
+ * (editors). Opened by the
  * gear of the project rail over the current section, addressed by `?projectSettings=<section>`
  * (dialogQuery.ts). Lives inside the project shell (needs PROJECT_SHELL); never for guests.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { Archive, FileCode2, KeyRound, SlidersHorizontal } from "@lucide/vue";
+import { Archive, FileCode2, KeyRound, ShieldCheck, SlidersHorizontal } from "@lucide/vue";
 import { useProjectShell } from "@/components/layout/projectShell";
 import ExcerptBudgets from "./ExcerptBudgets.vue";
 import ManuscriptSettings from "./ManuscriptSettings.vue";
 import ProjectDangerZone from "./ProjectDangerZone.vue";
 import ProjectGeneralSettings from "./ProjectGeneralSettings.vue";
+import ReviewRuleSettings from "./ReviewRuleSettings.vue";
 import SettingsFrame from "./SettingsFrame.vue";
 import TokensPanel from "./TokensPanel.vue";
 import { PROJECT_SETTINGS_QUERY, useQueryDialog, type FrameSection, type ProjectSettingsSection } from "./dialogQuery";
@@ -26,6 +28,7 @@ const project = computed(() => shell.project.value);
 const sections = computed<FrameSection<ProjectSettingsSection>[]>(() => [
     { id: "general", label: t("editor.settings.general"), icon: SlidersHorizontal },
     { id: "manuscript", label: t("editor.settings.manuscript"), icon: FileCode2 },
+    { id: "review", label: t("editor.settings.review"), icon: ShieldCheck },
     { id: "tokens", label: t("settings.tokens.title"), icon: KeyRound },
     ...(shell.canEdit.value ? [{ id: "danger" as const, label: t("editor.settings.danger"), icon: Archive }] : []),
 ]);
@@ -44,6 +47,7 @@ const { open, section } = useQueryDialog(PROJECT_SETTINGS_QUERY, () => sections.
     >
         <template #general><ProjectGeneralSettings /></template>
         <template #manuscript><ManuscriptSettings /></template>
+        <template #review><ReviewRuleSettings /></template>
         <template #tokens>
             <div class="space-y-6">
                 <TokensPanel :project="project" :can-create="shell.canEdit.value" />

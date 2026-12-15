@@ -9,7 +9,7 @@ import { shareQuery, writingRequest, type ShareAuth } from "./http";
 import type {
     Build, Commit, CommitDiff, ConfidentialityChange, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate,
     MyInvitation, Project, ProjectInvitation, ProjectPatch, ProjectRole,
-    ProjectSummary, ProjectTemplate, ProjectToken, ProjectVersion, ShareLink, ShareResolve, ShareRole, UploadResult,
+    ProjectSummary, ProjectTemplate, ProjectToken, ProjectVersion, ReviewRule, ShareLink, ShareResolve, ShareRole, UploadResult,
     WordCount,
 } from "./types";
 import type { ExcerptBudgetUse } from "./types";
@@ -52,6 +52,9 @@ export const projectsApi = {
     invitations: () => writingRequest<MyInvitation[]>("/invitations"),
     acceptInvitation: (id: string) => writingRequest<Project>(`/invitations/${enc(id)}/accept`, { method: "POST" }),
     declineInvitation: (id: string) => writingRequest<void>(`/invitations/${enc(id)}/decline`, { method: "POST" }),
+    /** The four-eyes rule (owner only, ADR 3 §5). */
+    setReviewRule: (id: string, rule: ReviewRule) =>
+        writingRequest<Project>(`/projects/${enc(id)}/review-rule`, { method: "PUT", body: { review_rule: rule } }),
     /** Public, token-gated: what a share link opens. */
     resolveShare: (token: string) =>
         writingRequest<ShareResolve>(`/share/${enc(token)}`, { quiet401: true }),

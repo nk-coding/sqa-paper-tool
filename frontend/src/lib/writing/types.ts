@@ -45,10 +45,15 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = ["article", "ieee", "acm", "
 /** What a new project starts from: a template, or "related" = related work only (no manuscript). */
 export type ProjectStart = ProjectTemplate | "related";
 
+/** The four-eyes rule of verification and sign-off (ADR 3 §5); the owner sets it. */
+export const REVIEW_RULES = ["relaxed", "non_author_signoff", "strict"] as const;
+export type ReviewRule = (typeof REVIEW_RULES)[number];
+
 export interface Project extends ProjectSummary {
     main_path: string;
     engine: Engine;
     settings: ProjectSettings;
+    review_rule?: ReviewRule;
     created_at?: string;
 }
 
