@@ -47,7 +47,8 @@ class DecideAll(BaseModel):
 @router.get("")
 def list_suggestions(status: str | None = "pending", who: Who = Depends(VIEWER)) -> list[dict]:
     with access_errors(), db.connection() as conn:
-        return suggestions.list_suggestions(conn, who.project_id, status or None, external=who.is_external)
+        return suggestions.list_suggestions(conn, who.project_id, status or None, external=who.is_external,
+                                        own=suggestions.own_of(who))
 
 
 @router.post("", status_code=201)
@@ -82,7 +83,8 @@ def withdraw(suggestion_id: UUID, who: Who = Depends(COMMENTER)) -> None:
 def accept(suggestion_id: UUID, who: Who = Depends(EDITOR)) -> dict:
     with access_errors(), db.connection() as conn:
         outcome = suggestions.accept(conn, who, str(suggestion_id))
-        result = suggestions.get(conn, who.project_id, str(suggestion_id), external=who.is_external)
+        result = suggestions.get(conn, who.project_id, str(suggestion_id), external=who.is_external,
+                                        own=suggestions.own_of(who))
     if outcome == "stale":  # raised after the commit, so the stale mark is kept
         raise api_error(409, "the text changed since the suggestion was made", "stale")
     return result
@@ -92,7 +94,8 @@ def accept(suggestion_id: UUID, who: Who = Depends(EDITOR)) -> dict:
 def reject(suggestion_id: UUID, who: Who = Depends(EDITOR)) -> dict:
     with access_errors(), db.connection() as conn:
         suggestions.reject(conn, who, str(suggestion_id))
-        return suggestions.get(conn, who.project_id, str(suggestion_id), external=who.is_external)
+        return suggestions.get(conn, who.project_id, str(suggestion_id), external=who.is_external,
+                                        own=suggestions.own_of(who))
 
 
 @router.put("/{suggestion_id}/anchor")

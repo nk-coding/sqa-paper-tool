@@ -64,9 +64,13 @@ try again.
   without a DOI/arXiv id start that way) is reachable only as excerpts: text answers carry at most
   `EXTERNAL_MAX_SENTENCES` sentences and `EXTERNAL_MAX_CHARS` characters (`truncated: true` when cut)
   and count against a per-user (all their tokens), per-paper 24 h budget
-  (`EXTERNAL_BUDGET_CHARS_PER_PAPER`); when it is used up, calls return `budget_exhausted` (HTTP 429);
-  figures, tables, outlines and verdicts are not charged; `get_paper_text` / `get_paper_pdf` answer
-  `confidential` (HTTP 403). Every call is audited either way.
+  (`EXTERNAL_BUDGET_CHARS_PER_PAPER`) and, over all time, at most a quarter of the paper's text (the
+  project owner can reset that); when it is used up, calls return `budget_exhausted` (HTTP 429, the
+  message says which limit). Captions, table cells, equations, figure descriptions, the abstract and
+  `verify_claim` quotes and rationale count too: beyond the budget such a field comes as `null` with
+  `<field>_withheld: true`, while labels, pages, addresses, figure images and verdict labels always
+  come. `get_paper_text` / `get_paper_pdf` answer `confidential` (HTTP 403). Every call is audited
+  either way.
 - **Sources follow the same rule.** The project's sources (code, data, notes, web links, HTML artefacts,
   images; see "The project's sources") start open and come whole; a source a member marks confidential
   comes only as capped excerpts against a per-user, per-source 24 h budget, never raw. `search_sources`

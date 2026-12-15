@@ -30,7 +30,9 @@ revoked by the migration and are rejected; create a new one in the project.
 **Limits.** Papers the project holds openly (e.g. public arXiv papers) the agent may read whole,
 PDF included. Papers marked **confidential** in the project it reaches only in capped answers
 (about ten sentences or one subsection), counted against a 24-hour budget per user (summed over all
-their tokens) and paper, and never as a PDF. An uploaded PDF without DOI or arXiv id starts
+their tokens) and paper, and over all time at most a quarter of the paper's text (captions, tables and
+check rationales included); the project owner can reset that per member and paper under Project
+settings → Agent tokens. Never as a PDF. An uploaded PDF without DOI or arXiv id starts
 confidential; only members change the flag. Every call is in the token's call log.
 
 **Connect an agent** (Claude Code, Codex, Cursor, OpenCode, Pi or any other MCP client): the

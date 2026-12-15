@@ -106,6 +106,10 @@ class Settings:
     verify_per_hour: int
     max_tokens_per_user: int
     login_attempts_per_15min: int
+    # Chat (ADR 3 §12): models a turn may pick besides LLM_MODEL, and per-user turn limits.
+    chat_models: tuple[str, ...]
+    chat_turns_per_hour: int
+    chat_concurrent_turns: int
     # LaTeX compile service (stream C): internal URL, seconds per build, largest project.
     compiler_url: str
     compile_timeout: int
@@ -201,6 +205,9 @@ def load_settings() -> Settings:
         verify_per_hour=_int("VERIFY_PER_HOUR", 60),
         max_tokens_per_user=_int("MAX_TOKENS_PER_USER", 10),
         login_attempts_per_15min=_int("LOGIN_ATTEMPTS_PER_15MIN", 10),
+        chat_models=tuple(m.strip() for m in _env("LLM_CHAT_MODELS").split(",") if m.strip()),
+        chat_turns_per_hour=_int("CHAT_TURNS_PER_HOUR", 60),
+        chat_concurrent_turns=_int("CHAT_CONCURRENT_TURNS", 2),
         compiler_url=_env("COMPILER_URL", "http://localhost:8060").rstrip("/"),
         compile_timeout=_int("COMPILE_TIMEOUT", 90),
         compile_max_project_mb=_int("COMPILE_MAX_PROJECT_MB", 200),

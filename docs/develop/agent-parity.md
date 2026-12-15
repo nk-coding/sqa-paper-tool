@@ -98,6 +98,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Invite people; see and withdraw pending invitations | excluded | – | – | Inviting widens access like adding a member did, so it stays with the owner. Accepting or declining is a person's own decision (session-only /api/invitations, outside any project). |
 | Project | Share links for guests | excluded | – | – | A token must not hand out access to people outside the project. |
 | Project | Agent tokens and their call log | excluded | – | – | No self-escalation; the call log is the people's oversight of agents. |
+| Project | See and reset agents' lifetime excerpt budgets (owner) | excluded | – | – | The budget limits what tokens read of confidential papers; a token resetting it would undo it. |
 | Project | Live updates of the project (event stream) | REST only | projects:read | – | Server-sent events; MCP has no streams, agents re-read instead. |
 | Files | File tree | tool | projects:read | `list_project_files` | Orientation. |
 | Files | Open a file | tool | projects:read | `read_project_file` | Text by lines with its version (sha256); binary files via the raw route. |

@@ -3,8 +3,10 @@
 ``call(name, viewer, **args)`` is the only entry point: it opens a transaction, checks the tool's
 scope and its arguments (against the signature, as MCP does), runs the tool, charges the budget and
 writes ``audit_log`` (with the token's project) in that transaction: refusals are audited too, and a
-call whose row cannot be written returns nothing. Text excerpts are capped (:mod:`.budget`);
-figures, tables, outlines and verdicts are not charged.
+call whose row cannot be written returns nothing. Text excerpts are capped (:mod:`.budget`); every
+other field that carries paper text (captions, tables, equations, figure descriptions, the abstract,
+verdict rationale) is charged through a :class:`~.budget.Meter`; figure pixels, outlines and verdict
+labels are not.
 
 Every token belongs to one project (``viewer.project_id``, REORG §1): paper tools see only that
 project's non-confidential papers (:func:`sqa_papers.access.visibility.can_see_paper`), project
@@ -270,7 +272,21 @@ def paper_overview(conn, viewer: Viewer, paper: str) -> Result:
     data = {**_brief(viewer, row), "abstract": row.get("abstract"), "doi": row.get("doi"),
             "arxiv_id": row.get("arxiv_id"), "outline": items.outline(conn, file_id),
             "counts": items.counts(conn, file_id), "file_version": row.get("file_version")}
-    return Result(jsonable(data))
+    return _metered(conn, viewer, row, data, ["abstract"])
+
+
+def _metered(conn, viewer: Viewer, paper: dict, data: dict, fields: list[str],
+             entries: list[dict] | None = None, item_key: str | None = None) -> Result:
+    """``data`` with its paper-text ``fields`` (on ``data`` itself, or on each of ``entries``) charged
+    against the budget (ADR 3 §8); fields beyond it are withheld."""
+    meter = budget.meter_for(conn, viewer, str(paper["id"]))
+    for target in [data] if entries is None else entries:
+        for name in fields:
+            meter.take(target, name)
+    return Result(jsonable(data), charges=[(str(paper["id"]), meter.chars)], item_key=item_key)
+
+
+_LISTED_TEXT = {"figure": ["caption"], "table": ["caption"], "equation": ["latex"], "reference": []}
 
 
 def _list(conn, viewer: Viewer, paper: str, kind: str) -> Result:
@@ -278,7 +294,8 @@ def _list(conn, viewer: Viewer, paper: str, kind: str) -> Result:
     entries = items.list_items(conn, file_id, kind)
     for e in entries:
         e["address"] = address(row["ref"], e["key"])
-    return Result(jsonable({"paper": row["ref"], "paper_id": row["id"], kind + "s": entries}))
+    data = {"paper": row["ref"], "paper_id": row["id"], kind + "s": entries}
+    return _metered(conn, viewer, row, data, _LISTED_TEXT[kind], entries=entries)
 
 
 @tool("list_figures", "read", "Figures of a paper: key, label, caption, page.")
@@ -324,7 +341,9 @@ def get_figure(conn, viewer: Viewer, paper: str, figure: str) -> Result:
             "caption": item.get("caption"), "page": (item["locator"] or {}).get("page"),
             "description": (item.get("data") or {}).get("description"),
             "address": address(row["ref"], item["key"]), "link": _link(viewer, row["id"], item["key"])}
-    return Result(jsonable(data), image=png, item_key=item["key"])
+    result = _metered(conn, viewer, row, data, ["caption", "description"], item_key=item["key"])
+    result.image = png
+    return result
 
 
 @tool("get_table", "read",
@@ -336,7 +355,9 @@ def get_table(conn, viewer: Viewer, paper: str, table: str, include_image: bool 
             "markdown": items.table_markdown(item.get("data")) or item.get("text") or "",
             "address": address(row["ref"], item["key"]), "link": _link(viewer, row["id"], item["key"])}
     png = items.crop_png(conn, file_id, item, max_px=MCP_IMAGE_PX) if include_image else None
-    return Result(jsonable(data), image=png, item_key=item["key"])
+    result = _metered(conn, viewer, row, data, ["caption", "markdown"], item_key=item["key"])
+    result.image = png
+    return result
 
 
 @tool("get_reference", "read", "One bibliography entry (ref = 12 or 'ref:12') with parsed fields.")
@@ -411,11 +432,10 @@ def verify_status(conn, viewer: Viewer, job_id: int) -> Result:
 
     out = verify.job_status(int(job_id), paper_ok, viewer.user_id)
     paper_id = out.get("paper_id")
-    if not out.get("evidence") or not paper_id:
+    if out.get("status") != "done" or not paper_id:
         return Result(jsonable(out))
-    evidence, chars = budget.trim_quotes(out["evidence"], budget.remaining_chars(conn, viewer, paper_id),
-                                         settings.external_max_chars)
-    return Result(jsonable({**out, "evidence": evidence}), charges=[(paper_id, chars)])
+    meter = budget.meter_for(conn, viewer, paper_id)
+    return Result(jsonable(budget.charge_verdict(out, meter)), charges=[(paper_id, meter.chars)])
 
 
 VERIFY_EVIDENCE_TOOL = "verify_claim:evidence"
@@ -436,16 +456,17 @@ def _check_verify_rate(conn, viewer: Viewer) -> None:
 
 
 def _charge_evidence(viewer: Viewer, paper_id: str, out: dict) -> dict:
-    """Charge evidence quotes against the budget; quotes beyond it are withheld (verdict stays)."""
-    if not viewer.external or not out.get("evidence"):
+    """Charge the verdict's paper text (quotes, rationale, dropped evidence) against the budget; text
+    beyond it is withheld (the label stays). Check, charge and audit row share one transaction."""
+    if not viewer.external or out.get("status") == "running":
         return out
     with db.connection() as conn:
         budget.lock_user(conn, viewer)
-        evidence, chars = budget.trim_quotes(
-            out["evidence"], budget.remaining_chars(conn, viewer, paper_id), settings.external_max_chars)
-        audit.record(conn, viewer, VERIFY_EVIDENCE_TOOL, paper_id=paper_id, chars=chars,
+        meter = budget.meter_for(conn, viewer, paper_id)
+        out = budget.charge_verdict(out, meter)
+        audit.record(conn, viewer, VERIFY_EVIDENCE_TOOL, paper_id=paper_id, chars=meter.chars,
                      detail={"job_id": out.get("job_id"), "paper_ref": out.get("paper")})
-    return {**out, "evidence": evidence}
+    return out
 
 
 # ── search over the project's papers ───────────────────────────────────────────────────
@@ -696,7 +717,7 @@ def cite_item(conn, viewer: Viewer, path: str, paper: str, item_key: str | None 
     if quote:  # the quotation puts library text into a file the agent can read: charged like an excerpt
         left = budget.remaining_chars(conn, viewer, str(get_paper(conn, viewer, paper)["id"]))
         if left is not None and left < citing.MAX_QUOTE_CHARS:
-            raise AccessError("Daily excerpt budget for this paper is used up; cite without quote.",
+            raise AccessError("The excerpt budget for this paper is used up; cite without quote.",
                               "budget_exhausted", 429)
     out = citing.cite_item(conn, who, path=path, paper=paper, item_key=item_key, after=after, offset=offset,
                            quote=bool(quote), external=visibility.hides_confidential(viewer))

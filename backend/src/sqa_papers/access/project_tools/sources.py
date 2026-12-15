@@ -5,7 +5,8 @@ source addresses ``src:<key>[@<version>]#<selector>`` and ``file:<path>#<selecto
 parameters.
 
 Open sources come whole (text, and the raw bytes on request); confidential ones only as capped excerpts
-charged against the per-user per-source 24 h budget, never raw (``access.budget.source_caps_for``).
+charged against the per-user per-source 24 h budget, never raw (``access.budget.source_caps_for``); their
+versions' ``meta`` is charged against it too.
 Images: open ones as the cited region in PNG (``image_base64``, scaled to ``MAX_IMAGE_SIDE``) with what
 vision models said about it; confidential ones only as metadata and locator, never pixels and never
 the vision descriptions (they are made from the pixels).
@@ -47,7 +48,21 @@ def list_sources(conn, viewer: Viewer) -> Result:
       "state current | lost, the previous version and selector when the cited span changed).")
 def get_source(conn, viewer: Viewer, source: str) -> Result:
     _row, who = project(conn, viewer, manuscript=False)
-    return result(who, {"source": service.detail(conn, who, source)})
+    out = service.detail(conn, who, source)
+    meter = _meta_meter(conn, viewer, service.get(conn, who, source))
+    for version in out.get("versions") or []:
+        meter.take(version, "meta")
+    res = result(who, {"source": out})
+    res.source_charges = [(str(out["id"]), meter.chars)]
+    return res
+
+
+def _meta_meter(conn, viewer: Viewer, row: dict, spent: int = 0) -> budget.Meter:
+    """A confidential source's version ``meta`` (titles, columns, counts the resolver extracted) is source
+    text: charged against the source's 24 h budget after the ``spent`` characters of this call (ADR 3
+    §8). Open sources: counted, never withheld."""
+    left = budget.source_remaining(conn, viewer, row)
+    return budget.Meter(None if left is None else max(0, left - spent), budget.UNCAPPED.max_chars)
 
 
 def _image_part(conn, viewer: Viewer, row: dict, who, out: dict, data: dict) -> int:
@@ -92,6 +107,9 @@ def read_source(conn, viewer: Viewer, source: str, selector: str | None = None, 
     data = {k: v for k, v in out.items() if k not in ("pieces", "text") and (whole or k != "data")}
     data.update(lines=lines, truncated=truncated)
     data.update(resolve.for_kind(row["kind"]).extras(model.version(conn, row, version), whole=whole))
+    meter = _meta_meter(conn, viewer, row, chars)
+    meter.take(data, "meta")
+    chars += meter.chars
     if row["kind"] == "image":
         chars += _image_part(conn, viewer, row, who, out, data)
     if truncated and viewer.external:

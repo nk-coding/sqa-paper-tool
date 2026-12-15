@@ -99,6 +99,13 @@ persisted), the offsets are used, without offsets the answer is `409 positions_u
   `ydocs.service.apply_edits(expect={start: original})`; if the anchor is orphaned or the text there
   changed, the suggestion becomes `stale` and accept answers `409 stale`. Empty ranges are
   insertions. `turn_id` names the project-chat turn that proposed it (for "accept all from this turn").
+  External callers (tokens, share-link guests) get an agent's suggestion without its rationale, and
+  without its `replacement` and evidence sentences (`replacement_withheld: true`, evidence addresses
+  only) until a member accepted it ([ADR 3](decisions/0003-untrusted-editors) §12): the chat agent
+  reads confidential papers whole, so a prompt injection could make it write their text into a
+  suggestion. A token still reads back what its own user's tokens proposed (no `chat_id`); it wrote
+  that text itself (`suggestions._withheld`, guard
+  `test_agent_replacements_reach_external_callers_only_after_a_member_accepts.py`).
 - **Sidecar** `.sqa/claims.json` (`writing.sidecar`, called by the git bridge): stable JSON of all
   claims (anchor quote/prefix/suffix/path/pos_hint, kind, cite keys, status, evidence addresses).
   Import upserts by id and re-anchors by quote; claims missing from the file are kept, only ids
@@ -128,6 +135,14 @@ paper tools (`chat/project_tools.py`):
 
 There is deliberately no writing tool (guard `test_writing_the_project_agent_cannot_write_directly.py`).
 Membership is re-checked on every call.
+
+**Limits** ([ADR 3](decisions/0003-untrusted-editors) §12, `chat/limits.py`): a turn's `model` must be
+`LLM_MODEL` or one of `LLM_CHAT_MODELS` (else 422 `model_not_allowed`); per user at most
+`CHAT_TURNS_PER_HOUR` (60) turns started per hour and `CHAT_CONCURRENT_TURNS` (2) running at once
+(429 `chat_turn_limit`, before the stream starts). Both are counted in `rate_events`
+(`sqa_papers/rate_limits.py`: check and count under an advisory lock, shared by every backend
+process); a running turn's slot is freed when its stream ends and expires after 15 minutes otherwise.
+Guard: `test_chat_turns_are_limited_per_user_and_name_only_allowed_models.py`.
 
 **SSE**: besides the chat events (`chat/engine.py`), a chat of a project with a manuscript emits
 `{"type": "suggestion", "id", "path", "status": "pending", "turn_id"}` when `propose_edit` created a

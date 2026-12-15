@@ -49,7 +49,8 @@ def test_an_agent_response_about_a_confidential_paper_never_exceeds_the_excerpt_
 def test_the_daily_budget_stops_further_excerpts_of_a_confidential_paper(app):
     user, _ = signed_in(app)
     agent, _, pid = _agent(app, user)
-    paper = held_paper(pid, sentences=30, sentence_len=200, confidential=True)
+    # 40 000 chars: the lifetime cap (25 % = 10 000) stays above the 2 500 daily budget of this test
+    paper = held_paper(pid, sentences=200, sentence_len=200, confidential=True)
 
     statuses, delivered = [], 0
     with override(external_budget_chars_per_paper=2500):

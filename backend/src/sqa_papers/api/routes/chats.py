@@ -1,7 +1,8 @@
 """Chats of a project (``/projects/{id}/chats``): members only, private to their owner unless
 ``shared`` (then readable by the project's members); turns stream as SSE. The scope is the project's
 papers (confidential ones included: the chat is internal); the project tools join when the project
-has a manuscript."""
+has a manuscript. A turn may only name an allow-listed model and is refused (429 ``chat_turn_limit``)
+beyond the user's turn limits (``chat.limits``, ADR 3 §12)."""
 
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ... import db
-from ...chat import engine, store
+from ...access.common import AccessError
+from ...chat import engine, limits, store
 from ...chat import graph as chat_graph
 from ...chat.sse import sse_response
 from ...projects.access import ProjectViewer, project_viewer
@@ -125,10 +127,16 @@ def post_message(chat_id: UUID, body: MessageBody, viewer: ProjectViewer = Depen
     sel = body.context.selection if body.context else None
     if sel and sel.end_line < sel.start_line:
         raise api_error(422, "the selection ends before it starts")
+    if not limits.model_allowed(body.model):
+        raise api_error(422, "this model is not offered for chats", "model_not_allowed")
     answers = {
         k: (", ".join(v) if isinstance(v, list) else v) for k, v in (body.answers or {}).items()
     } or None
-    return sse_response(
+    try:
+        slot = limits.admit_turn(viewer.user.id)
+    except AccessError as exc:
+        raise api_error(exc.status, exc.detail, exc.code) from exc
+    return sse_response(limits.holding_slot(
         engine.run_turn_events(
             chat,
             body.message.strip(),
@@ -137,8 +145,9 @@ def post_message(chat_id: UUID, body: MessageBody, viewer: ProjectViewer = Depen
             thinking=body.thinking,
             answers=answers,
             context=body.context.model_dump(mode="json", exclude_none=True) if body.context else None,
-        )
-    )
+        ),
+        slot,
+    ))
 
 
 @router.post("/{chat_id}/cancel")

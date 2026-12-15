@@ -6,17 +6,23 @@ share-link guest reads) stay capped and budgeted, so no tool or pagination reass
 per response: at most ``EXTERNAL_MAX_SENTENCES`` text pieces and ``EXTERNAL_MAX_CHARS``
 characters. Per *user* and paper (summed over all of the user's tokens, so minting more
 tokens buys nothing): at most ``EXTERNAL_BUDGET_CHARS_PER_PAPER`` characters of paper text in
-any 24 h window, summed from ``audit_log.chars_returned``. Evidence quotes of
-``verify_claim`` are charged too; figures, table cells and verdicts are not (decision §10).
-Check and charge happen under a per-user advisory lock (:func:`lock_user`), so parallel
-calls cannot overrun the budget. Internal viewers are never capped.
+any 24 h window, summed from ``audit_log.chars_returned``, and at most ``LIFETIME_SHARE`` (25 %) of the
+paper's text over all time (ADR 3 §8; counted since the newest owner reset, ``excerpt_budget_resets``).
+Everything that returns paper text is charged (:class:`Meter`): excerpts, ``verify_claim`` quotes,
+rationale and dropped-evidence text, captions, table cells, equations, figure descriptions and the
+abstract; figure pixels, outlines and verdict labels are not. A field that no longer fits is withheld,
+the rest of the answer stays. Check and charge happen under a per-user advisory lock
+(:func:`lock_user`) in the tool call's transaction, together with the audit row the charge is summed
+from, so parallel calls cannot overrun the budget. Internal viewers are never capped.
 
 Confidential project sources (ADR 2) get the same caps per call and their own per-user per-source
-24 h budget of the same size (``audit_log.source_id``): :func:`source_caps_for`.
+24 h budget of the same size (``audit_log.source_id``): :func:`source_caps_for`; their version ``meta``
+is charged against it too.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from ..config import settings
@@ -41,6 +47,33 @@ def used_chars(conn, user_id: str, paper_id: str) -> int:
     return int(row["used"])
 
 
+LIFETIME_SHARE = 0.25  # of a confidential paper's text one user's tokens get over all time (ADR 3 §8)
+_TEXT_KINDS = ["sentence", "caption", "table", "equation"]  # what "the paper's text" is measured on
+
+
+def paper_text_chars(conn, paper_id: str) -> int:
+    """Characters of the paper's current text layer: sentences, captions, tables and equations."""
+    row = conn.execute(
+        "SELECT coalesce(sum(length(i.text)), 0) AS n FROM papers p "
+        "JOIN items i ON i.file_id = p.current_file_id WHERE p.id = %s AND i.kind = ANY(%s)",
+        (paper_id, _TEXT_KINDS)).fetchone()
+    return int(row["n"])
+
+
+def lifetime_cap(conn, paper_id: str) -> int:
+    return int(paper_text_chars(conn, paper_id) * LIFETIME_SHARE)
+
+
+def lifetime_used(conn, user_id: str, paper_id: str) -> int:
+    """Paper text handed to ``user_id``'s tokens since the newest reset of that user and paper. Rows of
+    revoked tokens count as well."""
+    row = conn.execute(
+        "SELECT coalesce(sum(chars_returned), 0) AS used FROM audit_log WHERE user_id = %s AND paper_id = %s "
+        "AND at > coalesce((SELECT max(at) FROM excerpt_budget_resets WHERE user_id = %s AND paper_id = %s), "
+        "'-infinity'::timestamptz)", (user_id, paper_id, user_id, paper_id)).fetchone()
+    return int(row["used"])
+
+
 def lock_user(conn, viewer: Viewer) -> None:
     """Serialise budget check + charge of one user's external calls (until the transaction ends)."""
     if viewer.external:
@@ -54,11 +87,32 @@ def unlimited(conn, viewer: Viewer, paper_id: str | None) -> bool:
     return not viewer.external or whole_paper_allowed(conn, viewer, paper_id)
 
 
-def remaining_chars(conn, viewer: Viewer, paper_id: str) -> int | None:
-    """Budget left for ``viewer`` on a paper; None = unlimited (see :func:`unlimited`)."""
+def left(conn, viewer: Viewer, paper_id: str) -> tuple[int | None, str]:
+    """``(chars left, which limit binds: "daily" | "lifetime")``; ``(None, "")`` = unlimited."""
     if unlimited(conn, viewer, paper_id):
-        return None
-    return max(0, settings.external_budget_chars_per_paper - used_chars(conn, viewer.user_id, paper_id))
+        return None, ""
+    daily = settings.external_budget_chars_per_paper - used_chars(conn, viewer.user_id, paper_id)
+    lifetime = lifetime_cap(conn, paper_id) - lifetime_used(conn, viewer.user_id, paper_id)
+    return (max(0, lifetime), "lifetime") if lifetime < daily else (max(0, daily), "daily")
+
+
+def remaining_chars(conn, viewer: Viewer, paper_id: str) -> int | None:
+    """Budget left for ``viewer`` on a paper (the smaller of the 24 h and the lifetime rest); None =
+    unlimited (see :func:`unlimited`)."""
+    return left(conn, viewer, paper_id)[0]
+
+
+EXHAUSTED = {
+    "daily": "Text budget for this paper is used up for 24 h. Figures, tables and verify_claim verdicts "
+             "still work; ask the user to check the rest in the reader.",
+    "lifetime": "The lifetime text budget for this paper (25 % of its text) is used up. Figures and "
+                "verify_claim verdicts still work; ask the project owner to reset it, or check the rest "
+                "in the reader.",
+}
+
+
+def exhausted(which: str) -> AccessError:
+    return AccessError(EXHAUSTED.get(which, EXHAUSTED["daily"]), "budget_exhausted", 429)
 
 
 UNCAPPED = Caps(max_sentences=10_000, max_chars=10_000_000, remaining=None)
@@ -67,14 +121,9 @@ UNCAPPED = Caps(max_sentences=10_000, max_chars=10_000_000, remaining=None)
 def caps_for(conn, viewer: Viewer, paper_id: str) -> Caps:
     if unlimited(conn, viewer, paper_id):
         return UNCAPPED
-    remaining = remaining_chars(conn, viewer, paper_id) or 0
-    if remaining <= 0:
-        raise AccessError(
-            "Text budget for this paper is used up for 24 h. Figures, tables and verify_claim "
-            "still work; ask the user to check the rest in the reader.",
-            "budget_exhausted",
-            429,
-        )
+    remaining, which = left(conn, viewer, paper_id)
+    if not remaining:
+        raise exhausted(which)
     return Caps(settings.external_max_sentences, settings.external_max_chars, remaining)
 
 
@@ -87,14 +136,21 @@ def used_source_chars(conn, user_id: str, source_id: str) -> int:
     return int(row["used"])
 
 
-def source_caps_for(conn, viewer: Viewer, source: dict) -> Caps:
-    """Caps for reading ``source``: none for internal viewers and open sources, else the excerpt caps
-    with what is left of the source's 24 h budget (429 when it is used up)."""
+def source_remaining(conn, viewer: Viewer, source: dict) -> int | None:
+    """What is left of the source's 24 h budget for ``viewer``; None = an open source (or internal)."""
     from .visibility import whole_source_allowed
 
     if whole_source_allowed(viewer, source):
+        return None
+    return settings.external_budget_chars_per_paper - used_source_chars(conn, viewer.user_id, source["id"])
+
+
+def source_caps_for(conn, viewer: Viewer, source: dict) -> Caps:
+    """Caps for reading ``source``: none for internal viewers and open sources, else the excerpt caps
+    with what is left of the source's 24 h budget (429 when it is used up)."""
+    left = source_remaining(conn, viewer, source)
+    if left is None:
         return UNCAPPED
-    left = settings.external_budget_chars_per_paper - used_source_chars(conn, viewer.user_id, source["id"])
     if left <= 0:
         raise AccessError("Text budget for this source is used up for 24 h; ask the user to check the rest "
                           "in the source viewer.", "budget_exhausted", 429)
@@ -138,3 +194,57 @@ def trim_quotes(evidence: list[dict], remaining: int | None, max_chars: int) -> 
         else:
             out.append({**e, "quote": None, "quote_withheld": bool(quote)})
     return out, chars
+
+
+def text_size(value) -> int:
+    """Characters a returned value carries: a string's length, anything else as compact JSON."""
+    if value is None:
+        return 0
+    if isinstance(value, str):
+        return len(value)
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str))
+
+
+class Meter:
+    """Charges the text fields of one answer against what is left (``remaining`` None = unlimited, still
+    counted for the audit). A field that does not fit is withheld: set to None and marked
+    ``<field>_withheld``; the rest of the answer stays."""
+
+    def __init__(self, remaining: int | None, max_chars: int | None = None) -> None:
+        cap = settings.external_max_chars if max_chars is None else max_chars
+        self.limit = None if remaining is None else max(0, min(remaining, cap))
+        self.chars = 0
+
+    def take(self, obj: dict, key: str) -> bool:
+        """Charge ``obj[key]``; False (and the field withheld) when it does not fit."""
+        size = text_size(obj.get(key))
+        if not size:
+            return True
+        if self.limit is None or self.chars + size <= self.limit:
+            self.chars += size
+            return True
+        obj[key] = None
+        obj[key + "_withheld"] = True
+        return False
+
+
+def meter_for(conn, viewer: Viewer, paper_id: str) -> Meter:
+    return Meter(remaining_chars(conn, viewer, paper_id))
+
+
+def charge_verdict(out: dict, meter: Meter) -> dict:
+    """A verify_claim answer charged field by field: evidence quotes (beyond the budget they lose
+    ``quote`` but keep address, page and link), then the rationale and the dropped-evidence text (the
+    judge writes both after reading the paper). The verdict label is never withheld."""
+    out = dict(out)
+    evidence = []
+    for e in out.get("evidence") or []:
+        e = dict(e)
+        if not meter.take(e, "quote"):
+            e["quote_withheld"] = True
+        evidence.append(e)
+    if "evidence" in out:
+        out["evidence"] = evidence
+    meter.take(out, "rationale")
+    meter.take(out, "dropped_evidence")
+    return out

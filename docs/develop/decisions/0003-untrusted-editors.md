@@ -133,6 +133,9 @@ These need no decision, only building:
 - **Arguments:** REST tool arguments are validated against the tool signature, as MCP does.
 - **Refusals:** scope refusals and unknown tools are audited too.
 
+Built: lifetime cap, owner reset and field-by-field charging in `access/budget.py`
+(docs/develop/agent-api.md "Exposure limits").
+
 ### 9. Attribution
 
 - Every comment, suggestion, decision and resolution records the token or share link it came
@@ -192,7 +195,8 @@ Built alongside, with their guard tests:
 - **Storage:** one per-project byte and file quota in the store; streamed zips; blob garbage
   collection; `purge_expired` scheduled.
 - **Chat:** an allow-listed model; per-user turn limits; agent-authored replacements are withheld
-  from external callers until a member accepts.
+  from external callers until a member accepts. Built: docs/develop/writing-agents.md ("Limits",
+  "Suggestions").
 - **Production refuses to start** with an empty or default `SECRET_PEPPER`; `/api/docs` is off
   outside development; the first-OIDC-admin rule applies only while no admin exists.
 - **Report export:** looks up papers only within the report's project.

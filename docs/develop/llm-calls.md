@@ -13,7 +13,7 @@ and what keeps the switches down.
 
 | Role (setting) | Where | When |
 |---|---|---|
-| chat (`LLM_MODEL`) | `chat/graph.py` `agent_node` | every agent round of a chat turn (streamed) |
+| chat (`LLM_MODEL`, or a turn's `model` from `LLM_CHAT_MODELS`) | `chat/graph.py` `agent_node` | every agent round of a chat turn (streamed) |
 | chat (`LLM_SUBAGENT_MODEL`, else the turn's model) | `chat/subagents.py` | every round of a `compare_papers` reader (up to `AGENT_MAX_SUBAGENTS` in parallel threads) |
 | chat (`LLM_FAST_MODEL`) | `chat/verify.py` | the verification pass after a cited answer |
 | chat (`LLM_MODEL`) | `access/verify.py` `verify` | `verify_claim` (chat tool, MCP/REST tool, queued `verify_claim` job, manual claim check), after a search |

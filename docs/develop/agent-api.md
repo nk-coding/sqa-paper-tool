@@ -69,8 +69,22 @@ tokens: non-confidential project papers; share-link guests: never), `access.budg
   are audited with their characters.
 - **Confidential project papers**, per response: at most `EXTERNAL_MAX_SENTENCES` (10) sentences
   and `EXTERNAL_MAX_CHARS` (4000) characters of paper text; per user (all their tokens) and paper:
-  `EXTERNAL_BUDGET_CHARS_PER_PAPER` (20000) characters in 24 h, computed from `audit_log`. Figures,
-  tables, metadata and verdicts count only their text. No PDF, no full text (`confidential`, 403).
+  `EXTERNAL_BUDGET_CHARS_PER_PAPER` (20000) characters in 24 h, computed from `audit_log`, and at most
+  `budget.LIFETIME_SHARE` (25 %) of the paper's text (sentences, captions, tables, equations) over all
+  time ([ADR 3](decisions/0003-untrusted-editors) §8): without it a token could reassemble the paper
+  over (length / 20 000) days. The lifetime sum starts after the newest reset; only the project's
+  owner resets it, per member and paper (Project settings → Agent tokens, `GET` and
+  `POST /api/projects/{id}/excerpt-budgets[/reset]`, owner only, never tokens or share links). A reset
+  is kept in `excerpt_budget_resets` (who, for whom, how much had been used) and written to
+  `audit_log` (`excerpt_budget_reset`). `budget_exhausted` (429) names which limit binds.
+- **What counts:** everything that returns paper text: excerpts, and through `budget.Meter` the
+  captions (`list_figures`, `list_tables`, `get_figure`, `get_table`), table cells, equations,
+  figure descriptions, the abstract (`paper_overview`), `verify_claim` / `verify_status` evidence
+  quotes, rationale and dropped-evidence text, and confidential sources' version `meta`
+  (`get_source`, `read_source`, charged to the source's budget). A field that no longer fits is
+  withheld (`null` plus `<field>_withheld: true`); labels, pages, addresses, figure pixels and the
+  verdict label always come. Bibliography entries are not charged (citations of other works). No
+  PDF, no full text (`confidential`, 403).
 - Papers of other projects do not exist for tokens (`not_found`), even when another project holds
   the same paper openly. Share-link guests never see confidential papers
   (`visibility.hides_confidential`).

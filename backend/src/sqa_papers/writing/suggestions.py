@@ -25,9 +25,35 @@ def _rationale(row: dict, external: bool) -> str | None:
     return None if external and row["author_kind"] == "agent" else row["rationale"]
 
 
+def own_of(who) -> str | None:
+    """For an agent token (a ``Who`` or a ``Viewer``): its user, whose own token-written suggestions it
+    may read back (:func:`_withheld`); None for everyone else."""
+    user_id = getattr(who, "user_id", None)
+    return str(user_id) if getattr(who, "token_id", None) and user_id else None
+
+
+def _withheld(row: dict, external: bool, own: str | None = None) -> bool:
+    """An agent's replacement reaches external callers (tokens, share-link guests) only once a member
+    accepted it (ADR 3 §12): the chat agent reads confidential papers whole, and a token reads their
+    excerpts, so a prompt injection could make either write that text into a suggestion. Until then
+    they get the anchor and the evidence addresses, not the new text. A token still reads back what
+    its own user's tokens proposed (``own``; not chat suggestions): it wrote that text itself."""
+    if not external or row["author_kind"] != "agent" or row["status"] == "accepted":
+        return False
+    return not (own and row.get("chat_id") is None and str(row.get("created_by")) == own)
+
+
+def _replacement_fields(row: dict, external: bool, own: str | None = None) -> dict:
+    if not _withheld(row, external, own):
+        return {"replacement": row["replacement"], "evidence": row.get("evidence") or []}
+    return {"replacement": None, "replacement_withheld": True,
+            "evidence": [{"address": e.get("address")} for e in row.get("evidence") or []]}
+
+
 def list_suggestions(conn, project_id: str, status: str | None = "pending", *,
-                     external: bool = False) -> list[dict]:
-    """Suggestions with their anchors; ``external``: no agent rationale (see ``_rationale``)."""
+                     external: bool = False, own: str | None = None) -> list[dict]:
+    """Suggestions with their anchors; ``external``: no agent rationale (see ``_rationale``) and no
+    agent replacement before a member accepted it (see ``_withheld``)."""
     sql = "SELECT * FROM suggestions WHERE project_id = %s"
     params: list = [str(project_id)]
     if status:
@@ -38,17 +64,17 @@ def list_suggestions(conn, project_id: str, status: str | None = "pending", *,
     authors = comments._users(conn, {r["created_by"] for r in rows})
     return [jsonable({
         "id": r["id"], "anchor": anchors.get(str(r["anchor_id"])), "original": r["original"],
-        "replacement": r["replacement"], "rationale": _rationale(r, external),
+        **_replacement_fields(r, external, own), "rationale": _rationale(r, external),
         "author_kind": r["author_kind"], "author": authors.get(str(r["created_by"])),
         "tracked": r.get("tracked", False), "updated_at": r.get("updated_at"),
         "chat_id": r["chat_id"], "turn_id": r["turn_id"], "created_by": r["created_by"],
-        "status": r["status"], "evidence": r.get("evidence") or [],
+        "status": r["status"],
         "decided_by": r["decided_by"], "decided_at": r["decided_at"], "created_at": r["created_at"]})
         for r in rows]
 
 
-def get(conn, project_id: str, suggestion_id: str, *, external: bool = False) -> dict:
-    hit = [s for s in list_suggestions(conn, project_id, None, external=external)
+def get(conn, project_id: str, suggestion_id: str, *, external: bool = False, own: str | None = None) -> dict:
+    hit = [s for s in list_suggestions(conn, project_id, None, external=external, own=own)
            if str(s["id"]) == str(suggestion_id)]
     if not hit:
         raise AccessError("Suggestion not found", "not_found", 404)
@@ -82,7 +108,7 @@ def create(conn, who: Who, *, file_id: str, replacement: str, rationale: str = "
         (who.project_id, anchor_id, original, replacement or "", (rationale or "")[:5000], author_kind,
          chat_id, turn_id, who.user_id, Jsonb(links), bool(tracked))).fetchone()
     changed(conn, who.project_id, row["id"], "pending")
-    return get(conn, who.project_id, row["id"], external=who.is_external)
+    return get(conn, who.project_id, row["id"], external=who.is_external, own=own_of(who))
 
 
 def _row(conn, project_id: str, suggestion_id: str) -> dict:
@@ -151,7 +177,7 @@ def reattach(conn, who: Who, suggestion_id: str, *, file_id: str, start: int | N
     conn.execute("UPDATE suggestions SET original = %s, status = 'pending', decided_by = NULL, "
                  "decided_at = NULL WHERE id = %s", (original, row["id"]))
     changed(conn, who.project_id, row["id"], "pending")
-    return get(conn, who.project_id, row["id"], external=who.is_external)
+    return get(conn, who.project_id, row["id"], external=who.is_external, own=own_of(who))
 
 
 def reject(conn, who: Who, suggestion_id: str) -> None:

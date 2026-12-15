@@ -67,7 +67,8 @@ def revise(conn, who: Who, suggestion_id: str, *, replacement: str, file_id: str
     conn.execute("UPDATE suggestions SET replacement = %s, original = %s, evidence = %s, updated_at = now() "
                  "WHERE id = %s", (replacement, original, Jsonb(evidence), row["id"]))
     suggestions.changed(conn, who.project_id, row["id"], "pending")
-    return suggestions.get(conn, who.project_id, row["id"], external=who.is_external)
+    return suggestions.get(conn, who.project_id, row["id"], external=who.is_external,
+                           own=suggestions.own_of(who))
 
 
 def _bulk_rows(conn, project_id: str, file_id: str | None, author: str | None) -> list[dict]:

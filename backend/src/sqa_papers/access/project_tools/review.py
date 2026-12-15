@@ -78,7 +78,8 @@ def reattach_comment(conn, viewer: Viewer, thread: str, path: str, quote: str) -
 def list_suggestions(conn, viewer: Viewer, status: str = "pending") -> Result:
     _row, who = project(conn, viewer)
     rows = suggestions.list_suggestions(conn, who.project_id, str(status or "") or None,
-                                        external=viewer.external)
+                                        external=viewer.external,
+                                        own=suggestions.own_of(viewer))
     return result(who, {"suggestions": rows})
 
 
@@ -103,10 +104,12 @@ def review_suggestion(conn, viewer: Viewer, suggestion: str, decision: str) -> R
     elif decision != "accept":
         raise AccessError("decision must be accept or reject", "invalid", 422)
     elif suggestions.accept(conn, who, suggestion) == "stale":
-        out = suggestions.get(conn, who.project_id, suggestion, external=viewer.external)
+        out = suggestions.get(conn, who.project_id, suggestion, external=viewer.external,
+                                        own=suggestions.own_of(viewer))
         return result(who, {"suggestion": out, "stale": True,
                             "hint": "The text changed since the suggestion was made; reattach_suggestion."})
-    out = suggestions.get(conn, who.project_id, suggestion, external=viewer.external)
+    out = suggestions.get(conn, who.project_id, suggestion, external=viewer.external,
+                                        own=suggestions.own_of(viewer))
     return result(who, {"suggestion": out})
 
 
