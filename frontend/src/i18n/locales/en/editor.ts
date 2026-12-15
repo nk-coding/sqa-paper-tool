@@ -227,6 +227,12 @@ export default {
         state: { revoked: "Revoked", expired: "Expired" },
         revoke: "Revoke",
         revokeConfirm: "Really revoke?",
+        expiresHint: "Days valid (at most {days})",
+        ownerOnlyEdit: "Only the owner creates edit links.",
+        createdBy: "by {name}",
+        creatorGone: "by a former member",
+        renew: "Renew",
+        renewHint: "Valid for {days} days from today again",
     },
     history: {
         title: "History",

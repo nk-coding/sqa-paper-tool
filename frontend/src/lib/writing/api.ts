@@ -89,6 +89,7 @@ function projectRoutes(base: string, auth: ShareAuth | null) {
         createShareLink: (role: ShareRole, label: string, expiresDays?: number | null) =>
             req<ShareLink>("/share-links", { body: { role, label, expires_days: expiresDays ?? undefined } }),
         revokeShareLink: (linkId: string) => req<void>(`/share-links/${enc(linkId)}`, { method: "DELETE" }),
+        renewShareLink: (linkId: string) => req<ShareLink>(`/share-links/${enc(linkId)}/renew`, { method: "POST" }),
     };
 }
 

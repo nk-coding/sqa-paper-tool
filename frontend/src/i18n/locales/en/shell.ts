@@ -23,5 +23,9 @@ export default {
         copied: "Copied", loading: "Loading …", retry: "Try again", none: "Nothing here yet.", error: "Error: {detail}",
         unreachable: "The server cannot be reached.", increase: "Increase", decrease: "Decrease",
     },
+    limits: {
+        link_quota_exceeded: "This share link has used up its hourly allowance (compiles or claim checks). Try again in {minutes} min.",
+        model_rate_limited: "You have used up your hourly allowance of claim checks and evidence suggestions. Try again in {minutes} min.",
+    },
     states: { registered: "no PDF", pdf_uploaded: "queued", processing: "processing", ready: "ready", failed: "failed" },
 };

@@ -1,15 +1,21 @@
 <script setup lang="ts">
-/** One share link: role pill, label, dates; revoke asks once more before it acts. */
+/** One share link: role pill, label, creator, dates; renew (when the caller may) and revoke, which asks
+ *  once more before it acts. An expired link can still be renewed. */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatShortDate } from "@/lib/format";
-import type { ShareLink } from "@/lib/writing/types";
+import { SHARE_LINK_DAYS, type ShareLink } from "@/lib/writing/types";
 
 const props = defineProps<{ link: ShareLink }>();
-const emit = defineEmits<{ revoke: [] }>();
+const emit = defineEmits<{ revoke: []; renew: [] }>();
 const { t, locale } = useI18n();
 const confirming = ref(false);
+
+const creator = computed(() =>
+    props.link.created_by_name ? t("editor.share.createdBy", { name: props.link.created_by_name }) : t("editor.share.creatorGone"),
+);
 
 const state = computed(() => {
     if (props.link.revoked_at) return "revoked";
@@ -36,13 +42,19 @@ function revoke() {
         <div class="min-w-0 flex-1">
             <p class="truncate">{{ link.label || t("editor.share.unlabelled") }} <span v-if="link.prefix" class="font-mono text-muted-foreground">{{ link.prefix }}…</span></p>
             <p class="truncate text-[11px] text-muted-foreground">
-                {{ t("editor.share.createdAt", { date: formatShortDate(link.created_at, locale) }) }}
+                {{ t("editor.share.createdAt", { date: formatShortDate(link.created_at, locale) }) }} {{ creator }}
                 <template v-if="link.last_used_at"> · {{ t("editor.share.usedAt", { date: formatShortDate(link.last_used_at, locale) }) }}</template>
                 <template v-if="link.expires_at && state === 'active'"> · {{ t("editor.share.expiresAt", { date: formatShortDate(link.expires_at, locale) }) }}</template>
             </p>
         </div>
         <span v-if="state !== 'active'" class="text-[11px] text-muted-foreground">{{ t(`editor.share.state.${state}`) }}</span>
-        <Button v-else variant="ghost" size="xs" :class="confirming ? 'text-destructive' : ''" @click="revoke">
+        <Tooltip v-if="link.renewable && state !== 'revoked'">
+            <TooltipTrigger as-child>
+                <Button variant="ghost" size="xs" @click="emit('renew')">{{ t("editor.share.renew") }}</Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t("editor.share.renewHint", { days: SHARE_LINK_DAYS }) }}</TooltipContent>
+        </Tooltip>
+        <Button v-if="state === 'active'" variant="ghost" size="xs" :class="confirming ? 'text-destructive' : ''" @click="revoke">
             {{ confirming ? t("editor.share.revokeConfirm") : t("editor.share.revoke") }}
         </Button>
     </li>

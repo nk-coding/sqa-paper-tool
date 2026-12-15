@@ -227,6 +227,12 @@ export default {
         state: { revoked: "Widerrufen", expired: "Abgelaufen" },
         revoke: "Widerrufen",
         revokeConfirm: "Wirklich widerrufen?",
+        expiresHint: "Tage gültig (höchstens {days})",
+        ownerOnlyEdit: "Nur der Eigentümer erzeugt Bearbeitungslinks.",
+        createdBy: "von {name}",
+        creatorGone: "von einem früheren Mitglied",
+        renew: "Verlängern",
+        renewHint: "Ab heute wieder {days} Tage gültig",
     },
     history: {
         title: "Verlauf",

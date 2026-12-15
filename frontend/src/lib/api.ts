@@ -6,6 +6,7 @@
  * throws {@link ApiError} with the HTTP status and the server's `detail`.
  * Everything paper-related is project-scoped: `lib/relatedApi.ts`.
  */
+import { i18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import type { ApiToken, AuditRow, CreatedToken, IngestReport, Item, Structure, TokenScope, User } from "@/types";
 
@@ -16,13 +17,16 @@ export class ApiError extends Error {
     readonly status: number;
     readonly detail: string;
     readonly code?: string;
+    /** Seconds from the `Retry-After` header of a 429, if any. */
+    readonly retryAfter?: number;
 
-    constructor(status: number, detail: string, code?: string) {
+    constructor(status: number, detail: string, code?: string, retryAfter?: number) {
         super(detail || `HTTP ${status}`);
         this.name = "ApiError";
         this.status = status;
         this.detail = detail;
         this.code = code;
+        this.retryAfter = retryAfter;
     }
 }
 
@@ -107,7 +111,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (!res.ok) {
         if (res.status === 401 && !opts.quiet401) unauthorizedHandler?.();
         const code = data && typeof data === "object" && "code" in data ? String((data as { code: unknown }).code) : undefined;
-        throw new ApiError(res.status, detailOf(data, res.statusText || `HTTP ${res.status}`), code);
+        const retry = Number(res.headers.get("retry-after")) || undefined;
+        throw new ApiError(res.status, detailOf(data, res.statusText || `HTTP ${res.status}`), code, retry);
     }
     return data as T;
 }
@@ -251,7 +256,14 @@ export function isUnreachable(status: number | null | undefined): boolean {
     return status === 0 || status === 502 || status === 503 || status === 504;
 }
 
+/** 429 codes with their own message (ADR 3 §10, docs/develop/auth.md "Guest quotas"). */
+const LIMIT_CODES = new Set(["link_quota_exceeded", "model_rate_limited"]);
+
 export function errorText(err: unknown): string {
+    if (err instanceof ApiError && err.code && LIMIT_CODES.has(err.code)) {
+        const minutes = Math.max(1, Math.ceil((err.retryAfter ?? 3600) / 60));
+        return i18n.global.t(`shell.limits.${err.code}`, { minutes });
+    }
     if (err instanceof ApiError) return err.detail || `HTTP ${err.status}`;
     return err instanceof Error ? err.message : String(err);
 }

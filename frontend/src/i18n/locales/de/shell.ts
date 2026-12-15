@@ -23,5 +23,9 @@ export default {
         copied: "Kopiert", loading: "Wird geladen …", retry: "Erneut versuchen", none: "Noch nichts vorhanden.", error: "Fehler: {detail}",
         unreachable: "Der Server ist nicht erreichbar.", increase: "Erhöhen", decrease: "Verringern",
     },
+    limits: {
+        link_quota_exceeded: "Dieser Freigabelink hat sein stündliches Kontingent (Kompilieren oder Aussagenprüfungen) aufgebraucht. Bitte in {minutes} Min. erneut versuchen.",
+        model_rate_limited: "Ihr stündliches Kontingent für Aussagenprüfungen und Belegvorschläge ist aufgebraucht. Bitte in {minutes} Min. erneut versuchen.",
+    },
     states: { registered: "kein PDF", pdf_uploaded: "in Warteschlange", processing: "in Analyse", ready: "bereit", failed: "fehlgeschlagen" },
 };

@@ -118,6 +118,8 @@ export interface PresenceEntry {
 /** Share link roles, lowest first (backend `share.LINK_ROLES`): a guest gets that member role's rights. */
 export const SHARE_ROLES = ["viewer", "commenter", "editor"] as const;
 export type ShareRole = (typeof SHARE_ROLES)[number];
+/** Longest (and default) validity of a share link in days (backend `share.LINK_DAYS`, ADR 3 §4). */
+export const SHARE_LINK_DAYS = 30;
 
 export interface ShareLink {
     id: string;
@@ -128,6 +130,12 @@ export interface ShareLink {
     expires_at: string | null;
     revoked_at: string | null;
     last_used_at: string | null;
+    /** The member who created the link (null once their account is gone). */
+    created_by?: string | null;
+    /** In the list: the creator's display name. */
+    created_by_name?: string | null;
+    /** In the list: whether the caller may renew it (owner; the creator of a view or comment link). */
+    renewable?: boolean;
     /** Only in the answer to the POST that created the link (the secret is shown once). */
     token?: string;
     url?: string;
