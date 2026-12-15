@@ -15,7 +15,7 @@ New projects start ``non_author_signoff``; only the owner, in person, changes th
 import pytest
 from db_fixtures import agent_client, app, signed_in, temp_db  # noqa: F401
 from groups_support import OTHER, assign, link, make_group
-from verify_support import SENTENCE, setup_project
+from verify_support import SENTENCE, put_review, put_signoff, setup_project
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
@@ -39,11 +39,11 @@ def _setup(app, fakes, rule: str) -> dict:
 
 
 def _review(s, client, cid: str):
-    return client.put(f"/api/projects/{s['pid']}/claims/{cid}/review", json={"state": "verified"})
+    return put_review(client, s["pid"], cid)
 
 
 def _sign(s, client):
-    return client.put(f"{s['groups']}/{s['gid']}/signoff", json={"note": "checked"})
+    return put_signoff(client, s["groups"], s["gid"], "checked")
 
 
 def test_strict_refuses_verifying_ones_own_claim_and_signing_what_one_verified(app, fakes):

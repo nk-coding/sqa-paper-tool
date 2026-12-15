@@ -31,8 +31,10 @@ def test_rows_and_json_excerpts_keep_their_lines_in_every_format(app, fakes):
 
     md = _report(s, "md")
     assert "(data, “results.csv”, version v1, row:2)" in md
-    assert "    > model | acc_% | note\n    > ours | 70.2 | <best>" in md
-    assert '    > {\n    >   "precision": 0.873\n    > }' in md
+    # Every value is literal Markdown (report_formats.md_text): table pipes, "_", "<" and braces come
+    # escaped and leading indentation goes (it would start a code block); the lines stay.
+    assert "    > model \\| acc\\_% \\| note\n    > ours \\| 70.2 \\| \\<best\\>" in md
+    assert '    > \\{\n    > "precision": 0.873\n    > \\}' in md
     assert "secret" not in md and "1 evidence item withheld (confidential)" in md
 
     tex = _report(s, "tex")
