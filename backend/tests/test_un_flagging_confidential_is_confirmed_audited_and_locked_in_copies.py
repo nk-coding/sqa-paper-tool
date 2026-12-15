@@ -105,20 +105,21 @@ def test_only_owners_copy_and_the_copy_keeps_confidential_papers_and_sources_loc
     assert editor.post(f"/api/projects/{pid}/copy", json={"title": "Mine"}).status_code == 403
 
     cid = _ok(owner.post(f"/api/projects/{pid}/copy", json={"title": "Copy"}))["id"]
-    papers = {p["id"]: p for p in _ok(owner.get(f"/api/projects/{cid}/papers"))}
-    assert papers[str(secret["id"])]["confidential"] and papers[str(secret["id"])]["confidential_locked"]
-    assert not papers[str(open_["id"])]["confidential_locked"]
-    locked = owner.patch(f"/api/projects/{cid}/papers/{secret['id']}", json=UNFLAG)
+    papers = {p["ref"]: p for p in _ok(owner.get(f"/api/projects/{cid}/papers"))}  # the copy's own rows
+    secret_copy, open_copy = papers[secret["ref"]], papers[open_["ref"]]
+    assert secret_copy["confidential"] and secret_copy["confidential_locked"]
+    assert not open_copy["confidential_locked"]
+    locked = owner.patch(f"/api/projects/{cid}/papers/{secret_copy['id']}", json=UNFLAG)
     assert locked.status_code == 409 and locked.json()["code"] == "locked"
     copied = _ok(owner.get(f"/api/projects/{cid}/sources/{source['key']}"))
     assert copied["confidential"] and copied["confidential_locked"]
     locked = owner.patch(f"/api/projects/{cid}/sources/{source['key']}", json=UNFLAG)
     assert locked.status_code == 409 and locked.json()["code"] == "locked"
     # an open paper of the copy may still be flagged, and then un-flagged again: it was open in the original
-    url = f"/api/projects/{cid}/papers/{open_['id']}"
+    url = f"/api/projects/{cid}/papers/{open_copy['id']}"
     _ok(owner.patch(url, json={"confidential": True}))
     assert _ok(owner.patch(url, json=UNFLAG))["confidential"] is False
-    assert _ok(owner.get(f"/api/projects/{cid}/confidentiality-changes"))[0]["id"] == str(open_["id"])
+    assert _ok(owner.get(f"/api/projects/{cid}/confidentiality-changes"))[0]["id"] == open_copy["id"]
     # the original's people still decide there
     original = owner.patch(f"/api/projects/{pid}/papers/{secret['id']}", json=UNFLAG)
     assert original.status_code == 200 and original.json()["confidential"] is False
