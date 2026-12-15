@@ -26,7 +26,7 @@ from typing import Any
 
 import httpx
 
-from . import llm_trace
+from . import llm_trace, llm_usage
 from .config import settings
 
 # Thinking off for short background calls. Qwen 3.x templates read `enable_thinking`; Qwen 4 reads
@@ -78,6 +78,9 @@ def _trace_handler_class():
 
         def on_chat_model_start(self, serialized, messages, **kwargs) -> None:  # noqa: ANN001
             llm_trace.record("chat", self.model)
+
+        def on_llm_end(self, response, **kwargs) -> None:  # noqa: ANN001
+            llm_usage.record("chat", self.model, *llm_usage.from_langchain(response))
 
     return TraceHandler
 
@@ -153,6 +156,7 @@ def make_llm(
             timeout=settings.llm_timeout,
             max_retries=1,
             streaming=True,
+            stream_usage=True,  # stream_options.include_usage: the last chunk carries the usage
             extra_body=None if thinking else dict(NO_THINKING_BODY),
             callbacks=[_trace_handler_class()(name)],
         )
@@ -176,9 +180,11 @@ def chat_completion(
     """One blocking chat completion; returns the answer text without any ``<think>`` block."""
     llm_trace.record("chat", model or settings.llm_model)
     if settings.llm_provider == "mock":
-        from .llm_mock import complete
+        from .llm_mock import complete, message_text, tokens
 
-        return complete(messages)
+        answer = complete(messages)
+        llm_usage.record("chat", model or settings.llm_model, tokens(message_text(messages)), tokens(answer))
+        return answer
     body: dict[str, Any] = {
         "model": model or settings.llm_model,
         "messages": messages,
@@ -196,8 +202,15 @@ def chat_completion(
         headers=_headers(),
         timeout=timeout or settings.llm_timeout,
     )
+    return _answer("chat", body["model"], resp)
+
+
+def _answer(role: str, model: str, resp: httpx.Response) -> str:
+    """The answer text of a chat-completions response; records its usage."""
     resp.raise_for_status()
-    choice = (resp.json().get("choices") or [{}])[0]
+    data = resp.json()
+    llm_usage.record(role, model, *llm_usage.from_openai(data))
+    choice = (data.get("choices") or [{}])[0]
     return strip_think(content_text((choice.get("message") or {}).get("content")))
 
 
@@ -208,9 +221,11 @@ def vision_completion(prompt: str, png: bytes, *, model: str, max_tokens: int = 
     answers offline (``llm_mock.vision``)."""
     llm_trace.record("vision", model)
     if settings.llm_provider == "mock":
-        from .llm_mock import vision
+        from .llm_mock import tokens, vision
 
-        return vision(prompt, png)
+        answer = vision(prompt, png)
+        llm_usage.record("vision", model, tokens(prompt) + len(png) // 1024, tokens(answer))
+        return answer
     url = "data:image/png;base64," + base64.b64encode(png).decode()
     content = [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]
     body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "stream": False,
@@ -219,9 +234,7 @@ def vision_completion(prompt: str, png: bytes, *, model: str, max_tokens: int = 
         body["response_format"] = {"type": "json_object"}
     resp = post_with_retries(f"{settings.llm_base_url}/chat/completions", json=body, headers=_headers(),
                              timeout=timeout or settings.llm_timeout)
-    resp.raise_for_status()
-    choice = (resp.json().get("choices") or [{}])[0]
-    return strip_think(content_text((choice.get("message") or {}).get("content")))
+    return _answer("vision", model, resp)
 
 
 def embed(texts: list[str], *, timeout: float = 60) -> list[list[float]] | None:
@@ -231,7 +244,9 @@ def embed(texts: list[str], *, timeout: float = 60) -> list[list[float]] | None:
     llm_trace.record("embed", settings.embed_model, len(texts))
     if settings.llm_provider == "mock":
         from .llm_mock import embed as mock_embed
+        from .llm_mock import tokens
 
+        llm_usage.record("embed", settings.embed_model, sum(tokens(t) for t in texts))
         return mock_embed(texts)
     try:
         resp = httpx.post(
@@ -241,6 +256,7 @@ def embed(texts: list[str], *, timeout: float = 60) -> list[list[float]] | None:
             timeout=timeout,
         )
         resp.raise_for_status()
+        llm_usage.record("embed", settings.embed_model, *llm_usage.from_openai(resp.json()))
         rows = sorted(resp.json().get("data") or [], key=lambda r: r.get("index", 0))
         return [r["embedding"] for r in rows]
     except (httpx.HTTPError, KeyError, ValueError):
@@ -296,6 +312,7 @@ def rerank(query: str, documents: list[str], *, timeout: float = 60) -> list[flo
             timeout=timeout,
         )
         resp.raise_for_status()
+        llm_usage.record("rerank", settings.rerank_model, *llm_usage.from_openai(resp.json()))
         scores = [0.0] * len(documents)
         for row in resp.json().get("results") or []:
             scores[int(row["index"])] = float(row.get("relevance_score", row.get("score", 0.0)))

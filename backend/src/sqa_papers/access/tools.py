@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 from pydantic import TypeAdapter, ValidationError
 
-from .. import agent_guide, db, papers
+from .. import agent_guide, db, llm_usage, papers
 from ..auth.models import holds
 from ..config import settings
 from . import audit, budget, items, search, verify, visibility
@@ -112,9 +112,14 @@ def _admit(name: str, viewer: Viewer, args: dict) -> tuple[Tool, dict]:
 
 
 def call(name: str, viewer: Viewer, /, **args) -> Result:
-    """Run tool ``name`` for ``viewer``; raises ``AccessError`` on refusal (also audited).
+    """Run tool ``name`` for ``viewer``; raises ``AccessError`` on refusal (also audited). Its model
+    calls are attributed to the viewer's project and user (``llm_usage``)."""
+    with llm_usage.attribute(viewer.project_id, viewer.user_id, f"tool:{name}"):
+        return _call(name, viewer, args)
 
-    The audit row is part of the call's transaction (ADR 3 §8): when it cannot be written
+
+def _call(name: str, viewer: Viewer, args: dict) -> Result:
+    """The audit row is part of the call's transaction (ADR 3 §8): when it cannot be written
     (``audit.AuditFailed``) the transaction rolls back and the call returns nothing."""
     refusal: AccessError | None = None
     with db.connection() as conn:

@@ -16,7 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from ... import db, hourly_limits
+from ... import db, hourly_limits, llm_usage
 from ...api.errors import api_error
 from ...writing import claims, link_check, review, statements, verify_queue
 from ...writing.deps import COMMENTER, VIEWER, access_errors
@@ -74,7 +74,7 @@ def review_history(claim_id: UUID, who: Who = Depends(VIEWER)) -> list[dict]:
 @router.post("/claims/{claim_id}/check")
 def check_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
     _internal_only(who)
-    with access_errors():
+    with access_errors(), llm_usage.attribute(who.project_id, who.user_id, "claim_check"):
         with db.connection() as conn:
             claims.claim_row(conn, who.project_id, str(claim_id))
         link_check.check_claim(who.project_id, str(claim_id))

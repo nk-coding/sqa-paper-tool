@@ -8,7 +8,7 @@ import signal
 import threading
 import traceback
 
-from . import housekeeping, jobs, llm_trace
+from . import housekeeping, jobs, llm_trace, llm_usage
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def run_one(kinds: list[str]) -> bool:
     fn = jobs.handlers()[job["kind"]]
     log.info("job %s (%s) attempt %s", job["id"], job["kind"], job["attempts"])
     _GROUP.ran(job["kind"])
-    with llm_trace.tally() as used:
+    with llm_trace.tally() as used, llm_usage.for_job(job["kind"], job["payload"] or {}):
         try:
             result = fn(job["payload"] or {})
         except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job row

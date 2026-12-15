@@ -56,6 +56,11 @@ def get_pool() -> ConnectionPool:
         return _pool
 
 
+def pool_open() -> bool:
+    """Whether this process has opened its pool (a process that never touched the database has not)."""
+    return _pool is not None
+
+
 def close_pool() -> None:
     global _pool
     with _pool_lock:

@@ -7,6 +7,7 @@
 * :func:`vision` stands in for the vision model (it sees the mean colour of the picture).
 * :func:`embed` returns tiny hashed bag-of-words vectors (stable across runs).
 * :func:`mock_chat_model` is a LangChain chat model for the agent loop (M4 extends it).
+* :func:`tokens` is the token count every mock call reports (``llm_usage``): one per 4 characters.
 """
 
 from __future__ import annotations
@@ -21,6 +22,17 @@ _CANDIDATE = re.compile(r"^\[(?P<key>[^\]]+)\]\s*(?:\(p\.\s*\d+\)\s*)?(?P<text>.
 _CLAIM = re.compile(r"^CLAIM:\s*(?P<claim>.+)$", re.MULTILINE)
 
 EMBED_DIM = 64
+
+
+def tokens(text: str) -> int:
+    """Deterministic token count of the mock models: ceil(characters / 4)."""
+    return -(-len(text or "") // 4)
+
+
+def message_text(messages) -> str:  # noqa: ANN001 - dicts or LangChain messages
+    """All message contents joined, the mock's prompt for :func:`tokens`."""
+    parts = [m.get("content") if isinstance(m, dict) else getattr(m, "content", "") for m in messages]
+    return "\n".join(p if isinstance(p, str) else str(p or "") for p in parts)
 
 
 def words(text: str) -> set[str]:
@@ -103,6 +115,10 @@ def mock_chat_model(model_name: str = "mock"):
                 last = str(tool_out[-1].content) if tool_out else ""
                 cite = " [Source 1]" if "Source 1" in last or "[1]" in last else ""
                 msg = AIMessage(content=f"(mock {self.name_}) Answer based on the search results.{cite}")
+            prompt = tokens(message_text(messages))
+            completion = tokens(str(msg.content)) + len(msg.tool_calls)
+            msg.usage_metadata = {"input_tokens": prompt, "output_tokens": completion,
+                                  "total_tokens": prompt + completion}
             return ChatResult(generations=[ChatGeneration(message=msg)])
 
     return MockChat()

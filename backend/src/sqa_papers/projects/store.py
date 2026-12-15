@@ -91,11 +91,20 @@ def ensure_parents(conn, project_id: str, path: str, user_id: str | None) -> Non
             raise Conflict(f"{folder} is a file, not a folder")
 
 
+# What the quota counts: entries (files + folders) and blob bytes of the binaries.
+_USAGE_COLS = "count(*) AS files, coalesce(sum(size) FILTER (WHERE kind = 'binary'), 0)::bigint AS bytes"
+
+
 def usage(conn, project_id: str) -> dict:
     """``{"files", "bytes"}``: entries (files + folders) and blob bytes of the project's binaries."""
-    return conn.execute(
-        "SELECT count(*) AS files, coalesce(sum(size) FILTER (WHERE kind = 'binary'), 0)::bigint AS bytes"
-        " FROM project_files WHERE project_id = %s", (project_id,)).fetchone()
+    sql = f"SELECT {_USAGE_COLS} FROM project_files WHERE project_id = %s"
+    return conn.execute(sql, (project_id,)).fetchone()
+
+
+def usage_by_project(conn) -> dict[str, dict]:
+    """:func:`usage` of every project in one query: ``{project_id: {"files", "bytes"}}``."""
+    rows = conn.execute(f"SELECT project_id, {_USAGE_COLS} FROM project_files GROUP BY project_id").fetchall()
+    return {str(r["project_id"]): {"files": r["files"], "bytes": r["bytes"]} for r in rows}
 
 
 def check_quota(conn, project_id: str, add_bytes: int = 0, add_files: int = 0) -> None:

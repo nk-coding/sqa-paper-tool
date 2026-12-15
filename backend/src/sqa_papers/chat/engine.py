@@ -21,7 +21,7 @@ from collections.abc import Iterator
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from .. import llm_priority, llm_trace
+from .. import llm_priority, llm_trace, llm_usage
 from . import graph as G
 from . import sources, store, verify
 from .context import context_note
@@ -186,7 +186,8 @@ def _work(q, token, chat, message, lang, model, thinking, answers, context=None)
     chat_id = str(chat["id"])
     try:
         # background model calls hold back meanwhile; the tally counts the turn's model switches
-        with llm_priority.interactive_turn(), llm_trace.tally() as used:
+        with (llm_priority.interactive_turn(), llm_trace.tally() as used,
+              llm_usage.attribute(chat["project_id"], chat["owner_id"], "chat")):
             _turn(q.put, chat, message, lang, model, thinking, answers, context)
         log.info("chat turn of %s: %s", chat_id, used.summary())
     except Exception as exc:  # noqa: BLE001

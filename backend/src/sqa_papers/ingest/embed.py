@@ -28,7 +28,7 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
-from .. import llm_priority, llm_trace
+from .. import llm_priority, llm_trace, llm_usage
 from ._cfg import llm_base, llm_headers, setting
 
 log = logging.getLogger(__name__)
@@ -144,7 +144,9 @@ class _Run:
         if resp.status_code >= 400:
             raise _http_error(resp)
         try:
-            rows = sorted(resp.json()["data"], key=lambda r: r["index"])
+            body = resp.json()
+            llm_usage.record("embed", self.model, *llm_usage.from_openai(body))
+            rows = sorted(body["data"], key=lambda r: r["index"])
             vectors = [r["embedding"] for r in rows]
         except (KeyError, TypeError, ValueError) as exc:
             raise EmbedError("malformed response", "refused") from exc

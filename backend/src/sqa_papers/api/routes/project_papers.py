@@ -18,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from ... import bibtex, blobs, db, papers, project_papers
+from ... import bibtex, blobs, db, llm_usage, papers, project_papers
 from ...access import items, search
 from ...access.common import AccessError, jsonable
 from ...projects.access import ProjectViewer, project_viewer
@@ -321,7 +321,7 @@ async def item_image(paper_id: UUID, key: str, max_px: int | None = Query(None, 
 @router.get("/papers/{paper_id}/search")
 def search_in_paper(paper_id: UUID, q: str = Query(min_length=1), k: int = Query(10, ge=1, le=50),
                     viewer: ProjectViewer = Depends(MEMBER)) -> dict:
-    with db.connection() as conn:
+    with db.connection() as conn, llm_usage.attribute(viewer.project_id, _uid(viewer), "paper_search"):
         paper, file_id = _open(conn, viewer, paper_id)
         hits = search.search_file(conn, file_id, q, k=k) if file_id else []
     return jsonable({"paper_id": paper["id"], "query": q, "hits": hits})

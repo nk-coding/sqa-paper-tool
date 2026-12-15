@@ -229,6 +229,28 @@ template dialects (`enable_thinking: false` for Qwen 3.x, `reasoning_effort: "of
 which refuses the former next to its default effort) and retry the proxy's 502/503/504 ("no
 upstream inference server is reachable") three times (2, 5, 10 s).
 
+## Project usage overview
+
+Admins see every project's resource demands at **Admin → Projects** (`/admin/projects`, route
+`GET /api/admin/projects/usage`, `require_admin`; `sqa_papers/admin_usage.py`). A project appears only
+as the first three characters of its title followed by "…" (also for shorter titles, so the length
+stays hidden) and its owner (user name, display name). The server truncates; no id, slug, full title,
+file, member or paper leaves the route (guard
+`test_the_admin_usage_overview_shows_only_a_title_prefix_and_the_owner.py`). Per project:
+
+| Figure | Source |
+|---|---|
+| Storage | entries and binary bytes of the file tree, the same measurement as the project quota (`projects.store.usage_by_project`), shown against `PROJECT_MAX_MB`; plus the PDF versions of the project's own paper rows (`paper_files.size`, all versions; logical bytes, identical PDFs are one blob on disk) |
+| Git | bytes of the bare repository under `DATA_DIR/git`, measured like the git quota (`gitrepo.incoming.disk_usage`), against `GIT_REPO_MAX_MB` |
+| AI tokens | prompt and completion tokens per model from `llm_usage`, last 30 days and all time; calls tied to no project are summed in the totals row |
+| Compile | builds started in the last 30 days and build time (30 days and all time) from `project_builds` |
+| Agent traffic | agent-token calls and characters served in the last 30 days from `audit_log` (the rows of one call share its transaction time, so a call is a distinct `(token_id, at)`) |
+
+Each figure is one grouped query over all projects (five queries per request, no per-project round
+trips). Git sizes walk each repository on disk and are kept in memory for 5 minutes per process
+(`GIT_CACHE_SECONDS`), so a reload within that window shows the same git figure. The page sorts by any
+column (default: storage descending) and formats bytes (kB/MB/GB) and tokens (k/M).
+
 ## Caching and the service worker
 
 The first visit downloads the entry chunk and the chunks of the page it opens; everything heavy

@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from ... import db, hourly_limits
+from ... import db, hourly_limits, llm_usage
 from ...api.errors import api_error
 from ...writing import claim_check, claims
 from ...writing.deps import COMMENTER, EDITOR, VIEWER, Range, access_errors
@@ -132,12 +132,12 @@ def remove_evidence(claim_id: UUID, paper_id: UUID, item_key: str,
 @router.post("/{claim_id}/verify")
 def verify_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
     _internal_only(who)
-    with access_errors():
+    with access_errors(), llm_usage.attribute(who.project_id, who.user_id, "claim_verify"):
         return claim_check.run(who.project_id, str(claim_id))
 
 
 @router.post("/{claim_id}/suggest-evidence")
 def suggest_evidence(claim_id: UUID, who: Who = Depends(COMMENTER)) -> list[dict]:
     _internal_only(who)
-    with access_errors():
+    with access_errors(), llm_usage.attribute(who.project_id, who.user_id, "claim_suggest_evidence"):
         return claim_check.suggest(who.project_id, str(claim_id))

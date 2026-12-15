@@ -33,6 +33,42 @@ logs one INFO line with its calls and switches (`chat turn of <id>: 19 model cal
 switches (…)`), and so does every worker job that called a model. The counts are per process; the
 server sees API and worker requests interleaved, so its count can only be higher.
 
+## Usage recording
+
+Every completed request writes one `llm_usage` row (migration 028, [data model](./data-model#model-usage))
+with the tokens the provider reported, so admins see per project and model what the models cost
+([project usage overview](./deployment#project-usage-overview)). The rows are written where the
+requests leave the process, next to `llm_trace.record`:
+
+| Path | Usage from |
+|---|---|
+| `llm.chat_completion`, `llm.vision_completion` | the response's `usage.prompt_tokens` / `completion_tokens` |
+| `llm.embed`, `ingest/embed.py` (one row per batch request, retries included) | `usage.prompt_tokens` |
+| `llm.rerank` | `usage.prompt_tokens`, else `usage.total_tokens` |
+| LangChain models of `llm.make_llm` (chat rounds, readers, verification pass) | the `TraceHandler` callback's `on_llm_end`: the result message's `usage_metadata`, else `llm_output.token_usage` |
+
+**Streaming.** `make_llm` sets `stream_usage=True`, so `langchain-openai` sends
+`stream_options: {"include_usage": true}`; vLLM, llama.cpp and the llm-proxy then add one last chunk
+with the request's usage. LangChain sums the chunks' `usage_metadata` into the message it hands to
+`on_llm_end`, so a streamed round is recorded once, from that final chunk, after the stream ends;
+nothing runs per token. A server that ignores `stream_options` yields a row with 0 tokens (the call is
+still counted).
+
+**Attribution.** `llm_usage.attribute(project_id, user_id, kind)` is a context variable set by the
+unit of work: a chat turn (`chat`, the chat's project and owner; reader threads copy the context), a
+worker job (`llm_usage.for_job`: the job kind, the payload's `project_id`, else the project owning its
+`paper_id` or `file_id`, and `user_id`), an agent tool call (`tools.call`: `tool:<name>`, the token's
+project and user) and the routes that call models directly (claim check, verify, suggest evidence,
+search in a paper). The outermost attribution wins and inner ones only fill gaps, so a tool the chat
+calls stays `chat`. Calls outside any attribution are recorded with `kind` = role and no project.
+
+**Never in the way.** `record` puts the row on an in-process queue and returns; a daemon thread
+inserts queued rows (one row per call, a batch per insert). A failed insert is logged (at most once a
+minute) and dropped; a process that never opened its database pool (offline unit tests) records
+nothing. A project or user deleted before the insert leaves the row unattributed. The mock provider
+reports deterministic usage (`llm_mock.tokens`: one token per 4 characters), so tests assert exact
+counts (guard `test_every_model_call_records_its_tokens_for_the_project_it_serves.py`).
+
 ## Sequences
 
 Recorded through `llm_trace` with chat, embedding and rerank set to three different models

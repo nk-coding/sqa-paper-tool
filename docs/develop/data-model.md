@@ -130,6 +130,17 @@ uploader. `010_drop_pre_project_tables.sql` then dropped `collections`, `collect
 `reports.collection_id` and `papers.confidential` (confidential lives only on `project_papers`;
 guard `test_reorg_core_no_code_refers_to_dropped_tables.py`).
 
+## Model usage
+
+`028_llm_usage.sql`: `llm_usage` has one row per completed model request (`at`, `project_id`,
+`user_id`, `model`, `role` chat | embed | rerank | vision, `kind` = the work it served such as `chat`,
+`claim_check`, `ingest_file`, `tool:verify_claim`, `prompt_tokens`, `completion_tokens`). Project and
+user are nullable (calls tied to neither, and rows whose project or user was deleted later: the
+foreign keys set them NULL). Written by `sqa_papers.llm_usage` ([Model calls → Usage
+recording](./llm-calls#usage-recording)); read by the admin overview
+([Deployment → Project usage overview](./deployment#project-usage-overview)). Index
+`(project_id, at)`.
+
 ## Chats and reports
 
 `004_chats.sql`: `chats`, `chat_turns`, `chat_messages` (the full model history — there is
