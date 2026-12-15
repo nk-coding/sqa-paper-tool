@@ -27,6 +27,7 @@ FROM nginxinc/nginx-unprivileged:1.31-alpine
 ENV BACKEND_UPSTREAM=backend:8050 \
     BASE_PATH=""
 COPY infra/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY infra/nginx/security-headers.conf /etc/nginx/security-headers.conf
 # Executable in git (mode 755): COPY keeps it, no BuildKit --chmod needed.
 COPY infra/nginx/30-base-path.sh /docker-entrypoint.d/30-base-path.sh
 COPY --from=build /app/dist /usr/share/nginx/html

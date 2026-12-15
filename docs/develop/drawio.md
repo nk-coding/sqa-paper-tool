@@ -63,7 +63,13 @@ and nothing but identifiers and titles leaves the house.
   draw.io's own PWA, every cloud integration and the export, PlantUML and log servers. `index.html`
   gets a Content-Security-Policy `<meta>` allowing this origin only (plus `data:`/`blob:`), so
   even a missed setting cannot reach another host; nginx sends the same policy as a header with
-  `frame-ancestors 'self'`. `PostConfig.js` empties the icon search (it would query an external
+  `frame-ancestors 'self'` and a `sandbox` (`allow-scripts allow-same-origin allow-modals
+  allow-popups allow-downloads`: no top-level navigation, no forms, popups stay sandboxed).
+  `allow-same-origin` stays because draw.io needs its origin: without it the document's origin is
+  opaque, its XHR loads of stencils, shapes and language files under `/drawio/` turn cross-origin
+  and fail, and its messages arrive with origin `null`, which `frame.ts` refuses. So the sandbox
+  does not contain a script inside draw.io (it could still reach the app); that would take a host
+  of its own (docs/develop/deployment.md). `PostConfig.js` empties the icon search (it would query an external
   service).
 - **Production.** The frontend image (`infra/Dockerfile.frontend`) has a stage `drawio`
   (`alpine`, runs `fetch.sh /drawio`) whose output is copied to `/usr/share/nginx/html/drawio`; no

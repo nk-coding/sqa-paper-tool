@@ -268,7 +268,8 @@ ingress:
     # compiles (COMPILE_TIMEOUT); project websockets are upgraded by the controller automatically.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
-    # git pushes (/git/) stream large packs; the pod's nginx enforces 210m elsewhere.
+    # git pushes (/git/) stream large packs; the pod's nginx enforces the real per-route limits
+    # (8m by default, 210m on uploads, 512m on /git/; docs/develop/deployment.md).
     nginx.ingress.kubernetes.io/proxy-body-size: 512m
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-request-buffering: "off"

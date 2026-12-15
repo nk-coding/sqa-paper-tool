@@ -21,14 +21,24 @@ map $http_upgrade $connection_upgrade {
 }
 
 # Share tokens are bearer secrets: keep them out of the access log. They appear as /s/<token> (guest
-# editor page), /git/s/<token>/<slug>.git/… (clone without a password prompt) and ?share=<token>
-# (direct PDF/zip links, websockets). The referrer is not logged for the same reason.
-map $request_uri $redacted_uri {
-    default                                                $request_uri;
-    "~^(?<pre>/git/s/)[^/?]+(?<post>.*)$"                  "${pre}[redacted]${post}";
-    "~^(?<pre>/s/)[^/?]+(?<post>.*)$"                      "${pre}[redacted]${post}";
-    "~^(?<pre>[^?]*\?(?:[^#]*&)?share=)[^&#]*(?<post>.*)$" "${pre}[redacted]${post}";
+# editor page), /git/s/<token>/<slug>.git/… (clone without a password prompt), /api/share/<token>
+# (the SPA resolves every guest link there) and ?share=<token> (direct PDF/zip links, websockets).
+# The path patterns are not anchored at the root, so they also hold under a BASE_PATH (/paper/s/…);
+# path and query are redacted one after the other, so a token in both goes from both. The referrer is
+# not logged for the same reason. Guard: test_nginx_redacts_share_tokens_and_sends_security_headers.py.
+map $request_uri $redacted_path {
+    default                                                        $request_uri;
+    "~^(?<pre>[^?]*?/(?:git/s|api/share|s)/)[^/?]+(?<post>.*)$"    "${pre}[redacted]${post}";
 }
+map $redacted_path $redacted_uri {
+    default                                                        $redacted_path;
+    "~^(?<pre>[^?]*\?(?:[^#]*&)?share=)[^&#]*(?<post>.*)$"         "${pre}[redacted]${post}";
+}
+# /api/auth/: a coarse flood guard (nested location in /api/). Behind a proxy every client shares its
+# address here; the backend's sign-in limiter counts per user and per real client (TRUSTED_PROXIES).
+limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/s;
+limit_req_status 429;
+
 log_format redacted '$remote_addr - [$time_local] "$request_method $redacted_uri $server_protocol" '
                     '$status $body_bytes_sent $request_time "$http_user_agent"';
 
@@ -56,8 +66,14 @@ server {
         text/javascript mjs;
     }
 
-    # Paper PDFs, BibTeX files, project uploads (zip); /git/ allows more.
-    client_max_body_size 210m;
+    # Headers on every response (docs/develop/deployment.md, "Security headers"): nosniff and the
+    # base policy (framed by this origin only, no plugins, no foreign <base>). A location with an
+    # add_header of its own inherits none from here, so each of those includes the file again.
+    include /etc/nginx/security-headers.conf;
+
+    # Request bodies: small by default (JSON writes, the BibTeX import); raised only where files
+    # arrive: the upload routes and agent tools (base64 content) below, /mcp and /git/.
+    client_max_body_size 8m;
 
     # Same settings for /api/ and /mcp: SSE (chat turns, MCP streams) must not be buffered, and
     # verify_claim may hold a request open for VERIFY_WAIT_SECONDS plus model latency.
@@ -75,6 +91,24 @@ server {
         proxy_read_timeout 600s;
         proxy_send_timeout 600s;
         chunked_transfer_encoding on;
+
+        # Nested locations inherit the proxy settings above except proxy_pass.
+        # Paper PDFs, sources, project files and zips (MAX_UPLOAD_BYTES 100 MB plus multipart).
+        location ~ ^/api/projects/[^/]+/(?:papers/upload|sources/upload|files/upload)$ {
+            proxy_pass http://${BACKEND_UPSTREAM};
+            client_max_body_size 210m;
+        }
+        # Agent tools over REST carry files base64-encoded (25 MB decoded).
+        location /api/v1/agent/ {
+            proxy_pass http://${BACKEND_UPSTREAM};
+            client_max_body_size 50m;
+        }
+        # Sign-in, OIDC and session probes: a coarse flood guard per address in front of the
+        # backend's per-user limiter (docs/develop/auth.md).
+        location /api/auth/ {
+            proxy_pass http://${BACKEND_UPSTREAM};
+            limit_req zone=auth burst=30 nodelay;
+        }
     }
 
     location /mcp {
@@ -91,6 +125,7 @@ server {
         proxy_read_timeout 600s;
         proxy_send_timeout 600s;
         chunked_transfer_encoding on;
+        client_max_body_size 50m;
     }
 
     # Live documents (y-websocket) per project file. A regex location, so it wins over /api/.
@@ -142,20 +177,27 @@ server {
     # service worker, which decide which hashed files a page uses.
     location /assets/ {
         try_files $uri =404;
+        include /etc/nginx/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
     # The self-hosted draw.io web app (docs/develop/drawio.md), framed by the editor for `.drawio`
     # files. No hashed names: revalidated like index.html. The CSP repeats the one in its
-    # index.html (this origin only) and adds what only a header can say: framed by us alone.
+    # index.html (this origin only) and adds what only a header can say: framed by us alone, and a
+    # sandbox: no top-level navigation, no form submission, popups stay sandboxed.
+    # allow-same-origin is required: without it the document gets an opaque origin, so its XHR loads
+    # of /drawio/ resources (stencils, shapes, language files) turn cross-origin and fail, and its
+    # messages arrive with origin "null", which the editor refuses (drawio.md, "Hosting").
     location /drawio/ {
         try_files $uri =404;
+        include /etc/nginx/security-headers.conf;
         add_header Cache-Control "no-cache";
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-same-origin allow-modals allow-popups allow-downloads";
     }
 
     location = /sw.js {
         try_files $uri =404;
+        include /etc/nginx/security-headers.conf;
         add_header Cache-Control "no-cache";
     }
 
@@ -165,6 +207,7 @@ server {
     # any address; its own meta policy does not cover navigation (docs/develop/claim-verification.md).
     location / {
         try_files $uri $uri/ /index.html;
+        include /etc/nginx/security-headers.conf;
         add_header Cache-Control "no-cache";
         add_header Content-Security-Policy "frame-src 'self'";
         sub_filter '<base href="/" />' '<base href="${BASE_PATH}/" />';

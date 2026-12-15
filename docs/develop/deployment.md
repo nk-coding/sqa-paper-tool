@@ -141,6 +141,35 @@ container, a malformed path in `PUBLIC_BASE_URL` the backend. Guards:
 `test_deploy_a_path_prefix_in_the_public_url_carries_into_redirects_cookies_and_urls.py`, and the
 CI's chart and image checks.
 
+## The frontend's nginx: headers, bodies, logs
+
+`infra/nginx/default.conf.template` (guard `test_nginx_redacts_share_tokens_and_sends_security_headers.py`,
+which reads the template; no nginx binary needed):
+
+- **Security headers** on every response, errors included (`always`): `X-Content-Type-Options:
+  nosniff` and `Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'`
+  (`infra/nginx/security-headers.conf`, copied to `/etc/nginx/` by `Dockerfile.frontend`). nginx
+  inherits `add_header` only into locations without one of their own, so the server level and every
+  location with its own `add_header` (`/`, `/assets/`, `/drawio/`, `/sw.js`) include the file. A
+  location's own policy (the SPA's `frame-src 'self'`, draw.io's) is a second CSP header; browsers
+  enforce both. The Vite dev server sends only the SPA's frame policy.
+- **draw.io** (`/drawio/`) is served under a `sandbox` policy: `allow-scripts allow-same-origin
+  allow-modals allow-popups allow-downloads`, so no top-level navigation, no form submission and no
+  popup that escapes the sandbox. `allow-same-origin` is required (docs/develop/drawio.md): an
+  opaque origin breaks its resource loads and its messages to the editor. With scripts and the same
+  origin the sandbox does not contain a script running inside draw.io; full isolation would need a
+  host of its own.
+- **Request bodies**: 8 MB by default (JSON writes, the BibTeX import); 210 MB on the upload routes
+  (`/api/projects/<id>/{papers,sources,files}/upload`), 50 MB for agent tools (`/api/v1/agent/`,
+  `/mcp`: files travel base64-encoded), 512 MB on `/git/`.
+- **`limit_req` on `/api/auth/`**: 5 requests/s per address, burst 30, answer 429; a coarse flood
+  guard. Behind a proxy all clients share the proxy's address there, so the per-user sign-in
+  limiter in the backend (`TRUSTED_PROXIES`, docs/develop/auth.md) does the real counting.
+- **Access log**: share tokens are redacted in every path (`…/s/<token>`, `…/git/s/<token>`,
+  `…/api/share/<token>`, also under a `BASE_PATH`) and in `?share=`, path and query one after the
+  other; the referrer is not logged. nginx's error log stays at `crit` (it would quote raw request
+  lines).
+
 ## Resources
 
 The backend image is Python 3.14 (pinned in `backend/.python-version`; 3.15 breaks
