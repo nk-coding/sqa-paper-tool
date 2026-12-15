@@ -1,7 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { test as base, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { API_URL } from "./ports";
+import { API_URL, WEB_URL } from "./ports";
 
 export const ADMIN = { username: "e2e", password: "e2e-pass" } as const;
 export const SAMPLES_DIR = path.resolve(__dirname, "../samples");
@@ -13,9 +13,13 @@ export function uniq(prefix: string): string {
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** Signs in through the API and returns a request context carrying the session cookie. */
+/**
+ * Signs in through the API and returns a request context carrying the session cookie. It sends the
+ * app's Origin (PUBLIC_BASE_URL = WEB_URL), as a browser on the app does: cookie-authenticated
+ * writes without it are refused (docs/develop/auth.md, "Origin check").
+ */
 export async function apiAs(playwright: { request: { newContext: Function } }): Promise<APIRequestContext> {
-    const ctx: APIRequestContext = await playwright.request.newContext({ baseURL: API_URL });
+    const ctx: APIRequestContext = await playwright.request.newContext({ baseURL: API_URL, extraHTTPHeaders: { Origin: WEB_URL } });
     const res = await ctx.post("/api/auth/login", { data: ADMIN });
     expect(res.ok(), `login failed: ${res.status()}`).toBeTruthy();
     return ctx;

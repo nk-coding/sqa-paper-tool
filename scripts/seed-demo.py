@@ -103,6 +103,10 @@ def log(msg: str) -> None:
 # ── HTTP ───────────────────────────────────────────────────────────────────────────────────────
 
 
+# The origin of PUBLIC_BASE_URL, sent with cookie requests; set from --origin in main().
+APP_ORIGIN = "http://localhost:5173"
+
+
 @dataclass
 class Client:
     """A session (cookie) or bearer-token client for the app's API."""
@@ -124,6 +128,8 @@ class Client:
             headers["Content-Type"] = ctype
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
+        else:  # cookie writes need the app's Origin (docs/develop/auth.md, "Origin check")
+            headers["Origin"] = APP_ORIGIN
         req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=timeout) as resp:
@@ -2354,6 +2360,9 @@ def finish(ctx: Ctx) -> None:
 def parse_args(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", default="http://localhost:5173", help="app address (Vite or API)")
+    ap.add_argument("--origin", default=os.environ.get("PUBLIC_BASE_URL", ""),
+                    help="the app's public URL (Origin of cookie requests); "
+                         "default $PUBLIC_BASE_URL, else --base")
     ap.add_argument("--admin-user", default="admin")
     ap.add_argument("--admin-password", default="admin")
     ap.add_argument("--user-password", default=DEMO_PASSWORD, help="password of alice, bob, carol")
@@ -2367,7 +2376,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str]) -> int:
+    global APP_ORIGIN
     args = parse_args(argv)
+    public = urllib.parse.urlsplit(args.origin or args.base)
+    APP_ORIGIN = f"{public.scheme}://{public.netloc}"
     ctx = Ctx(args, login(args.base, args.admin_user, args.admin_password))
     if args.reset:
         reset(ctx)

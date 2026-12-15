@@ -15,6 +15,7 @@ cd backend && uv run python ../scripts/seed-demo.py \
 | Option | Default | |
 |---|---|---|
 | `--base` | `http://localhost:5173` | app address (Vite proxy or the API itself) |
+| `--origin` | `$PUBLIC_BASE_URL`, else `--base` | sent as `Origin` with cookie requests (the API refuses cookie writes from another origin) |
 | `--admin-user`, `--admin-password` | `admin`, `admin` | an administrator (creates the demo users) |
 | `--user-password` | `demo-pass-1` | password of `alice`, `bob`, `carol` |
 | `--cache-dir` | `~/.cache/sqa-seed-demo` | downloaded arXiv PDFs |
