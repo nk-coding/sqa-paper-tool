@@ -1,7 +1,9 @@
 """Verifying claims (docs/develop/claim-verification.md): the Verify queue (viewer), a person's
 verdict on a claim (``PUT …/claims/{id}/review``: signed-in members ≥ commenter only — never agent
 tokens, share-link guests or the project chat agent), the link checker on demand (internal: members
-only, it may read confidential papers) and dismissing unsupported statements (people only).
+only, it may read confidential papers; ``hourly_limits.USER_MODEL_CALLS_PER_HOUR`` per user), queueing
+a sweep (commenters; a share link's holders together at most ``hourly_limits.LINK_CHECKS_PER_HOUR``
+an hour, ADR 3 §10) and dismissing unsupported statements (people only).
 
 External callers read the queue with their claim view (``claims.views``): share-link guests without
 confidential evidence, item text or checker rationale; agent tokens with all evidence, text only of
@@ -14,7 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from ... import db
+from ... import db, hourly_limits
 from ...api.errors import api_error
 from ...writing import claims, link_check, review, statements, verify_queue
 from ...writing.deps import COMMENTER, VIEWER, access_errors
@@ -29,8 +31,11 @@ class ReviewBody(BaseModel):
 
 
 def _internal_only(who: Who) -> None:
+    """Members only, each within ``hourly_limits.USER_MODEL_CALLS_PER_HOUR`` synchronous model calls."""
     if who.is_external:
         raise api_error(403, "the checker runs for members only; agents use request_claim_check", "forbidden")
+    with access_errors(), db.connection() as conn:
+        hourly_limits.take_model_call(conn, str(who.user_id))
 
 
 _FILTER = "^(" + "|".join(verify_queue.FILTERS) + ")$"
@@ -76,9 +81,14 @@ def check_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
 
 @router.post("/verify/check", status_code=202)
 def check_project(who: Who = Depends(COMMENTER)) -> dict:
-    """Queue a check of every claim whose sentence or evidence changed since its last check."""
+    """Queue a check of every claim whose sentence or evidence changed since its last check. A share
+    link's guests may too, counted against the link's hourly allowance (a sweep already queued is free)."""
     with access_errors(), db.connection() as conn:
-        return {"job_id": link_check.enqueue(who.project_id, conn=conn)}
+        job_id = link_check.enqueue(who.project_id, conn=conn)
+        if job_id is not None and who.share_link_id:  # refused: the transaction drops the job again
+            hourly_limits.take_link(conn, hourly_limits.LINK_CHECK, who.share_link_id,
+                                    hourly_limits.LINK_CHECKS_PER_HOUR, "claim checks")
+        return {"job_id": job_id}
 
 
 @router.post("/statements/{statement_id}/dismiss", status_code=204)

@@ -11,10 +11,12 @@ from datetime import UTC, datetime, timedelta
 from ..auth.tokens import LAST_USED_INTERVAL, hash_secret
 from ..config import settings
 from . import events
-from .errors import Invalid, NotFound
+from .errors import Conflict, Forbidden, Invalid, NotFound
+from .registry import role_rank
 
 SHARE_RE = re.compile(r"^sqa_share_([A-Za-z0-9]{12})_([A-Za-z0-9_-]{20,})$")
 LINK_ROLES = ("viewer", "commenter", "editor")  # migration 015 widened the CHECK
+LINK_DAYS = 30  # ADR 3 §4: default and longest validity of a link; renewing starts it again
 _ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 _COLS = "id, project_id, role, prefix, label, created_by, created_at, expires_at, revoked_at, last_used_at"
 
@@ -43,15 +45,26 @@ def to_api(row: dict) -> dict:
             "revoked_at": row["revoked_at"], "last_used_at": row["last_used_at"]}
 
 
+def may_manage(row: dict, role: str, user_id: str | None) -> bool:
+    """Owners renew every link; others only the viewer and commenter links they created (ADR 3 §4)."""
+    if role == "owner":
+        return True
+    return row["role"] != "editor" and user_id is not None and str(row["created_by"]) == str(user_id)
+
+
 def create_link(conn, project_id: str, role: str, label: str, expires_days: int | None,
-                created_by: str | None) -> dict:
-    """A new link; the response carries the full token and URL once (only the hash is stored)."""
+                created_by: str | None, *, creator_role: str = "owner") -> dict:
+    """A new link; the response carries the full token and URL once (only the hash is stored).
+    Only owners create ``editor`` links; every link expires after ``expires_days`` (default and at
+    most ``LINK_DAYS``)."""
     if role not in LINK_ROLES:
         raise Invalid("role must be viewer, commenter or editor")
-    if expires_days is not None and not 1 <= expires_days <= 3650:
-        raise Invalid("expires_days must be between 1 and 3650")
+    if role == "editor" and creator_role != "owner":
+        raise Forbidden("only the owner creates edit links")
+    if expires_days is not None and not 1 <= expires_days <= LINK_DAYS:
+        raise Invalid(f"expires_days must be between 1 and {LINK_DAYS}")
     prefix, secret, token = new_token()
-    expires = datetime.now(UTC) + timedelta(days=expires_days) if expires_days else None
+    expires = datetime.now(UTC) + timedelta(days=expires_days or LINK_DAYS)
     row = conn.execute(
         "INSERT INTO project_share_links"
         " (project_id, role, prefix, secret_hash, label, created_by, expires_at)"
@@ -61,12 +74,32 @@ def create_link(conn, project_id: str, role: str, label: str, expires_days: int 
     return {**to_api(row), "token": token, "url": share_url(token)}
 
 
-def list_links(conn, project_id: str) -> list[dict]:
+def list_links(conn, project_id: str, role: str = "owner", user_id: str | None = None) -> list[dict]:
+    """Newest first, each with its creator's name and whether the caller may renew it."""
     rows = conn.execute(
-        f"SELECT {_COLS} FROM project_share_links WHERE project_id = %s ORDER BY created_at DESC",
+        f"SELECT {', '.join('l.' + c for c in _COLS.split(', '))}, u.display_name AS creator_name"
+        " FROM project_share_links l LEFT JOIN users u ON u.id = l.created_by"
+        " WHERE l.project_id = %s ORDER BY l.created_at DESC",
         (project_id,),
     ).fetchall()
-    return [to_api(r) for r in rows]
+    return [{**to_api(r), "created_by_name": r["creator_name"], "renewable": may_manage(r, role, user_id)}
+            for r in rows]
+
+
+def renew_link(conn, project_id: str, link_id: str, role: str, user_id: str | None) -> dict:
+    """Valid for ``LINK_DAYS`` from now again (an expired link works again; a revoked one stays off)."""
+    row = conn.execute(f"SELECT {_COLS} FROM project_share_links WHERE id = %s AND project_id = %s",
+                       (link_id, project_id)).fetchone()
+    if row is None:
+        raise NotFound("no such share link")
+    if not may_manage(row, role, user_id):
+        raise Forbidden("only the owner, or the creator of a view or comment link, renews it")
+    if row["revoked_at"] is not None:
+        raise Conflict("a revoked link cannot be renewed")
+    row = conn.execute(
+        f"UPDATE project_share_links SET expires_at = now() + make_interval(days => %s) WHERE id = %s"
+        f" RETURNING {_COLS}", (LINK_DAYS, link_id)).fetchone()
+    return to_api(row)
 
 
 def revoke_link(conn, project_id: str, link_id: str) -> None:
@@ -78,6 +111,22 @@ def revoke_link(conn, project_id: str, link_id: str) -> None:
     if row is None:
         raise NotFound("no such share link")
     events.publish_access(conn, project_id, share_link_id=link_id)  # live connections re-check
+
+
+def revoke_links_of_member(conn, project_id: str, user_id: str, new_role: str | None) -> list[str]:
+    """Before a member is removed (``new_role`` None) or demoted: revoke the active links they created
+    (ADR 3 §4); live connections of those links re-check. A promotion or the same role keeps them."""
+    old = conn.execute("SELECT role FROM project_members WHERE project_id = %s AND user_id = %s",
+                       (project_id, user_id)).fetchone()
+    if old is None or (new_role is not None and role_rank(new_role) >= role_rank(old["role"])):
+        return []
+    rows = conn.execute(
+        "UPDATE project_share_links SET revoked_at = now()"
+        " WHERE project_id = %s AND created_by = %s AND revoked_at IS NULL RETURNING id",
+        (project_id, user_id)).fetchall()
+    for r in rows:
+        events.publish_access(conn, project_id, share_link_id=r["id"])
+    return [str(r["id"]) for r in rows]
 
 
 def resolve_share_token(conn, token: str) -> dict | None:

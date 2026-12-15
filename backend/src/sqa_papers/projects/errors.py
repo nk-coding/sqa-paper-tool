@@ -38,3 +38,7 @@ class Invalid(ProjectError):
 
 class TooLarge(ProjectError):
     status, code = 413, "too_large"
+
+
+class Forbidden(ProjectError):
+    status, code = 403, "forbidden"

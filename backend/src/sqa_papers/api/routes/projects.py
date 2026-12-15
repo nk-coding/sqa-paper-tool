@@ -64,7 +64,7 @@ class MemberBody(BaseModel):
 class ShareLinkBody(BaseModel):
     role: Literal["viewer", "commenter", "editor"]
     label: str = Field(default="", max_length=200)
-    expires_days: int | None = Field(default=None, ge=1, le=3650)
+    expires_days: int | None = Field(default=None, ge=1, le=share.LINK_DAYS)  # None: LINK_DAYS
 
 
 def http_error(exc: ProjectError):
@@ -162,6 +162,7 @@ def put_member(project_id: UUID, user_id: UUID, body: MemberBody,
     try:
         with db.connection() as conn:
             invitations.require_member(conn, str(project_id), str(user_id))  # adding = inviting
+            share.revoke_links_of_member(conn, str(project_id), str(user_id), body.role)
             store.set_member(conn, str(project_id), str(user_id), body.role)
             events.publish(conn, str(project_id), "members", {"user_id": str(user_id), "role": body.role})
             events.publish_access(conn, str(project_id), user_id=user_id)
@@ -174,6 +175,7 @@ def put_member(project_id: UUID, user_id: UUID, body: MemberBody,
 def delete_member(project_id: UUID, user_id: UUID, viewer: ProjectViewer = Depends(OWNER_ONLY)) -> None:
     try:
         with db.connection() as conn:
+            share.revoke_links_of_member(conn, str(project_id), str(user_id), None)
             store.remove_member(conn, str(project_id), str(user_id))
             events.publish(conn, str(project_id), "members", {"user_id": str(user_id), "role": None})
             events.publish_access(conn, str(project_id), user_id=user_id)
@@ -187,16 +189,28 @@ _SHARE_MANAGER = project_viewer("editor", tokens_ok=False, guests_ok=False)
 @router.get("/{project_id}/share-links")
 def list_share_links(project_id: UUID, viewer: ProjectViewer = Depends(_SHARE_MANAGER)) -> list[dict]:
     with db.connection() as conn:
-        return share.list_links(conn, str(project_id))
+        return share.list_links(conn, str(project_id), viewer.role, viewer.user_id)
 
 
 @router.post("/{project_id}/share-links", status_code=201)
 def create_share_link(project_id: UUID, body: ShareLinkBody,
                       viewer: ProjectViewer = Depends(_SHARE_MANAGER)) -> dict:
+    """Editors create view and comment links, only the owner edit links; every link expires."""
     try:
         with db.connection() as conn:
             return share.create_link(conn, str(project_id), body.role, body.label, body.expires_days,
-                                     viewer.user.id if viewer.user else None)
+                                     viewer.user_id, creator_role=viewer.role)
+    except ProjectError as exc:
+        raise http_error(exc) from exc
+
+
+@router.post("/{project_id}/share-links/{link_id}/renew")
+def renew_share_link(project_id: UUID, link_id: UUID,
+                     viewer: ProjectViewer = Depends(_SHARE_MANAGER)) -> dict:
+    """Valid for ``share.LINK_DAYS`` from now (owner; the creator of a view or comment link)."""
+    try:
+        with db.connection() as conn:
+            return share.renew_link(conn, str(project_id), str(link_id), viewer.role, viewer.user_id)
     except ProjectError as exc:
         raise http_error(exc) from exc
 

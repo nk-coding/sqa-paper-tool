@@ -96,6 +96,54 @@ nobody becomes a member without saying yes.
 - Guards: `tests/test_people_join_a_project_only_by_accepting_an_invitation.py`,
   `tests/test_projects_member_candidates_reveal_only_names_to_owners.py`.
 
+## Share links
+
+[ADR 3 §4](decisions/0003-untrusted-editors#_4-share-links), `projects/share.py`, routes in
+`api/routes/projects.py`. Members with the editor or owner role manage links (never tokens or guests).
+
+- **Who creates what:** only the owner creates `editor` links (anonymous edit and `git push`);
+  editors create `viewer` and `commenter` links (403 `forbidden` otherwise).
+- **Every link expires:** `expires_days` is 1 to `share.LINK_DAYS` (30), default 30; there is no
+  link without an expiry any more (`expires_at` is `NOT NULL`). **Renew**
+  (`POST …/share-links/{id}/renew`) makes a link valid for 30 days from now again, also after it
+  expired; a revoked link stays revoked (409). The owner renews every link, an editor only the view
+  and comment links they created (403 otherwise).
+- **Migration 021** gave every existing link without an expiry `created_at + 30 days` or
+  `now + 30 days`, whichever is later (in practice: 30 days from the upgrade), and cut links valid for
+  longer than that to `now + 30 days`.
+- **Removing or demoting a member** (`PUT`/`DELETE …/members/{user_id}` with a lower role or none)
+  revokes every active link that member created (`share.revoke_links_of_member`), and each revoked
+  link publishes the internal `access` event, so open websockets and event streams of its guests
+  re-check and end (docs/develop/live-editing.md). A promotion or the same role keeps the links.
+- **The list** shows each link's creator (`created_by`, `created_by_name`) and whether the caller
+  may renew it (`renewable`); revoking stays with every link manager.
+- Guards: `tests/test_only_owners_create_edit_links_and_every_share_link_expires.py`,
+  `tests/test_projects_revoked_access_ends_live_connections.py` (removing a link's creator closes
+  its websocket).
+
+## Guest quotas and model call limits
+
+[ADR 3 §10](decisions/0003-untrusted-editors#_10-guests-may-trigger-work-under-per-link-quotas),
+`hourly_limits.py`. Counters live in the database (`usage_events`, migration 021: one row per
+counted action, pruned after the window), so every API process and replica sees the same
+allowance; check and count happen under a transaction-scoped advisory lock. Refusals are HTTP 429
+with `Retry-After` (seconds until the oldest counted action leaves the hour); the UI shows the
+error code's translated message.
+
+| Who | What | Allowance | Code |
+|---|---|---|---|
+| a share link (all its holders together, signed in or not) | new builds (`POST …/compile`; reused or awaited builds are free) | `LINK_COMPILES_PER_HOUR` = 20 an hour | `link_quota_exceeded` |
+| a share link | queued claim checks (`POST …/verify/check`; a sweep already queued is free, a refused one is not queued) | `LINK_CHECKS_PER_HOUR` = 5 an hour | `link_quota_exceeded` |
+| a member (per user, all projects) | synchronous model calls: `POST …/claims/{id}/check`, `…/verify`, `…/suggest-evidence` | `USER_MODEL_CALLS_PER_HOUR` = 60 an hour | `model_rate_limited` |
+
+Members and agent tokens keep their own limits otherwise: the build cooldown below editor
+(`builds.service.VIEWER_MIN_INTERVAL`), `VERIFY_PER_HOUR` for `verify_claim`, the upload
+allowance (`access/project_tools/limits.py`). `POST …/verify/check` stays open to commenter
+guests (the sweep runs server-side and its results reach guests only through their claim view), so
+it is counted against the link rather than closed. Automatic builds after a source change
+(`builds.auto`) are not counted. Guard:
+`tests/test_share_link_guests_compile_and_check_within_an_hourly_quota_per_link.py`.
+
 ## Sign in with SQA (OIDC)
 
 `auth/oidc.py`, `auth/provisioning.py`, `api/routes/auth_oidc.py`; guards `tests/test_oidc_*.py`

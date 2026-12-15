@@ -13,7 +13,9 @@ deduplicated per project under the ``builds:<project>`` advisory lock:
   the same key as ``success``/``failed``, it is returned without compiling;
 - while a build of the project runs, further requests wait for it: viewer-level callers get that
   build, editors get it if the key matches and otherwise compile again once it is done;
-- below editor, a new build starts at most every ``VIEWER_MIN_INTERVAL`` seconds per project (429).
+- below editor, a new build starts at most every ``VIEWER_MIN_INTERVAL`` seconds per project (429);
+- a share link starts at most ``hourly_limits.LINK_COMPILES_PER_HOUR`` new builds an hour, shared by
+  all its holders (ADR 3 §10; 429 ``link_quota_exceeded``); reused and awaited builds are free.
 
 **Compile targets.** A build compiles the project's main file or another root document (a ``.tex``
 file with ``\\documentclass``, ``main_path`` of ``compile``). Reuse and waiting are per target (the
@@ -35,7 +37,7 @@ from contextlib import AbstractContextManager
 
 from psycopg.types.json import Jsonb
 
-from .. import blobs
+from .. import blobs, hourly_limits
 from ..config import settings
 from ..projects import paths
 from . import client, logparse, positions
@@ -185,7 +187,7 @@ def _latest_locked(conn, project_id: str, main_path: str) -> dict | None:
 
 
 def _claim(conn, project_id: str, project: dict, key: str, limited: bool,
-           user_id: str | None) -> tuple[str, dict]:
+           user_id: str | None, link_id: str | None = None) -> tuple[str, dict]:
     """``("reuse"|"wait"|"start", row)``: reuse an identical finished build, wait for a running
     one, or insert the ``running`` row of a new build (429 for viewers within the interval)."""
     last = _latest_locked(conn, project_id, project["main_path"])
@@ -197,6 +199,8 @@ def _claim(conn, project_id: str, project: dict, key: str, limited: bool,
     if limited and recent:
         raise BuildError(429, f"this project was compiled less than {VIEWER_MIN_INTERVAL} s ago; "
                          "try again shortly", "rate_limited", retry_after=VIEWER_MIN_INTERVAL)
+    if link_id:
+        _take_link_compile(conn, link_id)
     return "start", conn.execute(
         f"""INSERT INTO project_builds (project_id, number, status, engine, main_path, started_by,
                                         source_sha256)
@@ -205,6 +209,14 @@ def _claim(conn, project_id: str, project: dict, key: str, limited: bool,
             RETURNING {_COLUMNS}""",
         (str(project_id), str(project_id), project["engine"], project["main_path"], user_id, key),
     ).fetchone()
+
+
+def _take_link_compile(conn, link_id: str) -> None:
+    try:
+        hourly_limits.take_link(conn, hourly_limits.LINK_COMPILE, link_id,
+                                hourly_limits.LINK_COMPILES_PER_HOUR, "compiles")
+    except hourly_limits.LimitExceeded as exc:
+        raise BuildError(429, exc.detail, exc.code, retry_after=exc.retry_after) from exc
 
 
 def _any_recent(conn, project_id: str) -> bool:
@@ -286,7 +298,7 @@ def _limited(viewer) -> bool:
 
 
 def _decide(conn_factory: ConnFactory, project_id: str, user_id: str | None, limited: bool,
-            main_path: str | None) -> tuple[str, dict, dict[str, bytes], dict]:
+            main_path: str | None, link_id: str | None = None) -> tuple[str, dict, dict[str, bytes], dict]:
     from . import auto
 
     with conn_factory() as conn:
@@ -295,7 +307,7 @@ def _decide(conn_factory: ConnFactory, project_id: str, user_id: str | None, lim
         _check_main(project, srcs)
         key = source_key(project["engine"], project["main_path"], srcs)
         auto.requested(conn, project_id, project["main_path"])
-        decision, row = _claim(conn, project_id, project, key, limited, user_id)
+        decision, row = _claim(conn, project_id, project, key, limited, user_id, link_id)
         if decision == "start":
             _publish(conn, project_id, row)
     return decision, project, srcs, row
@@ -335,7 +347,7 @@ def compile(conn_factory: ConnFactory, project_id: str, viewer,  # noqa: A001 - 
     deadline = time.monotonic() + settings.compile_timeout + 60
     while True:
         decision, project, srcs, row = _decide(conn_factory, project_id, user.id if user else None,
-                                               limited, main_path)
+                                               limited, main_path, getattr(viewer, "share_link_id", None))
         if decision == "reuse":
             return to_api(row)
         if decision == "start":
@@ -350,8 +362,9 @@ def start(conn_factory: ConnFactory, project_id: str, viewer, main_path: str | N
     running build of the target, or the new ``running`` build, compiled in a background thread. A
     running build made from other sources is returned as it is; ask again once it has finished."""
     user = getattr(viewer, "user", None)
+    link_id = getattr(viewer, "share_link_id", None)
     decision, project, srcs, row = _decide(conn_factory, project_id, user.id if user else None,
-                                           _limited(viewer), main_path)
+                                           _limited(viewer), main_path, link_id)
     if decision == "start":
         threading.Thread(target=_execute, args=(conn_factory, project_id, project, srcs, row),
                          name=f"build-{project_id}", daemon=True).start()

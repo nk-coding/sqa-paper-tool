@@ -2003,7 +2003,7 @@ def seed_sources(ctx: Ctx) -> None:
 SHARE_LINKS = [
     ("viewer", "Reviewer 2 (read only)", None, None),
     ("commenter", "External advisor (comments)", 30, None),
-    ("editor", "Co-author laptop (edit)", 90, None),
+    ("editor", "Co-author laptop (edit)", 30, None),  # links last at most 30 days (ADR 3 §4)
     ("viewer", "Old workshop link (revoked)", None, "revoke"),
     ("viewer", "Seminar demo (expired)", 1, "expire"),
 ]

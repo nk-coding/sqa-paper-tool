@@ -70,6 +70,10 @@ A project paper whose paper has no ready PDF shows as *missing PDF* (the former 
 `projects.manuscript = false` marks a literature-only project. `audit_log` has one row per agent call (token, tool, paper,
 item, characters returned, project; the paper ref in `detail`).
 
+`021_share_link_expiry_and_usage_events.sql`: `project_share_links.expires_at` is `NOT NULL` (every
+link expires, at most 30 days ahead) and `usage_events` (`bucket`, `subject`, `at`) counts hourly
+allowances such as a share link's compiles ([Accounts → Share links](./auth#share-links)).
+
 The migration turned every collection into a literature-only project (owner and editors
 kept), gave writing projects their linked collections' papers, moved chats and reports into
 projects and put papers held by nobody into a "Library (migrated)" project of their

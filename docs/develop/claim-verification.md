@@ -116,7 +116,10 @@ model requests come grouped by model: first the judge for every due claim, then,
 whose link does not hold, one embedding request for all their sentences and the searches in the
 cited papers, then the verdicts on what was found ([model calls and switches](./llm-calls)). Before
 every model call it calls `llm_priority.yield_to_turns()`, so a streaming chat turn goes first. On demand: `POST
-…/claims/{id}/check` (members, synchronous) and `request_claim_check` (agents, queued).
+…/claims/{id}/check` (members, synchronous) and `request_claim_check` (agents, queued). The
+synchronous model calls (`…/check`, `…/verify`, `…/suggest-evidence`) share a per-user allowance, and
+`POST …/verify/check` by a share link counts against the link's hourly checks
+([Accounts → Guest quotas](./auth#guest-quotas-and-model-call-limits)).
 
 ## Unsupported statements
 

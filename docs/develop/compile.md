@@ -56,6 +56,9 @@ compiles are deduplicated per project under the `builds:<project>` advisory lock
 - **Viewer cooldown.** Below the editor role a new build starts at most every
   `VIEWER_MIN_INTERVAL` (10) seconds per project; otherwise 429 `rate_limited` with a
   `Retry-After` header.
+- **Link quota.** All holders of one share link together start at most
+  `hourly_limits.LINK_COMPILES_PER_HOUR` (20) new builds an hour; reused and awaited builds are free;
+  otherwise 429 `link_quota_exceeded` with `Retry-After` ([Accounts → Guest quotas](./auth#guest-quotas-and-model-call-limits)).
 
 ### Automatic builds
 

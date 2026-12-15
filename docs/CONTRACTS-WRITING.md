@@ -185,8 +185,10 @@ A projects:
 - `POST /api/projects/{id}/replace` (editor) `{q, regex, case, word, include, exclude, replacement, files?, expected_counts?, match_from?}` → `{files: [{file_id, path, count}], total, skipped}`; minimal edits per file via `ydocs.service.apply_edits`, generated files skipped, all or nothing, 409 when `expected_counts` no longer hold; publishes `files` `{action: "replaced"}`
 - `GET /api/projects/{id}/events` SSE: `event: <type>\ndata: <json>` for `files`, `build`, `comments`,
   `claims`, `suggestions`, `refs`, `git`, `members`; keep-alive comments every 20 s.
-- `GET|POST /api/projects/{id}/share-links` (owner/editor) `{role, label, expires_days?}` → includes the
-  secret once (`token`, `url`: `${PUBLIC_BASE_URL}/s/<token>`) · `DELETE …/{link_id}`
+- `GET|POST /api/projects/{id}/share-links` (owner/editor; `editor` links owner only) `{role, label,
+  expires_days? (1–30, default 30)}` → includes the secret once (`token`, `url`:
+  `${PUBLIC_BASE_URL}/s/<token>`); the list adds `created_by_name`, `renewable` · `POST …/{link_id}/renew`
+  (owner; the creator of a view or comment link) · `DELETE …/{link_id}`
 - `GET /api/share/{token}` (public, token-gated) → `{project_id, title, role}`
 
 C builds:

@@ -76,6 +76,8 @@ flip it.
 - Removing or demoting a member revokes the links they created.
 - The list shows each link's creator.
 
+Built: [Accounts → Share links](../auth#share-links) (30 days is also the longest validity a creator can choose).
+
 ### 5. Four-eyes: a project setting
 
 *Decided: the owner chooses per project.* `review_rule`:
@@ -147,6 +149,8 @@ These need no decision, only building:
 *Decided: guests with quotas.* A link may start at most 20 compiles and 5 model checks per hour,
 counted per link (all holders of the link share it). Members and tokens keep their own limits.
 Synchronous model calls (`/check`, `/verify`, `/suggest-evidence`) get a per-user rate limit as well.
+
+Built: [Accounts → Guest quotas](../auth#guest-quotas-and-model-call-limits) (members: 60 synchronous model calls an hour).
 
 ### 11. Members join by invitation; search stays as it is
 

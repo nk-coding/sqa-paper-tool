@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from ... import db
+from ... import db, hourly_limits
 from ...api.errors import api_error
 from ...writing import claim_check, claims
 from ...writing.deps import COMMENTER, EDITOR, VIEWER, Range, access_errors
@@ -49,10 +49,12 @@ class ClaimPatch(BaseModel):
 def _internal_only(who: Who) -> None:
     """Verification and evidence search run uncapped and may use confidential papers: not for
     agent tokens or share-link guests (agents have ``verify_claim`` / ``search_paper``, capped and
-    budgeted)."""
+    budgeted). Members get ``hourly_limits.USER_MODEL_CALLS_PER_HOUR`` synchronous model calls."""
     if who.is_external:
         raise api_error(403, "not available to agent tokens or guests; use verify_claim / search_paper",
                         "forbidden")
+    with access_errors(), db.connection() as conn:
+        hourly_limits.take_model_call(conn, str(who.user_id))
 
 
 @router.get("")

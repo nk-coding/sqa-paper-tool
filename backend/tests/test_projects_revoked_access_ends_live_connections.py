@@ -1,5 +1,6 @@
 """Guards: live connections re-check access. Revoking a share link closes its document websocket
-(4401), a role below editor makes the socket read-only, and removing a member ends their SSE stream."""
+(4401), so does removing the member who created the link, a role below editor makes the socket
+read-only, and removing a member ends their SSE stream."""
 # ruff: noqa: F811  (pytest fixtures are imported and used as arguments)
 
 from __future__ import annotations
@@ -54,6 +55,23 @@ def test_revoking_a_share_link_closes_its_websocket(live, app):
         guest = await YClient.open(f"{live}/projects/{pid}/ws/{file_id}?share={link['token']}")
         await until(lambda: "documentclass" in str(guest.text))
         response = await asyncio.to_thread(owner.delete, f"/api/projects/{pid}/share-links/{link['id']}")
+        assert response.status_code == 204
+        await until(lambda: guest.ws.close_code is not None, timeout=5)
+        assert guest.ws.close_code == ydoc_ws.CLOSE_UNAUTHORIZED
+
+    asyncio.run(scenario())
+
+
+def test_removing_a_links_creator_closes_the_links_websocket(live, app):
+    owner, pid, file_id = _project(app)
+    member, user = signed_in(app)
+    assert owner.put(f"/api/projects/{pid}/members/{user['id']}", json={"role": "editor"}).status_code == 200
+    link = member.post(f"/api/projects/{pid}/share-links", json={"role": "viewer"}).json()
+
+    async def scenario() -> None:
+        guest = await YClient.open(f"{live}/projects/{pid}/ws/{file_id}?share={link['token']}")
+        await until(lambda: "documentclass" in str(guest.text))
+        response = await asyncio.to_thread(owner.delete, f"/api/projects/{pid}/members/{user['id']}")
         assert response.status_code == 204
         await until(lambda: guest.ws.close_code is not None, timeout=5)
         assert guest.ws.close_code == ydoc_ws.CLOSE_UNAUTHORIZED

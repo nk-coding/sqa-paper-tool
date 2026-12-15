@@ -58,7 +58,10 @@ def access_errors() -> Iterator[None]:
     try:
         yield
     except AccessError as exc:
-        raise api_error(exc.status, exc.detail, exc.code) from exc
+        err = api_error(exc.status, exc.detail, exc.code)
+        if getattr(exc, "retry_after", None):  # hourly_limits.LimitExceeded
+            err.headers = {"Retry-After": str(exc.retry_after)}
+        raise err from exc
 
 
 class Range(BaseModel):

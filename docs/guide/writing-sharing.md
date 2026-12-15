@@ -14,9 +14,17 @@ owner role, the share links: links that work without an account:
 A link gives a guest the rights of a member with the same role (viewer, commenter, editor), but
 never more than editor: managing members, share links and settings stays with members.
 
-Give a link a label (who gets it?) and optionally a number of days it stays valid. The link and
-its git clone URL are shown **once**; only a hash is stored. The list shows when each link was
-created, last used and when it expires.
+Only the owner creates **edit** links; editors create view and comment links. Give a link a label
+(who gets it?) and optionally a number of days it stays valid: every link expires, after 30 days at
+most (and by default). **Renew** makes it valid for another 30 days from today, also after it
+expired; the owner renews every link, an editor the view and comment links they created. The link
+and its git clone URL are shown **once**; only a hash is stored. The list shows who created each
+link, when it was created, last used and when it expires. When a member is removed or gets a lower
+role, the links they created are revoked. (Links from before this rule had no expiry; the update gave
+them 30 days from the day it was installed.)
+
+All holders of one link share an hourly allowance: at most 20 compiles that build something new and
+5 claim checks an hour. Beyond that the app says so and when to try again.
 
 A guest opening the link (`/s/…`) is asked for a name once; others see it next to the guest's
 cursor and comments. Members who open a link keep their own role. Anyone else who opens it is a
