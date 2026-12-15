@@ -88,7 +88,7 @@ export default {
     },
     copy: {
         title: "Make a copy",
-        intro: "The copy is yours: files, references and claims come along; members, share links, comments and history do not.",
+        intro: "The copy is yours: files, references, sources, claims and validation groups come along; members, share links, comments and history do not.",
         defaultTitle: "Copy of {title}",
         submit: "Copy",
     },

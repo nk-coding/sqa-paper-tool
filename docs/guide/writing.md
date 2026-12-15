@@ -30,9 +30,11 @@ belongs to you alone: all files with their current text (binaries too), main fil
 settings, the project's papers (with their *confidential* flag) and citation keys, the
 [sources](./sources) with all their versions (and their *confidential* flag), and the claims with their
 evidence, review status and the checker's last verdict (each claim's passage is found again by its
-quote in the copied file; claims whose passage is orphaned stay behind; a verified claim stays verified).
-Members, share links, comments, suggestions, builds, git history, named versions, project chats and
-validation groups are not copied, and a web link that was still being fetched has to be refetched. Guests of a share link cannot
+quote in the copied file; claims whose passage is orphaned stay behind; a verified claim stays verified),
+and the validation groups with their order, members and sign-off (a sign-off that is current stays
+signed; one whose group lost a claim in the copy, or had changed already, shows *changed*).
+Members, share links, comments, suggestions, builds, git history, named versions, project chats and the
+review and sign-off logs are not copied, and a web link that was still being fetched has to be refetched. Guests of a share link cannot
 copy.
 
 ## Roles

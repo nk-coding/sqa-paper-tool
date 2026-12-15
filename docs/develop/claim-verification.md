@@ -443,7 +443,11 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   because a fingerprint names source ids, a review or check whose fingerprint matched the original's
   current one is moved to the copy's current one (a verified claim stays verified), one that no longer
   matched keeps its stale value (a `changed` claim stays `changed`). Guard
-  `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`.
+  `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`. Validation groups
+  come along (`writing/group_copying.py`): name, description, order and sign-off, each copied claim in
+  the copy of its group; a sign-off current in the original whose members were all copied gets the
+  copy's group fingerprint (it names claim ids) and stays `signed`, any other shows `changed`; the
+  sign-off log stays behind. Guard `test_a_project_copy_keeps_its_validation_groups_and_current_sign_offs.py`.
 - **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
   attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
 

@@ -15,13 +15,17 @@ What is copied (``POST /api/projects/{id}/copy``, any member of the source):
   by its quote in the copied file (prefix/suffix, then nearest position); claims whose passage is
   orphaned in the source are left out. A claim's fingerprint names source ids, which differ in the
   copy, so a review (and a check) that matched the original's current fingerprint is carried over to
-  the copy's: a verified claim stays verified, a ``changed`` one stays ``changed``.
+  the copy's: a verified claim stays verified, a ``changed`` one stays ``changed``;
+- the validation groups with their order and sign-off, each copied claim in the copy of its group
+  (``writing.group_copying``: a sign-off current in the original stays ``signed`` when all its
+  members were copied, otherwise it shows ``changed``).
 
 Not copied: members (the caller becomes the only member, as owner), share links, comments,
-suggestions, builds, git history and named versions, project chats, validation groups (copied claims
-are ungrouped), review and checker logs. The copy starts unarchived.
+suggestions, builds, git history and named versions, project chats, review, checker and sign-off
+logs. The copy starts unarchived.
 Guards: tests/test_projects_a_copy_has_the_files_but_not_the_people.py,
-tests/test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py.
+tests/test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py,
+tests/test_a_project_copy_keeps_its_validation_groups_and_current_sign_offs.py.
 """
 
 from __future__ import annotations
@@ -136,7 +140,8 @@ def _carry_fingerprints(conn, src: str, dst: str, copied: list[tuple[dict, str, 
 
 
 def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], user_id: str,
-                 sources: Copied) -> int:
+                 sources: Copied) -> dict[str, str]:
+    """Original claim id → its copy's id (claims whose passage is gone are left out)."""
     from ..sources import copying as source_copying
 
     copied: list[tuple[dict, str, str]] = []
@@ -144,9 +149,10 @@ def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], us
         anchor_id = _anchor_in_copy(conn, dst, claim, texts)
         if anchor_id is not None:
             copied.append((claim, _insert_claim(conn, dst, claim, anchor_id, user_id), anchor_id))
-    source_copying.copy_evidence(conn, {str(c["id"]): new for c, new, _a in copied}, sources)
+    claim_map = {str(c["id"]): new for c, new, _a in copied}
+    source_copying.copy_evidence(conn, claim_map, sources)
     _carry_fingerprints(conn, src, dst, copied)
-    return len(copied)
+    return claim_map
 
 
 def _jsonb(value):
@@ -158,6 +164,7 @@ def _jsonb(value):
 def copy_project(conn, source_id: str, owner_id: str, title: str, actor) -> dict:
     """The new project's row (see the module doc for what is copied)."""
     from ..sources import copying as source_copying
+    from ..writing import group_copying
 
     source = store.require_project(conn, source_id)
     project = store.insert_project(conn, title, owner_id)
@@ -168,6 +175,7 @@ def copy_project(conn, source_id: str, owner_id: str, title: str, actor) -> dict
     _copy_references(conn, source_id, dst, owner_id)
     sources = source_copying.copy_sources(conn, source_id, dst)
     claims = _copy_claims(conn, source_id, dst, texts, owner_id, sources)
-    log.info("project %s copied to %s (%d files, %d sources, %d claims)", source_id, dst, len(texts),
-             len(sources.sources), claims)
+    groups = group_copying.copy_groups(conn, source_id, dst, claims)
+    log.info("project %s copied to %s (%d files, %d sources, %d claims, %d groups)", source_id, dst,
+             len(texts), len(sources.sources), len(claims), groups)
     return store.require_project(conn, dst)
