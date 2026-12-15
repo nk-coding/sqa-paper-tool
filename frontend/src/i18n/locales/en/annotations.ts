@@ -107,6 +107,7 @@ export default {
         agent: "Project agent",
         member: "A project member",
         fromChat: "From the project chat",
+        withheld: "The project agent's new text is shown once a member accepts it.",
         accept: "Accept",
         reject: "Reject",
         acceptAll: "Accept all {n} of this proposal",

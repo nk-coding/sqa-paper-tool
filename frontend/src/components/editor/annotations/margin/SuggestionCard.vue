@@ -42,7 +42,8 @@ const me = computed(() => (auth.me ? { id: auth.me.id, name: auth.me.display_nam
                 <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.review.reject')" @click.stop="emit('reject')"><X /></TooltipButton>
             </span>
         </div>
-        <DiffPreview :before="suggestion.anchor.quote" :after="suggestion.replacement" :clamp="!expanded" />
+        <p v-if="suggestion.replacement_withheld" class="text-xs text-muted-foreground" data-replacement-withheld>{{ t("annotations.review.withheld") }}</p>
+        <DiffPreview v-else :before="suggestion.anchor.quote" :after="suggestion.replacement" :clamp="!expanded" />
         <template v-if="expanded">
             <p v-if="suggestion.rationale" class="text-xs">{{ suggestion.rationale }}</p>
             <p v-if="suggestion.chat_id" class="text-[11px] text-muted-foreground">{{ t("annotations.review.fromChat") }}</p>

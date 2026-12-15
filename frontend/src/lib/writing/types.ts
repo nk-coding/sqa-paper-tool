@@ -59,6 +59,21 @@ export type ProjectPatch = Partial<Pick<Project, "title" | "main_path" | "engine
     template?: ProjectTemplate;
 };
 
+/** One member's lifetime excerpt use of a confidential paper (GET /api/projects/{id}/excerpt-budgets, owner). */
+export interface ExcerptBudgetUse {
+    user_id: string;
+    username: string;
+    display_name: string;
+    paper_id: string;
+    paper_title: string | null;
+    paper_ref: string;
+    /** Characters of paper text handed to the member's tokens since the last reset. */
+    used: number;
+    /** 25 % of the paper's text. */
+    cap: number;
+    last_at: string;
+}
+
 /** A project's agent token (GET /api/projects/{id}/tokens; GET /api/tokens adds the project's title). */
 export interface ProjectToken {
     id: string;

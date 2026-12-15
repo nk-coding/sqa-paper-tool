@@ -12,6 +12,7 @@ import type {
     ProjectSummary, ProjectTemplate, ProjectToken, ProjectVersion, ShareLink, ShareResolve, ShareRole, UploadResult,
     WordCount,
 } from "./types";
+import type { ExcerptBudgetUse } from "./types";
 import type { AuditRow, TokenScope } from "@/types";
 
 export { shareHeaders, shareQuery, writingRequest, type ShareAuth } from "./http";
@@ -102,6 +103,10 @@ function tokenRoutes(base: string, auth: ShareAuth | null) {
             req<{ token: ProjectToken; secret: string }>("/tokens", { body }),
         revokeToken: (tokenId: string) => req<void>(`/tokens/${enc(tokenId)}`, { method: "DELETE" }),
         tokenCalls: (tokenId: string) => req<AuditRow[]>(`/tokens/${enc(tokenId)}/calls`),
+        /** Lifetime excerpt budgets of the project's confidential papers (owner only, ADR 3 §8). */
+        excerptBudgets: () => req<{ share: number; usage: ExcerptBudgetUse[] }>("/excerpt-budgets"),
+        resetExcerptBudget: (userId: string, paperId: string) =>
+            req<{ used_before: number }>("/excerpt-budgets/reset", { body: { user_id: userId, paper_id: paperId } }),
     };
 }
 

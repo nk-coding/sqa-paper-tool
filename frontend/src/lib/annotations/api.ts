@@ -106,7 +106,9 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
                 apiUrl(`${base}/validation-groups/report`, { format, ...(groupId ? { group: groupId } : {}) }),
         },
         suggestions: {
-            list: (status: SuggestionStatus | "" = "pending") => call<Suggestion[]>("/suggestions", { query: { status } }),
+            list: async (status: SuggestionStatus | "" = "pending") =>
+                (await call<Suggestion[]>("/suggestions", { query: { status } }))
+                    .map((s) => (s.replacement == null ? { ...s, replacement: "" } : s)),
             create: (range: RangeBody, replacement: string, rationale?: string, tracked?: boolean) =>
                 post<Suggestion>("/suggestions", { ...range, replacement, rationale, tracked }),
             /** The author's new version of their pending change (a no-op revision withdraws it). */

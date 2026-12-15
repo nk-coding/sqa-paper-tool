@@ -107,6 +107,7 @@ export default {
         agent: "Projekt-Agent",
         member: "Ein Projektmitglied",
         fromChat: "Aus dem Projekt-Chat",
+        withheld: "Der neue Text des Projekt-Agenten erscheint, sobald ein Mitglied ihn annimmt.",
         accept: "Annehmen",
         reject: "Ablehnen",
         acceptAll: "Alle {n} dieses Vorschlags annehmen",

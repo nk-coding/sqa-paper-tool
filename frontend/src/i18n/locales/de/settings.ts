@@ -65,6 +65,13 @@ export default {
         },
         guide: { hint: "Die Anleitung für Agenten (Berechtigungen, Regeln, alle Werkzeuge) liefert diese Anwendung selbst: Ein Agent liest sie hier mit seinem Token oder mit dem MCP-Werkzeug get_agent_guide. Gib ihm die Adresse:" },
         columns: { at: "Zeit", tool: "Werkzeug", paper: "Paper", item: "Element", chars: "Zeichen", status: "Status" },
+        budgets: {
+            title: "Auszüge aus vertraulichen Papern",
+            hint: "Die Agent-Tokens eines Mitglieds erhalten insgesamt höchstens ein Viertel des Texts eines vertraulichen Papers. Zurücksetzen erlaubt erneut so viel; jedes Zurücksetzen wird protokolliert.",
+            none: "Noch hat kein Agent ein vertrauliches Paper dieses Projekts gelesen.",
+            used: "{used} von {cap} Zeichen ({percent} %)",
+            reset: "Zurücksetzen",
+        },
     },
     admin: {
         title: "Benutzer",

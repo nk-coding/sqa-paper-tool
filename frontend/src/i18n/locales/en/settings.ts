@@ -65,6 +65,13 @@ export default {
         },
         guide: { hint: "The guide for agents (scopes, rules, every tool) is served by this app: an agent reads it here with its token, or with the MCP tool get_agent_guide. Hand it the address:" },
         columns: { at: "Time", tool: "Tool", paper: "Paper", item: "Item", chars: "Chars", status: "Status" },
+        budgets: {
+            title: "Excerpts of confidential papers",
+            hint: "Over all time, a member's agent tokens get at most a quarter of a confidential paper's text. Resetting lets them read that much again; every reset is logged.",
+            none: "No agent has read a confidential paper of this project yet.",
+            used: "{used} of {cap} characters ({percent} %)",
+            reset: "Reset",
+        },
     },
     admin: {
         title: "Users",

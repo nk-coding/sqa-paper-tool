@@ -299,6 +299,9 @@ export interface Suggestion {
     id: string;
     anchor: Anchor;
     replacement: string;
+    /** Share-link guests (and tokens) get an agent's replacement only once a member accepted it (ADR 3
+     *  §12); until then the server sends null, the client keeps "" and this flag. */
+    replacement_withheld?: boolean;
     /** Null for agent tokens and guests when the project agent wrote it (it may quote related-work papers). */
     rationale: string | null;
     author_kind: "agent" | "user";

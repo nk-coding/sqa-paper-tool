@@ -2,7 +2,8 @@
 /**
  * A project's settings (decision 2026-12-11: a dialog, not a page): General (title, copy),
  * Manuscript (engine, main file, auto-compile, spell check — or adding one), Agent tokens (create
- * with the secret shown once, list, revoke, call log), Archive and delete (editors). Opened by the
+ * with the secret shown once, list, revoke, call log; owners also the lifetime excerpt budgets of
+ * confidential papers, ExcerptBudgets), Archive and delete (editors). Opened by the
  * gear of the project rail over the current section, addressed by `?projectSettings=<section>`
  * (dialogQuery.ts). Lives inside the project shell (needs PROJECT_SHELL); never for guests.
  */
@@ -10,6 +11,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Archive, FileCode2, KeyRound, SlidersHorizontal } from "@lucide/vue";
 import { useProjectShell } from "@/components/layout/projectShell";
+import ExcerptBudgets from "./ExcerptBudgets.vue";
 import ManuscriptSettings from "./ManuscriptSettings.vue";
 import ProjectDangerZone from "./ProjectDangerZone.vue";
 import ProjectGeneralSettings from "./ProjectGeneralSettings.vue";
@@ -42,7 +44,12 @@ const { open, section } = useQueryDialog(PROJECT_SETTINGS_QUERY, () => sections.
     >
         <template #general><ProjectGeneralSettings /></template>
         <template #manuscript><ManuscriptSettings /></template>
-        <template #tokens><TokensPanel :project="project" :can-create="shell.canEdit.value" /></template>
+        <template #tokens>
+            <div class="space-y-6">
+                <TokensPanel :project="project" :can-create="shell.canEdit.value" />
+                <ExcerptBudgets v-if="shell.role.value === 'owner'" :project-id="project.id" />
+            </div>
+        </template>
         <template #danger><ProjectDangerZone /></template>
     </SettingsFrame>
 </template>

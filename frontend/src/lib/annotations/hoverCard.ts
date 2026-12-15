@@ -149,7 +149,8 @@ export function suggestionHoverMd(s: Suggestion, ctx: HoverContext, canDecide: b
         : author(s.author ?? s.created_by, null, ctx, ctx.t("annotations.review.member"));
     const kind = ctx.t(s.tracked ? "trackChanges.label" : "annotations.hoverCard.suggestion");
     const parts = [header(who, s.created_at, ctx, `*${literal(kind)}*`)];
-    parts.push(diffMd(s.anchor.quote, s.replacement) || `*${literal(ctx.t("annotations.hoverCard.noChange"))}*`);
+    parts.push(s.replacement_withheld ? `*${literal(ctx.t("annotations.review.withheld"))}*`
+        : diffMd(s.anchor.quote, s.replacement) || `*${literal(ctx.t("annotations.hoverCard.noChange"))}*`);
     if (s.rationale) parts.push(`> ${plainMd(s.rationale, BODY_MAX).replace(/\n/g, "\n> ")}`);
     const links = [link(ctx.t("annotations.hoverCard.open"), HOVER_COMMANDS.openSuggestion, s.id)];
     if (canDecide) {
