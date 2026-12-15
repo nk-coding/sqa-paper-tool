@@ -56,6 +56,8 @@ const SECTIONS: Section[] = [
       { path: 'licensing', title: 'Licensing' },
       { path: 'decisions/0001-one-pod-per-compile', title: 'ADR 1: One pod per compile' },
       { path: 'decisions/0002-validation-sources-and-groups', title: 'ADR 2: Sources and validation groups' },
+      { path: 'decisions/0003-untrusted-editors', title: 'ADR 3: Untrusted editors' },
+      { path: 'decisions/0004-one-pod-per-hostile-job', title: 'ADR 4: One pod per hostile job' },
       { path: 'testing', title: 'Testing' },
       { path: 'demo', title: 'Demo data' },
     ],
