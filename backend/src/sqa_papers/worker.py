@@ -8,7 +8,7 @@ import signal
 import threading
 import traceback
 
-from . import jobs, llm_trace
+from . import housekeeping, jobs, llm_trace
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +96,7 @@ def run(stop: threading.Event | None = None) -> None:
     log.info("worker started for kinds: %s", ", ".join(kinds) or "-")
     jobs.requeue_stale()
     while not stop.is_set():
+        housekeeping.run_due()  # hourly: expired sessions, blob and repository garbage collection
         try:
             ran = bool(kinds) and run_one(kinds)
         except Exception:  # noqa: BLE001 - DB hiccups must not kill the worker

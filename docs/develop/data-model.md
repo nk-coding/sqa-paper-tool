@@ -105,3 +105,21 @@ limit may overshoot it by what they add together. Git repositories have their ow
 **Zip download** (`GET /api/projects/{id}/download.zip`): streamed. Text comes from the live
 documents, binaries are read from the blob store in chunks (`materialize.files(lazy_binaries=True)`,
 `zipio.stream`), so a large project never sits in memory whole.
+
+**Housekeeping** (`sqa_papers/housekeeping.py`, run by the worker loop once an hour):
+
+- expired sign-in sessions are deleted (`auth.sessions.purge_expired`);
+- **blob garbage collection**: a blob no row references (`BLOB_REFERENCES`: `paper_files`,
+  `project_files`, the four build output columns of `project_builds`, `source_versions`) is deleted
+  once its file is older than `BLOB_GC_GRACE_HOURS` (default 24), and so are stale temp files.
+  Writers store the blob first and commit the row that names it right after; `blobs.put` refreshes
+  the mtime of bytes it finds already stored, so a blob that is about to be referenced is always
+  young. References are read after the candidates are listed and the mtime is checked again right
+  before the unlink; a missing table fails the query and nothing is deleted. A new `*sha256`
+  column must be added to `BLOB_REFERENCES` or `NOT_BLOB_COLUMNS` (guard
+  `test_unreferenced_blobs_and_expired_sessions_are_collected_by_the_worker.py`);
+- git repositories of deleted projects (older than the grace period) are removed; the others get
+  `git gc --auto` (requests never trigger gc, `gc.auto` is 0 in the repository config).
+
+Build outputs are kept for every build (they stay referenced); retention of old builds is not
+implemented yet.

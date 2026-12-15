@@ -8,7 +8,9 @@ says nothing about the content type: callers keep that next to the hash (``mime`
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -30,13 +32,19 @@ def path_for(sha256: str) -> Path:
 
 
 def put(data: bytes) -> str:
-    """Store bytes atomically (no-op if already stored) and return their sha256."""
+    """Store bytes atomically and return their sha256. Bytes already stored are not written again,
+    but their file's mtime is refreshed: garbage collection (``housekeeping.collect_blobs``) spares
+    blobs younger than its grace period, so a writer about to reference them is safe."""
     sha = hashlib.sha256(data).hexdigest()
     path = path_for(sha)
     if path.exists():
-        return sha
+        try:
+            os.utime(path)
+            return sha
+        except FileNotFoundError:  # collected just now: store it again
+            pass
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_suffix(f".{uuid.uuid4().hex[:12]}.tmp")  # unique per writer
     tmp.write_bytes(data)
     tmp.replace(path)
     return sha
