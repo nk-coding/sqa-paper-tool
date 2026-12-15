@@ -21,6 +21,12 @@ export const OPEN_PAPER_COMMAND = "sqa.latex.openPaper";
 /** Markdown-escaped plain text. */
 export const md = (s: string) => s.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, (c) => `\\${c}`);
 
+/** A key as inline code; one holding a backtick (which would end the span) as escaped text. */
+export const codeSpan = (s: string) => (s.includes("`") ? md(s) : `\`${s}\``);
+
+/** The LaTeX and .bib hovers run only their own command, never a `command:` link from file content. */
+export const CITE_HOVER_TRUST = { enabledCommands: [OPEN_PAPER_COMMAND] };
+
 /** Keys of a cite/ref site; just the one under `pos` when hovering inside the argument. */
 export function keysAt(site: KeySite, argText: string, pos: number): string[] {
     if (pos < site.argFrom || pos > site.argTo) return site.keys;
@@ -29,7 +35,7 @@ export function keysAt(site: KeySite, argText: string, pos: number): string[] {
 }
 
 export function citeMarkdown(project: LatexProject, key: string, entry: BibEntry | undefined): string {
-    if (!entry) return `\`${key}\` — ${md(t("hover.unknownKey"))}`;
+    if (!entry) return `${codeSpan(key)} — ${md(t("hover.unknownKey"))}`;
     const lines = [`**${md(entry.title ?? key)}**`];
     const meta = [authorsText(entry.authors), entry.year, entry.venue].filter(Boolean).join(" · ");
     if (meta) lines.push(md(meta));
@@ -42,8 +48,8 @@ export function citeMarkdown(project: LatexProject, key: string, entry: BibEntry
 
 function refMarkdown(project: LatexProject, key: string): string {
     const label = project.labels().find((l) => l.name === key);
-    if (!label) return `\`${key}\` — ${md(t("hover.unknownLabel"))}`;
-    return `\`${key}\`\n\n${md(label.context || "…")}\n\n*${md(`${label.path}:${label.line}`)}*`;
+    if (!label) return `${codeSpan(key)} — ${md(t("hover.unknownLabel"))}`;
+    return `${codeSpan(key)}\n\n${md(label.context || "…")}\n\n*${md(`${label.path}:${label.line}`)}*`;
 }
 
 const within = (s: { from: number; to: number }, pos: number) => pos >= s.from && pos <= s.to;
@@ -68,7 +74,7 @@ export function latexHoverProvider(): Monaco.languages.HoverProvider {
             if (isCite) await doc.project.loadBib();
             const contents = keys.map((key) => ({
                 value: isCite ? citeMarkdown(doc.project, key, doc.project.bibEntry(key)) : refMarkdown(doc.project, key),
-                isTrusted: true,
+                isTrusted: CITE_HOVER_TRUST,
             }));
             return { range: rangeOf(model, site.from, site.to), contents };
         },

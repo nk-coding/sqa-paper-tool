@@ -9,9 +9,13 @@
  * fallback for labels it could not turn into SVG text), the "cannot display" notice dropped, and
  * every font named by the standard font that stands in for it (svg2pdf would take Times for any
  * name it does not know, "Helvetica" included). Then the text is laid out with the PDF fonts'
- * metrics (`svgText.ts`).
+ * metrics (`svgText.ts`). Last, DOMPurify (SVG profile) takes out scripts, event handlers, foreign
+ * HTML and `javascript:` links, and references leave only for `data:` or the document itself: the
+ * SVG comes from a diagram any editor may have written, and `svgToPdf` attaches it to the app's live
+ * document, where an `onload` would run and an `<image href>` would be fetched.
  */
 
+import DOMPurify from "dompurify";
 import type { jsPDF as JsPdf } from "jspdf";
 import type {} from "svg2pdf.js"; // its augmentation of jsPDF (`pdf.svg`); the code loads lazily below
 import { layoutText, type MeasureText } from "./svgText";
@@ -67,6 +71,20 @@ function resolveSwitches(svg: Element): void {
     }
 }
 
+const LOCAL_REFERENCE = /^\s*(?:#|data:)/i;
+
+/** Sanitised in place (see the module comment); `<a>` keeps its (checked) link, it is never followed. */
+export function sanitizeSvg(svg: Element): void {
+    DOMPurify.sanitize(svg, { IN_PLACE: true, USE_PROFILES: { svg: true, svgFilters: true } });
+    for (const el of [svg, ...svg.querySelectorAll("*")]) {
+        if (el.localName === "a") continue;
+        for (const name of ["href", "xlink:href"]) {
+            const ref = el.getAttribute(name);
+            if (ref !== null && !LOCAL_REFERENCE.test(ref)) el.removeAttribute(name);
+        }
+    }
+}
+
 /** The SVG element to draw, cleaned up (see the module comment). Throws on markup that is no SVG. */
 export function prepareSvg(svgText: string): SVGSVGElement {
     const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
@@ -77,6 +95,7 @@ export function prepareSvg(svgText: string): SVGSVGElement {
     resolveVariables(svg);
     resolveSwitches(svg);
     resolveFonts(svg);
+    sanitizeSvg(svg);
     return svg as unknown as SVGSVGElement;
 }
 

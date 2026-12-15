@@ -143,7 +143,11 @@ border, images embedded):
    `foreignObject` reaches the PDF.
 2. `prepareSvg` resolves CSS variables to their light fallback, drops the dark-mode `<style>`,
    picks the non-`foreignObject` branch of every `<switch>`, drops the "viewer does not support"
-   notice and maps fonts to the PDF standard fonts (Helvetica by default, Times, Courier).
+   notice and maps fonts to the PDF standard fonts (Helvetica by default, Times, Courier). Then it
+   sanitises the SVG (`sanitizeSvg`: DOMPurify with the SVG profile, in place; `href`s other than
+   `data:` and `#…` dropped outside `<a>`): the SVG comes from a diagram any editor may have written,
+   and step 4 attaches it to the app's live document, where an event handler would run and an
+   `<image>` would be fetched (guard `anExportedDiagramSvgIsSanitisedBeforeItTouchesTheDocument.test.ts`).
 3. `layoutText` positions each text run with jsPDF's metrics for those fonts, so the PDF does not
    depend on the browser's installed fonts.
 4. jsPDF draws one page exactly the size of the SVG (1 px = 1 pt), cropped to the diagram plus the

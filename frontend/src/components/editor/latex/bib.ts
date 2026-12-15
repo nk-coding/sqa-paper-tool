@@ -11,7 +11,7 @@ import type { MonacoApi } from "@/components/editor/monaco/types";
 import { i18n } from "@/i18n";
 
 import { BIB_FIELDS, BIB_TYPES } from "./data/bibtex";
-import { citeMarkdown } from "./hover";
+import { CITE_HOVER_TRUST, citeMarkdown, codeSpan, md } from "./hover";
 import { latexProject, type LatexProject } from "./project";
 import { toMonacoSnippet } from "./snippet";
 
@@ -117,13 +117,14 @@ function freshBib(project: LatexProject) {
     return project.reloadBib();
 }
 
-function bibKeyMarkdown(project: LatexProject, path: string, key: string): string {
+/** The hover of an entry key; file paths and keys are file content, so they are escaped. */
+export function bibKeyMarkdown(project: LatexProject, path: string, key: string): string {
     const entry = project.bibEntry(key);
-    if (entry?.bib_path && entry.bib_path !== path) return `\`${key}\` — ${t("bib.shadowed", { path: entry.bib_path })}`;
+    if (entry?.bib_path && entry.bib_path !== path) return `${codeSpan(key)} — ${md(t("bib.shadowed", { path: entry.bib_path }))}`;
     let status = t("bib.unmatched");
     if (entry?.source === "managed") status = t("bib.managed");
     else if (entry?.paper_id) status = t("bib.matched", { how: t(`bib.match.${entry.match ?? "other"}`) });
-    return `*${status}*\n\n${citeMarkdown(project, key, entry)}`;
+    return `*${md(status)}*\n\n${citeMarkdown(project, key, entry)}`;
 }
 
 /** .bib editors register their context here (the hover needs the project). */
@@ -148,7 +149,7 @@ function bibHover(): Monaco.languages.HoverProvider {
             const path = model.uri.path.replace(/^\/[^/]+\//, "");
             return {
                 range: { startLineNumber: position.lineNumber, startColumn: site.from + 1, endLineNumber: position.lineNumber, endColumn: site.to + 1 },
-                contents: [{ value: bibKeyMarkdown(project, path, site.key), isTrusted: true }],
+                contents: [{ value: bibKeyMarkdown(project, path, site.key), isTrusted: CITE_HOVER_TRUST }],
             };
         },
     };

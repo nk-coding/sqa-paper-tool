@@ -583,6 +583,10 @@ over the static text (what the checker judges).
   `annot-vmark is-<state>` (lucide icon as CSS mask, colour from `markerLook`; several claims on a
   line show the most urgent) and the hover (trusted markdown with `command:` links to
   `sqa.claim.verify|reject|open`, registered once per page with `monaco.editor.registerCommand`).
+  The LaTeX and `.bib` hovers (`components/editor/latex/hover.ts`, `bib.ts`) trust only their own
+  open-paper command (`CITE_HOVER_TRUST`) and escape everything taken from files: keys (`codeSpan`),
+  titles, and the path of a `.bib` file that shadows a key, which another member chooses (guard
+  `theBibHoverEscapesFilePathsAndKeys.test.ts`).
   Claim underlines turn solid when verified and wavy when rejected.
 - Review margin and claims overview: `parts/ReviewControls.vue` in `ClaimRow`.
 - Validation groups: `lib/annotations/groups.ts` (pure: header rows, scope, sign-off rules),
