@@ -12,6 +12,7 @@ data:
   PUBLIC_BASE_URL: {{ include "papers.publicBaseUrl" . | quote }}
   SESSION_COOKIE: {{ .Values.config.sessionCookie | quote }}
   SESSION_DAYS: {{ .Values.config.sessionDays | quote }}
+  TRUSTED_PROXIES: {{ .Values.config.trustedProxies | default "" | quote }}
   ADMIN_USERNAME: {{ .Values.config.adminUsername | quote }}
   APP_ENV: {{ ternary "development" "production" .Values.allowInsecureHttp | quote }}
   ALLOW_INSECURE_HTTP: {{ .Values.allowInsecureHttp | toString | quote }}

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 
 from ...auth import oidc, sessions, users
-from ...auth.ratelimit import SlidingWindow
+from ...auth.ratelimit import SlidingWindow, client_address
 from ...config import settings
 from ..deps import User, current_user, public
 from ..errors import api_error
@@ -49,16 +49,16 @@ def login(body: LoginBody, request: Request, response: Response) -> dict:
     emergency = settings.emergency_local_admin and not settings.local_login_enabled
     if not (settings.local_login_enabled or emergency):
         raise api_error(403, "password sign-in is disabled; sign in with SQA", "local_login_disabled")
-    ip = request.client.host if request.client else "unknown"
+    ip = client_address(request, settings.trusted_proxies)
     keys = (f"ip:{ip}", f"user:{body.username.strip().lower()}")
-    if _login_failures.blocked(*keys):
+    if not _login_failures.attempt(*keys):  # counted before the password check, atomically
         raise api_error(429, "too many failed sign-in attempts; try again in 15 minutes", "rate_limited")
     user = users.authenticate(body.username, body.password)
     if user is not None and emergency and not user.is_admin:
         user = None  # emergency access is for local admins only; same answer as a wrong password
     if user is None:
-        _login_failures.hit(*keys)
         raise api_error(401, "wrong username or password", "bad_credentials")
+    _login_failures.forgive(keys[0])
     _login_failures.reset(keys[1])
     set_session_cookie(response, sessions.create_session(user.id))
     return user.public()

@@ -1,7 +1,8 @@
-"""Guard: OIDC_ADMIN_GROUP is optional. Without it the instance's first OIDC account is admin (so
-somebody can hand out roles in the app), every later one a member; a local bootstrap admin does not
-count (in OIDC mode it cannot sign in). Roles set in the app stay. ``sqa-papers set-role`` repairs a
-wrong start from the server."""
+"""Guard: OIDC_ADMIN_GROUP is optional. Without it a new OIDC account is admin while the instance has
+no admin who can sign in (so somebody can hand out roles in the app), every later one a member; a
+local bootstrap admin counts only where the password form admits it (AUTH_MODE=both, or the
+emergency switch), not in plain OIDC mode. Roles set in the app stay. ``sqa-papers set-role`` repairs
+a wrong start from the server."""
 # ruff: noqa: F811
 
 import uuid
@@ -61,3 +62,19 @@ def test_with_an_admin_group_the_first_account_gets_no_head_start(app, fresh_db)
         with db.connection() as conn:
             conn.execute("DELETE FROM users WHERE auth_source = 'oidc'")
         assert _me(app, provider, claims_for(uuid.uuid4().hex, groups=["staff"]))["role"] == "member"
+
+
+def test_the_first_account_rule_applies_only_while_no_admin_can_sign_in(app, fresh_db):
+    with db.connection() as conn:
+        conn.execute("DELETE FROM users WHERE auth_source = 'oidc'")
+    users.create_user(f"local-{uuid.uuid4().hex[:6]}", "password123", role="admin")
+    # AUTH_MODE=both: the local admin signs in with a password, so nobody gets a head start.
+    with fake_keycloak(oidc_admin_group="", auth_mode="both") as provider:
+        assert _me(app, provider, claims_for(uuid.uuid4().hex, groups=[]))["role"] == "member"
+    with fake_keycloak(oidc_admin_group="") as provider:  # plain OIDC: the local admin is locked out
+        admin = _me(app, provider, claims_for(uuid.uuid4().hex, groups=[]))
+        assert admin["role"] == "admin"
+        assert _me(app, provider, claims_for(uuid.uuid4().hex, groups=[]))["role"] == "member"
+        with db.connection() as conn:  # the only OIDC admin is disabled: the next account steps in
+            conn.execute("UPDATE users SET disabled = true WHERE id = %s", (admin["id"],))
+        assert _me(app, provider, claims_for(uuid.uuid4().hex, groups=[]))["role"] == "admin"

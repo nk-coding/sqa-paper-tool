@@ -84,15 +84,19 @@ def _keeps_name(current: str, base: str) -> bool:
 
 
 def _initial_role(conn, claims: dict) -> str:
-    """The role of a new account: from the admin group when one is configured, else admin for the
-    instance's first OIDC account (a local bootstrap admin does not count: in OIDC mode it cannot
-    sign in). The lock serialises concurrent first sign-ins until the insert commits."""
+    """The role of a new account: from the admin group when one is configured, else admin only while
+    the instance has no admin who can sign in (an enabled OIDC admin; a local one only where the
+    password form admits it: in plain OIDC mode a local bootstrap admin cannot sign in). The lock
+    serialises concurrent first sign-ins until the insert commits."""
     if settings.oidc_admin_group:
         return role_for(claims, None)
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('sqa_papers.first_oidc_account'))")
-    first = conn.execute(
-        "SELECT NOT EXISTS (SELECT 1 FROM users WHERE auth_source = 'oidc') AS first").fetchone()
-    return "admin" if first["first"] else "member"
+    local_counts = settings.local_login_enabled or settings.emergency_local_admin
+    sources = ["oidc", "local"] if local_counts else ["oidc"]
+    found = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND NOT disabled"
+        " AND auth_source = ANY(%s)) AS found", (sources,)).fetchone()
+    return "member" if found["found"] else "admin"
 
 
 def _create(conn, sub: str, claims: dict) -> dict | None:

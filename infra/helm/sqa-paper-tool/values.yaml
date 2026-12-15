@@ -92,6 +92,10 @@ config:
   sourcesFetchProxy: ""        # optional egress proxy http://host:port
   sessionDays: "14"
   sessionCookie: sqa_session
+  # Proxies whose X-Forwarded-For names the client for the sign-in limiter (IPs/CIDRs, comma
+  # separated): the pod's nginx (127.0.0.1) plus the ingress controller's pod range, e.g.
+  # "127.0.0.1,10.42.0.0/16". Empty = trust none: every sign-in counts as the pod's nginx.
+  trustedProxies: ""
   externalMaxSentences: "10"
   externalMaxChars: "4000"
   externalBudgetCharsPerPaper: "20000"

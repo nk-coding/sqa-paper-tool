@@ -7,6 +7,7 @@ built once at import; tests may call ``load_settings()`` to rebuild it.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from dataclasses import dataclass
@@ -111,6 +112,7 @@ class Settings:
     chat_models: tuple[str, ...]
     chat_turns_per_hour: int
     chat_concurrent_turns: int
+    trusted_proxies: tuple[str, ...]  # proxies whose X-Forwarded-For names the client (IPs/CIDRs)
     # LaTeX compile service (stream C): internal URL, seconds per build, largest project.
     compiler_url: str
     compile_timeout: int
@@ -215,6 +217,7 @@ def load_settings() -> Settings:
         chat_models=tuple(m.strip() for m in _env("LLM_CHAT_MODELS").split(",") if m.strip()),
         chat_turns_per_hour=_int("CHAT_TURNS_PER_HOUR", 60),
         chat_concurrent_turns=_int("CHAT_CONCURRENT_TURNS", 2),
+        trusted_proxies=_networks("TRUSTED_PROXIES"),
         compiler_url=_env("COMPILER_URL", "http://localhost:8060").rstrip("/"),
         compile_timeout=_int("COMPILE_TIMEOUT", 90),
         compile_max_project_mb=_int("COMPILE_MAX_PROJECT_MB", 200),
@@ -239,6 +242,17 @@ def _quota_settings() -> dict:
 
 def _patterns(name: str) -> tuple[str, ...]:
     return tuple(p.strip().lower() for p in _env(name).replace(" ", ",").split(",") if p.strip())
+
+
+def _networks(name: str) -> tuple[str, ...]:
+    """IP addresses or CIDR ranges, comma or space separated; a malformed entry stops the start."""
+    out = []
+    for raw in _env(name).replace(",", " ").split():
+        try:
+            out.append(str(ipaddress.ip_network(raw, strict=False)))
+        except ValueError:
+            raise RuntimeError(f"{name}: {raw!r} is not an IP address or CIDR range") from None
+    return tuple(out)
 
 
 def _fetch_settings() -> dict:

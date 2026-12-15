@@ -16,6 +16,16 @@ guests and agent tokens do not sign in and are unaffected by the mode.
   database only its sha256. Lifetime `SESSION_DAYS`. The cookie is `Secure` whenever
   `PUBLIC_BASE_URL` is https and always with `APP_ENV=production` (see *Transport security*).
 - **Roles**: `admin` (users, all tokens' logs, jobs) and `member`.
+- **Sign-in limiter** (`auth/ratelimit.py`): `LOGIN_ATTEMPTS_PER_15MIN` failed password sign-ins per
+  client address and per username in a sliding 15-minute window, in memory per process. Each attempt
+  is checked and counted in one step under a lock (concurrent guesses cannot all pass a check made
+  before any was counted); a successful one gives its count back and clears its username. The client
+  address is the peer, unless the peer is listed in `TRUSTED_PROXIES` (IPs or CIDR ranges, default
+  none): then the right-most `X-Forwarded-For` entry that is not a trusted proxy. Behind the Helm
+  chart's in-pod nginx the peer is always 127.0.0.1, so list it and the ingress controller's pod
+  range (`config.trustedProxies`), else every sign-in shares one address. nginx adds a coarse
+  `limit_req` on `/api/auth/` (docs/develop/deployment.md). Guard
+  `test_the_login_limiter_counts_atomically_and_trusts_only_configured_proxies.py`.
 - **Agent tokens** (`sqa_pat_<prefix>_<secret>`) are created inside a project
   (`/api/projects/{id}/tokens`, role ≥ editor) and belong to a user and that project
   (`api_tokens.project_id`). They act as their user, only in that project, with the user's current
@@ -179,10 +189,13 @@ token and userinfo endpoints behind `httpx.MockTransport`).
   the role is left as it is, so a broken mapper cannot demote everybody. With it, a role set in the
   app lasts until the user's next sign-in.
 - **Without an admin group** (`OIDC_ADMIN_GROUP` is optional): roles are managed in the app (Users
-  page). The instance's **first OIDC account becomes admin**, so somebody can hand roles out there;
-  every later account starts as `member`. A local bootstrap admin (`ADMIN_USERNAME`) does not
-  count, because in OIDC mode it cannot sign in. Concurrent first sign-ins are serialised, so only
-  one becomes admin. If the wrong person signed in first, or the last admin is gone, fix it on the
+  page). A new OIDC account **becomes admin only while the instance has no admin who can sign in**,
+  so somebody can hand roles out there; every other account starts as `member`. Enabled OIDC admins
+  count; a local admin (e.g. the bootstrap `ADMIN_USERNAME`) counts only where the password form
+  admits it (`AUTH_MODE=both`, or `EMERGENCY_LOCAL_ADMIN`), not in plain OIDC mode. Before, the first
+  OIDC account was admin even in `both` mode with admins in place. Concurrent first sign-ins are
+  serialised, so only one becomes admin (guard
+  `test_oidc_without_an_admin_group_the_first_account_is_admin.py`). If the wrong person signed in first, or the last admin is gone, fix it on the
   server: `sqa-papers set-role <username> admin|member` (in the app pod).
 - **Logout** ends the session. With `OIDC_LOGOUT=true`, `POST /api/auth/logout` also returns a
   `logout_url` (the provider's `end_session_endpoint` with `client_id` and
