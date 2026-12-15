@@ -243,7 +243,9 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 - [ ] **Chat**: the two mock chats, the *Reports* tab with the shared report and its exports.
 - [ ] **Project settings**: engine, main file, auto-compile, spell language, agent tokens with
       their call logs, *Connect an agent*.
-- [ ] Sign in as `bob` (commenter: comment and verify, no editing) and `carol` (viewer: read-only).
+- [ ] Sign in as `bob` (commenter: comment and verify, no editing) and `carol` (viewer: read-only;
+      her project list shows alice's pending invitation to the reading-list project with *Accept* and
+      *Decline*, which alice sees under *Share & members* with *Withdraw*).
 - [ ] Project list: the reading-list project owned by alice, the archived project under *Archived*.
 - [ ] Agent side: `export SQA_PAPERS_TOKEN=<printed secret>`, then
       `curl -H "Authorization: Bearer $SQA_PAPERS_TOKEN" http://localhost:5173/api/v1/agent/tools`

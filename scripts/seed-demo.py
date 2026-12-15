@@ -167,6 +167,19 @@ class Client:
         return self.post(f"/api/v1/agent/tools/{name}", args)
 
 
+def join(owner: Client, project_id: str, user_id: str, member: Client, role: str) -> None:
+    """Make ``member`` a member with ``role``: nobody is added directly (ADR 3 §11), so the owner
+    invites and the member accepts; an existing member only gets the role."""
+    base = f"/api/projects/{project_id}"
+    try:
+        owner.put(f"{base}/members/{user_id}", {"role": role})
+    except ApiError as exc:
+        if exc.code != "not_a_member":
+            raise
+        invitation = owner.post(f"{base}/invitations", {"user_id": user_id, "role": role})
+        member.post(f"/api/invitations/{invitation['id']}/accept")
+
+
 def login(base: str, username: str, password: str) -> Client:
     c = Client(base, name=username)
     c.post("/api/auth/login", {"username": username, "password": password})
@@ -630,7 +643,7 @@ def seed_project(ctx: Ctx) -> None:
         log(f"  created {project['id']}")
     ctx.pid, ctx.slug = project["id"], project["slug"]
     for username, _display, role in USERS:
-        ctx.admin.put(ctx.p(f"/members/{ctx.user_ids[username]}"), {"role": role})
+        join(ctx.admin, ctx.pid, ctx.user_ids[username], ctx.users[username], role)
     ctx.admin.patch(ctx.p(), {"engine": "pdflatex", "settings": {"spell_lang": "en", "auto_compile": True}})
     words = ctx.admin.get(ctx.p()).get("settings", {}).get("spell_words") or []
     for word in ("TestPilot", "Pynguin", "ChatTester", "EvoSuite", "jsoup", "httpie"):
@@ -2109,8 +2122,10 @@ def seed_other_projects(ctx: Ctx) -> None:
     if small is None:
         small = alice.post("/api/projects", {"title": SMALL_TITLE, "manuscript": False,
                                              "description": "Literature only: papers about flaky tests."})
-        alice.put(f"/api/projects/{small['id']}/members/{ctx.user_ids['admin']}", {"role": "editor"})
-        alice.put(f"/api/projects/{small['id']}/members/{ctx.user_ids['bob']}", {"role": "viewer"})
+        join(alice, small["id"], ctx.user_ids["admin"], ctx.admin, "editor")
+        join(alice, small["id"], ctx.user_ids["bob"], ctx.users["bob"], "viewer")
+        # Left pending: carol sees it on her project list, alice under Share & members.
+        alice.post(f"/api/projects/{small['id']}/invitations", {"user_id": ctx.user_ids["carol"], "role": "commenter"})
     sp = f"/api/projects/{small['id']}"
     held = alice.get(f"{sp}/papers")
     for identifier, note in (("arXiv:2402.09171", "Reused from the demo project (no second upload)."),
