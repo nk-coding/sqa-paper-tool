@@ -43,7 +43,7 @@ export function useClaimActions(a: Annotations) {
         addEvidence: (ref: string, key?: string) => act(c.id, () => claimsApi().addEvidence(c.id, ref, key)),
         removeEvidence: (ev: Evidence) => act(c.id, () => (isSourceEvidence(ev)
             ? claimsApi().removeEvidenceAt(c.id, ev.address) : claimsApi().removeEvidence(c.id, ev.paper_id, ev.item_key))),
-        review: (state: ReviewState, note?: string) => act(c.id, () => claimsApi().review(c.id, state, note)),
+        review: (state: ReviewState, note?: string) => act(c.id, () => claimsApi().review(c.id, state, c.fingerprint, note)),
     });
 
     return { candidates, claimsApi, suggest, created, handlers };

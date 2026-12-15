@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import ReviewPill from "@/components/editor/annotations/parts/ReviewPill.vue";
-import { errorText } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { blockingMembers, canSignOff } from "@/lib/annotations/groups";
 import { markerState } from "@/lib/annotations/review";
@@ -55,12 +55,13 @@ async function act(fn: (id: string) => Promise<unknown>) {
         open.value = false;
     } catch (err) {
         error.value = errorText(err);
+        if (err instanceof ApiError && err.code === "moved") void props.vg.store.reload(); // show the group as it is now
     } finally {
         busy.value = false;
     }
 }
 
-const signOff = () => act((id) => props.vg.store.api().signOff(id, note.value));
+const signOff = () => act((id) => props.vg.store.api().signOff(id, note.value, props.group!.fingerprint));
 const revoke = () => act((id) => props.vg.store.api().revoke(id));
 </script>
 

@@ -5,7 +5,7 @@ import type { Claim, GroupProgress, ValidationGroup, VerifyItem } from "./types"
 const progress = { total: 0, verified: 0 } as GroupProgress;
 const group = (id: string): ValidationGroup => ({
     id, name: id, description: "", position: 0, created_via: "user", created_at: "", progress,
-    signoff: { status: "none", note: "", by: null, at: null },
+    signoff: { status: "none", note: "", by: null, at: null }, fingerprint: "fp",
 });
 const anchor = { file_id: "f", start: 0, end: 1, quote: "q", state: "ok" } as Claim["anchor"];
 const claim = (id: string, groupId: string | null) => ({ id, type: "claim", group_id: groupId, anchor, context: null }) as unknown as VerifyItem;

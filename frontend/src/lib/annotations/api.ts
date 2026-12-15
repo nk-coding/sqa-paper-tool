@@ -72,9 +72,10 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             verify: (id: string) => post<Claim>(`/claims/${enc(id)}/verify`),
             suggestEvidence: (id: string) => post<EvidenceCandidate[]>(`/claims/${enc(id)}/suggest-evidence`),
             scan: () => call<ScanSite[]>("/claims/scan"),
-            /** A person's verdict on the link (people only; agents are refused). */
-            review: (id: string, state: ReviewState, note?: string) =>
-                call<Claim>(`/claims/${enc(id)}/review`, { method: "PUT", body: { state, note } }),
+            /** A person's verdict on the link (people only; agents are refused). `fingerprint`: the claim's
+             *  fingerprint as the person saw it; the server answers 409 `moved` when the claim changed since. */
+            review: (id: string, state: ReviewState, fingerprint: string | null | undefined, note?: string) =>
+                call<Claim>(`/claims/${enc(id)}/review`, { method: "PUT", body: { state, note, fingerprint } }),
             reviewHistory: (id: string) => call<ReviewEntry[]>(`/claims/${enc(id)}/review/history`),
             /** Run the link checker on this claim now (members). */
             check: (id: string) => post<Claim>(`/claims/${enc(id)}/check`),
@@ -98,7 +99,9 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             /** Put claims into a group (null: ungroup them). */
             assign: (claims: string[], groupId: string | null) =>
                 post<{ group_id: string | null; claims: string[] }>("/validation-groups/assign", { claims, group_id: groupId }),
-            signOff: (id: string, note: string) => call<ValidationGroup>(`/validation-groups/${enc(id)}/signoff`, { method: "PUT", body: { note } }),
+            /** `fingerprint`: the group's fingerprint as shown (409 `moved` when the group changed since). */
+            signOff: (id: string, note: string, fingerprint: string) =>
+                call<ValidationGroup>(`/validation-groups/${enc(id)}/signoff`, { method: "PUT", body: { note, fingerprint } }),
             revoke: (id: string) => call<ValidationGroup>(`/validation-groups/${enc(id)}/signoff`, { method: "DELETE" }),
             log: (id: string) => call<GroupLogEntry[]>(`/validation-groups/${enc(id)}/log`),
             /** Where the report of one group (or of all: no id) downloads from. */

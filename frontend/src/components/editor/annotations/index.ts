@@ -54,8 +54,11 @@ let reviewCommands = false;
 function registerReviewCommands(monaco: ContributionArgs["monaco"], store: Store): void {
     if (reviewCommands) return;
     reviewCommands = true;
-    const review = (id: unknown, state: "verified" | "rejected") =>
-        void store.api().claims.review(String(id), state).then(() => store.reload("claims")).catch(() => undefined);
+    const review = (id: unknown, state: "verified" | "rejected") => {
+        const seen = store.claims.find((c) => c.id === String(id))?.fingerprint;
+        // 409 `moved`: the claim changed since the hover was drawn; the reload shows it as it is now.
+        void store.api().claims.review(String(id), state, seen).catch(() => undefined).finally(() => store.reload("claims"));
+    };
     monaco.editor.registerCommand(REVIEW_COMMANDS.verify, (_a, id) => review(id, "verified"));
     monaco.editor.registerCommand(REVIEW_COMMANDS.reject, (_a, id) => {
         review(id, "rejected");

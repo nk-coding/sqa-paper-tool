@@ -247,6 +247,8 @@ export interface ValidationGroup {
     created_at: string;
     progress: GroupProgress;
     signoff: { status: SignoffStatus; note: string; by: Person | null; at: string | null; original?: FromOriginal | null };
+    /** What a sign-off attests to (name, description, members); a sign-off sends it back. */
+    fingerprint: string;
 }
 
 export interface ValidationGroups {

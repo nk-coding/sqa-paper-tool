@@ -137,11 +137,11 @@ export function useVerifyQueue() {
         const item = current.value;
         if (!item || item.type !== "claim") return;
         const ok = await guarded(async () => {
-            const claim = await api().claims.review(item.id, state, note);
+            const claim = await api().claims.review(item.id, state, item.fingerprint, note);
             replace({ ...claim, type: "claim", context: item.context });
         });
         if (ok && state !== "unverified") advance();
-        if (ok) refresh(item.id); // counts and progress
+        refresh(item.id); // counts and progress; after a 409 `moved` the claim as it is now
     }
 
     async function dismiss(): Promise<void> {

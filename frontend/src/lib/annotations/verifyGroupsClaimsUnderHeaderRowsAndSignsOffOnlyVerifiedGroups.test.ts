@@ -10,7 +10,7 @@ const progress = (verified: number, total: number): GroupProgress => ({
 
 const group = (id: string, verified = 0, total = 0): ValidationGroup => ({
     id, name: id.toUpperCase(), description: "", position: 0, created_via: "user", created_at: "", progress: progress(verified, total),
-    signoff: { status: "none", note: "", by: null, at: null },
+    signoff: { status: "none", note: "", by: null, at: null }, fingerprint: "fp",
 });
 
 const anchor = { file_id: "f", start: 0, end: 1, quote: "q", state: "ok" } as Claim["anchor"];

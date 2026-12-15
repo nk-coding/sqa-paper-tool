@@ -26,7 +26,7 @@ afterEach(() => {
 const progress = (verified: number, total: number) => ({ total, verified, rejected: 1, changed: 0 }) as GroupProgress;
 const group: ValidationGroup = {
     id: "g1", name: "RQ2 Correctness and readability", description: "How often generated tests compile", position: 0, created_via: "user",
-    created_at: "", progress: progress(2, 7), signoff: { status: "signed", note: "", by: null, at: null },
+    created_at: "", progress: progress(2, 7), signoff: { status: "signed", note: "", by: null, at: null }, fingerprint: "fp",
 };
 const LONG = "Search-based tools such as EvoSuite~\\cite{fraser2011evosuite} generate tests automatically, but their tests are often hard to read ".repeat(3);
 const claim = { id: "c1", group_id: "g1", anchor: { quote: LONG }, review: { status: "rejected", state: "rejected" } } as unknown as Claim;
