@@ -324,7 +324,7 @@ changed, was decided in [ADR 1](./decisions/0001-one-pod-per-compile) and is des
 |---|---|
 | `bwrap` | new user/pid/net/ipc/uts namespaces, fresh `/proc`, read-only `/usr` and `/etc`, only the project directory and a private home writable, no network, no nested user namespaces (`--disable-userns`). **Trusted users only** (logged at start) |
 | `bwrap-proc` | the same with the container's `/proc` bind-mounted read-only (when `/proc` is masked) |
-| `k8s` | only when `COMPILER_SANDBOX=k8s` is set (the Helm default): every run in a build pod of its own that holds only this project's directory and home, `restricted` Pod Security, no network but the callback to the service pod |
+| `k8s` | only when `COMPILER_SANDBOX=k8s` is set (the Helm default): every run in a build pod of its own that holds only this project's directory and home, `restricted` Pod Security, no network but the callback to the service pod, in a namespace of their own; no job before the network self-test has passed |
 | `unavailable` | `COMPILER_SANDBOX=bwrap` (or any unknown value) but neither bwrap mode works, or `k8s` but the service cannot run build pods: `GET /health` answers 503, the container never becomes ready, every compile and word count is refused with an explanation of what is missing |
 | `none` | only when `COMPILER_SANDBOX=none` is set explicitly **and** `APP_ENV` is `development` or `test`; with any other `APP_ENV` (the default is `production`) the mode is `unavailable` with that reason. No namespaces, logged as a warning at start and carried in `/health`. **Single-tenant development only**: a document can read the container's files and other projects' warm directories; never for an instance with share links or external tokens |
 
@@ -493,10 +493,14 @@ overrides them and may add limits), limits memory `COMPILER_MEM_MB` MiB and ephe
 size limit. Labels: `COMPILER_K8S_BUILD_LABELS` (the chart's NetworkPolicies select build pods by
 them; `app.kubernetes.io/component: compiler-build` when absent) plus `sqa-paper-tool/build-role`
 (`build` or `pool`), `sqa-paper-tool/owner-uid` (the compiler pod's uid) and
-`sqa-paper-tool/build-id`. An ownerReference to the compiler pod (without `blockOwnerDeletion`, which
-would need extra RBAC) lets Kubernetes delete the build pods when the compiler pod goes; at start-up
-the service deletes the pods with its own owner uid (left over from a container restart), never
-another replica's.
+`sqa-paper-tool/build-id`. Build pods run in the **jobs namespace** (`COMPILER_K8S_JOBS_NAMESPACE`,
+Helm `<release>-jobs`, [ADR 4](./decisions/0004-one-pod-per-hostile-job#the-fence)), which holds
+nothing else; never beside the app's Secret and data volume. They carry no ownerReference: an owner
+in another namespace counts as absent, and Kubernetes would delete the pod at once. At start-up the
+service deletes the pods with its own owner uid (left over from a container restart), never another
+replica's running ones, and the finished pods (`Succeeded`/`Failed`) of any replica, which no
+garbage collector removes now; each network self-test repeats the latter. `activeDeadlineSeconds`
+ends every pod whose service died.
 
 **The pool** (`pool.py`). `COMPILER_K8S_POOL` (default 1) pool pods per replica are created in
 advance, each with a claim token, and long-poll their claim. A build goes to the oldest pool pod whose
@@ -511,13 +515,32 @@ unclaimed, never more. `GET /health` reports `"sandbox": "k8s"` and `"pool": {"w
 `COMPILER_POD_NAMESPACE`, `COMPILER_POD_IP`, `COMPILER_POD_UID` and `COMPILER_K8S_IMAGE` are set, that
 the API answers at `KUBERNETES_SERVICE_HOST`/`KUBERNETES_SERVICE_PORT` with the mounted ServiceAccount
 token and CA (the compiler pod has no DNS), and that the ServiceAccount may create, get, list and
-delete pods (`SelfSubjectAccessReview`). Otherwise the mode is `unavailable` with the reason.
+delete pods in the jobs namespace, that the jobs namespace is not the service's own, and that the
+ServiceAccount may **not** create pods in its own namespace (`SelfSubjectAccessReview`s). Otherwise
+the mode is `unavailable` with the reason.
+
+**Network self-test** (`netcheck.py`, `netprobe.py`; ADR 4 "The fence"). Whether NetworkPolicy is
+enforced depends on the CNI, which the chart cannot see. So at start-up and then every hour the
+service starts a probe pod in the jobs namespace, labelled and shaped like a build pod (same image,
+security fields and volumes, so the same policies and admission rules apply), which tries a TCP
+connection to the service's own port 8060 (its pod IP) and to the Kubernetes API
+(`KUBERNETES_SERVICE_HOST`, the address every pod gets). Its exit code is the verdict: 0 nothing
+answered (`closed`), 3 a forbidden address answered (`open`), anything else, no scheduling within
+120 s or a vanished pod `inconclusive`. Until the first `closed` verdict, and after any `open` one
+until a later `closed`, the sandbox is unavailable: `GET /health` answers 503 with `"sandbox":
+"unavailable"` and the reason, and every compile is refused. An `inconclusive` run keeps the last
+conclusive verdict (before the first one: refused). After anything but `closed` the test repeats
+after 5 minutes. `/health` carries `"network": {"state", "enforced", "checked"}`. The probe pod is
+deleted after each run. Guard:
+`test_builds_k8s_jobs_run_only_while_the_network_self_test_shows_the_fence_holds.py` (against the fake
+API, a listening local port standing in for a policy that lets the probe through).
 
 | Variable | Meaning |
 |---|---|
 | `COMPILER_SANDBOX=k8s` | the mode |
 | `COMPILER_INTERNAL_PORT` | the internal port (8061) |
 | `COMPILER_POD_NAME`, `COMPILER_POD_NAMESPACE`, `COMPILER_POD_IP`, `COMPILER_POD_UID` | downward API: `metadata.name`, `metadata.namespace`, `status.podIP`, `metadata.uid` |
+| `COMPILER_K8S_JOBS_NAMESPACE` | where build and probe pods run (required; must differ from `COMPILER_POD_NAMESPACE`) |
 | `COMPILER_K8S_IMAGE`, `COMPILER_K8S_IMAGE_PULL_POLICY` | the build pods' image (the compiler image) and pull policy (`IfNotPresent`) |
 | `COMPILER_K8S_IMAGE_PULL_SECRETS` | JSON array of secret names |
 | `COMPILER_K8S_BUILD_LABELS` | JSON object of labels every build pod carries |

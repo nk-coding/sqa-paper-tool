@@ -59,7 +59,8 @@ class K8sConfig:
     """Mode k8s: the compiler pod itself (downward API) and how its build pods look."""
 
     pod_name: str
-    namespace: str
+    namespace: str                # the compiler pod's own namespace (no pod rights there)
+    jobs_namespace: str           # where build pods run: holds nothing else (ADR 4 "The fence")
     pod_ip: str
     pod_uid: str
     image: str
@@ -77,7 +78,7 @@ class K8sConfig:
         """Settings without which no build pod can be created or call back."""
         required = {"COMPILER_POD_NAME": self.pod_name, "COMPILER_POD_NAMESPACE": self.namespace,
                     "COMPILER_POD_IP": self.pod_ip, "COMPILER_POD_UID": self.pod_uid,
-                    "COMPILER_K8S_IMAGE": self.image}
+                    "COMPILER_K8S_IMAGE": self.image, "COMPILER_K8S_JOBS_NAMESPACE": self.jobs_namespace}
         return [name for name, value in required.items() if not value]
 
 
@@ -103,6 +104,7 @@ def load_k8s() -> K8sConfig:
     return K8sConfig(
         pod_name=env("COMPILER_POD_NAME", "").strip(),
         namespace=env("COMPILER_POD_NAMESPACE", "").strip(),
+        jobs_namespace=env("COMPILER_K8S_JOBS_NAMESPACE", "").strip(),
         pod_ip=env("COMPILER_POD_IP", "").strip(),
         pod_uid=env("COMPILER_POD_UID", "").strip(),
         image=env("COMPILER_K8S_IMAGE", "").strip(),

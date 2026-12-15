@@ -2,14 +2,15 @@
 create (or delete, get, list) pods, the API cannot be reached, the service does not run in a pod, or
 the pod IP/name/uid or the build image are not set, the mode is ``unavailable``: /health answers 503
 with the reason and every compile is refused with it. TeX never runs in the service pod instead.
-When everything is in place, /health reports ``"sandbox": "k8s"``, every engine (lualatex too) and
-the pool. The bwrap and none modes are unchanged."""
+When everything is in place and the network self-test has passed, /health reports
+``"sandbox": "k8s"``, every engine (lualatex too), the pool and the self-test. The bwrap and none
+modes are unchanged."""
 
 from __future__ import annotations
 
 import pytest
 from k8s_fake_cluster import FakeCluster, configure, limits, probe, project
-from sqa_compiler import config, sandbox, server
+from sqa_compiler import config, netcheck, sandbox, server
 from test_builds_compile_service_fails_closed_without_a_sandbox import _request
 
 
@@ -32,7 +33,7 @@ def test_a_service_account_that_may_not_create_pods_disables_compiling(tmp_path,
     try:
         configure(tmp_path, monkeypatch, cluster)
         detail = _refused(tmp_path, probe(tmp_path))
-        assert "may not create pods in namespace papers" in detail and "never falls back" in detail
+        assert "may not create pods in namespace papers-jobs" in detail and "never falls back" in detail
         assert cluster.created == []
     finally:
         cluster.close()
@@ -66,12 +67,16 @@ def test_a_working_k8s_mode_reports_itself_its_pool_and_every_engine(tmp_path, m
     try:
         configure(tmp_path, monkeypatch, cluster, COMPILER_K8S_POOL="2")
         box = probe(tmp_path)
+        before = server.Service(config.load(), box).health()
+        box.fence.record(netcheck.Outcome("closed", "no forbidden address answered"))
         status, body = server.Service(config.load(), box).health()
     finally:
         cluster.close()
-    assert box.mode == "k8s" and status == 200 and body["ok"] is True
+    assert before[0] == 503 and "network self-test has not passed" in before[1]["detail"]
+    assert box.mode == "k8s" and status == 200 and body["ok"] is True and body["sandbox"] == "k8s"
     assert body["engines"] == ["lualatex", "pdflatex", "xelatex"] and "warning" not in body
     assert body["pool"] == {"wanted": 2, "idle": 0, "starting": 0}
+    assert body["network"]["state"] == "closed" and body["network"]["enforced"] is True
 
 
 def test_bwrap_and_none_are_unchanged(tmp_path, monkeypatch):

@@ -36,8 +36,8 @@ def test_a_run_returns_changed_files_stamped_with_the_service_clock(tmp_path, mo
         [name] = cluster.names("build")
         assert cluster.deleted == [name] and name not in cluster.pods
         pod = cluster.created[0]
-        assert pod["metadata"]["ownerReferences"] == [
-            {"apiVersion": "v1", "kind": "Pod", "name": "papers-compiler-0", "uid": POD_UID}]
+        assert pod["metadata"]["namespace"] == "papers-jobs" and "ownerReferences" not in pod["metadata"]
+        assert pod["metadata"]["labels"]["sqa-paper-tool/owner-uid"] == POD_UID
         assert CHART_LABELS.items() <= pod["metadata"]["labels"].items()
 
 

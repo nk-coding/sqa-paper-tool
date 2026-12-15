@@ -2,8 +2,9 @@
 carries the limits the service maps onto it: non-root uid/gid 10002, RuntimeDefault seccomp, no
 privilege escalation, all capabilities dropped, read-only root with emptyDir /work and /tmp (with
 sizeLimit), the memory limit from COMPILER_MEM_MB, an ephemeral-storage limit,
-activeDeadlineSeconds, no ServiceAccount token, no Service links, the chart's labels plus its own,
-and an ownerReference to the compiler pod."""
+activeDeadlineSeconds, no ServiceAccount token, no Service links, the chart's labels plus its own.
+It is created in the jobs namespace (ADR 4 "The fence") and carries no ownerReference: an owner in
+another namespace counts as absent, and Kubernetes would delete the pod at once."""
 
 from __future__ import annotations
 
@@ -43,13 +44,12 @@ def test_a_build_pod_carries_every_restricted_security_field(tmp_path, monkeypat
     assert "privileged" not in json.dumps(pod)
 
 
-def test_a_build_pod_carries_the_chart_labels_its_own_and_an_owner(tmp_path, monkeypatch):
+def test_a_build_pod_runs_in_the_jobs_namespace_with_the_chart_labels_and_its_own(tmp_path, monkeypatch):
     meta = _manifest(tmp_path, monkeypatch)["metadata"]
-    assert meta["namespace"] == "papers"
+    assert meta["namespace"] == "papers-jobs"
     assert meta["labels"] == {**CHART_LABELS, build_pod.ROLE_LABEL: "build", build_pod.OWNER_LABEL: POD_UID,
                               build_pod.BUILD_LABEL: "abc123"}
-    assert meta["ownerReferences"] == [{"apiVersion": "v1", "kind": "Pod", "name": "papers-compiler-0",
-                                        "uid": POD_UID}]  # no blockOwnerDeletion: needs no extra RBAC
+    assert "ownerReferences" not in meta
 
 
 def test_the_chart_settings_reach_the_pod(tmp_path, monkeypatch):

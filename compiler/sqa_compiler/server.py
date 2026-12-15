@@ -2,8 +2,10 @@
 
     GET    /health                      200 {"ok": true, "sandbox": "bwrap|bwrap-proc|k8s|none", "engines":
                                         [...], "warning"?: set in sandbox none, "pool"?: {wanted, idle,
-                                        starting} in sandbox k8s}; 503 {"ok": false, "sandbox":
-                                        "unavailable", "detail"} when the sandbox is required but cannot run
+                                        starting} and "network": the self-test in sandbox k8s}; 503
+                                        {"ok": false, "sandbox": "unavailable", "detail"} when the
+                                        sandbox is required but cannot run (k8s: also while the
+                                        network self-test has not passed, ``netcheck.py``)
     GET    /projects/<pid>/manifest     {"files": {path: sha256}} the warm directory holds unchanged
     POST   /projects/<pid>/compile      body application/x-tar: ".sqa-request.json"
                                         {"engine", "main", "manifest": {path: sha256}, "timeout"?,
@@ -40,7 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__, jobs
 from .config import Config, load
-from .sandbox import NO_SANDBOX_WARNING, Limits, Sandbox, probe
+from .sandbox import NO_SANDBOX_WARNING, UNAVAILABLE, Limits, Sandbox, probe
 from .workspace import (
     Project,
     Registry,
@@ -119,7 +121,8 @@ class Service:
         return sorted(jobs.ENGINE_FLAGS)
 
     def health(self) -> tuple[int, dict]:
-        info = {"ok": self.sandbox.available, "sandbox": self.sandbox.mode, "engines": self.engines(),
+        mode = self.sandbox.mode if self.sandbox.available else UNAVAILABLE
+        info = {"ok": self.sandbox.available, "sandbox": mode, "engines": self.engines(),
                 "version": __version__, **self.sandbox.health_info()}
         if not self.sandbox.available:
             return 503, {**info, "detail": self.sandbox.reason}

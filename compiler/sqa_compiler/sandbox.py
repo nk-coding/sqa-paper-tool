@@ -188,12 +188,16 @@ def execute(argv: list[str], env: dict, cwd: str, timeout: int, max_output: int)
 class Sandbox:
     def __init__(self, mode: str, reason: str = ""):
         self.mode = mode  # bwrap | bwrap-proc | none | k8s | unavailable
-        # Why the sandbox is unavailable (sent with every refusal and by /health).
-        self.reason = reason or (BWRAP_REQUIRED if mode == UNAVAILABLE else "")
+        self._reason = reason or (BWRAP_REQUIRED if mode == UNAVAILABLE else "")
 
     @property
     def available(self) -> bool:
         return self.mode != UNAVAILABLE
+
+    @property
+    def reason(self) -> str:
+        """Why the sandbox is unavailable (sent with every refusal and by /health)."""
+        return self._reason
 
     def start(self) -> None:
         """Background parts of the mode (k8s: internal port, pod pool); nothing for local modes."""

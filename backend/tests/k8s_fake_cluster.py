@@ -1,9 +1,10 @@
 """A fake Kubernetes API for the compile service's mode k8s (stdlib http.server, in-process).
 
 It records the pods the service creates and deletes, answers SelfSubjectAccessReviews from a set of
-allowed verbs and, standing in for the kubelet, runs each created pod's command
-(``python3 -m sqa_compiler.runner``) as a local subprocess with the pod's environment, so a build
-makes the full round trip: service → API → runner → internal port → warm directory.
+allowed verbs in a set of namespaces (the jobs namespace) and, standing in for the kubelet, runs
+each created pod's command (``python3 -m sqa_compiler.runner``) as a local subprocess with the
+pod's environment, so a build makes the full round trip: service → API → runner → internal port →
+warm directory.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -25,7 +27,7 @@ from pathlib import Path
 COMPILER = Path(__file__).resolve().parents[2] / "compiler"
 sys.path.insert(0, str(COMPILER))
 
-from sqa_compiler import config, kube, sandbox  # noqa: E402
+from sqa_compiler import config, kube, netcheck, sandbox  # noqa: E402
 
 TOKEN = "fake-service-account-token"
 POD_IP = "127.0.0.1"
@@ -33,11 +35,14 @@ POD_UID = "6f1c2d3e-0000-4000-8000-00000000c0de"
 CHART_LABELS = {"app.kubernetes.io/component": "compiler-build", "app.kubernetes.io/instance": "papers",
                 "app.kubernetes.io/name": "sqa-paper-tool"}
 ALL_VERBS = ("create", "get", "list", "delete")
+JOBS_NAMESPACE = "papers-jobs"
 
 
 class FakeCluster:
-    def __init__(self, root: Path, allowed: tuple[str, ...] = ALL_VERBS, kubelet: bool = True):
+    def __init__(self, root: Path, allowed: tuple[str, ...] = ALL_VERBS, kubelet: bool = True,
+                 namespaces: tuple[str, ...] = (JOBS_NAMESPACE,)):
         self.root, self.allowed, self.kubelet = root, set(allowed), kubelet
+        self.namespaces = set(namespaces)   # where the ServiceAccount has its rights
         self.pods: dict[str, dict] = {}
         self.created: list[dict] = []
         self.deleted: list[str] = []
@@ -128,7 +133,8 @@ class FakeCluster:
 
         def reap() -> None:
             code = proc.wait()
-            self.set_status(name, phase="Succeeded" if code == 0 else "Failed")
+            self.set_status(name, phase="Succeeded" if code == 0 else "Failed",
+                            containerStatuses=[{"state": {"terminated": {"exitCode": code}}}])
 
         threading.Thread(target=reap, daemon=True).start()
 
@@ -160,8 +166,9 @@ class _Handler(BaseHTTPRequestHandler):
         parts = url.path.strip("/").split("/")
         cluster = self.cluster
         if url.path == "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews" and method == "POST":
-            verb = self._body()["spec"]["resourceAttributes"]["verb"]
-            self._send(201, {"status": {"allowed": verb in cluster.allowed}})
+            attributes = self._body()["spec"]["resourceAttributes"]
+            allowed = attributes["verb"] in cluster.allowed and attributes["namespace"] in cluster.namespaces
+            self._send(201, {"status": {"allowed": allowed}})
         elif parts[:2] == ["api", "v1"] and len(parts) == 5 and method == "POST":
             self._send(201, cluster.create(self._body()))
         elif parts[:2] == ["api", "v1"] and len(parts) == 5:
@@ -186,12 +193,24 @@ class _Handler(BaseHTTPRequestHandler):
         self._dispatch("DELETE")
 
 
-def configure(tmp_path: Path, monkeypatch, cluster: FakeCluster | None, **env: str) -> None:
-    """The compiler pod's environment for mode k8s, and the fake API as the in-cluster client."""
+def closed_port() -> int:
+    """A local TCP port nothing listens on (bound once, then released)."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def configure(tmp_path: Path, monkeypatch, cluster: FakeCluster | None, selftest: bool = False,
+              **env: str) -> None:
+    """The compiler pod's environment for mode k8s, and the fake API as the in-cluster client. The
+    network self-test's targets (the service's port 8060, the API) are closed local ports; unless
+    ``selftest``, the self-test is not run and the fence holds at once (its own guards run it)."""
     settings = {
         "COMPILER_WORK_ROOT": str(tmp_path / "warm"), "COMPILER_HOST": "127.0.0.1",
         "COMPILER_SANDBOX": "k8s", "COMPILER_INTERNAL_PORT": "0", "COMPILER_POD_NAME": "papers-compiler-0",
-        "COMPILER_POD_NAMESPACE": "papers", "COMPILER_POD_IP": POD_IP, "COMPILER_POD_UID": POD_UID,
+        "COMPILER_POD_NAMESPACE": "papers", "COMPILER_K8S_JOBS_NAMESPACE": JOBS_NAMESPACE,
+        "COMPILER_POD_IP": POD_IP, "COMPILER_POD_UID": POD_UID, "COMPILER_PORT": str(closed_port()),
+        "KUBERNETES_SERVICE_HOST": "127.0.0.1", "KUBERNETES_SERVICE_PORT": str(closed_port()),
         "COMPILER_K8S_IMAGE": "registry.example/sqa/compiler@sha256:" + "0" * 64,
         "COMPILER_K8S_BUILD_LABELS": json.dumps(CHART_LABELS), "COMPILER_K8S_POOL": "0",
         "COMPILER_MAX_TIMEOUT": "60", **env,
@@ -200,6 +219,9 @@ def configure(tmp_path: Path, monkeypatch, cluster: FakeCluster | None, **env: s
         monkeypatch.setenv(key, value)
     if cluster is not None:
         monkeypatch.setattr(kube, "in_cluster", cluster.client)
+    if not selftest:
+        monkeypatch.setattr(netcheck.NetworkSelfTest, "start",
+                            lambda self: self.fence.record(netcheck.Outcome("closed", "not run")))
 
 
 def probe(tmp_path: Path) -> sandbox.Sandbox:

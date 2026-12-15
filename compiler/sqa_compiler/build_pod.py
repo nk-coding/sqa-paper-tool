@@ -3,8 +3,10 @@
 A build pod meets the ``restricted`` Pod Security Standard: non-root uid/gid 10002, RuntimeDefault
 seccomp, no privilege escalation, all capabilities dropped, read-only root filesystem with emptyDir
 ``/work`` and ``/tmp``; no ServiceAccount token, no Service links in its environment. Its memory
-limit is ``COMPILER_MEM_MB``, its lifetime ``activeDeadlineSeconds``. An ownerReference to the
-compiler pod lets Kubernetes collect build pods when the compiler pod goes.
+limit is ``COMPILER_MEM_MB``, its lifetime ``activeDeadlineSeconds``. It runs in the jobs namespace
+(``COMPILER_K8S_JOBS_NAMESPACE``, ADR 4 "The fence"), never beside the app; the chart's admission
+policy refuses any other shape. No ownerReference: an owner in another namespace counts as absent,
+and Kubernetes would collect the pod at once. The service sweeps its pods instead (``k8s.Pods``).
 """
 
 from __future__ import annotations
@@ -98,7 +100,5 @@ def manifest(cfg: Config, k: K8sConfig, name: str, role: str, env: dict[str, str
         spec["nodeSelector"] = k.node_selector
     if k.tolerations:
         spec["tolerations"] = k.tolerations
-    owner = {"apiVersion": "v1", "kind": "Pod", "name": k.pod_name, "uid": k.pod_uid}
-    metadata = {"name": name, "namespace": k.namespace, "labels": labels(k, role, build_id),
-                "ownerReferences": [owner]}
+    metadata = {"name": name, "namespace": k.jobs_namespace, "labels": labels(k, role, build_id)}
     return {"apiVersion": "v1", "kind": "Pod", "metadata": metadata, "spec": spec}
