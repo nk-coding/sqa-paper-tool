@@ -1,21 +1,45 @@
 {{- if and .Values.compiler.enabled (eq .Values.compiler.sandbox "k8s") }}
-# Sandbox k8s (ADR 0001): the compile service runs every TeX run in a build pod of its own, which it
-# creates through the Kubernetes API. Its account may manage pods in this namespace and nothing else:
-# no secrets, no configmaps, no exec, never cluster-wide.
+{{- $jobs := include "papers.jobsNamespace" . }}
+{{- $sa := printf "%s-compiler" (include "papers.fullname" .) }}
+{{- $image := include "papers.buildImage" . }}
+{{- if eq $jobs .Release.Namespace }}
+{{- fail "compiler.k8s.jobsNamespace.name is the release namespace: build pods need a namespace that holds nothing else (ADR 4)" }}
+{{- end }}
+# Sandbox k8s (ADR 0001, fenced per ADR 0004): the compile service runs every TeX run in a build pod
+# of its own, which it creates through the Kubernetes API in the jobs namespace. That namespace holds
+# nothing else: no Secret, no volume, no app. The service's account may manage pods there and has no
+# rights at all in the release namespace: no secrets, no configmaps, no exec, never cluster-wide.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: {{ include "papers.fullname" . }}-compiler
+  name: {{ $sa }}
   labels:
     {{- include "papers.labels" . | nindent 4 }}
     app.kubernetes.io/component: compiler
 # Mounted only where the compiler pod asks for it.
 automountServiceAccountToken: false
+{{- if .Values.compiler.k8s.jobsNamespace.create }}
+---
+# The jobs namespace: Pod Security "restricted" enforced, so even a pod the admission policy below
+# missed could not be privileged.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $jobs }}
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler-jobs
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ include "papers.fullname" . }}-compiler
+  name: {{ $sa }}
+  namespace: {{ $jobs }}
   labels:
     {{- include "papers.labels" . | nindent 4 }}
     app.kubernetes.io/component: compiler
@@ -31,26 +55,42 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ include "papers.fullname" . }}-compiler
+  name: {{ $sa }}
+  namespace: {{ $jobs }}
   labels:
     {{- include "papers.labels" . | nindent 4 }}
     app.kubernetes.io/component: compiler
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ include "papers.fullname" . }}-compiler
+  name: {{ $sa }}
 subjects:
   - kind: ServiceAccount
-    name: {{ include "papers.fullname" . }}-compiler
+    name: {{ $sa }}
     namespace: {{ .Release.Namespace }}
 ---
+# Default deny: no pod in the jobs namespace sends or receives anything unless a policy below allows
+# it. The compile service checks that this is enforced (network self-test) before it runs any job.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "papers.fullname" . }}-jobs-default-deny
+  namespace: {{ $jobs }}
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler-jobs
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
 # Build pods run user documents: no ingress, and egress only to the compiler pods' internal port to
-# fetch their input and post their result. No DNS (they call back by pod IP), no API server, no app,
-# no internet.
+# fetch their input and post their result. They call back by the compiler pod's IP, so no DNS; no
+# API server, no app, no internet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ include "papers.fullname" . }}-compiler-build
+  namespace: {{ $jobs }}
   labels:
     {{- include "papers.labels" . | nindent 4 }}
     app.kubernetes.io/component: compiler-build
@@ -62,10 +102,69 @@ spec:
   ingress: []
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          podSelector:
             matchLabels:
               {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 14 }}
       ports:
         - protocol: TCP
           port: 8061
+---
+# What the compile service's account may create, whatever RBAC allows: build pods of exactly this
+# shape in the jobs namespace. A taken-over service can start a TeX pod and nothing else: no other
+# image, no volume but emptyDir (no Secret, no hostPath, no claim), no envFrom or valueFrom, no
+# service-account token, no host namespaces or ports, the restricted securityContext, the build-pod
+# labels its NetworkPolicy selects.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Namespace }}-{{ include "papers.fullname" . }}-compiler-build-pods
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: the-compile-service
+      expression: {{ printf "request.userInfo.username == 'system:serviceaccount:%s:%s'" .Release.Namespace $sa | quote }}
+  validations:
+    - expression: {{ printf "request.namespace == '%s'" $jobs | quote }}
+      message: {{ printf "the compile service creates pods only in namespace %s" $jobs | quote }}
+    - expression: {{ printf "object.spec.containers.all(c, c.image == '%s')" $image | quote }}
+      message: {{ printf "build pods run %s and nothing else" $image | quote }}
+    - expression: "(!has(object.spec.initContainers) || size(object.spec.initContainers) == 0) && (!has(object.spec.ephemeralContainers) || size(object.spec.ephemeralContainers) == 0)"
+      message: "build pods have no init or ephemeral containers"
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, has(v.emptyDir))"
+      message: "build pods mount emptyDir volumes only"
+    - expression: "object.spec.containers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom))))"
+      message: "build pods take no envFrom and no valueFrom"
+    - expression: "has(object.spec.automountServiceAccountToken) && object.spec.automountServiceAccountToken == false && (!has(object.spec.serviceAccountName) || object.spec.serviceAccountName == 'default')"
+      message: "build pods get no service-account token"
+    - expression: "!(has(object.spec.hostNetwork) && object.spec.hostNetwork) && !(has(object.spec.hostPID) && object.spec.hostPID) && !(has(object.spec.hostIPC) && object.spec.hostIPC) && object.spec.containers.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort) || p.hostPort == 0))"
+      message: "build pods use no host namespaces or host ports"
+    - expression: "has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot) && object.spec.securityContext.runAsNonRoot == true && has(object.spec.securityContext.seccompProfile) && object.spec.securityContext.seccompProfile.type == 'RuntimeDefault'"
+      message: "build pods run as non-root with RuntimeDefault seccomp"
+    - expression: "object.spec.containers.all(c, has(c.securityContext) && has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation == false && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem == true && !(has(c.securityContext.privileged) && c.securityContext.privileged) && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop) && 'ALL' in c.securityContext.capabilities.drop && !has(c.securityContext.capabilities.add))"
+      message: "build pod containers drop all capabilities, never escalate and have a read-only root"
+    - expression: {{ printf "has(object.metadata.labels) && object.metadata.labels.exists(k, k == 'app.kubernetes.io/component') && object.metadata.labels['app.kubernetes.io/component'] == 'compiler-build' && object.metadata.labels.exists(k, k == 'app.kubernetes.io/instance') && object.metadata.labels['app.kubernetes.io/instance'] == '%s'" .Release.Name | quote }}
+      message: "build pods carry the labels their NetworkPolicy selects"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Namespace }}-{{ include "papers.fullname" . }}-compiler-build-pods
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+    app.kubernetes.io/component: compiler
+spec:
+  policyName: {{ .Release.Namespace }}-{{ include "papers.fullname" . }}-compiler-build-pods
+  validationActions: [Deny]
 {{- end }}

@@ -38,21 +38,19 @@ Worker mode: {{ .Values.worker.mode }}. GROBID: {{ ternary "bundled" "disabled (
 Database: {{ ternary "bundled pgvector StatefulSet" "external (DATABASE_URL from the secret)" .Values.postgres.enabled }}.
 {{- if .Values.compiler.enabled }}
 {{- if eq .Values.compiler.sandbox "k8s" }}
-Compiler: sandbox k8s, every TeX run in a build pod of its own (no node changes needed). The service
-  account {{ include "papers.fullname" . }}-compiler may manage pods in namespace {{ .Release.Namespace }};
+Compiler: sandbox k8s, every TeX run in a build pod of its own (no node changes needed). Build pods run
+  in namespace {{ include "papers.jobsNamespace" . }} (Pod Security restricted, default-deny NetworkPolicy,
+  admission policy); the service account {{ include "papers.fullname" . }}-compiler may manage pods there only.
+  Compiles wait until the network self-test shows that the CNI enforces NetworkPolicy (GET /health "network").
   {{ int .Values.compiler.k8s.pool }} idle build pod(s) per replica hold {{ .Values.compiler.k8s.buildResources.requests | toJson }} each.
 {{- if not .Values.compiler.k8s.apiServerCIDRs }}
   compiler.k8s.apiServerCIDRs is empty: the compiler may reach any address on TCP 443/6443. Narrow it
   to the API server's endpoint IPs (kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes).
 {{- end }}
 {{- else if eq .Values.compiler.sandbox "bwrap" }}
-Compiler: sandbox bwrap. Needs Unconfined seccomp (Pod Security "privileged") and, on Ubuntu >= 23.10
+Compiler: sandbox bwrap, TRUSTED USERS ONLY (one pod holds every project). Needs Unconfined seccomp (Pod Security "privileged") and, on Ubuntu >= 23.10
   nodes, the AppArmor profile infra/apparmor/sqa-compiler loaded on EVERY node; without them the
   compiler never becomes ready. compiler.sandbox=k8s needs no node changes.
-{{- else }}
-
-!! Compiler: sandbox none. A document can read the container's files and every other project's
-!! warm directory: SINGLE-TENANT ONLY, never with share links or external agent tokens.
 {{- end }}
 {{- else }}
 Compiler: disabled; compiles answer "not available on this server".

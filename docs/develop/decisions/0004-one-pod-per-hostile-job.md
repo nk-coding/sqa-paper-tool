@@ -157,6 +157,15 @@ The worker gets a job runner with two modes, as the compiler has sandbox modes:
    - fail-closed audit;
    - linear regexes.
 1. The jobs namespace, admission policy and network self-test; build pods move there.
+   Built (2026-12-15): build pods run in `<release>-jobs` (Pod Security `restricted`, default-deny
+   NetworkPolicy, only build pods → compiler `:8061`, no DNS since pods call back by the compiler
+   pod's IP); the compiler's Role lives there only and the service refuses to run if it may create
+   pods in its own namespace; a ValidatingAdmissionPolicy pins its account to the build-pod shape
+   (image by tag, or by digest with `compiler.k8s.imageDigest`); the network self-test
+   (`netcheck.py`) fails closed. Also built from "Scope" and "Compose and dev": `none` only with
+   `APP_ENV=development|test` (the chart refuses it), bwrap logs "trusted users only", runs with
+   `--disable-userns` and, in compose, under `infra/seccomp/sqa-compiler.json`
+   ([Compile service](../compile#the-service-compiler), [Deployment](../deployment#mode-k8s)).
 2. The stateless relay (warm directories removed, SyncTeX rewritten in the pod).
 3. Ingest pods with a GROBID sidecar; the API stops parsing PDFs.
 4. Source, fetch and render jobs; the API stops decoding images.

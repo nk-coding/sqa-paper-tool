@@ -52,7 +52,9 @@ c=papers-sqa-paper-tool-compiler
 compiler="$(printf '              app.kubernetes.io/name: sqa-paper-tool\n              app.kubernetes.io/instance: papers\n              app.kubernetes.io/component: compiler')"
 build="$(echo "$compiler" | sed 's/component: compiler$/component: compiler-build/')"
 
-# Default: sandbox k8s. A ServiceAccount with a Role that manages pods and nothing else.
+# Default: sandbox k8s. A ServiceAccount with a Role that manages pods and nothing else, in the jobs
+# namespace only (ADR 4 "The fence").
+jobs=papers-jobs
 helm template papers "$chart" $ok > "$out"
 dep="$(obj Deployment $c)"
 [ "$(envof COMPILER_SANDBOX)" = '"k8s"' ] || fail "the default compiler sandbox is not k8s"
@@ -77,6 +79,23 @@ subjects:
     name: $c
     namespace: default
 EOF
+[ "$(grep -c '^kind: Role$' "$out")" = 1 ] && [ "$(grep -c '^kind: RoleBinding$' "$out")" = 1 ] \
+  || fail "more than one compiler Role or RoleBinding"
+for kind in Role RoleBinding; do
+  obj $kind $c | grep -q "^  namespace: $jobs\$" || fail "the compiler $kind is not in namespace $jobs"
+done
+# The jobs namespace: Pod Security restricted, default deny.
+deny=papers-sqa-paper-tool-jobs-default-deny
+for want in 'pod-security.kubernetes.io/enforce: restricted' 'pod-security.kubernetes.io/warn: restricted'; do
+  obj Namespace $jobs | grep -q "$want\$" || fail "the jobs namespace lacks '$want'"
+done
+[ "$(grep -c '^kind: Namespace$' "$out")" = 1 ] || fail "renders a Namespace besides $jobs"
+obj NetworkPolicy $deny | grep -q "^  namespace: $jobs\$" || fail "the default deny is not in $jobs"
+same "the jobs namespace's default deny" "$(obj NetworkPolicy $deny | sed -n '/^spec:/,$p')" <<'EOF'
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+EOF
 # The compiler pod: its account, RuntimeDefault, none of the bwrap-only settings, the internal port.
 echo "$dep" | grep -q "serviceAccountName: $c\$" || fail "the compiler pod has no serviceAccountName"
 echo "$dep" | grep -q 'automountServiceAccountToken: true$' || fail "the compiler pod mounts no token"
@@ -92,7 +111,7 @@ downward COMPILER_POD_NAMESPACE metadata.namespace
 downward COMPILER_POD_IP status.podIP
 downward COMPILER_POD_UID metadata.uid
 image="$(echo "$dep" | sed -n 's/^ *image: //p')"
-for kv in COMPILER_INTERNAL_PORT='"8061"' COMPILER_K8S_IMAGE="$image" \
+for kv in COMPILER_INTERNAL_PORT='"8061"' COMPILER_K8S_IMAGE="$image" COMPILER_K8S_JOBS_NAMESPACE="\"$jobs\"" \
   COMPILER_K8S_IMAGE_PULL_POLICY='"IfNotPresent"' COMPILER_K8S_IMAGE_PULL_SECRETS='"[]"' \
   COMPILER_K8S_BUILD_LABELS='"{\"app.kubernetes.io/component\":\"compiler-build\",\"app.kubernetes.io/instance\":\"papers\",\"app.kubernetes.io/name\":\"sqa-paper-tool\"}"' \
   COMPILER_K8S_POOL='"1"' COMPILER_K8S_POOL_MAX_IDLE='"3600"' \
@@ -118,7 +137,10 @@ $(echo "$compiler" | sed 's/component: compiler$/component: worker/')
       ports:
         - port: http
     - from:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: $jobs
+          podSelector:
             matchLabels:
 $build
       ports:
@@ -140,13 +162,44 @@ $(echo "$build" | sed 's/^        //')
   ingress: []
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
             matchLabels:
 $compiler
       ports:
         - protocol: TCP
           port: 8061
 EOF
+obj NetworkPolicy $c-build | grep -q "^  namespace: $jobs\$" || fail "the build-pod NetworkPolicy is not in $jobs"
+# The admission policy pins the compile service's account to the build-pod shape.
+vap=default-papers-sqa-paper-tool-compiler-build-pods
+policy="$(obj ValidatingAdmissionPolicy $vap)"
+img="$(echo "$image" | tr -d '"')"
+for want in "username == 'system:serviceaccount:default:$c'" "request.namespace == '$jobs'" \
+  "object.spec.containers.all(c, c.image == '$img')" 'object.spec.volumes.all(v, has(v.emptyDir))' \
+  '!has(c.envFrom)' '!has(e.valueFrom)' 'object.spec.automountServiceAccountToken == false' \
+  'object.spec.hostNetwork' 'object.spec.hostPID' 'object.spec.hostIPC' '!has(p.hostPort)' \
+  "seccompProfile.type == 'RuntimeDefault'" "'ALL' in c.securityContext.capabilities.drop" \
+  'c.securityContext.allowPrivilegeEscalation == false' 'failurePolicy: Fail' \
+  "labels['app.kubernetes.io/component'] == 'compiler-build'"; do
+  echo "$policy" | grep -qF -- "$want" || fail "the admission policy lacks: $want"
+done
+binding="$(obj ValidatingAdmissionPolicyBinding $vap)"
+echo "$binding" | grep -q '^  validationActions: \[Deny\]$' || fail "the policy binding does not deny"
+echo "$binding" | grep -q "^  policyName: $vap\$" || fail "the binding names another policy"
+# Pinned by digest: the build image and the policy follow it; an operator-made jobs namespace.
+digest="sha256:$(printf '%064d' 0)"
+helm template papers "$chart" $ok --set compiler.k8s.imageDigest=$digest \
+  --set compiler.k8s.jobsNamespace.name=tex-jobs --set compiler.k8s.jobsNamespace.create=false > "$out"
+dep="$(obj Deployment $c)"
+[ "$(envof COMPILER_K8S_IMAGE)" = "\"$repo/compiler@$digest\"" ] || fail "imageDigest does not reach COMPILER_K8S_IMAGE"
+[ "$(envof COMPILER_K8S_JOBS_NAMESPACE)" = '"tex-jobs"' ] || fail "jobsNamespace.name does not reach the service"
+obj ValidatingAdmissionPolicy $vap | grep -qF "c.image == '$repo/compiler@$digest'" \
+  || fail "the admission policy does not pin the digest"
+if grep -q '^kind: Namespace$' "$out"; then fail "renders the jobs namespace with jobsNamespace.create=false"; fi
+obj Role $c | grep -q '^  namespace: tex-jobs$' || fail "the Role does not follow jobsNamespace.name"
 # Values reach the contract; apiServerCIDRs narrow the compiler's egress; bwrap-only values stay out.
 helm template papers "$chart" $ok --set 'imagePullSecrets[0].name=regcred' --set compiler.k8s.pool=0 \
   --set compiler.k8s.nodeSelector.tex=yes --set 'compiler.k8s.apiServerCIDRs={192.0.2.1/32}' \
@@ -167,8 +220,9 @@ for want in 'automountServiceAccountToken: false' 'type: Unconfined' 'localhostP
   echo "$dep" | grep -q "$want\$" || fail "bwrap: the compiler pod lacks '$want'"
 done
 if echo "$dep" | grep -Eq 'serviceAccountName|8061|COMPILER_K8S_|COMPILER_POD_'; then fail "bwrap renders k8s settings"; fi
-if grep -Eq '^kind: (Role|RoleBinding|ServiceAccount)$' "$out" || [ -n "$(obj NetworkPolicy $c-build)" ]; then
-  fail "bwrap renders the k8s RBAC or build-pod policy"
+if grep -Eq '^kind: (Role|RoleBinding|ServiceAccount|Namespace|ValidatingAdmissionPolicy)$' "$out" \
+  || [ -n "$(obj NetworkPolicy $c-build)" ]; then
+  fail "bwrap renders the k8s RBAC, jobs namespace, admission policy or build-pod policy"
 fi
 obj NetworkPolicy $c | grep -q '^  egress: \[\]$' || fail "bwrap: the compiler may open connections"
 # Fail closed (`if`, not `! cmd`: set -e ignores a negated command).
@@ -187,4 +241,6 @@ refuses "a path in config.publicBaseUrl (it belongs in basePath)" $ok --set conf
 refuses "an unknown compiler.sandbox" $ok --set compiler.sandbox=gvisor
 # ADR 4 "Scope": sandbox none runs only with APP_ENV development/test, never in the chart.
 refuses "compiler.sandbox none" $ok --set compiler.sandbox=none
+refuses "build pods in the release namespace" $ok --set compiler.k8s.jobsNamespace.name=default
+refuses "a malformed compiler.k8s.imageDigest" $ok --set compiler.k8s.imageDigest=latest
 echo "chart renders; compiler sandboxes k8s and bwrap render as specified, none is refused; fail-closed guards hold"

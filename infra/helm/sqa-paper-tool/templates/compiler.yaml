@@ -37,7 +37,8 @@ spec:
         {{- include "papers.selectorLabels" (dict "root" . "component" "compiler") | nindent 8 }}
     spec:
       {{- if $k8s }}
-      # Mode k8s: the service creates and deletes its build pods with this account (compiler-k8s.yaml).
+      # Mode k8s: the service creates and deletes its build pods with this account, in the jobs
+      # namespace only (compiler-k8s.yaml).
       serviceAccountName: {{ include "papers.fullname" . }}-compiler
       automountServiceAccountToken: true
       {{- else }}
@@ -133,8 +134,9 @@ spec:
 ---
 # The compiler takes requests from the app (and worker) pods only. In modes bwrap and none it may
 # open no connection at all: user documents never reach the network (biber remote data sources,
-# \directlua sockets). In mode k8s TeX runs in build pods (their policy: compiler-k8s.yaml), which
-# may call back on 8061, and the service itself may reach the Kubernetes API server and nothing else.
+# \directlua sockets). In mode k8s TeX runs in build pods in the jobs namespace (their policies:
+# compiler-k8s.yaml), which may call back on 8061, and the service itself may reach the Kubernetes
+# API server and nothing else.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -158,8 +160,12 @@ spec:
       ports:
         - port: http
   {{- if $k8s }}
+    # Build pods, from the jobs namespace only (compiler-k8s.yaml).
     - from:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "papers.jobsNamespace" . }}
+          podSelector:
             matchLabels:
               {{- include "papers.buildSelectorLabels" . | nindent 14 }}
       ports:

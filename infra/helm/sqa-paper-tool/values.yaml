@@ -160,14 +160,15 @@ compiler:
   # Warm project directories live in an emptyDir (a cache).
   enabled: true
   replicas: 1                  # >1 works, but each replica keeps its own warm directories
-  # COMPILER_SANDBOX: k8s | bwrap | none (docs/develop/deployment.md, ADR 0001). All three fail
+  # COMPILER_SANDBOX: k8s | bwrap | none (docs/develop/deployment.md, ADR 0001). Both rendered modes fail
   # closed: if the sandbox cannot work the pod never becomes ready (GET /health 503) and compiles are
   # refused with an explanation; the service never falls back to running TeX unsandboxed.
   #   k8s   (default) every TeX run gets a short-lived build pod of its own, created by the service
   #         through the Kubernetes API; only that one project's files go into it. NO NODE CHANGES:
-  #         the chart adds a ServiceAccount with a namespaced Role (pods, pods/log), RuntimeDefault
-  #         seccomp, and two NetworkPolicies (compiler: API server only; build pods: nothing but the
-  #         callback to the compiler on 8061). Settings under `k8s:` below. Every node that may run
+  #         the chart adds the jobs namespace (below), a ServiceAccount with a Role there (pods,
+  #         pods/log), RuntimeDefault seccomp, NetworkPolicies (compiler: API server only; jobs
+  #         namespace: default deny, build pods nothing but the callback to the compiler on 8061)
+  #         and an admission policy. Settings under `k8s:` below. Every node that may run
   #         build pods pulls the compiler image (TeX Live full, ~9 GB of node disk: k8s.nodeSelector).
   #   bwrap every run is wrapped in bubblewrap inside the compiler pod. REQUIRES the AppArmor profile
   #         infra/apparmor/sqa-compiler loaded on every node (Ubuntu >= 23.10) and Unconfined seccomp
@@ -181,6 +182,17 @@ compiler:
   # Mode k8s only (ignored otherwise). Build pods run the compiler image as uid/gid 10002 and meet
   # the "restricted" Pod Security Standard; they are created and deleted by the service, not the chart.
   k8s:
+    # ADR 4 "The fence": build pods run in a namespace that holds nothing else, labelled Pod Security
+    # "restricted", with default-deny NetworkPolicies (only build pods -> compiler:8061). The
+    # compiler's account gets pod rights there and none in the release namespace; a
+    # ValidatingAdmissionPolicy (Kubernetes >= 1.30) pins what it may create. Installing needs rights
+    # to create the Namespace (unless create: false) and the cluster-scoped policy.
+    jobsNamespace:
+      name: ""                 # "" = <release>-jobs
+      create: true             # false: an operator creates it (with the Pod Security labels)
+    # The admission policy admits build pods with exactly this image. "" = the compiler image by
+    # tag (a tag can be re-pushed); set the compiler image's digest (sha256:...) to pin it.
+    imageDigest: ""
     # Idle build pods kept ready per replica (COMPILER_K8S_POOL), so a compile does not wait for a
     # pod to be created and scheduled. Each serves exactly one build. Every idle pod holds its
     # buildResources requests on its node; 0 = create a pod per run on demand.

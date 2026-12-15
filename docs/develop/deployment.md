@@ -57,26 +57,58 @@ with `APP_ENV=development`).
 
 The service creates every build pod itself through the Kubernetes API, hands it one project's
 directory over the compiler pod's internal port `8061` and deletes it when the run is done; the chart
-renders no build pods. In this mode the chart adds:
+renders no build pods. Installing needs rights to create a Namespace and cluster-scoped
+admission policies (or an operator who creates them). In this mode the chart adds:
 
-- **RBAC**: a ServiceAccount `<release>-compiler`, a namespaced **Role** (`pods`: create, get,
-  list, watch, delete; `pods/log`: get; nothing else, never a ClusterRole) and its RoleBinding. The
-  compiler pod uses that account with `automountServiceAccountToken: true` (false in the other
-  modes). The start-up check (`SelfSubjectAccessReview`) needs no rule: every authenticated account
+- **The jobs namespace** ([ADR 4 "The fence"](./decisions/0004-one-pod-per-hostile-job#the-fence)):
+  build pods run in `compiler.k8s.jobsNamespace.name` (default `<release>-jobs`), which holds nothing
+  else: no Secret, no volume, no app. The chart creates it (`jobsNamespace.create`, default on;
+  off, an operator creates it with the same labels) with Pod Security `restricted` enforced, audited
+  and warned. The chart refuses the release namespace as the jobs namespace, and the service refuses
+  to start builds there.
+- **RBAC**: a ServiceAccount `<release>-compiler` in the release namespace, a **Role** in the jobs
+  namespace (`pods`: create, get, list, watch, delete; `pods/log`: get; nothing else, never a
+  ClusterRole) and its RoleBinding there. The account has **no rights in the release namespace**;
+  the service checks that at start-up and refuses to run if it may create pods there. The
+  compiler pod uses that account with `automountServiceAccountToken: true` (false in mode `bwrap`). The start-up check (`SelfSubjectAccessReview`) needs no rule: every authenticated account
   may ask about itself (`system:basic-user`).
 - **The compiler pod** runs with `RuntimeDefault` seccomp, no AppArmor profile, no `procMount` or
   `hostUsers`, as uid 10002 without capabilities. It gets a second container port, `8061`
   (`internal`), which the compiler Service does **not** expose: build pods call back their own
   compiler pod by its pod IP, so with `replicas > 1` a build always reaches the replica that holds
   its warm directory.
-- **Two NetworkPolicies.** The compiler's: ingress on `8060` from the app and worker pods (as in
-  the other modes) and on `8061` from build pods; egress only to the API server on TCP 443 and 6443.
-  The build pods' (`<release>-compiler-build`, selecting `app.kubernetes.io/component:
-  compiler-build` of this release): no ingress, egress only to the compiler pods on TCP `8061`. No
-  DNS, no API server, no app, no internet for anything a document does.
+- **NetworkPolicies.** The compiler's: ingress on `8060` from the app and worker pods (as in
+  mode `bwrap`) and on `8061` from build pods of the jobs namespace (`namespaceSelector` on
+  `kubernetes.io/metadata.name` plus the build labels); egress only to the API server on TCP 443 and
+  6443. In the jobs namespace a **default deny** (`podSelector: {}`, ingress and egress) and the build
+  pods' policy (`<release>-compiler-build`, selecting `app.kubernetes.io/component: compiler-build` of
+  this release): no ingress, egress only to the compiler pods of the release namespace on TCP `8061`.
+  **No DNS**: build pods call back to the compiler pod's IP (`COMPILER_POD_IP`), never a Service name,
+  so they need no resolver and the policy needs no port 53 (a Service ClusterIP would not help
+  either: most CNIs match the translated endpoint). No API server, no app, no internet for anything
+  a document does.
+- **A ValidatingAdmissionPolicy** (`<namespace>-<release>-compiler-build-pods`, cluster-scoped, with
+  a `Deny` binding, `failurePolicy: Fail`; Kubernetes ≥ 1.30) that matches pod creations by the
+  compiler's ServiceAccount only and admits nothing but the build-pod shape: namespace = the jobs
+  namespace; every container's image = the build image; no init or ephemeral containers; `emptyDir`
+  volumes only; no `envFrom`, no `valueFrom`; `automountServiceAccountToken: false` and no service
+  account but `default`; no `hostNetwork`/`hostPID`/`hostIPC`, no host ports; `runAsNonRoot`,
+  `RuntimeDefault` seccomp, no privilege escalation, read-only root, all capabilities dropped and
+  none added, not privileged; the build labels the NetworkPolicy selects. A taken-over compile
+  service can therefore start TeX pods in the fenced namespace and nothing else. **The image pin:**
+  values carry a repository and a tag, not a digest, so by default the policy pins the compiler
+  image by its tag reference (a tag can be re-pushed by whoever can push to the registry); set
+  `compiler.k8s.imageDigest: sha256:…` to run and pin build pods by digest
+  (`<repository>/compiler@sha256:…`).
+- **The network self-test** ([Compile service](./compile#mode-k8s)): the service starts a probe pod
+  in the jobs namespace at start-up and hourly; if it reaches the compiler's port 8060 or the API
+  server, NetworkPolicy is not enforced, `/health` reports `unavailable` and every compile is refused
+  until a later probe passes. No compile runs before the first pass. Installing therefore needs a CNI
+  that enforces NetworkPolicy.
 - **The environment contract** with the service: `COMPILER_SANDBOX=k8s`, `COMPILER_INTERNAL_PORT`,
-  the pod's own `COMPILER_POD_NAME`, `_NAMESPACE`, `_IP` and `_UID` (downward API), and the build pod
-  template `COMPILER_K8S_IMAGE` (the compiler image of the compiler pod),
+  the pod's own `COMPILER_POD_NAME`, `_NAMESPACE`, `_IP` and `_UID` (downward API),
+  `COMPILER_K8S_JOBS_NAMESPACE`, and the build pod template `COMPILER_K8S_IMAGE` (the compiler image
+  of the compiler pod, or by digest),
   `COMPILER_K8S_IMAGE_PULL_POLICY`, `COMPILER_K8S_IMAGE_PULL_SECRETS` (JSON list of names),
   `COMPILER_K8S_BUILD_LABELS` (JSON), `COMPILER_K8S_POOL`, `COMPILER_K8S_POOL_MAX_IDLE`,
   `COMPILER_K8S_BUILD_RESOURCES`, `COMPILER_K8S_WORK_SIZE_LIMIT`, `COMPILER_K8S_NODE_SELECTOR` and
@@ -107,11 +139,12 @@ compressed layers beside the unpacked ~6.5 GB), so place them on nodes with room
 
 **Private registries.** Build pods pull the same image as the compiler pod with the same
 `image.pullPolicy`; the service puts the names from the chart's `imagePullSecrets` on each build
-pod, so a pull secret in the release namespace covers both.
+pod. Build pods run in the jobs namespace, so the named pull secrets must exist **there** as well
+(a pod can only use secrets of its own namespace); the chart does not copy them.
 
 **Pod Security.** Build pods meet `restricted` (non-root uid/gid 10002, `RuntimeDefault` seccomp,
 all capabilities dropped, no privilege escalation, read-only root filesystem, no service account
-token). The compiler pod in mode `k8s` meets `baseline` at least; it sets the same fields, so a
+token), and the jobs namespace enforces it. The compiler pod in mode `k8s` meets `baseline` at least; it sets the same fields, so a
 namespace enforced at `restricted` admits it too. Mode `bwrap` needs `privileged`.
 
 ## Serving under a path

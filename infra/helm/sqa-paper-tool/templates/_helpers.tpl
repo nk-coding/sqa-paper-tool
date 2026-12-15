@@ -186,6 +186,24 @@ capabilities:
     {{- toYaml .Values.worker.resources | nindent 4 }}
 {{- end -}}
 
+{{/* Where build pods run (ADR 4 "The fence"): a namespace that holds nothing else. */}}
+{{- define "papers.jobsNamespace" -}}
+{{- .Values.compiler.k8s.jobsNamespace.name | default (printf "%s-jobs" .Release.Name) -}}
+{{- end -}}
+
+{{/* The build pods' image: the compiler image, by digest when compiler.k8s.imageDigest is set. The
+     admission policy admits no other. */}}
+{{- define "papers.buildImage" -}}
+{{- with .Values.compiler.k8s.imageDigest -}}
+{{- if not (regexMatch "^sha256:[0-9a-f]{64}$" .) -}}
+{{- fail (printf "compiler.k8s.imageDigest must look like sha256:<64 hex digits>, not %q" .) -}}
+{{- end -}}
+{{- printf "%s/compiler@%s" ($.Values.image.repository | trimSuffix "/") . -}}
+{{- else -}}
+{{- include "papers.image" (dict "root" . "component" "compiler") -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Labels the compile service puts on its build pods (sandbox k8s); it adds a build id. */}}
 {{- define "papers.buildSelectorLabels" -}}
 {{- include "papers.selectorLabels" (dict "root" . "component" "compiler-build") -}}
@@ -207,8 +225,10 @@ capabilities:
     fieldRef:
       fieldPath: {{ $field }}
 {{- end }}
+- name: COMPILER_K8S_JOBS_NAMESPACE
+  value: {{ include "papers.jobsNamespace" . | quote }}
 - name: COMPILER_K8S_IMAGE
-  value: {{ include "papers.image" (dict "root" . "component" "compiler") | quote }}
+  value: {{ include "papers.buildImage" . | quote }}
 - name: COMPILER_K8S_IMAGE_PULL_POLICY
   value: {{ .Values.image.pullPolicy | quote }}
 - name: COMPILER_K8S_IMAGE_PULL_SECRETS
