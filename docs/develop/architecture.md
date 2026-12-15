@@ -22,6 +22,20 @@
   `verify_claim`, `claim_check`, `git_snapshot`, `git_apply_push`. Oldest first, except that due
   jobs of the model the worker used last go before jobs of another model
   ([model calls and switches](./llm-calls)).
+- **A job never wedges the worker.** A worker runs one job at a time, so one job stuck in a lock wait
+  or on a hung volume would stall every queue (claim checks, ingest, metadata, git snapshots). A
+  watchdog thread beside the job renews its `locked_at` every minute; once the job passes its kind's
+  deadline (`jobs.handler(deadline=…)`, default one hour, ingest three hours) it logs the stuck stack,
+  fails the job (retried with backoff, `failed` after three attempts) and ends the process with status
+  70. A blocked thread cannot be interrupted from Python, and exiting closes its database session, so
+  Postgres releases its locks; Kubernetes and compose restart the worker (`scripts/dev.sh` does not).
+  Every 60 s the worker puts jobs back whose `locked_at` is older than 30 min (their worker died). Every
+  job logs its end and duration. Pooled connections set `idle_in_transaction_session_timeout = 10min`
+  (a transaction left open by a bug cannot hold its row locks forever); the worker's connections add
+  `lock_timeout = 2min`, long enough for the waits it means to make (a snapshot behind a push, an
+  automatic build behind a compile). Long work takes one short transaction per unit: the check sweep
+  snapshots each project-file source in its own transaction, because a new version marks the project's
+  claims changed (`UPDATE projects`), the row every live-editor update writes too.
 - **One service layer, two doors**: REST (`/api/v1/agent/*`) and MCP (`/mcp`) call the
   same tool functions in `sqa_papers.access.tools`, so caps, budget and audit apply to both.
 - **Models** are reached only through the institute llm-proxy. Every model role other than

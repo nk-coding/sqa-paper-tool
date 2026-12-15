@@ -26,6 +26,10 @@ from ._cfg import setting
 from .model import Analysis
 from .store import nul_free, save_analysis
 
+# Docling on CPU and a model call per figure take long on a big paper: past this the worker gives up
+# on the job (jobs.handler deadline) and the retry starts over.
+DEADLINE = 3 * 3600.0
+
 log = logging.getLogger(__name__)
 
 
@@ -159,7 +163,7 @@ def reuse_analysis(file_id: str, row: dict) -> dict | None:
     return {"reused_from": str(twin["id"]), "items": items}
 
 
-@handler("ingest_file", model="embed")
+@handler("ingest_file", model="embed", deadline=DEADLINE)
 def ingest_file(payload: dict) -> dict:
     file_id = str(payload["file_id"])
     row = _load_file(file_id)
@@ -205,7 +209,7 @@ def ingest_file(payload: dict) -> dict:
     }
 
 
-@handler("describe_figures", model="vision")
+@handler("describe_figures", model="vision", deadline=DEADLINE)
 def describe_figures(payload: dict) -> dict:
     file_id = str(payload["file_id"])
     with db.connection() as conn:

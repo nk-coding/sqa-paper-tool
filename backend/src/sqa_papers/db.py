@@ -36,9 +36,23 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 _pool: ConnectionPool | None = None
 _pool_lock = threading.Lock()
 
+# Session settings of every pooled connection (docs/develop/architecture.md, "Jobs"). A transaction
+# left open by a bug (a connection leaked mid-transaction, a request that died between statements)
+# would hold its row locks forever and wedge everyone waiting on them; Postgres ends such a session.
+# The worker adds a ``lock_timeout`` (``set_session``) so its own waits fail loudly instead.
+_session: dict[str, str] = {"idle_in_transaction_session_timeout": "10min"}
+
+
+def set_session(**values: str) -> None:
+    """Add Postgres settings to every pooled connection opened from now on (``lock_timeout="2min"``)."""
+    _session.update(values)
+
 
 def _configure(conn: psycopg.Connection) -> None:
     conn.row_factory = dict_row
+    for name, value in _session.items():
+        conn.execute("SELECT set_config(%s, %s, false)", (name, value))
+    conn.commit()  # the pool takes the connection back only when it is idle
 
 
 def get_pool() -> ConnectionPool:

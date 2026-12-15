@@ -21,23 +21,32 @@ log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = (10, 60, 300)
+# A running job's worker renews ``locked_at`` every minute (``heartbeat``); a row older than this lost
+# its worker. 30 min, not less: the API also records an inline claim verification as a ``running``
+# row (``access/verify.py``) without a heartbeat.
 STALE_RUNNING = timedelta(minutes=30)
+DEFAULT_DEADLINE = 3600.0  # seconds a job may run before the worker gives up on it (``handler``)
 
 Handler = Callable[[dict[str, Any]], Any]
 _handlers: dict[str, Handler] = {}
 _roles: dict[str, str] = {}
+_deadlines: dict[str, float] = {}
 # Model role → the setting naming its model; jobs whose roles name the same model form one group.
 _ROLE_SETTING = {"chat": "llm_model", "embed": "embed_model", "vision": "llm_vision_model"}
 
 
-def handler(kind: str, model: str | None = None) -> Callable[[Handler], Handler]:
+def handler(kind: str, model: str | None = None,
+            deadline: float | None = None) -> Callable[[Handler], Handler]:
     """Register ``fn`` as the handler of jobs of ``kind``; ``model`` is the role (``chat``, ``embed``,
-    ``vision``) of the llm-proxy model the job mostly calls, used to group jobs by model."""
+    ``vision``) of the llm-proxy model the job mostly calls, used to group jobs by model; ``deadline``
+    the seconds a job may run (default ``DEFAULT_DEADLINE``) before the worker fails it and restarts."""
 
     def register(fn: Handler) -> Handler:
         _handlers[kind] = fn
         if model:
             _roles[kind] = model
+        if deadline:
+            _deadlines[kind] = deadline
         return fn
 
     return register
@@ -45,6 +54,10 @@ def handler(kind: str, model: str | None = None) -> Callable[[Handler], Handler]
 
 def handlers() -> dict[str, Handler]:
     return dict(_handlers)
+
+
+def deadline_of(kind: str) -> float:
+    return _deadlines.get(kind, DEFAULT_DEADLINE)
 
 
 def model_of(kind: str) -> str | None:
@@ -133,8 +146,14 @@ def fail(job_id: int, attempts: int, error: str) -> None:
         )
 
 
+def heartbeat(job_id: int) -> None:
+    """The worker still runs the job: renew its ``locked_at`` so ``requeue_stale`` leaves it alone."""
+    with db.connection() as conn:
+        conn.execute("UPDATE jobs SET locked_at = now() WHERE id = %s AND status = 'running'", (job_id,))
+
+
 def requeue_stale() -> int:
-    """Jobs left 'running' by a crashed worker go back to the queue."""
+    """Jobs left 'running' by a worker that stopped beating (crashed, killed) go back to the queue."""
     with db.connection() as conn:
         cur = conn.execute(
             "UPDATE jobs SET status = 'queued', locked_at = NULL"

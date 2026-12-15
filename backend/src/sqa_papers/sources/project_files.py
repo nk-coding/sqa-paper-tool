@@ -78,12 +78,21 @@ def ensure(conn, project_id: str, path: str, *, user_id: str | None, via: str) -
 
 
 def snapshot_project(project_id: str) -> int:
-    """Snapshot every project-file source of the project (the check sweep); returns new versions."""
+    """Snapshot every project-file source of the project (the check sweep); returns new versions.
+
+    One short transaction per source: a new version moves its evidence and marks the project's claims
+    changed (``UPDATE projects``), and every live-editor update writes the same project row, so a single
+    transaction across all sources would hold that row lock while it reads and stores every file."""
     with db.connection() as conn:
-        rows = conn.execute("SELECT id FROM sources WHERE project_id = %s AND origin = 'project_file' "
-                            "AND removed_at IS NULL AND project_file_id IS NOT NULL",
-                            (str(project_id),)).fetchall()
-        made = 0
-        for r in rows:
-            made += snapshot(conn, model.get(conn, str(project_id), str(r["id"])))
-        return made
+        ids = [str(r["id"]) for r in conn.execute(
+            "SELECT id FROM sources WHERE project_id = %s AND origin = 'project_file' "
+            "AND removed_at IS NULL AND project_file_id IS NOT NULL", (str(project_id),)).fetchall()]
+    made = 0
+    for source_id in ids:
+        with db.connection() as conn:
+            try:
+                source = model.get(conn, str(project_id), source_id)
+            except AccessError:  # removed since the list was read
+                continue
+            made += snapshot(conn, source)
+    return made

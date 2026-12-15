@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import signal
+import sys
 import threading
+import time
 import traceback
 
-from . import housekeeping, jobs, llm_trace, llm_usage
+from . import db, housekeeping, jobs, llm_trace, llm_usage
 
 log = logging.getLogger(__name__)
 
@@ -23,6 +26,12 @@ HANDLER_MODULES = (
 )
 IDLE_SECONDS = 2.0
 MAX_STREAK = 20  # jobs of one model in a row before a job of another model may go first again
+HEARTBEAT_SECONDS = 60.0  # the running job's locked_at is renewed this often (jobs.heartbeat)
+REQUEUE_SECONDS = 60.0  # how often the loop puts jobs of dead workers back (jobs.requeue_stale)
+# A lock wait of the worker fails after this instead of hanging forever. Long enough for the waits
+# the worker means to make (a git snapshot behind a push, an automatic build behind a compile).
+LOCK_TIMEOUT = "2min"
+EXIT_DEADLINE = 70  # exit status when a job passed its deadline: the container restarts the worker
 
 
 class _ModelGroup:
@@ -62,6 +71,65 @@ def load_handlers() -> list[str]:
     return sorted(jobs.handlers())
 
 
+class _Watchdog:
+    """Beside a running job: renews its heartbeat and, once the job passes its deadline, logs where it
+    is stuck, fails it and ends the process. A thread blocked in a lock wait or on a hung volume cannot
+    be interrupted, and a worker runs one job at a time, so a wedged job would stall every queue;
+    exiting closes its database session (Postgres releases its locks) and the container restarts."""
+
+    def __init__(self, job: dict, deadline: float) -> None:
+        self.job, self.deadline, self.expired = job, deadline, False
+        self._owner = threading.get_ident()
+        self._done = threading.Event()
+        self._lock = threading.Lock()
+        self._thread = threading.Thread(target=self._watch, name=f"watchdog-{job['id']}", daemon=True)
+
+    def __enter__(self) -> _Watchdog:
+        self._start = time.monotonic()
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        with self._lock:  # an expiry in progress finishes first (and ends the process)
+            self._done.set()
+        self._thread.join()
+
+    def _watch(self) -> None:
+        while True:
+            left = self.deadline - (time.monotonic() - self._start)
+            if self._done.wait(max(0.0, min(HEARTBEAT_SECONDS, left))):
+                return
+            if left <= HEARTBEAT_SECONDS:
+                with self._lock:
+                    if not self._done.is_set():
+                        self._expire()
+                return
+            try:
+                jobs.heartbeat(self.job["id"])
+            except Exception:  # noqa: BLE001 - a missed beat only risks an early requeue
+                log.warning("heartbeat of job %s failed", self.job["id"], exc_info=True)
+
+    def _expire(self) -> None:
+        self.expired = True
+        frame = sys._current_frames().get(self._owner)
+        stack = "".join(traceback.format_stack(frame)) if frame else "(stack unavailable)"
+        job = self.job
+        log.error("job %s (%s) passed its deadline of %.0f s; the worker restarts. Stuck at:\n%s",
+                  job["id"], job["kind"], self.deadline, stack)
+        try:
+            jobs.fail(job["id"], job["attempts"], f"passed its deadline of {self.deadline:.0f} s; stuck at:\n"
+                      + stack[-3500:])
+        except Exception:  # noqa: BLE001 - the restart puts it back anyway (requeue_stale)
+            log.exception("could not record the deadline of job %s", job["id"])
+        for handler in logging.getLogger().handlers:
+            handler.flush()
+        _exit(EXIT_DEADLINE)
+
+
+def _exit(status: int) -> None:
+    os._exit(status)  # sys.exit would end only the watchdog thread
+
+
 def run_one(kinds: list[str]) -> bool:
     """Run one job if any is due; returns whether a job ran."""
     job = jobs.claim(kinds, defer=_GROUP.defer(kinds))
@@ -70,17 +138,40 @@ def run_one(kinds: list[str]) -> bool:
     fn = jobs.handlers()[job["kind"]]
     log.info("job %s (%s) attempt %s", job["id"], job["kind"], job["attempts"])
     _GROUP.ran(job["kind"])
-    with llm_trace.tally() as used, llm_usage.for_job(job["kind"], job["payload"] or {}):
+    start = time.monotonic()
+    error: Exception | None = None
+    trace = ""
+    with (_Watchdog(job, jobs.deadline_of(job["kind"])) as dog, llm_trace.tally() as used,
+          llm_usage.for_job(job["kind"], job["payload"] or {})):
         try:
             result = fn(job["payload"] or {})
         except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job row
-            log.warning("job %s failed: %s", job["id"], exc)
-            jobs.fail(job["id"], job["attempts"], f"{exc}\n{traceback.format_exc(limit=5)}")
-        else:
-            jobs.complete(job["id"], result)
-    if used.calls:
-        log.info("job %s (%s): %s", job["id"], job["kind"], used.summary())
+            error, trace = exc, traceback.format_exc(limit=5)
+    if dog.expired:  # the watchdog failed the job already
+        return True
+    if error is not None:
+        jobs.fail(job["id"], job["attempts"], f"{error}\n{trace}")
+    else:
+        jobs.complete(job["id"], result)
+    calls = f"; {used.summary()}" if used.calls else ""
+    log.log(logging.WARNING if error else logging.INFO, "job %s (%s) %s after %.1f s%s",
+            job["id"], job["kind"], f"failed: {error}" if error else "done", time.monotonic() - start, calls)
     return True
+
+
+_next_requeue = 0.0
+
+
+def requeue_due(clock=time.monotonic) -> int:
+    """Every ``REQUEUE_SECONDS``: jobs whose worker stopped beating go back to the queue."""
+    global _next_requeue
+    if clock() < _next_requeue:
+        return 0
+    _next_requeue = clock() + REQUEUE_SECONDS
+    count = jobs.requeue_stale()
+    if count:
+        log.warning("requeued %s jobs whose worker stopped", count)
+    return count
 
 
 def run(stop: threading.Event | None = None) -> None:
@@ -90,14 +181,15 @@ def run(stop: threading.Event | None = None) -> None:
             signal.signal(sig, lambda *_: stop.set())
         except ValueError:  # not the main thread
             pass
+    db.set_session(lock_timeout=LOCK_TIMEOUT)  # before the pool opens its connections
     kinds = load_handlers()
     if not kinds:
         log.warning("no job handlers registered; worker idles")
     log.info("worker started for kinds: %s", ", ".join(kinds) or "-")
-    jobs.requeue_stale()
     while not stop.is_set():
         housekeeping.run_due()  # hourly: expired sessions, blob and repository garbage collection
         try:
+            requeue_due()
             ran = bool(kinds) and run_one(kinds)
         except Exception:  # noqa: BLE001 - DB hiccups must not kill the worker
             log.exception("worker loop error")

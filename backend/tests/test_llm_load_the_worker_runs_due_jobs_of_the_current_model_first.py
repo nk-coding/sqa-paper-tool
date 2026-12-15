@@ -49,7 +49,8 @@ def test_jobs_of_the_current_model_run_before_jobs_of_another(ran, caplog):
     with caplog.at_level(logging.INFO, logger="sqa_papers.worker"):
         _drain()
     assert ran == ["embed1", "plain1", "embed2", "vision1", "vision2"]
-    assert any("(t_vision): 1 model calls" in r.getMessage() for r in caplog.records)
+    logged = [r.getMessage() for r in caplog.records]
+    assert any("(t_vision) done after" in m and "; 1 model calls" in m for m in logged)
 
 
 def test_a_long_run_of_one_model_lets_the_other_model_in_after_max_streak(ran, monkeypatch):
