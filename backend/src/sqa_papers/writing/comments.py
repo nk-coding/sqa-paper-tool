@@ -61,9 +61,9 @@ def get_thread(conn, project_id: str, thread_id: str) -> dict:
 
 
 def _insert_comment(conn, thread_id: str, who: Who, body: str) -> None:
-    conn.execute("INSERT INTO comments (thread_id, author_id, share_link_id, guest_name, body) "
-                 "VALUES (%s, %s, %s, %s, %s)",
-                 (str(thread_id), who.user_id, who.share_link_id, who.guest_name, _body(body)))
+    conn.execute("INSERT INTO comments (thread_id, author_id, share_link_id, guest_name, body, token_id) "
+                 "VALUES (%s, %s, %s, %s, %s, %s)",
+                 (str(thread_id), who.user_id, who.share_link_id, who.guest_name, _body(body), who.token_id))
 
 
 def create_thread(conn, who: Who, *, file_id: str, body: str, start: int | None = None,
@@ -71,9 +71,10 @@ def create_thread(conn, who: Who, *, file_id: str, body: str, start: int | None 
     who.require("commenter")
     _body(body)
     anchor_id = anchored.create(conn, who.project_id, file_id, start, end, rel_start, rel_end)
-    row = conn.execute("INSERT INTO comment_threads (project_id, anchor_id, created_by, guest_name) "
-                       "VALUES (%s, %s, %s, %s) RETURNING id",
-                       (who.project_id, anchor_id, who.user_id, who.guest_name)).fetchone()
+    row = conn.execute("INSERT INTO comment_threads (project_id, anchor_id, created_by, guest_name, "
+                       "token_id, share_link_id) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                       (who.project_id, anchor_id, who.user_id, who.guest_name, who.token_id,
+                        who.share_link_id)).fetchone()
     _insert_comment(conn, row["id"], who, body)
     _changed(conn, who.project_id, row["id"])
     return get_thread(conn, who.project_id, row["id"])
@@ -142,8 +143,10 @@ def reattach(conn, who: Who, thread_id: str, *, file_id: str, start: int | None 
 def set_resolved(conn, who: Who, thread_id: str, resolved: bool) -> dict:
     who.require("commenter")
     _thread_row(conn, who.project_id, thread_id)
+    via = (who.token_id, who.share_link_id) if resolved else (None, None)  # ADR 3 §9: through what
     conn.execute("UPDATE comment_threads SET resolved_at = " + ("now()" if resolved else "NULL")
-                 + ", resolved_by = %s WHERE id = %s", (who.user_id if resolved else None, str(thread_id)))
+                 + ", resolved_by = %s, resolved_token_id = %s, resolved_share_link_id = %s WHERE id = %s",
+                 (who.user_id if resolved else None, *via, str(thread_id)))
     _changed(conn, who.project_id, thread_id)
     return get_thread(conn, who.project_id, thread_id)
 

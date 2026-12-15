@@ -80,7 +80,8 @@ class RestoreBody(BaseModel):
 
 
 class VersionBody(BaseModel):
-    label: str = Field(default="", max_length=200)
+    # One line of printable text: a newline would add trailers to the server-made commit (ADR 3 §9).
+    label: str = Field(default="", max_length=200, pattern=r"^[^\x00-\x1f\x7f-\x9f\u2028\u2029]*$")
 
 
 @router.get("/git")
@@ -108,7 +109,12 @@ def git_info(project_id: UUID, viewer=Depends(VIEWER)) -> dict:
 @router.get("/history")
 def list_history(project_id: UUID, limit: int = Query(50, ge=1, le=500), path: str | None = None,
                  viewer=Depends(VIEWER)) -> list[dict]:
-    return history.log(repo_mod.ensure(project_id), limit, path or None)
+    from ...gitrepo import pushers
+
+    repo = repo_mod.ensure(project_id)
+    commits = history.log(repo, limit, path or None)
+    with db.connection() as conn:  # pushed commits: their git authors are the pusher's claim (ADR 3 §9)
+        return pushers.mark(commits, pushers.pushed_commits(conn, repo, str(project_id)))
 
 
 @router.get("/history/{sha}/diff")

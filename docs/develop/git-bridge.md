@@ -113,10 +113,20 @@ snapshot can commit between the ref update and the merge.
 ## History, restore, versions
 
 `history.py`: `git log` with authors from `Co-authored-by`, per-commit diffs, file at a commit.
+**Pushers** (ADR 3 §9, `pushers.py`): the author and trailers of a pushed commit are the pusher's
+claim. `smart_http.after_push` records the authenticated pusher of every pushed range in
+`git_pushes` (user, token or share link, `old..new`, committed before the push is applied), and
+`GET /history` marks the commits of the newest 100 ranges: `pushed_by` `{name, via}` ("Name (agent)"
+for tokens, "… (guest)" for links) and `authors_verified: false`; commits the server made keep
+`authors_verified: true`. A pushed claim change (`.sqa/claims.json`) is attributed to the pusher too
+(its author or last editor, [Four-eyes](./claim-verification#four-eyes)). Guard
+`test_the_history_shows_pushed_authors_as_unverified_beside_the_pusher.py`.
 **Restore** writes the old content as live edits (origin `system`, minimal diff), deletes files
 that did not exist at that commit when the whole commit is restored (generated files and
 `.sqa/claims.json` excepted), re-anchors and snapshots. **Versions** snapshot and tag
-`refs/tags/v/<n>`, recorded in `project_versions`.
+`refs/tags/v/<n>`, recorded in `project_versions`. A version label is one line of printable text
+(no control characters, no line or paragraph separator; 422 otherwise): it goes into the commit
+message, where a newline would add trailers.
 
 ## Why a projection
 

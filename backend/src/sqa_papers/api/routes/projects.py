@@ -141,8 +141,12 @@ def delete_project(project_id: UUID, viewer: ProjectViewer = Depends(OWNER_ONLY)
 
 @router.get("/{project_id}/members")
 def list_members(project_id: UUID, viewer: ProjectViewer = Depends(VIEWER)) -> list[dict]:
+    """Members with roles; share-link guests get display names only (ADR 3 §9)."""
     with db.connection() as conn:
-        return store.list_members(conn, str(project_id))
+        members = store.list_members(conn, str(project_id))
+    if viewer.share_link_id:
+        return [{"display_name": m["display_name"]} for m in members]
+    return members
 
 
 @router.get("/{project_id}/member-candidates")

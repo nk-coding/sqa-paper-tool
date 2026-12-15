@@ -160,6 +160,9 @@ Built: lifetime cap, owner reset and field-by-field charging in `access/budget.p
 - Git history records the authenticated pusher per pushed range and shows the git author as
   unverified. Version labels refuse newlines and control characters.
 
+Built (server side): [Accounts and sign-in → Who is external](../auth#who-is-external),
+[Live editing → Presence](../live-editing#presence), [Git bridge](../git-bridge#history-restore-versions).
+
 ### 10. Guests may trigger work, under per-link quotas
 
 *Decided: guests with quotas.* A link may start at most 20 compiles and 5 model checks per hour,

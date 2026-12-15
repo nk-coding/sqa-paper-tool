@@ -79,6 +79,17 @@ service's `viewer_of` and `access.visibility`.
   `share_link_id`. `guest` is one of the values the existing CHECK constraints allow
   (`ydoc_updates.origin`, `claims.created_via`, …), so no migration was needed; `origin` is recorded
   only, and no access decision reads it except `is_person` refusing the chat agent (`agent`).
+- **Through what** (ADR 3 §9, migration 023): every comment and thread (`token_id`,
+  `share_link_id`), every resolution (`resolved_token_id`, `resolved_share_link_id`), every
+  suggestion (`token_id`, `share_link_id`) and every decision on one (`decided_token_id`,
+  `decided_share_link_id`) records the agent token or share link it came through. A token's
+  suggestion is `author_kind = agent` on every path, REST included (`writing.suggestions.create`).
+- **Guest names**: an anonymous share-link visitor's guest name may not equal the display name or
+  username of a project member (case-insensitive): 409 `guest_name_taken`
+  (`projects.access._via_share`). Cursors and presence show guests as "Name (guest)", tokens as
+  "Name (agent)" ([Live editing → Presence](./live-editing#presence)). `GET /members` gives
+  share-link visitors `[{display_name}]` only, no user ids, usernames or roles.
+- Guard for attribution: `test_every_comment_suggestion_and_decision_records_the_token_or_link_it_came_through.py`.
 - Guard: `tests/test_a_signed_in_stranger_with_a_share_link_is_a_guest.py` runs the guest rules for
   viewer, commenter and editor links with a session as well as anonymously and compares the answers.
 

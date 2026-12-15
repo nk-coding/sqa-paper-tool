@@ -103,10 +103,12 @@ def create(conn, who: Who, *, file_id: str, replacement: str, rationale: str = "
         raise AccessError("the replacement equals the current text", "invalid", 422)
     row = conn.execute(
         "INSERT INTO suggestions (project_id, anchor_id, original, replacement, rationale, author_kind, "
-        "chat_id, turn_id, created_by, evidence, tracked) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (who.project_id, anchor_id, original, replacement or "", (rationale or "")[:5000], author_kind,
-         chat_id, turn_id, who.user_id, Jsonb(links), bool(tracked))).fetchone()
+        "chat_id, turn_id, created_by, evidence, tracked, token_id, share_link_id) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (who.project_id, anchor_id, original, replacement or "", (rationale or "")[:5000],
+         "agent" if who.token_id else author_kind,  # a token's suggestion is an agent's on every path
+         chat_id, turn_id, who.user_id, Jsonb(links), bool(tracked), who.token_id,
+         who.share_link_id)).fetchone()
     changed(conn, who.project_id, row["id"], "pending")
     return get(conn, who.project_id, row["id"], external=who.is_external, own=own_of(who))
 
@@ -129,8 +131,9 @@ def _pending(conn, project_id: str, suggestion_id: str) -> dict:
 
 
 def _decide(conn, who: Who, row: dict, status: str) -> None:
-    conn.execute("UPDATE suggestions SET status = %s, decided_by = %s, decided_at = now() WHERE id = %s",
-                 (status, who.user_id, row["id"]))
+    conn.execute("UPDATE suggestions SET status = %s, decided_by = %s, decided_at = now(), "
+                 "decided_token_id = %s, decided_share_link_id = %s WHERE id = %s",
+                 (status, who.user_id, who.token_id, who.share_link_id, row["id"]))
     changed(conn, who.project_id, row["id"], status)
 
 
@@ -175,7 +178,8 @@ def reattach(conn, who: Who, suggestion_id: str, *, file_id: str, start: int | N
     if original == row["replacement"]:
         raise AccessError("the replacement equals the text there", "invalid", 422)
     conn.execute("UPDATE suggestions SET original = %s, status = 'pending', decided_by = NULL, "
-                 "decided_at = NULL WHERE id = %s", (original, row["id"]))
+                 "decided_at = NULL, decided_token_id = NULL, decided_share_link_id = NULL WHERE id = %s",
+                 (original, row["id"]))
     changed(conn, who.project_id, row["id"], "pending")
     return get(conn, who.project_id, row["id"], external=who.is_external, own=own_of(who))
 

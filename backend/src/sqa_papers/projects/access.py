@@ -152,8 +152,18 @@ def _via_share(conn, project_id: str, creds: Credentials, user: User | None) -> 
         raise AccessDenied(401, "this share link is invalid, expired or revoked", "invalid_share")
     if str(link["project_id"]) != project_id:
         raise _not_found()
-    return ProjectViewer(project_id, link["role"], user, share_link_id=str(link["id"]),
-                         guest_name=None if user else creds.guest_name)
+    guest_name = None if user else creds.guest_name
+    if guest_name and _a_members_name(conn, project_id, guest_name):
+        raise AccessDenied(409, "a member of this project has that name; choose another", "guest_name_taken")
+    return ProjectViewer(project_id, link["role"], user, share_link_id=str(link["id"]), guest_name=guest_name)
+
+
+def _a_members_name(conn, project_id: str, name: str) -> bool:
+    """A guest may not appear under a member's display name or username (ADR 3 §9), in any case."""
+    return conn.execute(
+        "SELECT 1 FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = %s "
+        "AND (lower(u.display_name) = lower(%s) OR lower(u.username) = lower(%s))",
+        (project_id, name.strip(), name.strip())).fetchone() is not None
 
 
 def resolve(conn, project_id: str, creds: Credentials) -> tuple[ProjectViewer, Principal | None]:

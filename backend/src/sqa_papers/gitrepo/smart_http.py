@@ -25,7 +25,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import db, jobs
-from . import git, incoming, lock
+from . import git, incoming, lock, pushers
 from . import repo as repo_mod
 from .access import GitAccess, audit
 from .apply import apply_push
@@ -177,6 +177,8 @@ def after_push(conn, access: GitAccess, new: str) -> dict:
     """Apply main's move to the live project; on failure queue a retry job."""
     base = conn.execute("SELECT git_head FROM projects WHERE id = %s", (access.project_id,)).fetchone()
     old = (base or {}).get("git_head") or git.ZERO
+    pushers.record(conn, access, old, new)  # the authenticated pusher of old..new (ADR 3 §9)
+    conn.commit()
     try:
         return apply_push(conn, access.project_id, old, new, access.user_id)
     except Exception as exc:  # noqa: BLE001 - the push itself succeeded; the job retries the merge
