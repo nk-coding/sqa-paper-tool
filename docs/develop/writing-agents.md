@@ -139,9 +139,9 @@ Membership is re-checked on every call.
 **Limits** ([ADR 3](decisions/0003-untrusted-editors) §12, `chat/limits.py`): a turn's `model` must be
 `LLM_MODEL` or one of `LLM_CHAT_MODELS` (else 422 `model_not_allowed`); per user at most
 `CHAT_TURNS_PER_HOUR` (60) turns started per hour and `CHAT_CONCURRENT_TURNS` (2) running at once
-(429 `chat_turn_limit`, before the stream starts). Both are counted in `rate_events`
-(`sqa_papers/rate_limits.py`: check and count under an advisory lock, shared by every backend
-process); a running turn's slot is freed when its stream ends and expires after 15 minutes otherwise.
+(429 `chat_turn_limit`, before the stream starts). Both are counted in `usage_events`
+(`sqa_papers/hourly_limits.py`, the same counter as the guest quotas: check and count under an
+advisory lock, shared by every backend process); a running turn's slot is freed when its stream ends and expires after 15 minutes otherwise.
 Guard: `test_chat_turns_are_limited_per_user_and_name_only_allowed_models.py`.
 
 **SSE**: besides the chat events (`chat/engine.py`), a chat of a project with a manuscript emits

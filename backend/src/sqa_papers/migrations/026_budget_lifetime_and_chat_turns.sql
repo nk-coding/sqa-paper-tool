@@ -16,12 +16,3 @@ CREATE TABLE excerpt_budget_resets (
 CREATE INDEX excerpt_budget_resets_idx ON excerpt_budget_resets (user_id, paper_id, at DESC);
 CREATE INDEX IF NOT EXISTS audit_log_user_paper_idx ON audit_log (user_id, paper_id, at)
     WHERE paper_id IS NOT NULL;
-
--- Rate events: a DB-backed sliding window shared by every backend process (sqa_papers/rate_limits.py).
--- One row per admitted action; the check and the insert run under an advisory lock on the key.
-CREATE TABLE rate_events (
-    id  bigserial PRIMARY KEY,
-    key text NOT NULL,
-    at  timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX rate_events_key_at_idx ON rate_events (key, at);

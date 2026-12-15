@@ -11,6 +11,8 @@ the way.
   keep their own limits (the build cooldown, ``VERIFY_PER_HOUR``, the upload allowance).
 - **Synchronous model calls** of members (``POST …/claims/{id}/check``, ``…/verify``,
   ``…/suggest-evidence``): ``USER_MODEL_CALLS_PER_HOUR`` per user over all projects.
+- **Chat turns** (``chat/limits.py``): turns per hour, and running turns as *leases* — a counted
+  action that :func:`release` frees early, or that expires with its (shorter) window.
 """
 
 from __future__ import annotations
@@ -43,34 +45,45 @@ def _lock(conn, bucket: str, subject: str) -> None:
     conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"usage:{bucket}:{subject}",))
 
 
-def used(conn, bucket: str, subject: str) -> tuple[int, int]:
-    """``(count, seconds until the oldest counted action expires)`` within the window."""
+def used(conn, bucket: str, subject: str, window: int = WINDOW_SECONDS) -> tuple[int, int]:
+    """``(count, seconds until the oldest counted action expires)`` within ``window`` seconds."""
     conn.execute("DELETE FROM usage_events WHERE bucket = %s AND subject = %s"
-                 " AND at <= now() - make_interval(secs => %s)", (bucket, subject, WINDOW_SECONDS))
+                 " AND at <= now() - make_interval(secs => %s)", (bucket, subject, window))
     row = conn.execute(
         "SELECT count(*) AS n, ceil(extract(epoch FROM min(at) + make_interval(secs => %s) - now())) AS wait"
         " FROM usage_events WHERE bucket = %s AND subject = %s",
-        (WINDOW_SECONDS, bucket, subject)).fetchone()
+        (window, bucket, subject)).fetchone()
     return int(row["n"]), max(1, int(row["wait"] or 1))
 
 
-def check(conn, bucket: str, subject: str, limit: int, *, code: str, what: str) -> None:
+def check(conn, bucket: str, subject: str, limit: int, *, code: str, what: str,
+          window: int = WINDOW_SECONDS, detail: str | None = None) -> None:
     """Lock the allowance and raise :class:`LimitExceeded` when ``limit`` actions were counted in the
-    last hour. The lock is held until the transaction ends, so a following :func:`record` is safe."""
+    last ``window`` seconds. The lock is held until the transaction ends, so a following
+    :func:`record` is safe. ``detail`` replaces the default message."""
     _lock(conn, bucket, subject)
-    n, wait = used(conn, bucket, subject)
+    n, wait = used(conn, bucket, subject, window)
     if n >= limit:
-        raise LimitExceeded(f"{what}: at most {limit} per hour; try again in {wait} s.", code, wait)
+        raise LimitExceeded(detail or f"{what}: at most {limit} per hour; try again in {wait} s.", code, wait)
 
 
-def record(conn, bucket: str, subject: str) -> None:
-    conn.execute("INSERT INTO usage_events (bucket, subject) VALUES (%s, %s)", (bucket, subject))
+def record(conn, bucket: str, subject: str) -> int:
+    row = conn.execute("INSERT INTO usage_events (bucket, subject) VALUES (%s, %s) RETURNING id",
+                       (bucket, subject)).fetchone()
+    return int(row["id"])
 
 
-def take(conn, bucket: str, subject: str, limit: int, *, code: str, what: str) -> None:
-    """:func:`check` and count one action."""
-    check(conn, bucket, subject, limit, code=code, what=what)
-    record(conn, bucket, subject)
+def take(conn, bucket: str, subject: str, limit: int, *, code: str, what: str = "",
+         window: int = WINDOW_SECONDS, detail: str | None = None) -> int:
+    """:func:`check` and count one action; returns its id (for :func:`release`). Runs in ``conn``'s
+    transaction: when the caller's transaction rolls back, nothing is counted."""
+    check(conn, bucket, subject, limit, code=code, what=what, window=window, detail=detail)
+    return record(conn, bucket, subject)
+
+
+def release(conn, event_id: int) -> None:
+    """Free a counted action before its window ends (a lease: a chat turn that finished)."""
+    conn.execute("DELETE FROM usage_events WHERE id = %s", (event_id,))
 
 
 def take_link(conn, bucket: str, link_id: str, limit: int, what: str) -> None:
