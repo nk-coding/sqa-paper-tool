@@ -31,6 +31,10 @@ the browser and the internal project chat. Rule (CLAUDE.md, Invariants):
 - **Exclusions with open routes** are proven by `test_tokens_are_refused_what_agent_parity_excludes.py`
   (and the verification guard for "only humans verify").
 
+Operator tools outside a project (admin routes under `/api/admin`, `sqa-papers` commands such as
+`reanalyse`) are not project capabilities and have no rows: a project member cannot use them either
+([Ingest → Re-analysing a file](./ingest#re-analysing-a-file) says why re-analysis is one).
+
 How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks its dependency with
 `__tokens_ok__`; agent gates (`agent_principal`, `require_scope`) are token gates by definition.
 

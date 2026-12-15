@@ -223,7 +223,10 @@ file: `LLM_API_KEY_FILE` names it (a mounted Secret, a key file on the host) and
 `LLM_API_KEY`; an unreadable file stops the start instead of running without a key. The default
 model for chat and background calls is `qwen4-35b-a3b` on the llm-proxy; the proxy also offers
 `qwen-embed-4b` for `EMBED_MODEL`. Turning `EMBED_MODEL` on for a library that already holds papers
-leaves their passages without vectors until `sqa-papers embed-missing` has run. Short background
+leaves their passages without vectors until `sqa-papers embed-missing` has run. A paper analysed while
+GROBID was unreachable (`ready`, but without references) is repaired with `sqa-papers reanalyse <paper>
+--wait` ([Ingest → Re-analysing a file](./ingest#re-analysing-a-file)); its claim evidence follows its
+sentences, and the command prints what moved and what was lost. Short background
 calls (claim checker, statement classifier, figure descriptions) switch thinking off with both
 template dialects (`enable_thinking: false` for Qwen 3.x, `reasoning_effort: "off"` for Qwen 4,
 which refuses the former next to its default effort) and retry the proxy's 502/503/504 ("no

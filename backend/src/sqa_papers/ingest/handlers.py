@@ -9,6 +9,12 @@ before (in any project), its items, links, chunks and embeddings are copied to t
 instead of running the pipeline again. That reveals nothing: the uploader holds the same bytes. The
 paper row's metadata is never taken from the other file's paper; the header GROBID found is not
 copied either, so the new row keeps what its own project entered.
+
+A **re-analysis** (payload ``reanalysis: true``, ``ingest.reanalysis``) runs the pipeline on a file that
+is analysed already: no reuse of a twin (whose analysis may be the thin one being repaired), the paper
+stays ``ready`` and readable until the new items replace the old in one transaction, and a failed run
+keeps the old analysis. Whenever a file's items are replaced, its claim evidence follows its sentences
+in that transaction (``writing.evidence_follow``); the job result reports what moved and what was lost.
 """
 
 from __future__ import annotations
@@ -33,7 +39,7 @@ DEADLINE = 3 * 3600.0
 log = logging.getLogger(__name__)
 
 
-def _load_file(file_id: str) -> dict:
+def _load_file(file_id: str, reanalysis: bool = False) -> dict:
     with db.connection() as conn:
         row = conn.execute(
             "SELECT f.id, f.paper_id, f.sha256, p.current_file_id FROM paper_files f "
@@ -42,6 +48,8 @@ def _load_file(file_id: str) -> dict:
         ).fetchone()
         if row is None:
             raise LookupError(f"paper file {file_id} not found")
+        if reanalysis:  # the old analysis stays readable until the new one replaces it
+            return row
         conn.execute("UPDATE paper_files SET status = 'processing', error = NULL WHERE id = %s", (file_id,))
         if row["current_file_id"] in (None, row["id"]):
             conn.execute(
@@ -113,8 +121,11 @@ def _suggest_identifiers(conn, paper_id, doi: str | None, arxiv_id: str | None) 
             (Jsonb(found), paper_id))
 
 
-def _mark_failed(file_id: str, paper_id, error: str) -> None:
+def _mark_failed(file_id: str, paper_id, error: str, reanalysis: bool = False) -> None:
     with db.connection() as conn:
+        if reanalysis:  # the old analysis is still there and still right
+            conn.execute("UPDATE paper_files SET error = %s WHERE id = %s", (error[:2000], file_id))
+            return
         conn.execute(
             "UPDATE paper_files SET status = 'failed', error = %s WHERE id = %s", (error[:2000], file_id)
         )
@@ -141,14 +152,24 @@ def _analysed_twin(conn, file_id: str, sha256: str) -> dict | None:
         (sha256, file_id)).fetchone()
 
 
+def _follow():
+    """``writing.evidence_follow``: every replacement of a file's items reads the cited items before
+    (``cited``) and lets the evidence follow its sentences after (``follow``), in one transaction."""
+    from ..writing import evidence_follow  # lazy: the worker loads ingest without the writing side
+
+    return evidence_follow
+
+
 def reuse_analysis(file_id: str, row: dict) -> dict | None:
     """Copy the analysis of a byte-identical file to ``file_id``; None when there is none."""
     with db.connection() as conn:
         twin = _analysed_twin(conn, file_id, row["sha256"])
         if twin is None:
             return None
+        prior = _follow().cited(conn, file_id)
         items = conn.execute("SELECT sqa_copy_file_analysis(%s, %s, %s) AS n",
                              (twin["id"], file_id, row["paper_id"])).fetchone()["n"]
+        followed = _follow().follow(conn, file_id, prior)
         conn.execute("UPDATE paper_files SET status = 'ready', page_count = %s, processed_at = now(), "
                      "error = NULL WHERE id = %s", (twin["page_count"], file_id))
         conn.execute(
@@ -160,23 +181,26 @@ def reuse_analysis(file_id: str, row: dict) -> dict | None:
         _refresh_bibliographies(conn, row["paper_id"])
         if setting("LLM_VISION_MODEL"):
             enqueue("describe_figures", {"file_id": file_id}, conn=conn)
-    return {"reused_from": str(twin["id"]), "items": items}
+    return {"reused_from": str(twin["id"]), "items": items, "evidence": _summary(followed)}
 
 
 @handler("ingest_file", model="embed", deadline=DEADLINE)
 def ingest_file(payload: dict) -> dict:
     file_id = str(payload["file_id"])
-    row = _load_file(file_id)
-    reused = reuse_analysis(file_id, row)
+    again = bool(payload.get("reanalysis"))
+    row = _load_file(file_id, again)
+    reused = None if again else reuse_analysis(file_id, row)
     if reused is not None:
         return reused
     try:
         analysis = pipeline.analyse(Path(blobs.path_for(row["sha256"])))
     except Exception as exc:
-        _mark_failed(file_id, row["paper_id"], f"{type(exc).__name__}: {exc}")
+        _mark_failed(file_id, row["paper_id"], f"{type(exc).__name__}: {exc}", again)
         raise
     with db.connection() as conn:
+        prior = _follow().cited(conn, file_id)
         save_analysis(conn, row["paper_id"], file_id, analysis)
+        followed = _follow().follow(conn, file_id, prior)
         conn.execute(
             "UPDATE paper_files SET status = 'ready', page_count = %s, processed_at = now(), "
             "error = NULL WHERE id = %s",
@@ -206,7 +230,13 @@ def ingest_file(payload: dict) -> dict:
         "sources": analysis.sources,
         "warnings": analysis.warnings,
         "embedding": analysis.embedding,
+        "evidence": _summary(followed),
     }
+
+
+def _summary(followed: dict) -> dict:
+    """The evidence report of a job result: counts, and the rows that did not stay where they were."""
+    return {**followed, "rows": [r for r in followed["rows"] if r["outcome"] != "unchanged"]}
 
 
 @handler("describe_figures", model="vision", deadline=DEADLINE)

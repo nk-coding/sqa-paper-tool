@@ -37,7 +37,10 @@ embedding.
 ## Addresses
 
 The public address of an item is `<paper ref>#<item key>`, e.g. `arxiv:2401.01234#fig:3`.
-The deep link for people is `/p/<paper uuid>?item=<key>`. A span of a project source has the
+The deep link for people is `/p/<paper uuid>?item=<key>`. Claim evidence whose sentence a re-analysis of
+its file dropped has the address `<paper ref>#lost:<old key>`: it names no item, the evidence carries the
+quote and locator it cited (`claim_evidence.quote`, `locator`, `state`; [Ingest → Re-analysing a
+file](./ingest#re-analysing-a-file)). A span of a project source has the
 address `src:<key>@<sha12>#<selector>` (see [Sources](#sources)).
 
 ## Sources
@@ -50,7 +53,7 @@ evidence beyond papers, per project.
 | `sources` | `project_id`, `key` (unique per project, never reused after removal), `kind` (`code`, `data`, `web`, `note`, `image`, `html`), `format` (`python`, `markdown`, …), `origin` (`upload`, `project_file`, `note`, `url`, `artefact`), `name`, `project_file_id`, `url`, `confidential` (default false), `settings`, `head_version_id`, `created_by`, `created_via`, `removed_at` |
 | `source_versions` | immutable: `source_id`, `seq` (1, 2, …), `sha256` of the bytes (unique per source; the bytes live in the blob store under that hash), `size`, `mime`, `meta` (images: `width`, `height`, `frames`), `text_layer` (notes: paragraphs; HTML artefacts: citable elements `{id, tag, start, end, generated?}` as offsets into the static text; images: none), `created_by`, `created_via` |
 | `source_vision` | VLM output per version, `region` (`''` whole image, else `rect:x0,y0,x1,y1`) and `model`: the vision judge's description of a cited image region, separate from the text layer |
-| `claim_source_evidence` | primary key (`claim_id`, `source_id`, `selector`): `version_id`, `span_sha256`, `state` `current` \| `lost`, `prev_version_id` / `prev_selector` (what a changed span was), `note`, `added_by`, `added_via`, `added_at`; beside `claim_evidence`, which is unchanged |
+| `claim_source_evidence` | primary key (`claim_id`, `source_id`, `selector`): `version_id`, `span_sha256`, `state` `current` \| `lost`, `prev_version_id` / `prev_selector` (what a changed span was), `note`, `added_by`, `added_via`, `added_at`; beside `claim_evidence` (paper items) |
 | `audit_log.source_id` | the source an agent call read (per-user per-source budget) |
 
 A project copy copies these rows with new ids (every source, removed ones too, every version and its

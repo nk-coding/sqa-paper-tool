@@ -15,9 +15,17 @@ Source evidence (``src:<key>@<version>#<selector>``, the ``file:<path>#…`` ali
 there, and :func:`for_claims` returns the union of both tables — every reader of evidence goes
 through it. Items say their ``type`` (``paper`` | ``source``); :func:`ident` and :func:`detach_item`
 work on either.
+
+Paper evidence keeps the text and locator of its item (``quote``, ``locator``; migration 029), so a
+re-analysis of the file can find the sentence again (:mod:`sqa_papers.writing.evidence_follow`).
+Evidence whose sentence is gone from the new analysis is ``lost``: key ``lost:<old key>``, which names no
+item, pinned to the stored quote and locator. Only a re-analysis makes a row lost; attaching a lost
+address keeps the row that is there (a git push of the exported file names it) and never creates one.
 """
 
 from __future__ import annotations
+
+from psycopg.types.json import Jsonb
 
 from ..access import items
 from ..access.common import AccessError, address, jsonable
@@ -25,6 +33,8 @@ from ..access.resolve import require_ready
 from ..sources import address as source_address
 from ..sources import evidence as source_evidence
 from . import related
+
+LOST = "lost:"
 
 
 def split_address(paper: str, item_key: str | None) -> tuple[str, str]:
@@ -82,18 +92,52 @@ def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note:
         return source_evidence.attach(conn, claim_id, project_id, joined, note=note, user_id=user_id,
                                       via=via if via in VIA else "user", hide_confidential=external,
                                       keep_note=keep_note)
+    if is_lost_address(joined):
+        return _keep_lost(conn, claim_id, project_id, joined, note=note, keep_note=keep_note,
+                          external=external)
     paper, item = resolve_item(conn, project_id, paper_ident, item_key, external=external)
-    note_sql = "CASE WHEN EXCLUDED.note = '' THEN claim_evidence.note ELSE EXCLUDED.note END" if keep_note \
-        else "EXCLUDED.note"
     conn.execute(
-        "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by, added_via) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (claim_id, paper_id, item_key) DO UPDATE "
-        f"SET file_id = EXCLUDED.file_id, note = {note_sql}",
+        "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by, added_via, "
+        "quote, locator, state) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'current') "
+        "ON CONFLICT (claim_id, paper_id, item_key) DO UPDATE SET file_id = EXCLUDED.file_id, "
+        f"quote = EXCLUDED.quote, locator = EXCLUDED.locator, note = {_note_sql(keep_note)}",
         (str(claim_id), paper["id"], item["key"], item["file_id"], (note or "")[:2000], user_id,
-         via if via in VIA else "user"))
+         via if via in VIA else "user", item.get("text"),
+         Jsonb(item["locator"]) if item.get("locator") else None))
     conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (str(claim_id),))
-    return {"type": "paper", "paper_id": str(paper["id"]), "paper_ref": paper["ref"], "item_key": item["key"],
-            "address": address(paper["ref"], item["key"])}
+    return _attached(paper, item["key"])
+
+
+def _note_sql(keep_note: bool) -> str:
+    return "CASE WHEN EXCLUDED.note = '' THEN claim_evidence.note ELSE EXCLUDED.note END" if keep_note \
+        else "EXCLUDED.note"
+
+
+def _attached(paper: dict, key: str) -> dict:
+    return {"type": "paper", "paper_id": str(paper["id"]), "paper_ref": paper["ref"], "item_key": key,
+            "address": address(paper["ref"], key)}
+
+
+def is_lost_address(text: str) -> bool:
+    """Whether ``text`` (``<paper ref>#lost:<key>``) names lost paper evidence."""
+    return "#" in str(text or "") and str(text).split("#", 1)[1].startswith(LOST)
+
+
+def _keep_lost(conn, claim_id: str, project_id: str, text: str, *, note: str, keep_note: bool,
+               external: bool) -> dict:
+    """Attaching a lost address keeps the claim's lost row (a note may change); there is nothing to
+    create one from, so any other lost address is unknown."""
+    ident, key = split_address(text, None)
+    paper = related.held(conn, project_id, ident, external=external)
+    note_sql = "CASE WHEN %(note)s = '' THEN note ELSE %(note)s END" if keep_note else "%(note)s"
+    found = paper and conn.execute(
+        f"UPDATE claim_evidence SET note = {note_sql} "
+        "WHERE claim_id = %(claim)s AND paper_id = %(paper)s AND item_key = %(key)s RETURNING 1",
+        {"note": (note or "")[:2000], "claim": str(claim_id), "paper": paper["id"], "key": key}).fetchone()
+    if not found:
+        raise AccessError(f"{text!r} is not lost evidence of this claim; attach an item of the current "
+                          "analysis instead", "not_found", 404)
+    return _attached(paper, key)
 
 
 def ident(item: dict) -> tuple[str, str, str]:
@@ -151,9 +195,10 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confi
     if not claim_ids:
         return {}
     rows = conn.execute(
-        "SELECT e.claim_id, e.paper_id, e.item_key, e.file_id, e.note, e.added_via, p.ref, p.title, "
-        "coalesce(pp.confidential, true) AS confidential, "
-        "i.kind, i.text, i.locator, f.version AS file_version, e.added_at FROM claim_evidence e "
+        "SELECT e.claim_id, e.paper_id, e.item_key, e.file_id, e.note, e.added_via, e.state, p.ref, "
+        "p.title, coalesce(pp.confidential, true) AS confidential, i.kind, "
+        "coalesce(i.text, e.quote) AS text, coalesce(i.locator, e.locator) AS locator, "
+        "f.version AS file_version, e.added_at FROM claim_evidence e "
         "JOIN claims c ON c.id = e.claim_id JOIN papers p ON p.id = e.paper_id "
         "LEFT JOIN project_papers pp ON pp.project_id = c.project_id AND pp.paper_id = e.paper_id "
         "LEFT JOIN paper_files f ON f.id = e.file_id "
@@ -169,7 +214,7 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confi
               "address": address(r["ref"], r["item_key"]), "kind": r["kind"], "file_id": r["file_id"],
               "file_version": r["file_version"], "note": r["note"] if with_notes and not withheld else "",
               "added_via": r["added_via"], "confidential": bool(r["confidential"]),
-              "locator": r["locator"], "state": "current", "added_at": r["added_at"]}
+              "locator": r["locator"], "state": r["state"], "added_at": r["added_at"]}
         if with_text and not withheld:
             ev["text"] = r["text"]
         out.setdefault(str(r["claim_id"]), []).append(jsonable(ev))

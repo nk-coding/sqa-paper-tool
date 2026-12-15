@@ -16,7 +16,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 
 | Path | What |
 |---|---|
-| `backend/` | Python package `sqa_papers` (FastAPI, LangGraph, psycopg3, FastMCP), uv, Python 3.14 pinned (`.python-version`; 3.15 breaks Docling deps); CLI `sqa-papers serve\|worker\|migrate\|create-admin` (`serve` runs `migrate` first; `migrate` waits for the DB and bootstraps the first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD`) |
+| `backend/` | Python package `sqa_papers` (FastAPI, LangGraph, psycopg3, FastMCP), uv, Python 3.14 pinned (`.python-version`; 3.15 breaks Docling deps); CLI `sqa-papers serve\|worker\|migrate\|create-admin\|reanalyse` (`serve` runs `migrate` first; `migrate` waits for the DB and bootstraps the first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD`) |
 | `backend/src/sqa_papers/migrations/NNN_*.sql` | Numbered SQL migrations (Postgres + pgvector); never edit an applied one, add a new file |
 | `backend/src/sqa_papers/ingest/` | PDF pipeline: GROBID + Docling + PDFium (`sqa_papers/pdf.py`, the one PDF reader) → items, links, chunks |
 | `backend/src/sqa_papers/access/`, `mcp_server.py` | Item access, search, exposure caps/budget, audit, claim verification, MCP (one tool registry in `access/tools.py` for MCP and REST) |
@@ -86,7 +86,9 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 - The `ingest` extra (Docling) lists `torch`/`torchvision` so uv takes CPU wheels; CI runs
   without Docling, so tests that need it must skip themselves.
 - Item keys beyond the contract: `sec:abstract`, `sec:references`, unnumbered formulas
-  `eq:u<n>`, repeated keys get a `-2` suffix.
+  `eq:u<n>`, repeated keys get a `-2` suffix. Keys are positional within one analysis: claim evidence
+  stores its quote and follows its sentence through a re-analysis; evidence whose sentence is gone is
+  `lost:<old key>` (names no item) — docs/develop/ingest.md, "Re-analysing a file".
 - Design rationale goes on the matching `docs/develop/*` page, not into a dated log. A decision that
   needs sign-off before code is an ADR, `docs/develop/decisions/NNNN-*.md` (status proposed →
   accepted); once built, its outcome is described on the matching page.

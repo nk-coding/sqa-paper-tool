@@ -14,6 +14,7 @@ ALLOWED = {
     "writing/evidence.py": "the paper half of for_claims; attach and detach",
     "sources/evidence.py": "the source half of for_claims; attach and detach",
     "sources/follow.py": "moves source evidence onto a new version",
+    "writing/evidence_follow.py": "moves paper evidence onto the new items of a re-analysed file",
     "sources/service.py": "a source's citations (which claims cite it)",
     "writing/review.py": "fingerprint keys (paper keys here, source keys via sources.evidence.keys)",
     "writing/statements.py": "whether any claim with evidence covers a statement",

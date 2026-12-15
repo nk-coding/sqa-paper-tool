@@ -132,7 +132,7 @@ def _attach(conn, project_id: str, claim_id: str, item: dict, external: bool) ->
     addr, note = str(item.get("address") or ""), str(item.get("note") or "")
     try:
         with conn.transaction():
-            if is_source_address(addr):
+            if is_source_address(addr) or evidence.is_lost_address(addr):
                 return evidence.ident(evidence.attach(conn, claim_id, addr, None, note=note,
                                                       external=external, keep_note=True, via="git"))
             paper, it = evidence.resolve_item(conn, project_id, addr, None, external=external)

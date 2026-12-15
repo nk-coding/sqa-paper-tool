@@ -68,7 +68,7 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
                         <span class="flex min-w-0 items-center gap-1 text-xs font-medium">
                             <component :is="kindIcon(e.kind)" v-if="isSourceEvidence(e)" class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span class="truncate">{{ evidenceTitle(e) }}</span>
-                            <span v-if="isSourceEvidence(e) && e.state === 'lost'" class="shrink-0 rounded-full bg-destructive/10 px-1.5 text-[10px] font-normal text-destructive">{{ t("sources.evidence.lost") }}</span>
+                            <span v-if="e.state === 'lost'" class="shrink-0 rounded-full bg-destructive/10 px-1.5 text-[10px] font-normal text-destructive">{{ t("sources.evidence.lost") }}</span>
                             <span v-else-if="sourceEvidenceChanged(e)" class="shrink-0 rounded-full bg-accent-amber/15 px-1.5 text-[10px] font-normal text-accent-amber">{{ t("sources.evidence.changed") }}</span>
                         </span>
                         <span class="block font-mono text-[11px] text-muted-foreground">

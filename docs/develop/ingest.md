@@ -90,9 +90,11 @@ text, jsonb payload and header field passes through `pg_safe`, which drops NUL a
 surrogate with `U+FFFD`, so it keeps the text's length and an item's offsets still line up. Same rule
 as the audit log's `clean_text` ([Agent API](./agent-api)), without its 300-character cap. Left in,
 psycopg raises while encoding the statement and the whole ingest job fails, which leaves the paper in
-`processing` for good — nothing re-ingests a paper on its own.
+`processing` for good — nothing re-ingests a paper on its own ([Re-analysing a file](#re-analysing-a-file)
+does it on request).
 
-Re-running the pipeline replaces the items of that file version in one transaction. The sources used, any
+Re-running the pipeline replaces the items of that file version in one transaction, and the claim
+evidence citing them follows its sentences in that transaction ([below](#re-analysing-a-file)). The sources used, any
 warnings and the embedding outcome are stored in `papers.metadata.ingest`; empty paper fields (title, authors, year,
 venue, abstract) are filled from the GROBID header, but aliases and `ref`
 are changed only by `resolve_metadata`. A DOI or arXiv id in the header (or on the first two pages, read at
@@ -106,6 +108,52 @@ for an analysed file version with the same sha256 (any project) and copies its i
 embeddings to the new version (`sqa_copy_file_analysis`, migration 020; `ingest.handlers.reuse_analysis`).
 That reveals nothing: the uploader holds the same bytes. The paper row's metadata is never taken from
 the other file's paper. Guard: `test_an_upload_lands_on_the_projects_own_row_and_reuses_only_identical_analysis.py`.
+
+## Re-analysing a file
+
+An operator re-analyses a paper's current file to repair a thin analysis — a run while GROBID was
+unreachable leaves a paper `ready` without its reference layer, and a fixed extractor may segment
+better: `sqa-papers reanalyse <paper id | ref> [--wait]`, or `POST /api/admin/papers/{paper_id}/reanalyse`
+(`require_admin`; `GET /api/admin/papers/reanalyses/{job_id}` for the outcome). Both queue an
+`ingest_file` job with `reanalysis: true` (`ingest.reanalysis`); an analysis of that file already queued
+or running is answered instead of a second one, and a ref that several projects hold their own row of
+is refused with the list of paper ids. The job runs the pipeline even when another project holds the same
+bytes (a twin's analysis may be the thin one being repaired), leaves the paper `ready` and readable until
+the new items replace the old in one transaction, and a failed run keeps the old analysis
+(`paper_files.error` says why). Answers carry ids, states and counts, never a title or text, like the
+other admin routes. It is not a project capability: members and agent tokens cannot start it (it costs
+GROBID and Docling time and can send verified claims back to `changed`), so it has no row in the
+[agent-parity](./agent-parity) table, whose rows are project routes.
+
+**Evidence follows its sentence** (`writing.evidence_follow`, guards
+`test_reanalysing_a_file_moves_evidence_to_the_same_sentence.py`,
+`test_reanalysis_never_leaves_evidence_pointing_at_another_sentence.py`,
+`test_evidence_whose_sentence_a_reanalysis_drops_is_lost_and_its_claim_changed.py`). Item keys are
+positional — `s:173` is the 173rd sentence whichever producer (GROBID TEI, the Docling alignment, the
+text layer) found it — and the same PDF analysed once with and once without GROBID gave 1729 and 1239
+items with a different key set on the deployment. Keys alone would silently cite another sentence after
+a re-analysis, with every check still passing. So a paper evidence row stores the text and locator of its
+item when it is attached (`claim_evidence.quote`, `locator`; migration 029 backfilled them from the item
+each key named, and from the checker's decisive item where a key no longer resolved), and every
+replacement of a file's items — a re-analysis, or a twin's analysis copied in — matches the file's
+evidence rows to the new items by that text:
+
+| Match | Evidence afterwards | Its claim |
+|---|---|---|
+| same text (letters and digits compared, so spacing, hyphenation and quote marks do not count) | the item with that text, whatever its key | as before: the review and check fingerprints and a signed group's sign-off move along, nobody verifies the same sentence again |
+| similar (`difflib` ratio ≥ 0.9, or a new item that contains the whole quote and is at most twice as long) | that item; quote and locator updated | `changed` since its review |
+| none | `state = 'lost'`, key `lost:<old key>` (an address naming no item), pinned to the stored quote and locator | `changed`; the checker answers `cannot_judge` until the evidence is re-attached |
+
+Each new item takes at most one cited sentence; among repeated texts the old key wins, then the nearest
+page, then reading order. A lost row whose text comes back in a later analysis is current again (and
+its claim verified again when the key is the one that was verified). A git push of the exported claims
+file keeps a lost row; nobody can attach a lost address that is not there. The job result counts
+`unchanged`, `moved`, `similar`, `restored`, `lost`, `still_lost` and lists each row that did not stay
+(claim id, key before and after); `--wait` prints it.
+
+Why a remap and not content-derived keys (`s:<hash of the text>`): it needs no change to the public
+item-key contract, and content keys alone would not be enough — a sentence that a new segmentation cut
+differently gets a new hash too, so the text match is needed either way.
 
 ## Validation
 

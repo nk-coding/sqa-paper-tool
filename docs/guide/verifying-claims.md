@@ -59,7 +59,11 @@ are included).
   Without a build that has a PDF and SyncTeX data for the sentence, the source is shown with a hint.
 - **Right**: the evidence — paper, item, page, who linked it — and the PDF page of the selected
   item with the passage highlighted. A [source](./sources) span shows in its viewer instead, the span
-  marked; one a newer version changed shows as a diff.
+  marked; one a newer version changed shows as a diff. Evidence marked *lost* cites a sentence that a
+  new analysis of the paper's PDF no longer has (an administrator re-analysed it, for example to
+  recover its references): it keeps the text it cited, its claim shows *changed*, and it needs to be
+  linked again to the sentence as it is now. Evidence whose sentence was found again moves along by
+  itself and keeps its verification.
 
 Keys (not while typing in a field):
 

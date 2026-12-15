@@ -100,7 +100,10 @@ bigint[], tsv tsvector generated always as (to_tsvector('english', text)) stored
 embedding vector null)` + GIN index on tsv.
 
 Public item address for agents and links: `<paper ref>#<item key>`, e.g.
-`arxiv:2401.01234#fig:3`. Deep link: `{PUBLIC_BASE_URL}/p/<paper uuid>?item=<key>`.
+`arxiv:2401.01234#fig:3`. Deep link: `{PUBLIC_BASE_URL}/p/<paper uuid>?item=<key>`. Item keys are
+positional within one analysis; claim evidence keeps its quote and follows its sentence through a
+re-analysis, and evidence whose sentence is gone is addressed `<paper ref>#lost:<old key>` (names no
+item; `state: "lost"`, text and locator as cited) — see develop/ingest.md, "Re-analysing a file".
 
 ## HTTP API (prefix /api, session cookie unless noted)
 

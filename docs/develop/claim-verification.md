@@ -19,6 +19,7 @@ artefact and image sources ([Sources](#sources), migration `018_sources.sql`); d
 | `claim_review_log` | every decision (state, note, fingerprint, user, time) |
 | `claims.check_result`, `check_fingerprint`, `checked_at` | the checker's last judgement and the fingerprint it judged |
 | `claims.created_via`, `claim_evidence.added_via` | who made the link: `user`, `guest`, `token`, `agent` (project chat), `checker`, `git` |
+| `claim_evidence.quote`, `locator`, `state` | the text and locator of the paper item at attach time; `current` \| `lost` (a re-analysis of the file dropped the sentence: key `lost:<old key>`, pinned to the quote; [Ingest → Re-analysing a file](./ingest#re-analysing-a-file)) |
 | `projects.claims_changed_at`, `claims_checked_at` | the checker's debounce |
 | `written_statements` | sentences agents wrote (anchored), classified `pending` → `literature` \| `other`, or `dismissed` by a person |
 | `suggestions.evidence` | `[{sentence, address}]` the project chat attaches to a proposed edit |
@@ -92,7 +93,9 @@ pending re-attach (guards `test_verify_an_orphaned_claim_is_never_counted_as_ver
 
 Source evidence adds its own keys to the same sorted list: `src:<source id>=<span sha256>` for a
 current span (the hash of the cited text, so a span that only moved to other lines keeps the key) and
-`src:<source id>#<selector>=lost` for a span that could not be followed. A claim with paper evidence
+`src:<source id>#<selector>=lost` for a span that could not be followed. Lost paper evidence keeps the
+paper key form with its key `lost:<old key>`, so losing it changes the fingerprint, and a re-analysis
+that moves evidence to a new key of the same text moves the stored fingerprints with it. A claim with paper evidence
 only keeps its keys, and so its fingerprint, while sources land or other claims cite them (guard
 `test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`, which also pins the formula with
 a literal fingerprint).
@@ -226,7 +229,7 @@ address is logged and skipped (savepoint), it never undoes the accept.
 Source evidence goes to the judge as its own candidates (`[E2] (code, code/eval.py L10-L42)` followed by
 the numbered lines, at most `MAX_ITEM_CHARS`); the system prompt says code is judged by what the
 lines do, not by comments or names. Notes are never judged (`NOTES_BY_PEOPLE`): a claim whose only
-evidence is notes (or lost spans) gets `cannot_judge` with a reason, and the checker's paper-fix step
+evidence is notes (or lost spans or lost paper evidence) gets `cannot_judge` with a reason, and the checker's paper-fix step
 does not run for it. A run of `check_project` first snapshots the project files that are sources, so
 edits in the tree become versions and evidence follows.
 
@@ -782,6 +785,10 @@ over the static text (what the checker judges).
 `test_the_markdown_report_escapes_user_text_and_signs_off_before_the_description.py`,
 `test_a_new_source_version_marks_citing_claims_changed_only_when_the_span_changed.py`,
 `test_lost_source_evidence_turns_the_claim_changed_and_cannot_judge.py`,
+`test_evidence_keeps_the_quote_it_was_attached_to.py`,
+`test_reanalysing_a_file_moves_evidence_to_the_same_sentence.py`,
+`test_evidence_whose_sentence_a_reanalysis_drops_is_lost_and_its_claim_changed.py`,
+`test_reanalysis_never_leaves_evidence_pointing_at_another_sentence.py`,
 `test_confidential_sources_reach_tokens_only_as_capped_budgeted_excerpts.py`,
 `test_confidential_sources_are_invisible_to_guests_and_left_out_of_exports_and_git.py`,
 `test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`,

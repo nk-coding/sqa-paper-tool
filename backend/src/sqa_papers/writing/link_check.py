@@ -89,19 +89,20 @@ def _prompt(text: str, items: list[dict]) -> list[dict]:
 
 NOTES_BY_PEOPLE = "notes are verified by people"
 IMAGES_BY_PEOPLE = "images are verified by people (no vision model is configured)"
-_REASONS = {"lost": "lost: the cited span is gone from the source; re-attach it",
+_REASONS = {"lost": "lost: the cited passage is gone from its paper's analysis or its source; re-attach it",
             "long": "span too long", "people": NOTES_BY_PEOPLE}
 _VISION = "vision"  # not a reason: the item goes to the vision judge (sources.vision)
 
 
 def _judge_text(e: dict) -> tuple[str, str]:
-    """(what the judge reads, why it reads nothing): source spans by their resolver, notes never."""
+    """(what the judge reads, why it reads nothing): source spans by their resolver, notes never, lost
+    evidence (paper or source) never."""
+    if e.get("state") == "lost":
+        return "", _REASONS["lost"]
     if e.get("type") != "source":
         return (e.get("text") or ""), ""
     from ..sources import resolve
 
-    if e.get("state") == "lost":
-        return "", _REASONS["lost"]
     resolver = resolve.for_kind(e["kind"])
     if resolver.vision:
         from ..sources import vision
@@ -139,7 +140,7 @@ def _no_usable(items: list[dict], listed: list[dict]) -> str:
     if reasons == {NOTES_BY_PEOPLE, IMAGES_BY_PEOPLE}:
         return "The evidence is notes and images only; people verify them."
     if _REASONS["lost"] in reasons:
-        return "Cited source spans are lost; re-attach them to the current version."
+        return "Cited evidence is lost; re-attach it to the current analysis or version."
     return "The linked evidence has no text to compare."
 
 

@@ -1,4 +1,5 @@
-"""Command line: ``sqa-papers serve | worker | migrate | create-admin | embed-missing``."""
+"""Command line: ``sqa-papers serve | worker | migrate | create-admin | set-role | embed-missing |
+reanalyse``."""
 
 from __future__ import annotations
 
@@ -119,6 +120,59 @@ def cmd_embed_missing(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reanalysis_target(conn, ref: str) -> dict | None:
+    from .ingest import reanalysis
+
+    found = reanalysis.candidates(conn, ref)
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        print(f"error: no paper {ref!r}", file=sys.stderr)
+    else:
+        print(f"error: {len(found)} projects hold {ref!r}; name one paper id:", file=sys.stderr)
+        for row in found:
+            print(f"  {row['id']}  project {row['project_id']}  {row['state']}", file=sys.stderr)
+    return None
+
+
+def _wait_for(job_id: int) -> dict:
+    import time
+
+    from . import db
+    from .ingest import reanalysis
+
+    while True:
+        with db.connection() as conn:
+            found = reanalysis.status(conn, job_id, rows=True)
+        if found["status"] in ("done", "failed"):
+            return found
+        time.sleep(5)
+
+
+def cmd_reanalyse(args: argparse.Namespace) -> int:
+    """Queue a re-analysis of a paper's current file; ``--wait`` prints how its evidence followed."""
+    import json
+
+    from . import db
+    from .ingest import reanalysis
+
+    with db.connection() as conn:
+        paper = _reanalysis_target(conn, args.paper)
+        if paper is None:
+            return 1
+        try:
+            started = reanalysis.start(conn, str(paper["id"]))
+        except reanalysis.ReanalysisError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    print(("queued" if started["queued"] else "already queued or running") + f": job {started['job_id']}")
+    if not args.wait:
+        return 0
+    found = _wait_for(started["job_id"])
+    print(json.dumps(found, indent=2, default=str))
+    return 0 if found["status"] == "done" else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sqa-papers")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -144,6 +198,11 @@ def build_parser() -> argparse.ArgumentParser:
                            help="embed passages without vector (after EMBED_MODEL was turned on)")
     embed.add_argument("--paper", help="only this paper id")
     embed.set_defaults(func=cmd_embed_missing)
+    again = sub.add_parser("reanalyse", help="analyse a paper's current file again; its claim evidence "
+                           "follows its sentences, evidence whose sentence is gone becomes lost")
+    again.add_argument("paper", help="paper id, or a ref (doi:…, arxiv:…, sqa:…) one project holds")
+    again.add_argument("--wait", action="store_true", help="wait for the job and print its evidence report")
+    again.set_defaults(func=cmd_reanalyse)
     return parser
 
 

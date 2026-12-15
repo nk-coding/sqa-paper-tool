@@ -69,6 +69,11 @@ export interface PaperEvidence {
     added_via?: LinkVia;
     /** The project holds the paper confidentially (agent tokens get no text for it, guests never see it). */
     confidential?: boolean;
+    /**
+     * `lost`: a re-analysis of the paper's file no longer has the cited sentence; the key is `lost:<old key>`
+     * (it names no item) and `text`/`locator` are what was cited.
+     */
+    state?: "current" | "lost";
 }
 
 /**
