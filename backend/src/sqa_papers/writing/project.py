@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from ..access.common import AccessError
+from ..access.common import AccessError, is_external, is_guest, origin_of
 from . import _ext
 
 ROLE_ORDER = ("viewer", "commenter", "editor", "owner")
@@ -27,29 +27,36 @@ class Who:
     token_id: str | None = None
     share_link_id: str | None = None
     guest_name: str | None = None
-    origin: str = "user"  # ydoc_updates.origin of edits made by this actor
+    origin: str = "user"  # ydoc_updates.origin of edits made by this actor (``access.common.origin_of``)
 
     @classmethod
     def of(cls, viewer: Any) -> Who:
         user = getattr(viewer, "user", None)
+        user_id = str(user.id) if user is not None else None
         token_id = getattr(viewer, "token_id", None)
-        return cls(project_id=str(viewer.project_id), role=viewer.role,
-                   user_id=str(user.id) if user is not None else None, token_id=token_id,
-                   share_link_id=getattr(viewer, "share_link_id", None),
-                   guest_name=getattr(viewer, "guest_name", None),
-                   origin="token" if token_id else "user" if user is not None else "guest")
+        link = getattr(viewer, "share_link_id", None)
+        return cls(project_id=str(viewer.project_id), role=viewer.role, user_id=user_id, token_id=token_id,
+                   share_link_id=link, guest_name=getattr(viewer, "guest_name", None),
+                   origin=origin_of(token_id, link, user_id))
 
     @property
     def is_external(self) -> bool:
-        """Agent tokens and anonymous share-link guests: confidential papers are invisible to them and
-        library item text reaches them only through the capped, budgeted, audited agent tools."""
-        return bool(self.token_id) or self.user_id is None
+        """Agent tokens, share-link visitors (signed in or not) and anonymous callers
+        (``access.common.is_external``): library item text reaches them only through the capped,
+        budgeted, audited agent tools, and they get none of the uncapped internal checks."""
+        return is_external(self.token_id, self.share_link_id, self.user_id)
 
     @property
     def hides_confidential(self) -> bool:
-        """Confidential project papers do not exist for share-link guests; agent tokens see them
-        (decision 2026-12-11; how much of a paper a token gets is ``access.visibility``)."""
-        return self.is_external and not self.token_id
+        """Confidential project papers and sources do not exist for share-link visitors, signed in or
+        not; agent tokens see them (decision 2026-12-11; how much a token gets is ``access.visibility``)."""
+        return is_guest(self.token_id, self.share_link_id, self.user_id)
+
+    @property
+    def is_person(self) -> bool:
+        """A signed-in project member acting in person: not a token, not a share-link visitor and not
+        the project chat agent (``origin='agent'``). Only people verify, dismiss and sign off."""
+        return not self.is_external and self.origin == "user"
 
     def can(self, min_role: str) -> bool:
         return role_rank(self.role) >= role_rank(min_role)

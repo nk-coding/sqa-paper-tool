@@ -75,7 +75,7 @@ def get(conn, who: Who, paper_id: str) -> dict:
 
 def _writable(conn, who: Who, paper_id: str) -> None:
     who.require("editor")
-    if who.share_link_id or not (who.user_id or who.token_id):  # like every paper change: never guests
+    if who.hides_confidential:  # like every paper change: never share-link visitors
         raise AccessError("Share-link guests cannot change papers.", "forbidden", 403)
     _require_visible(conn, who, paper_id)
     refs._lock(conn, who.project_id)

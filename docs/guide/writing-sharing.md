@@ -19,8 +19,10 @@ its git clone URL are shown **once**; only a hash is stored. The list shows when
 created, last used and when it expires.
 
 A guest opening the link (`/s/…`) is asked for a name once; others see it next to the guest's
-cursor and comments. Signed-in users who open a link use their account name, and members keep
-their own role. A guest's rail has **Files**, **Search & replace** and **Literature** only
+cursor and comments. Members who open a link keep their own role. Anyone else who opens it is a
+guest of the link, **signed in or not**: a signed-in visitor uses their account name and stays the
+author of what they write, but gets exactly what an anonymous guest of the same link gets (no
+confidential papers or sources, no verifying, no sign-off). A guest's rail has **Files**, **Search & replace** and **Literature** only
 (without the project's confidential papers): no chat, history, members, share links or settings.
 Every request made with a share link is written to the audit log.
 
@@ -31,8 +33,8 @@ edits are no longer accepted, without a reload.
 
 ### Guests and tokens are external
 
-Share-link guests and [agent tokens](./agent-tokens) count as **outside the platform**, like an
-external agent, even on an edit link:
+Share-link guests (whether or not they are signed in) and [agent tokens](./agent-tokens) count as
+**outside the platform**, like an external agent, even on an edit link:
 
 - **Confidential papers are invisible** to guests (agent tokens see them as capped excerpts since
   2026-12-11, [Agent tokens](./agent-tokens); everything else in this list holds for both): guests cannot add one to the references, see

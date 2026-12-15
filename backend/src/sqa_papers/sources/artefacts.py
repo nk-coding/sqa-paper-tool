@@ -41,7 +41,7 @@ def publish(conn, who: Who, text: str, *, title: str | None = None, key: str | N
     """Publish ``text`` (one HTML document) as a new artefact, or as a new version of the html source
     ``key`` (an artefact or an uploaded page). A new artefact is named by ``title``, else the page's
     ``<title>``."""
-    service._writer(who)
+    service.require_writer(who)
     text = str(text or "")
     if len(text) > html.MAX_BYTES:
         raise AccessError(f"an HTML artefact is at most {html.MAX_BYTES // 2**20} MB", "too_large", 413)

@@ -7,7 +7,7 @@
   :func:`whole_paper_allowed`: a non-confidential paper whole (full text, PDF), a confidential one
   only as capped, budgeted excerpts (:mod:`.budget`).
 - Share-link guests see only the non-confidential papers of their link's project
-  (:func:`hides_confidential`).
+  (:func:`hides_confidential`), signed in or not: a session never adds membership to a link.
 - The reuse lookup (another project adding the same paper) only ever offers papers that some
   project holds non-confidentially (:func:`reusable_sql`), never which project.
 
@@ -16,8 +16,9 @@ agent tokens all (confidential ones only as capped, budgeted excerpts: :func:`wh
 share-link guests only open ones (:func:`source_visible`).
 
 A viewer is anything with ``user_id``, ``project_id``, ``external`` and, for tokens, ``token_id``
-(attributes or dict keys): :class:`~.common.Viewer`, a ``ProjectViewer``-derived viewer, or
-``{"user_id": …, …}``. An external viewer without ``token_id`` is treated as a guest (the safe side).
+(attributes or dict keys): :class:`~.common.Viewer`, a ``ProjectViewer``, or ``{"user_id": …, …}``.
+``external`` comes from the one definition, :func:`~.common.is_external` (a token, a share link or
+nobody signed in). An external viewer without ``token_id`` is treated as a guest (the safe side).
 """
 
 from __future__ import annotations
@@ -41,8 +42,8 @@ def is_token(viewer: Any) -> bool:
 
 
 def hides_confidential(viewer: Any) -> bool:
-    """Confidential project papers do not exist for this viewer: share-link guests (and any external
-    viewer that is not an agent token). Members, the internal chat and agent tokens see them."""
+    """Confidential project papers do not exist for this viewer: share-link guests, signed in or not
+    (any external viewer that is not an agent token). Members, the internal chat and tokens see them."""
     return bool(_get(viewer, "external", False)) and not is_token(viewer)
 
 
@@ -76,7 +77,7 @@ def visible_ids_sql(viewer: Any) -> tuple[str, list]:
         if hides_confidential(viewer):
             sql += " AND NOT pp.confidential"
         params: list = [project_id]
-        if user_id:  # agent token: its user must still be a member of the token's project
+        if is_token(viewer) and user_id:  # its user must still be a member of the token's project
             sql += (" AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = pp.project_id"
                     " AND m.user_id = %s)")
             params.append(user_id)

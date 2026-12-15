@@ -146,7 +146,8 @@ verify and reject buttons and the note.
 
 ## Who may verify
 
-Signed-in project members from the commenter role up. Share-link guests and agents read the states
-and notes but cannot set them: only people verify. Signing off a validation group needs the editor
+Signed-in project members from the commenter role up. Share-link guests (also when they are signed
+in to an account that is not a member) and agents read the states and notes but cannot set them:
+only people verify. Signing off a validation group needs the editor
 role; managing groups and moving claims needs the editor role too (agents with `projects:write` may
 do that, guests only read the groups).

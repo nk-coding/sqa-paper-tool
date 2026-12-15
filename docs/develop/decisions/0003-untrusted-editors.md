@@ -2,6 +2,7 @@
 
 Status: proposed (2026-12-15). The policy answers below were decided by the user the same day; the
 design details await review. Containment of hostile content is [ADR 4](0004-one-pod-per-hostile-job).
+Section 1 is built; its outcome is described in [Accounts and sign-in](../auth#who-is-external).
 
 ## Context
 

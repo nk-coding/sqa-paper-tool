@@ -49,7 +49,7 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
 - `GET /bib` regenerates `sqa-refs.bib` when it is out of date (cheap no-op otherwise), so papers
   added to the project appear without hooks in the literature code.
 - **Confidential papers** stay in the managed bib (members must compile), but external callers —
-  agent tokens and share-link guests (`Who.is_external`) — never see them: `read_project_file`,
+  agent tokens and share-link guests, signed in or not (`Who.is_external`) — never see them: `read_project_file`,
   the raw route, the project search and ZIP downloads give `sqa-refs.bib` without their entries
   (`refs.external_bib`, a header comment counts the omitted ones), guests and tokens never join
   its live room (close code 4403), `GET /bib`, the project's paper list and `GET /claims` omit

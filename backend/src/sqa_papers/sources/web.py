@@ -40,12 +40,6 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _writer(who: Who) -> None:
-    if who.user_id is None:
-        raise AccessError("share-link guests cannot change sources", "forbidden", 403)
-    who.require("editor")
-
-
 def _set_fetch(conn, source_id: str, state: dict, *, merge: bool = True) -> None:
     sql = ("UPDATE sources SET settings = jsonb_set(settings, '{fetch}', "
            + ("coalesce(settings->'fetch', '{}'::jsonb) || %s" if merge else "%s") + "), updated_at = now() "
@@ -78,7 +72,7 @@ def _enabled() -> None:
 def add_link(conn, who: Who, url: str) -> dict:
     """A new web source for ``url`` with its fetch queued; a link the project has already answers that
     source (``existing: true``, nothing fetched: use refetch)."""
-    _writer(who)
+    service.require_writer(who)
     _enabled()
     target = fetch.check_url(url, fetch.policy())
     text = str(target.url)
@@ -94,7 +88,7 @@ def add_link(conn, who: Who, url: str) -> dict:
 
 def refetch(conn, who: Who, ident: str) -> dict:
     """Queue a new fetch of a web source (one at a time: a queued or running fetch is answered as is)."""
-    _writer(who)
+    service.require_writer(who)
     source = service.get(conn, who, ident)
     if source["kind"] != "web":
         raise AccessError(f"source {source['key']!r} is not a web link", "conflict", 409)

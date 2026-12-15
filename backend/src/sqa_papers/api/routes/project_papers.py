@@ -36,9 +36,9 @@ _CHUNK = 1024 * 1024
 
 
 def _external(viewer: ProjectViewer) -> bool:
-    """Share-link guests: confidential project papers do not exist for them. Agent tokens see them
-    (decision 2026-12-11, docs/PLAN.md §10) but cannot change the flag (``patch_paper``)."""
-    return bool(viewer.share_link_id) and not viewer.token_id
+    """Share-link guests, signed in or not: confidential project papers do not exist for them. Agent
+    tokens see them (decision 2026-12-11, docs/PLAN.md §10) but cannot change the flag (``patch_paper``)."""
+    return viewer.hides_confidential
 
 
 def _uid(viewer: ProjectViewer) -> str | None:

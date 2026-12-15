@@ -142,9 +142,9 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
 
 
 def require_person(who: Who) -> None:
-    """Verification is a human judgement: signed-in members in the browser, never tokens, guests
-    or the project chat agent."""
-    if who.origin != "user" or who.token_id or not who.user_id:
+    """Verification is a human judgement: signed-in members in the browser, never tokens, share-link
+    visitors (signed in or not, ADR 3 §1) or the project chat agent (``Who.is_person``)."""
+    if not who.is_person:
         raise AccessError("Only people verify claims; agents can read the states and notes.",
                           "forbidden", 403)
     who.require("commenter")

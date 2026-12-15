@@ -62,9 +62,10 @@ text lives in the Yjs document; anchors follow it).
 
 ## Only people verify
 
-`review.require_person(who)` accepts only `Who.origin == "user"` with a user and no token, from the
-commenter role up: agent tokens (REST route included), share-link guests and the project chat agent
-(origin `agent`) get 403. No agent tool and no chat tool calls `set_review` or dismisses a statement
+`review.require_person(who)` accepts only `Who.is_person` (a signed-in member: not external in the
+sense of `access.common.is_external`, origin `user`), from the commenter role up: agent tokens (REST
+route included), share-link guests — also a signed-in account that came through a link — and the
+project chat agent (origin `agent`) get 403 ([Accounts and sign-in](./auth#who-is-external)). No agent tool and no chat tool calls `set_review` or dismisses a statement
 (guard `test_verify_agents_can_read_but_never_set_verified.py`, which also scans `access/` and
 `chat/`). Agents read states and notes through `list_claim_reviews`. Parity: row `claims.verify`
 in [Agent parity](./agent-parity).
@@ -210,7 +211,7 @@ to by its index, and Home/End reach the ends of the whole queue.
   says `does_not_support`). `GET /verify?group=<id|none>` and `list_claim_reviews(group=…)` limit the
   queue (items and counts) to one group.
 - **Sign-off**: `PUT …/validation-groups/{id}/signoff {note}` needs a person (`review.require_person`:
-  no token, guest or chat agent) with the editor role, a group with at least one claim and every
+  no token, share-link visitor — signed in or not — or chat agent) with the editor role, a group with at least one claim and every
   member `verified`; otherwise 409 with `blocking: [{claim, fingerprint, status, path, sentence}]`.
   It stores `groups.fingerprint(members)` — sha256 (first 32 hex, like the claim fingerprint) over
   the sorted lines `<claim id> <claim fingerprint> <claim status>` — and logs it.

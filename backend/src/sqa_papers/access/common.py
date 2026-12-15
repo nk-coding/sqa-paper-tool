@@ -8,13 +8,36 @@ from typing import Any
 from ..config import settings
 
 
+def is_external(token_id: Any, share_link_id: Any, user_id: Any) -> bool:
+    """The one definition of "external" (ADR 3 §1, docs/develop/auth.md): an agent token, anyone who
+    came through a share link (signed in or not: a session never turns a link into membership), or
+    nobody signed in. Only signed-in project members (and the project chat acting for one) are
+    internal. ``Viewer.external``, ``ProjectViewer.external`` and ``Who.is_external`` all use it."""
+    return bool(token_id) or bool(share_link_id) or not user_id
+
+
+def is_guest(token_id: Any, share_link_id: Any, user_id: Any) -> bool:
+    """External but not an agent token: a share-link visitor or an anonymous caller. Confidential papers
+    and sources do not exist for guests; they never act as a person (verify, sign off) nor manage."""
+    return is_external(token_id, share_link_id, user_id) and not token_id
+
+
+def origin_of(token_id: Any, share_link_id: Any, user_id: Any) -> str:
+    """``ydoc_updates.origin`` / ``created_via`` of a caller: ``token``, ``guest`` for every share-link
+    visitor (a signed-in one keeps its ``user_id`` as author) and ``user`` for members. Recorded only;
+    no access decision reads it except ``review.require_person`` refusing the chat agent."""
+    if token_id:
+        return "token"
+    return "guest" if is_guest(token_id, share_link_id, user_id) else "user"
+
+
 @dataclass(frozen=True)
 class Viewer:
     """Who is asking, and through which project (``access.visibility``).
 
-    ``token_id`` (agent) or ``share_link_id`` (guest) set = external: caps, budget, audit, only the
-    non-confidential papers of ``project_id``. Internal (session) viewers see the papers of their
-    projects; with ``project_id`` only that project's."""
+    External (:func:`is_external`: a token, a share link or nobody signed in): caps, budget, audit;
+    guests only the non-confidential papers of ``project_id``. Internal (session) viewers see the
+    papers of their projects; with ``project_id`` only that project's."""
 
     user_id: str | None
     token_id: str | None = None
@@ -25,7 +48,7 @@ class Viewer:
 
     @property
     def external(self) -> bool:
-        return self.token_id is not None or self.share_link_id is not None
+        return is_external(self.token_id, self.share_link_id, self.user_id)
 
     def in_project(self, project_id: str | None) -> Viewer:
         return replace(self, project_id=str(project_id) if project_id else None)

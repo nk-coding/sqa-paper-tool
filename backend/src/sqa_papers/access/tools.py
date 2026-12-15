@@ -21,7 +21,7 @@ from .. import agent_guide, db, papers
 from ..auth.models import holds
 from ..config import settings
 from . import audit, budget, items, search, verify, visibility
-from .common import AccessError, Viewer, address, deep_link, jsonable
+from .common import AccessError, Viewer, address, deep_link, jsonable, origin_of
 from .resolve import find_papers, get_paper, require_ready, state_hint
 
 MCP_IMAGE_PX = 1024
@@ -459,7 +459,8 @@ def _project(conn, viewer: Viewer, min_role: str = "viewer", *, manuscript: bool
     if manuscript and not row["manuscript"]:
         raise AccessError("This project has no manuscript (related work only).", "no_manuscript", 409)
     who = wp.Who(project_id=str(row["id"]), role=role, user_id=viewer.user_id, token_id=viewer.token_id,
-                 origin="token" if viewer.external else "user")
+                 share_link_id=viewer.share_link_id,
+                 origin=origin_of(viewer.token_id, viewer.share_link_id, viewer.user_id))
     return row, who
 
 

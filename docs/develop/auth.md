@@ -40,6 +40,38 @@ guests and agent tokens do not sign in and are unaffected by the mode.
   belong to a project and are private to their owner unless shared with the project's members.
   There is no global library and no paper visible to everybody.
 
+## Who is external
+
+One definition ([ADR 3 §1](decisions/0003-untrusted-editors#_1-one-definition-of-external),
+`access.common.is_external`): a caller is **external** when it is an agent token, **or came
+through a share link**, or nobody is signed in. Only signed-in project members (and the project chat
+acting for one) are internal. Everything that hides confidential material or gates an internal
+feature asks this one function, through `Who.is_external` / `Who.hides_confidential` (writing),
+`access.common.Viewer.external`, `ProjectViewer.external` / `.hides_confidential`, the sources
+service's `viewer_of` and `access.visibility`.
+
+- **Resolution order** (`projects.access.resolve`): a bearer token; else a session of a **member**
+  (the membership role, even when a share token is sent too); else a share token. A signed-in
+  account that is not a member and sends a share token gets a viewer with the link's role, its
+  `user` and the link's `share_link_id`: a **guest** of that link (`access.common.is_guest`).
+- **Guests** (share links, signed in or not) see only open papers and sources, get evidence as
+  addresses without item text, no checker verdict or agent rationale, the filtered `sqa-refs.bib`
+  (raw route, zip, search; never the live room), no validation report, and none of the uncapped
+  internal checks (`/claims/{id}/verify`, `/suggest-evidence`, `/check`). On the access-layer path
+  (`visibility.visible_ids_sql`) a guest sees the link project's open papers; only tokens are checked
+  for their user's membership.
+- **Only people** verify, dismiss statements and sign off or revoke groups: `Who.is_person` (not
+  external, `origin = 'user'`, so neither guests, tokens nor the chat agent), checked by
+  `review.require_person`. Guests never manage validation groups or change sources and papers.
+- **Attribution**: `access.common.origin_of` gives `token`, `guest` for every share-link visitor,
+  else `user`. A signed-in guest's edits, comments and claims are stored with origin / `created_via`
+  `guest`, its `user_id` (the account stays the author, git snapshots name it) and the
+  `share_link_id`. `guest` is one of the values the existing CHECK constraints allow
+  (`ydoc_updates.origin`, `claims.created_via`, …), so no migration was needed; `origin` is recorded
+  only, and no access decision reads it except `is_person` refusing the chat agent (`agent`).
+- Guard: `tests/test_a_signed_in_stranger_with_a_share_link_is_a_guest.py` runs the guest rules for
+  viewer, commenter and editor links with a session as well as anonymously and compares the answers.
+
 ## Sign in with SQA (OIDC)
 
 `auth/oidc.py`, `auth/provisioning.py`, `api/routes/auth_oidc.py`; guards `tests/test_oidc_*.py`

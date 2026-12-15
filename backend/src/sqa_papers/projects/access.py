@@ -6,10 +6,14 @@ Resolution order for one request:
    project it was created in (other projects answer 404). It needs scope ``projects:read``
    (viewer-level) or ``projects:write`` (its user's membership role); with only
    ``projects:read`` the role is capped at ``viewer``. No fallback to other credentials.
-2. Session cookie of a project member — the membership role.
+2. Session cookie of a project member — the membership role (a member who also sends a share token
+   keeps it).
 3. Share token (``X-Share-Token`` header or ``?share=``) — the link's role
-   (``viewer``/``commenter``/``editor``, ``share.LINK_ROLES``), with the same rights as a member of that role;
-   the guest name comes URI-encoded in ``X-Guest-Name`` (``?guest=`` for websockets).
+   (``viewer``/``commenter``/``editor``, ``share.LINK_ROLES``); the guest name comes URI-encoded in
+   ``X-Guest-Name`` (``?guest=`` for websockets). A share-link visitor is a **guest** whether or not
+   it is signed in (ADR 3 §1, ``access.common.is_external``): the link's role, but no confidential
+   material and no person-only acts. A signed-in visitor keeps its account as author
+   (``user``, origin ``guest``, ``share_link_id``).
 
 Admins get **no** implicit access: like everybody else they see a project only as a member.
 Non-members (and links of other projects) get 404 so project ids are not probeable; missing
@@ -31,6 +35,7 @@ from uuid import UUID
 from fastapi import HTTPException, Request
 
 from .. import db
+from ..access.common import is_external, is_guest, origin_of
 from ..auth import sessions, tokens
 from ..auth.deps import bearer_token
 from ..auth.models import Principal, User, current_principal_var, current_user_var
@@ -54,10 +59,23 @@ class ProjectViewer:
     guest_name: str | None = None
 
     @property
+    def user_id(self) -> str | None:
+        return str(self.user.id) if self.user is not None else None
+
+    @property
+    def external(self) -> bool:
+        """A token, a share-link visitor (signed in or not) or anonymous (``access.common.is_external``)."""
+        return is_external(self.token_id, self.share_link_id, self.user_id)
+
+    @property
+    def hides_confidential(self) -> bool:
+        """Share-link visitors, signed in or not: confidential papers and sources do not exist for them."""
+        return is_guest(self.token_id, self.share_link_id, self.user_id)
+
+    @property
     def origin(self) -> str:
-        if self.token_id:
-            return "token"
-        return "guest" if self.user is None else "user"
+        """``guest`` for every share-link visitor; a signed-in one keeps its account as author."""
+        return origin_of(self.token_id, self.share_link_id, self.user_id)
 
     @property
     def display_name(self) -> str:
@@ -167,7 +185,7 @@ def check_role(viewer: ProjectViewer, principal: Principal | None, min_role: str
 
 def audit(conn, viewer: ProjectViewer, action: str, status: str = "ok") -> None:
     """One ``audit_log`` row for share-link and agent-token access; members are not logged."""
-    if not (viewer.token_id or viewer.share_link_id):
+    if not viewer.external:
         return
     detail = {"role": viewer.role, "share_link_id": viewer.share_link_id, "guest_name": viewer.guest_name}
     try:
@@ -198,7 +216,7 @@ def authorize(project_id: str, creds: Credentials, min_role: str, action: str, *
         viewer, principal = resolve(conn, project_id, creds)
         if viewer.token_id and not tokens_ok:
             raise AccessDenied(403, "agent tokens cannot do this", "forbidden")
-        if viewer.share_link_id and not guests_ok:
+        if viewer.hides_confidential and not guests_ok:  # every share-link visitor, signed in or not
             raise AccessDenied(403, "share links cannot do this", "forbidden")
         check_role(viewer, principal, min_role)
         audit(conn, viewer, action)

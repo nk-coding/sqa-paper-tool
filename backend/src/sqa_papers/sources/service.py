@@ -3,8 +3,8 @@
 Who may do what (ADR 2 §8, decisions 2026-12-14):
 
 - reading: members everything; agent tokens every source (confidential ones only as capped, budgeted
-  excerpts — the tools apply :mod:`sqa_papers.access.budget`); share-link guests open sources only
-  (confidential ones answer 404, like papers);
+  excerpts — the tools apply :mod:`sqa_papers.access.budget`); share-link guests (signed in or not,
+  ADR 3 §1) open sources only (confidential ones answer 404, like papers);
 - writing (upload, cite a project file, notes, remove): the editor role, people and agent tokens, never
   share-link guests;
 - the confidential flag: people with the editor role only (agent parity: excluded).
@@ -27,17 +27,19 @@ MAX_NOTE_NAME = 120
 
 
 def viewer_of(who: Who) -> dict:
-    """The ``access.visibility`` view of a :class:`Who` (members, tokens, guests)."""
+    """The ``access.visibility`` view of a :class:`Who` (members, tokens, guests; ``external`` is
+    ``access.common.is_external``: share-link visitors are guests even when signed in)."""
     return {"user_id": who.user_id, "project_id": who.project_id, "external": who.is_external,
-            "token_id": who.token_id}
+            "token_id": who.token_id, "share_link_id": who.share_link_id}
 
 
 def _hidden(who: Who) -> bool:
     return visibility.hides_confidential(viewer_of(who))
 
 
-def _writer(who: Who) -> None:
-    if who.user_id is None:
+def require_writer(who: Who) -> None:
+    """People and agent tokens with the editor role; never share-link visitors, signed in or not."""
+    if who.hides_confidential:
         raise AccessError("share-link guests cannot change sources", "forbidden", 403)
     who.require("editor")
 
@@ -166,7 +168,7 @@ def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) ->
     """An upload: a new source of the kind its name says (``.html`` → html; data: ``.csv``/``.tsv``,
     ``.json``, logs ``.log``/``.txt``/``.out``; ``.png``/``.jpg``/``.webp`` → image; else code), or a new
     version of the uploaded source ``key`` (its kind stays). HTML artefacts take uploads too."""
-    _writer(who)
+    require_writer(who)
     name = str(name or "").strip().rsplit("/", 1)[-1]
     if not name:
         raise AccessError("a file name is required", "invalid", 422)
@@ -194,7 +196,7 @@ def new_version(conn, who: Who, source: dict, data: bytes) -> dict:
 
 def add_project_file(conn, who: Who, path: str) -> dict:
     """Cite a project file: its source (created once), snapshotted now."""
-    _writer(who)
+    require_writer(who)
     row = project_files.ensure(conn, who.project_id, path, user_id=who.user_id,
                                via=paper_evidence.via_of(who))
     return brief(row)
@@ -202,7 +204,7 @@ def add_project_file(conn, who: Who, path: str) -> dict:
 
 def write_note(conn, who: Who, text: str, *, name: str | None = None, ident: str | None = None) -> dict:
     """A new note, or a new version of the note ``ident``."""
-    _writer(who)
+    require_writer(who)
     data = str(text or "").encode("utf-8")
     if ident:
         source = model.get(conn, who.project_id, ident)
@@ -221,7 +223,7 @@ def write_note(conn, who: Who, text: str, *, name: str | None = None, ident: str
 
 def remove(conn, who: Who, ident: str) -> dict:
     """Hide a source; its key stays reserved and the evidence citing it is lost (claims ``changed``)."""
-    _writer(who)
+    require_writer(who)
     source = get(conn, who, ident)
     model.remove(conn, source)
     lost = follow.lose_all(conn, source)
@@ -230,7 +232,7 @@ def remove(conn, who: Who, ident: str) -> dict:
 
 def set_confidential(conn, who: Who, ident: str, confidential: bool) -> dict:
     """People only (agent parity: excluded): the flag decides what tokens get whole and guests see."""
-    if who.token_id or who.user_id is None:
+    if who.is_external:
         raise AccessError("only members mark a source confidential", "forbidden", 403)
     who.require("editor")
     source = get(conn, who, ident)
@@ -242,7 +244,7 @@ def set_row_key(conn, who: Who, ident: str, row_key: list[str] | None) -> dict:
     """The columns that identify a CSV/TSV source's rows across versions (``settings.row_key``; empty or
     None: rows follow by content). Checked against the head: the columns exist and identify every row.
     It changes how evidence follows later versions, not the evidence already followed."""
-    _writer(who)
+    require_writer(who)
     source = get(conn, who, ident)
     head = model.version(conn, source)
     if source["kind"] != "data" or (head.meta or {}).get("format") not in ("csv", "tsv"):
