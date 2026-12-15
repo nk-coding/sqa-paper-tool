@@ -42,7 +42,7 @@ from pycrdt import Awareness
 
 from .. import db
 from ..config import settings
-from . import presence, protocol, relay, store
+from . import identity, presence, protocol, relay, store
 from .model import Actor
 from .text import EMPTY_UPDATE, load_doc
 
@@ -76,6 +76,8 @@ class Client:
         self.ws, self.actor, self.can_write = ws, actor, can_write
         self.presence = entry
         self.awareness_ids: set[int] = set()
+        seed = str(actor.user_id or actor.token_id or actor.share_link_id or id(self))
+        self.stamp = identity.Stamp(entry.name if entry is not None else "?", identity.colour_for(seed))
         self.relay = relay.Throttle()
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue()
         self.closed = False
@@ -234,7 +236,11 @@ class Room:
         elif message.kind == protocol.MSG_SYNC and message.sub in (protocol.SYNC_STEP2, protocol.SYNC_UPDATE):
             await self._client_update(client, message.payload)
         elif message.kind == protocol.MSG_AWARENESS:
-            _decoding(self.awareness.apply_awareness_update, message.payload, client)
+            # Only the socket's own client id, under the name and colour the server gave it (ADR 3 §9).
+            update = _decoding(identity.stamp, message.payload, client.stamp,
+                               lambda i: i in self.awareness.states and i not in client.awareness_ids)
+            if update is not None:
+                _decoding(self.awareness.apply_awareness_update, update, client)
         elif message.kind == protocol.MSG_QUERY_AWARENESS:
             ids = list(self.awareness.states)
             client.send(protocol.awareness(self.awareness.encode_awareness_update(ids)))

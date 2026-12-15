@@ -11,7 +11,9 @@ Access is re-checked while the socket is open: every ``events.RECHECK_SECONDS`` 
 closes the socket with 4401; a role below editor makes it read-only (and editor again writable).
 
 Every socket is listed in the project presence (``ydocs.presence``) under an opaque per-connection
-key with the viewer's display name (guests: their guest name) and its awareness cursor colour.
+key with the viewer's display name (guests: "<guest name> (guest)", tokens "(agent)") and its cursor
+colour. Both are stamped by the server into the socket's awareness state, and a socket may only update
+its own awareness client id (``ydocs.identity``).
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from fastapi import APIRouter, Depends, WebSocket
 
 from ... import db
 from ...projects import events
-from ...ydocs import presence, rooms
+from ...ydocs import identity, presence, rooms
 
 log = logging.getLogger(__name__)
 
@@ -150,6 +152,7 @@ async def ydoc_socket(websocket: WebSocket, project_id: str, file_id: str,
         return
     can_write = writable(viewer, bool(file["generated"]))
     watch = access_watch(websocket, project_id, bool(file["generated"]))
-    entry = presence.Presence(project_id, viewer.display_name) if hasattr(viewer, "display_name") else None
+    # The name others see is the server's: guests marked "(guest)", tokens "(agent)" (ADR 3 §9).
+    entry = presence.Presence(project_id, identity.label(viewer)) if hasattr(viewer, "display_name") else None
     await rooms.serve(websocket, lambda: _receive(websocket), str(file["id"]), viewer.actor(), can_write,
                       watch=watch, entry=entry)

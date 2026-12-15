@@ -1,7 +1,8 @@
 """Guards: project presence (``presence`` SSE events) lists every live document socket of all API
 processes under an opaque per-connection key, with the server's name for it (the user's display
-name, a guest's guest name; never a name the browser claims), the awareness cursor colour and the
-file. It never carries user ids, so guests may receive it. Rows of a dead process expire."""
+name, a guest's guest name marked "(guest)"; never a name the browser claims), the cursor colour the
+server stamped (never the browser's) and the file. It never carries user ids, so guests may receive
+it. Rows of a dead process expire."""
 # ruff: noqa: F811
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from live_api_processes import AwareClient, live_apis, until
 from sqa_papers import db
 from sqa_papers.config import settings
 from sqa_papers.projects import events
-from sqa_papers.ydocs import presence, rooms
+from sqa_papers.ydocs import identity, presence, rooms
 
 
 @pytest.fixture
@@ -68,12 +69,14 @@ def test_a_guest_sees_who_is_where_but_no_user_ids(two_apis, app):
         guest = await AwareClient.open(guest_url)
         await until(lambda: len(seen[-1]["users"]) == 2 and any(u["color"] for u in seen[-1]["users"]))
         last = seen[-1]
-        assert sorted(u["name"] for u in last["users"]) == sorted([user["display_name"], "Gast Gustav"])
+        names = sorted([user["display_name"], "Gast Gustav (guest)"])
+        assert sorted(u["name"] for u in last["users"]) == names
         assert all(re.fullmatch(r"[0-9a-f]{16}", u["key"]) and u["file_id"] == file_id for u in last["users"])
-        assert {u["name"]: u["color"] for u in last["users"]}[user["display_name"]] == "#ff0000"
+        colour = {u["name"]: u["color"] for u in last["users"]}[user["display_name"]]
+        assert colour in identity.PALETTE  # the server's colour, not the claimed #ff0000
         assert str(user["id"]) not in "".join(e["raw"] for e in seen)
         await member.close()
-        await until(lambda: [u["name"] for u in seen[-1]["users"]] == ["Gast Gustav"])
+        await until(lambda: [u["name"] for u in seen[-1]["users"]] == ["Gast Gustav (guest)"])
         await guest.close()
         await until(lambda: seen[-1]["users"] == [])
         sse.cancel()

@@ -98,6 +98,13 @@ processes as `NOTIFY yawareness '{"f": file_id, "o": origin, "u": base64(update)
 `LISTEN` connection also listens on `yawareness` and applies the others' updates to the open room,
 which broadcasts them to its clients.
 
+- **Identity is the server's** (ADR 3 §9, `ydocs/identity.py`). Every awareness message of a socket
+  passes `identity.stamp` before the room applies it: the socket owns one Yjs client id, the first
+  it announces that no other peer holds, and entries for any other id are dropped, so nobody moves or
+  removes another peer's cursor. `user.name` and `user.color` are replaced by the socket's: the
+  name the server resolved (`identity.label`: display name; share-link visitors "Name (guest)",
+  agent tokens "Name (agent)") and a palette colour derived from the user, token or link. The
+  browser's own local state keeps what it set; everyone else sees the stamp.
 - **Throttle.** Per client at most one relayed update every 100 ms (`relay.INTERVAL`); changes in
   between are coalesced: the update is encoded when it is sent, so it carries the newest state.
 - **Size.** Postgres allows NOTIFY payloads below 8000 bytes; a relay payload over 7900 bytes is
@@ -113,8 +120,8 @@ is the `presence` project event, `{users: [{key, name, color, file_id}], total}`
 (`ydocs/presence.py`):
 
 - Every document websocket has a row in `project_presence` (unlogged table): written when it
-  joins, deleted when it leaves, `color` updated from the awareness `user.color` (only
-  `#rgb`…`#rrggbbaa`). Each change publishes the whole list (at most 30 entries sorted by name;
+  joins, deleted when it leaves, `color` updated from the (server-stamped) awareness `user.color`
+  (only `#rgb`…`#rrggbbaa`). Each change publishes the whole list (at most 30 entries sorted by name;
   `total` counts all), so payloads stay far below the NOTIFY limit.
 - **Ordering.** Each change re-reads the list under a per-project transaction lock
   (`presence:<project>`), so two changes made at the same moment on different replicas (a cursor
@@ -122,7 +129,8 @@ is the `presence` project event, `{users: [{key, name, color, file_id}], total}`
   event always shows both.
 - **Privacy.** `key` is a random id per connection, never a user id, so members, guests and
   tokens all receive the same list. `name` is the server's name for the connection (the user's
-  display name, a share-link guest's guest name), not what the browser puts into its awareness:
+  display name, a share-link guest's guest name marked "(guest)"), not what the browser puts into its
+  awareness:
   nobody can appear as someone else. `file_id` is null once the file was deleted.
 - **Expiry.** The process holding a socket refreshes its rows every 15 s (re-inserting rows that
   vanished, e.g. after a database crash truncated the unlogged table). Rows without a heartbeat
@@ -132,7 +140,8 @@ is the `presence` project event, `{users: [{key, name, color, file_id}], total}`
   follows the events.
 
 Guards: `test_ydocs_awareness_reaches_browsers_on_another_api_process.py` (two app instances on
-one database) and `test_projects_presence_shows_guests_by_name_and_never_user_ids.py`.
+one database), `test_projects_presence_shows_guests_by_name_and_never_user_ids.py` and
+`test_a_peer_shows_only_the_server_given_name_and_only_its_own_cursor.py`.
 
 ## Server-side writes
 

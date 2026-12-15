@@ -2,7 +2,8 @@
 
 Two app instances (separate uvicorn servers and event loops, one database) stand for two API
 replicas. A browser on one sees the cursor of a browser on the other, also when it opens the file
-later (the new room asks the others), and sees it disappear when that browser leaves. Oversized
+later (the new room asks the others), and sees it disappear when that browser leaves. The name is the
+server's stamp, never the one the browser claimed (``ydocs.identity``). Oversized
 updates are dropped rather than split, and each client's relay is throttled. Access is stubbed.
 """
 # ruff: noqa: F811
@@ -43,9 +44,10 @@ def test_a_cursor_on_one_api_process_appears_on_the_other(two_apis):
         ada = await AwareClient.open(first + path)
         await ada.set_state(_cursor("Ada", 3))
         bob = await AwareClient.open(second + path)  # room created later: asks process one
-        await until(lambda: [s["user"]["name"] for s in bob.others().values()] == ["Ada"])
+        await until(lambda: [s["cursor"]["anchor"] for s in bob.others().values()] == [3])
+        assert [s["user"]["name"] for s in bob.others().values()] != ["Ada"]  # stamped by the server
         await bob.set_state(_cursor("Bob", 7))
-        await until(lambda: [s["user"]["name"] for s in ada.others().values()] == ["Bob"])
+        await until(lambda: [s["cursor"]["anchor"] for s in ada.others().values()] == [7])
         await ada.set_state(_cursor("Ada", 9))
         await until(lambda: [s["cursor"]["anchor"] for s in bob.others().values()] == [9])
         await ada.close()
