@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 import gzip
+import io
 import posixpath
 import re
 
 _INPUT_RE = re.compile(rb"^(Input:\d+:)(.*)$")
+# Largest inflated SyncTeX file handled. A real one is a few MB per 100 pages; a document can make
+# the engine write a small .synctex.gz that inflates to gigabytes. Over the cap the build simply
+# has no SyncTeX (``SynctexTooLarge`` is a ValueError, which the caller treats as "no SyncTeX").
+MAX_SYNCTEX_INFLATED = 128 * 1024 * 1024
+
+
+class SynctexTooLarge(ValueError):
+    """The SyncTeX output inflates past ``MAX_SYNCTEX_INFLATED``."""
 
 
 def relative_source(path: str, roots: list[str]) -> str:
@@ -22,8 +31,12 @@ def relative_source(path: str, roots: list[str]) -> str:
 
 
 def rewrite_synctex(data: bytes, roots: list[str]) -> bytes:
-    """gunzip, rewrite ``Input:<tag>:<path>`` lines to project-relative paths, gzip."""
-    raw = gzip.decompress(data)
+    """gunzip (at most ``MAX_SYNCTEX_INFLATED`` bytes, else ``SynctexTooLarge``), rewrite
+    ``Input:<tag>:<path>`` lines to project-relative paths, gzip."""
+    with gzip.GzipFile(fileobj=io.BytesIO(data)) as fh:
+        raw = fh.read(MAX_SYNCTEX_INFLATED + 1)
+    if len(raw) > MAX_SYNCTEX_INFLATED:
+        raise SynctexTooLarge(f"SyncTeX inflates past {MAX_SYNCTEX_INFLATED // 2**20} MB")
     lines = raw.split(b"\n")
     for i, line in enumerate(lines):
         if not line.startswith(b"Input:"):

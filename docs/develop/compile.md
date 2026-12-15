@@ -509,7 +509,10 @@ pod start-up time, the NetworkPolicies, RBAC and TLS to the real API server are 
 
 SyncTeX records absolute paths (`/work/sec/intro.tex` inside the sandbox). The service rewrites
 every `Input:` line of `output.synctex.gz` to the project-relative path before returning it, so
-the browser can map PDF positions to project files directly.
+the browser can map PDF positions to project files directly. It inflates at most
+`MAX_SYNCTEX_INFLATED` (128 MB, `compiler/sqa_compiler/outputs.py`; a real file is a few MB per
+100 pages): a document can make the engine write a small file that inflates to gigabytes, and
+past the cap the build simply has no SyncTeX (not an error).
 
 In the browser, `lib/synctex/` fetches the build's `.synctex.gz`, gunzips it with
 `DecompressionStream`, parses it once per build and answers **forward** (line → page and
