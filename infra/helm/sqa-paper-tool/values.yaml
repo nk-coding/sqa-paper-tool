@@ -104,6 +104,13 @@ config:
   pdfPositions: "true"
   pdfPositionsMaxMarkers: "20000"
   gitSnapshotIdle: "120"
+  # Storage and git quotas (docs/develop/data-model.md, git-bridge.md): per project MB and files, per
+  # repository MB, per push MB; hours an unreferenced blob is kept before garbage collection.
+  projectMaxMb: "2048"
+  projectMaxFiles: "20000"
+  gitRepoMaxMb: "1024"
+  gitPushMaxMb: "200"
+  blobGcGraceHours: "24"
   # Additional plain env vars for backend and worker.
   extraEnv: {}
 

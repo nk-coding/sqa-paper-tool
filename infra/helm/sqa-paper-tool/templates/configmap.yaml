@@ -53,6 +53,11 @@ data:
   PDF_POSITIONS: {{ .Values.config.pdfPositions | quote }}
   PDF_POSITIONS_MAX_MARKERS: {{ .Values.config.pdfPositionsMaxMarkers | quote }}
   GIT_SNAPSHOT_IDLE: {{ .Values.config.gitSnapshotIdle | quote }}
+  PROJECT_MAX_MB: {{ .Values.config.projectMaxMb | quote }}
+  PROJECT_MAX_FILES: {{ .Values.config.projectMaxFiles | quote }}
+  GIT_REPO_MAX_MB: {{ .Values.config.gitRepoMaxMb | quote }}
+  GIT_PUSH_MAX_MB: {{ .Values.config.gitPushMaxMb | quote }}
+  BLOB_GC_GRACE_HOURS: {{ .Values.config.blobGcGraceHours | quote }}
   {{- range $k, $v := .Values.config.extraEnv }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}

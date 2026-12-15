@@ -194,6 +194,8 @@ Built alongside, with their guard tests:
   `receive.maxInputSize`; a per-repository quota; a small upload-pack buffer.
 - **Storage:** one per-project byte and file quota in the store; streamed zips; blob garbage
   collection; `purge_expired` scheduled.
+  Built (Git, Storage): docs/develop/git-bridge.md "Request bodies", docs/develop/data-model.md
+  "Storage quotas and housekeeping".
 - **Chat:** an allow-listed model; per-user turn limits; agent-authored replacements are withheld
   from external callers until a member accepts. Built: docs/develop/writing-agents.md ("Limits",
   "Suggestions").
