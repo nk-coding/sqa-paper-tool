@@ -23,6 +23,7 @@ the paper, your note and a state pill (ready papers need none):
 | processing | The PDF is queued or being analysed |
 | missing PDF | Known by identifier, no PDF yet (formerly the *Wanted PDFs* inbox) |
 | failed | The analysis failed; the reader's *Processing* tab shows why |
+| partial | Analysed, but without GROBID (it was unreachable or could not read the PDF): sentences, figures and tables are citable, sections, parsed references and citations are missing. The reader's structure panel says so; an admin can re-analyse it |
 
 Filter the list by text (title, author, key, DOI, note) and by state (the pills with their
 counts). The list follows changes by itself: a paper added by identifier shows its title as

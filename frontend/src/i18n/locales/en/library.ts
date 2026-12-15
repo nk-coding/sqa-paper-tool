@@ -38,6 +38,8 @@ export default {
         confidentialOff: "Mark as confidential",
         confidentialHint: "Confidential papers are never offered to other projects and are invisible to agent tokens and share-link guests.",
         remove: "Remove from project",
+        partial: "Partial",
+        partialHint: "Analysed without GROBID: no sections, parsed references or citations. An admin can re-analyse it.",
         confirmRemove: "Remove “{title}” from this project? Its note, key and claims here go with it.",
     },
     search: {
@@ -86,6 +88,7 @@ export default {
         copyAddress: "Copy agent address",
         tabs: { outline: "Outline", figures: "Figures", tables: "Tables", equations: "Equations", references: "References", processing: "Processing" },
         emptyTab: "Nothing extracted.",
+        partial: "Partial analysis: GROBID did not run on this paper, so it has no sections, parsed references or citations. Its sentences, figures and tables are there. An admin can re-analyse it.",
         notReady: "The analysis has not finished yet.",
         processing: { status: "Status", error: "Error", processedAt: "Processed", searchable: "Semantic search", searchableCount: "{n} of {total} passages searchable", warnings: "Warnings" },
         page: "p. {page}",

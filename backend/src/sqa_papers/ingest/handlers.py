@@ -15,6 +15,12 @@ is analysed already: no reuse of a twin (whose analysis may be the thin one bein
 stays ``ready`` and readable until the new items replace the old in one transaction, and a failed run
 keeps the old analysis. Whenever a file's items are replaced, its claim evidence follows its sentences
 in that transaction (``writing.evidence_follow``); the job result reports what moved and what was lost.
+
+An **unreachable GROBID** (refused, gone mid-request, busy) is usually back within a minute (a killed
+container restarts): before the job's last attempt that fails the job, which the worker retries with
+backoff, and the paper stays as it is; the last attempt waits up to ``GROBID_WAIT`` for GROBID, then
+analyses without it. Such a paper is ``ready`` but partial (no sections, references or citations), and
+says so (``ingest.gaps``); ``sqa-papers reanalyse --partial`` repairs them once GROBID is back.
 """
 
 from __future__ import annotations
@@ -25,16 +31,20 @@ from pathlib import Path
 from psycopg.types.json import Jsonb
 
 from sqa_papers import blobs, db
-from sqa_papers.jobs import enqueue, handler
+from sqa_papers.jobs import enqueue, handler, last_attempt
 
 from . import describe, pipeline
 from ._cfg import setting
+from .grobid import GrobidUnavailable
 from .model import Analysis
 from .store import pg_safe, save_analysis
 
 # Docling on CPU and a model call per figure take long on a big paper: past this the worker gives up
 # on the job (jobs.handler deadline) and the retry starts over.
 DEADLINE = 3 * 3600.0
+# The last attempt waits this long for an unreachable GROBID; one killed for memory took about a minute
+# to restart and load its models.
+GROBID_WAIT = 180.0
 
 log = logging.getLogger(__name__)
 
@@ -193,7 +203,10 @@ def ingest_file(payload: dict) -> dict:
     if reused is not None:
         return reused
     try:
-        analysis = pipeline.analyse(Path(blobs.path_for(row["sha256"])))
+        analysis = pipeline.analyse(Path(blobs.path_for(row["sha256"])), grobid_retry=not last_attempt(),
+                                    grobid_wait=GROBID_WAIT)
+    except GrobidUnavailable:  # not the last attempt: the worker retries the job, the paper waits as it is
+        raise
     except Exception as exc:
         _mark_failed(file_id, row["paper_id"], f"{type(exc).__name__}: {exc}", again)
         raise

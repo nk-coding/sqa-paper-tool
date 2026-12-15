@@ -60,9 +60,9 @@ services:
     init: true
     ulimits:
       core: 0
-    mem_limit: 4g
-    # No healthcheck: the image's tools vary between tags. The worker retries an ingest job
-    # (3 attempts with backoff) while GROBID is still loading its models.
+    mem_limit: 6g  # ~4.1 GiB peak for one paper (docs/develop/deployment.md, "GROBID")
+    # No healthcheck: the image's tools vary between tags. While GROBID is unreachable (still loading its
+    # models) the worker retries an ingest job, and its last attempt waits for GROBID (docs/develop/ingest.md).
 
   # LaTeX compile service (infra/Dockerfile.compiler). Each run is sandboxed with bubblewrap
   # (no network, read-only system, only the project directory writable, no nested user namespaces)

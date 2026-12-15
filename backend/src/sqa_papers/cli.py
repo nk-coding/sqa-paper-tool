@@ -150,12 +150,18 @@ def _wait_for(job_id: int) -> dict:
 
 
 def cmd_reanalyse(args: argparse.Namespace) -> int:
-    """Queue a re-analysis of a paper's current file; ``--wait`` prints how its evidence followed."""
+    """Queue a re-analysis of a paper's current file; ``--wait`` prints how its evidence followed;
+    ``--partial`` queues one for every paper analysed without GROBID (``--dry-run``: only list them)."""
     import json
 
     from . import db
     from .ingest import reanalysis
 
+    if args.partial == bool(args.paper):
+        print("error: name a paper or --partial (not both)", file=sys.stderr)
+        return 2
+    if args.partial:
+        return _reanalyse_partial(args.dry_run)
     with db.connection() as conn:
         paper = _reanalysis_target(conn, args.paper)
         if paper is None:
@@ -171,6 +177,24 @@ def cmd_reanalyse(args: argparse.Namespace) -> int:
     found = _wait_for(started["job_id"])
     print(json.dumps(found, indent=2, default=str))
     return 0 if found["status"] == "done" else 1
+
+
+def _reanalyse_partial(dry_run: bool) -> int:
+    from . import db
+    from .ingest import reanalysis
+
+    with db.connection() as conn:
+        found = reanalysis.partial(conn)
+        for row in found:
+            line = f"{row['id']}  {row['ref']}  project {row['project_id']}"
+            if dry_run:
+                print(line)
+                continue
+            started = reanalysis.start(conn, str(row["id"]))
+            print(f"{line}  " + ("queued" if started["queued"] else "already queued or running")
+                  + f": job {started['job_id']}")
+    print(f"{len(found)} papers analysed without GROBID" + ("" if dry_run else "; re-analyses queued"))
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -200,8 +224,12 @@ def build_parser() -> argparse.ArgumentParser:
     embed.set_defaults(func=cmd_embed_missing)
     again = sub.add_parser("reanalyse", help="analyse a paper's current file again; its claim evidence "
                            "follows its sentences, evidence whose sentence is gone becomes lost")
-    again.add_argument("paper", help="paper id, or a ref (doi:…, arxiv:…, sqa:…) one project holds")
+    again.add_argument("paper", nargs="?",
+                       help="paper id, or a ref (doi:…, arxiv:…, sqa:…) one project holds")
     again.add_argument("--wait", action="store_true", help="wait for the job and print its evidence report")
+    again.add_argument("--partial", action="store_true",
+                       help="every paper analysed without GROBID (no sections, references, citations)")
+    again.add_argument("--dry-run", action="store_true", help="with --partial: only list the papers")
     again.set_defaults(func=cmd_reanalyse)
     return parser
 

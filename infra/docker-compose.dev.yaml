@@ -26,7 +26,7 @@ services:
     init: true
     ulimits:
       core: 0
-    mem_limit: 4g
+    mem_limit: 6g  # ~4.1 GiB peak for one paper (docs/develop/deployment.md, "GROBID")
     ports: ["127.0.0.1:${DEV_GROBID_PORT:-8070}:8070"]
 
   # LaTeX compile service; sandbox options as in docker-compose.yaml (see the comments there and

@@ -59,7 +59,7 @@ def analysis(texts: list[str], *, references: int = 0, page: int = 1) -> Analysi
 
 def reanalyse(monkeypatch, file_id, result: Analysis) -> dict:
     """Run the ``ingest_file`` job of a re-analysis of ``file_id`` with ``result`` as the pipeline's."""
-    monkeypatch.setattr(pipeline, "analyse", lambda _path: result)
+    monkeypatch.setattr(pipeline, "analyse", lambda _path, **_: result)
     return handlers.ingest_file({"file_id": str(file_id), "reanalysis": True})
 
 

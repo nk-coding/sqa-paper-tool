@@ -1,6 +1,7 @@
 """Re-analyse a paper's current file (docs/develop/ingest.md, "Re-analysing a file").
 
-For repairs, by an operator: ``sqa-papers reanalyse <paper>`` or ``POST /api/admin/papers/{id}/reanalyse``.
+For repairs, by an operator: ``sqa-papers reanalyse <paper>`` or ``POST /api/admin/papers/{id}/reanalyse``;
+``sqa-papers reanalyse --partial`` queues one for every paper analysed without GROBID (``ingest.gaps``).
 It queues an ``ingest_file`` job with ``reanalysis: true`` (``ingest.handlers``): the pipeline runs again
 on the same bytes, the paper stays readable meanwhile, and the claim evidence of the file follows its
 sentences into the new items (``writing.evidence_follow``); the job result counts what stayed, moved,
@@ -13,6 +14,8 @@ from __future__ import annotations
 import uuid
 
 from sqa_papers.jobs import enqueue
+
+from .gaps import PARTIAL_SQL
 
 
 class ReanalysisError(Exception):
@@ -29,6 +32,13 @@ def candidates(conn, ref: str) -> list[dict]:
         where, arg = "lower(ref) = lower(%s)", str(ref).strip()
     return conn.execute(f"SELECT id, ref, project_id, state, current_file_id FROM papers WHERE {where} "
                         "ORDER BY created_at", (arg,)).fetchall()
+
+
+def partial(conn) -> list[dict]:
+    """Ready papers whose current analysis lacks GROBID's layers (``gaps.missing_layers``), oldest first."""
+    return conn.execute(f"SELECT p.id, p.ref, p.project_id, p.state, p.current_file_id FROM papers p "
+                        f"WHERE p.current_file_id IS NOT NULL AND {PARTIAL_SQL} ORDER BY p.updated_at, p.id"
+                        ).fetchall()
 
 
 def running(conn, file_id: str) -> dict | None:

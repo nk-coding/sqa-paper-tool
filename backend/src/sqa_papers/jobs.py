@@ -1,7 +1,9 @@
 """Job queue on the ``jobs`` table.
 
 Producers call ``enqueue(kind, payload)``. Consumers register with ``@handler("kind")``;
-a handler gets the payload dict and may return a JSON-able result stored on the row.
+a handler gets the payload dict and may return a JSON-able result stored on the row; a handler that
+raises is requeued with backoff until ``MAX_ATTEMPTS``, and may ask ``last_attempt()`` whether a failure
+now would be final (e.g. to retry a transient outage, but degrade on the last attempt).
 The worker (``sqa_papers.worker``) claims rows with ``FOR UPDATE SKIP LOCKED``.
 """
 
@@ -9,7 +11,9 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -58,6 +62,26 @@ def handlers() -> dict[str, Handler]:
 
 def deadline_of(kind: str) -> float:
     return _deadlines.get(kind, DEFAULT_DEADLINE)
+
+
+_attempt: ContextVar[int | None] = ContextVar("job_attempt", default=None)
+
+
+@contextmanager
+def attempt(number: int) -> Iterator[None]:
+    """While the worker runs a job: the attempt it is on (1-based), for ``last_attempt``."""
+    token = _attempt.set(number)
+    try:
+        yield
+    finally:
+        _attempt.reset(token)
+
+
+def last_attempt() -> bool:
+    """Whether a failure of the running job is final (``fail`` will not requeue it); True outside a
+    worker job, where nothing retries."""
+    number = _attempt.get()
+    return number is None or number >= MAX_ATTEMPTS
 
 
 def model_of(kind: str) -> str | None:

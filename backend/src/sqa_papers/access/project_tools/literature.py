@@ -14,7 +14,8 @@ from . import limits
 from .common import Result, decode_b64, project, result, tool
 
 _FIELDS = ("ref", "title", "authors", "year", "venue", "doi", "arxiv_id", "state", "wanted", "key",
-           "note", "source", "confidential", "claim_count", "added_at", "page_count", "file_version")
+           "note", "source", "confidential", "claim_count", "added_at", "page_count", "file_version",
+           "missing_layers")
 
 
 def _row(row: dict) -> dict:
@@ -32,8 +33,9 @@ def _regenerate(conn, project_id: str) -> None:
 
 @tool("list_project_papers", "read",
       "The project's literature with state (ready, processing, registered = PDF missing, failed), "
-      "BibTeX key, note, claim count and `confidential` (confidential: capped excerpts only; others can be "
-      "read whole with get_paper_text / get_paper_pdf); `state` filters (or 'wanted'), `q` searches.")
+      "BibTeX key, note, claim count, `confidential` (confidential: capped excerpts only; others can be "
+      "read whole with get_paper_text / get_paper_pdf) and `missing_layers` (a ready paper analysed without "
+      "GROBID: no sections, references, citations); `state` filters (or 'wanted'), `q` searches.")
 def list_project_papers(conn, viewer: Viewer, state: str = "", q: str = "") -> Result:
     _row_, who = project(conn, viewer, manuscript=False)
     rows = project_papers.list_for(conn, who.project_id, external=hides_confidential(viewer),

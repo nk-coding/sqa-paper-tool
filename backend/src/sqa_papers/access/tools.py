@@ -28,6 +28,7 @@ from pydantic import TypeAdapter, ValidationError
 from .. import agent_guide, db, llm_usage, papers
 from ..auth.models import holds
 from ..config import settings
+from ..ingest import gaps
 from . import audit, budget, items, search, verify, visibility
 from .common import AccessError, Viewer, address, deep_link, jsonable, origin_of
 from .resolve import find_papers, get_paper, require_ready, state_hint
@@ -195,7 +196,14 @@ def _brief(viewer: Viewer, paper: dict) -> dict:
         "ref": paper["ref"], "paper_id": paper["id"], "title": paper.get("title"),
         "authors": authors[:3] + (["et al."] if len(authors) > 3 else []), "year": paper.get("year"),
         "venue": paper.get("venue"), "state": paper["state"], "link": _link(viewer, paper["id"]),
+        **_gaps(paper),
     }
+
+
+def _gaps(paper: dict) -> dict:
+    """What a partial analysis lacks and why (``ingest.gaps``); nothing for a complete one."""
+    missing = gaps.missing_layers(paper)
+    return {"missing_layers": missing, "note": gaps.note(paper)} if missing else {}
 
 
 def _sentence(viewer: Viewer, paper: dict, row: dict) -> dict:
@@ -300,6 +308,8 @@ def _list(conn, viewer: Viewer, paper: str, kind: str) -> Result:
     for e in entries:
         e["address"] = address(row["ref"], e["key"])
     data = {"paper": row["ref"], "paper_id": row["id"], kind + "s": entries}
+    if kind == "reference":  # none parsed in a partial analysis: say why rather than just []
+        data.update(_gaps(row))
     return _metered(conn, viewer, row, data, _LISTED_TEXT[kind], entries=entries)
 
 

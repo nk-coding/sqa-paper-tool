@@ -6,7 +6,9 @@ The worker runs `ingest_file` for every uploaded PDF version (`sqa_papers/ingest
 2. **GROBID** (`processFulltextDocument`, `segmentSentences=1`,
    `teiCoordinates=s,head,ref,biblStruct,figure,formula`, consolidation **off** so nothing
    is sent to Crossref) — header metadata, abstract, section heads, sentences with
-   coordinates, bibliography, in-text citation callouts (`cites` links).
+   coordinates, bibliography, in-text citation callouts (`cites` links). If GROBID cannot be asked,
+   the job retries before the analysis goes on without it ([When GROBID is unreachable](#when-grobid-is-unreachable));
+   a paper analysed without it is [partial](#a-partial-analysis) and says so.
 3. **Docling** (standard CPU pipeline; optional extra `ingest`) — section tree, figures and
    tables with boxes and captions, table cells (TableFormer), formulas as LaTeX, OCR for
    pages without a text layer. Without Docling the pipeline runs on GROBID + PDFium only; without GROBID too, the text layer
@@ -109,11 +111,45 @@ embeddings to the new version (`sqa_copy_file_analysis`, migration 020; `ingest.
 That reveals nothing: the uploader holds the same bytes. The paper row's metadata is never taken from
 the other file's paper. Guard: `test_an_upload_lands_on_the_projects_own_row_and_reuses_only_identical_analysis.py`.
 
+## When GROBID is unreachable
+
+GROBID runs before Docling, so retrying costs little. `ingest.grobid` tells two failures apart:
+
+| Failure | Raised as | What the job does |
+|---|---|---|
+| Connection refused, the server gone mid-request (killed for memory), a connect timeout, `503` (its engine pool is full) | `GrobidUnavailable` | Before the job's last attempt: fails, and the worker retries it with backoff (10 s, 60 s); the paper stays as it is (`processing`, or `ready` in a re-analysis). On the last attempt (`jobs.last_attempt()`): waits up to `GROBID_WAIT` (180 s) for `/api/isalive`, asks once more, then goes on without GROBID |
+| An error status (e.g. `500` when pdfalto gives up on a PDF), a read timeout (300 s) | `GrobidFailed` | Goes on without GROBID at once: asking again would not help |
+
+The warning in `papers.metadata.ingest.warnings` says which: `grobid: unreachable: …` or `grobid: failed: …`
+(older analyses: `grobid: …`). Operators can alert on the first. Why retry rather than degrade at once: on
+cluster4 GROBID was OOM-killed six times in 22 h during an ingest backlog and came back within a minute
+each time; every paper it was working on ended up `ready` without references. Guard:
+`test_an_unreachable_grobid_is_retried_before_the_paper_degrades.py`.
+
+## A partial analysis
+
+A paper analysed without GROBID is still `ready` (its sentences, Docling's figures, tables and equations
+are there), but it has no section structure, parsed references or in-text citations, so related-work
+analysis and claims that would cite its bibliography find nothing, for no visible reason. `ingest.gaps`
+derives the gap from the sources the analysis recorded (`papers.metadata.ingest.sources` without
+`grobid`), so analyses from before the rule are covered and a re-analysis with GROBID clears it:
+
+- project paper rows and the reader's structure carry `missing_layers` (`["sections", "references",
+  "citations"]`); the literature list shows a *Partial* pill, the structure panel a notice;
+- the agent tools `find_paper`, `paper_status`, `paper_overview` and `list_references` add
+  `missing_layers` and a `note` saying what is missing and why, `list_project_papers` the
+  `missing_layers`.
+
+`sqa-papers reanalyse --partial [--dry-run]` lists every such paper and queues a re-analysis of each
+([Re-analysing a file](#re-analysing-a-file)); `PARTIAL_SQL` is the SQL twin of `missing_layers`. Guard:
+`test_a_paper_whose_grobid_run_failed_is_not_presented_as_complete.py`.
+
 ## Re-analysing a file
 
 An operator re-analyses a paper's current file to repair a thin analysis — a run while GROBID was
 unreachable leaves a paper `ready` without its reference layer, and a fixed extractor may segment
-better: `sqa-papers reanalyse <paper id | ref> [--wait]`, or `POST /api/admin/papers/{paper_id}/reanalyse`
+better: `sqa-papers reanalyse <paper id | ref> [--wait]` (`--partial` for every [partial](#a-partial-analysis)
+paper), or `POST /api/admin/papers/{paper_id}/reanalyse`
 (`require_admin`; `GET /api/admin/papers/reanalyses/{job_id}` for the outcome). Both queue an
 `ingest_file` job with `reanalysis: true` (`ingest.reanalysis`); an analysis of that file already queued
 or running is answered instead of a second one, and a ref that several projects hold their own row of

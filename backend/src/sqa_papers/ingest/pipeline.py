@@ -17,22 +17,48 @@ from .textlayer import fallback_text_items, page_infos, page_items
 log = logging.getLogger(__name__)
 
 
-def run_grobid(pdf_path: Path, warnings: list[str]) -> grobid.TeiResult | None:
+def run_grobid(pdf_path: Path, warnings: list[str], *, retry: bool = False,
+               wait: float = 0.0) -> grobid.TeiResult | None:
+    """GROBID's TEI, or None: the analysis goes on with the text layer, and the warning says why
+    (``grobid: unreachable: …`` or ``grobid: failed: …``; the paper is then partial, ``ingest.gaps``).
+    An unreachable GROBID is usually back soon: with ``retry`` that raises ``GrobidUnavailable`` (the job
+    runs again later, ``ingest.handlers``); else it waits up to ``wait`` seconds for it and asks once more."""
     url = setting("GROBID_URL", "http://localhost:8070")
     try:
-        return grobid.parse_tei(grobid.process_fulltext(pdf_path, url))
+        return _tei(pdf_path, url)
+    except grobid.GrobidUnavailable as exc:
+        if retry:
+            raise
+        if not (wait and grobid.wait_until_alive(url, wait)):
+            return _without_grobid(pdf_path, warnings, exc)
     except Exception as exc:  # noqa: BLE001 - degrade to the text layer
-        warnings.append(f"grobid: {exc}")
-        log.warning("GROBID failed for %s: %s", pdf_path, exc)
-        return None
+        return _without_grobid(pdf_path, warnings, exc)
+    try:
+        return _tei(pdf_path, url)
+    except Exception as exc:  # noqa: BLE001 - degrade to the text layer
+        return _without_grobid(pdf_path, warnings, exc)
 
 
-def analyse(pdf_path: Path, use_docling: bool = True, embed: bool = True) -> Analysis:
+def _tei(pdf_path: Path, url: str) -> grobid.TeiResult:
+    return grobid.parse_tei(grobid.process_fulltext(pdf_path, url))
+
+
+def _without_grobid(pdf_path: Path, warnings: list[str], exc: Exception) -> None:
+    what = "unreachable" if isinstance(exc, grobid.GrobidUnavailable) else "failed"
+    warnings.append(f"grobid: {what}: {exc}")
+    log.warning("GROBID %s for %s: %s", what, pdf_path, exc)
+    return None
+
+
+def analyse(pdf_path: Path, use_docling: bool = True, embed: bool = True, *, grobid_retry: bool = False,
+            grobid_wait: float = 0.0) -> Analysis:
+    """The analysis of a PDF; ``grobid_retry`` / ``grobid_wait``: what an unreachable GROBID does
+    (``run_grobid``). GROBID runs first, so a retry costs little."""
     warnings: list[str] = []
     infos = page_infos(pdf_path)
     pages = page_items(infos)
     no_text = {p.page for p in infos if not p.has_text_layer}
-    tei = run_grobid(pdf_path, warnings)
+    tei = run_grobid(pdf_path, warnings, retry=grobid_retry, wait=grobid_wait)
     docling = docling_extract.extract(pdf_path, ocr_pages=no_text) if use_docling else None
     if use_docling and docling is None:
         warnings.append("docling: not installed or failed; figures/tables from GROBID only")

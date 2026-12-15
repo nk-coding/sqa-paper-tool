@@ -35,6 +35,24 @@ spec:
       containers:
         - name: grobid
           image: {{ .Values.grobid.image | quote }}
+          # The image reads neither setting from the environment: set them in its grobid.yaml, and refuse to
+          # start if that file has no such line (another image version), rather than run with the defaults.
+          command: ["/tini", "-s", "--", "sh", "-c"]
+          args:
+            - |
+              set -eu
+              cfg=grobid-home/config/grobid.yaml
+              sed -i -E "s/^(  concurrency:) [0-9]+\$/\1 ${GROBID_CONCURRENCY}/; s/^(      memoryLimitMb:) [0-9]+\$/\1 ${GROBID_PDFALTO_MEMORY_MB}/" "$cfg"
+              grep -qx "  concurrency: ${GROBID_CONCURRENCY}" "$cfg" && grep -qx "      memoryLimitMb: ${GROBID_PDFALTO_MEMORY_MB}" "$cfg" || {
+                echo "grobid.yaml of this image has no 'concurrency' or 'pdfalto.memoryLimitMb' line to set" >&2
+                exit 1
+              }
+              exec ./grobid-service/bin/grobid-service
+          env:
+            - name: GROBID_CONCURRENCY
+              value: {{ .Values.grobid.concurrency | int | quote }}
+            - name: GROBID_PDFALTO_MEMORY_MB
+              value: {{ .Values.grobid.pdfaltoMemoryLimitMb | int | quote }}
           ports:
             - name: http
               containerPort: 8070

@@ -75,6 +75,8 @@ export interface Structure {
     tables: Item[];
     equations: Item[];
     references: Item[];
+    /** Layers the analysis lacks because GROBID did not run (backend `ingest/gaps.py`); [] when complete. */
+    missing_layers: string[];
     processing?: {
         status: string;
         error?: string | null;
@@ -108,6 +110,8 @@ export interface ProjectPaper extends Paper {
     added_at: string | null;
     /** Claims of the manuscript citing it. */
     claim_count: number;
+    /** Layers a ready paper's analysis lacks because GROBID did not run (backend `ingest/gaps.py`). */
+    missing_layers?: string[];
 }
 
 /** The project's view of a paper's state: `missing` = no ready PDF yet (the former "wanted"). */

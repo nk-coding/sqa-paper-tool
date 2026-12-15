@@ -27,6 +27,13 @@ if grep -q 'name: papers-sqa-paper-tool-compiler$' "$out"; then
   echo "renders compiler objects with compiler.enabled=false" >&2; exit 1
 fi
 
+# GROBID's engine pool and pdfalto memory cap reach its grobid.yaml through the start command
+# (docs/develop/deployment.md, "GROBID").
+helm template papers "$chart" $ok --set grobid.concurrency=2 > "$out"
+grep -A1 'name: GROBID_CONCURRENCY$' "$out" | grep -q 'value: "2"'
+grep -A1 'name: GROBID_PDFALTO_MEMORY_MB$' "$out" | grep -q 'value: "2048"'
+grep -q 'exec ./grobid-service/bin/grobid-service' "$out"
+
 # Compiler sandboxes (docs/develop/deployment.md, ADR 0001).
 fail() { echo "$*" >&2; exit 1; }
 # obj <kind> <name>: one rendered object of $out, comment lines dropped.

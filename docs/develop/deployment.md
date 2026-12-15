@@ -224,13 +224,37 @@ file: `LLM_API_KEY_FILE` names it (a mounted Secret, a key file on the host) and
 model for chat and background calls is `qwen4-35b-a3b` on the llm-proxy; the proxy also offers
 `qwen-embed-4b` for `EMBED_MODEL`. Turning `EMBED_MODEL` on for a library that already holds papers
 leaves their passages without vectors until `sqa-papers embed-missing` has run. A paper analysed while
-GROBID was unreachable (`ready`, but without references) is repaired with `sqa-papers reanalyse <paper>
---wait` ([Ingest → Re-analysing a file](./ingest#re-analysing-a-file)); its claim evidence follows its
-sentences, and the command prints what moved and what was lost. Short background
+GROBID was unreachable (`ready`, but [partial](./ingest#a-partial-analysis): no references) is repaired
+with `sqa-papers reanalyse <paper> --wait`, all of them with `sqa-papers reanalyse --partial`
+([Ingest → Re-analysing a file](./ingest#re-analysing-a-file)); claim evidence follows its sentences, and
+the command prints what moved and what was lost. Short background
 calls (claim checker, statement classifier, figure descriptions) switch thinking off with both
 template dialects (`enable_thinking: false` for Qwen 3.x, `reasoning_effort: "off"` for Qwen 4,
 which refuses the former next to its default effort) and retry the proxy's 502/503/504 ("no
 upstream inference server is reachable") three times (2, 5, 10 s).
+
+### GROBID
+
+Measured on `grobid/grobid:0.9.1-crf` (CRF models preloaded, `modelPreload: true`): about **3.1 GiB at
+rest** and **~4.1 GiB peak for one paper** (five arXiv papers in a row), whatever the engine pool size;
+the models are loaded once and shared. Overlapping requests add about 0.6 GiB each (five at once: 6.7 GiB
+with the stock pool of 10, 4.3 GiB with a pool of 2, which answered three of them `503`). The worker sends
+one PDF at a time, so the chart's defaults are `requests 4Gi / limits 6Gi`: the former 4 Gi limit sat
+below a single paper, and on cluster4 GROBID was OOM-killed six times in 22 h.
+
+Two chart values reach the image's `grobid.yaml`, which reads neither from the environment (nor from
+Dropwizard's `-Ddw.` overrides): the container's start command sets them with `sed` and refuses to start
+when the file has no such line, so a GROBID image whose config moved does not run silently with its
+defaults (`templates/grobid.yaml`; guard
+`test_the_chart_sets_grobids_pool_and_pdfalto_cap_or_grobid_does_not_start.py`, and `scripts/check-chart.sh`
+renders it).
+
+| Value | Default | What it does |
+|---|---|---|
+| `grobid.concurrency` | `10` (the image's) | Engine pool. A bound on memory only while requests overlap; one beyond it gets `503` after a second, which ingest [retries](./ingest#when-grobid-is-unreachable). `2` is enough for one worker |
+| `grobid.pdfaltoMemoryLimitMb` | `2048` (image: 6096) | pdfalto's memory cap per PDF. The image's default is above the container limit, so one pathological PDF got the whole GROBID killed; now that PDF fails alone (`grobid: failed`) |
+
+docker-compose runs GROBID with the image's own `grobid.yaml` and `mem_limit: 6g`.
 
 ## Project usage overview
 

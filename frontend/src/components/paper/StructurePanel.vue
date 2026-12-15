@@ -72,6 +72,9 @@ function indent(item: Item & { level?: number }) {
         </div>
         <p v-if="error" class="p-3 text-xs text-destructive">{{ error }}</p>
         <p v-else-if="!structure" class="p-3 text-xs text-muted-foreground">{{ t("library.paper.notReady") }}</p>
+        <p v-else-if="structure.missing_layers.length" class="bg-accent-amber/10 px-3 py-2 text-xs text-accent-amber" data-partial>
+            {{ t("library.paper.partial") }}
+        </p>
 
         <TabsContent v-for="k in TABS" :key="k" :value="k" class="min-h-0 flex-1 overflow-auto">
             <p v-if="structure && !lists[k].length" class="p-3 text-xs text-muted-foreground">{{ t("library.paper.emptyTab") }}</p>

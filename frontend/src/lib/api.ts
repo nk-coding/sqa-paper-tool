@@ -141,6 +141,7 @@ export interface RawStructure {
     tables?: RawEntry[];
     equations?: RawEntry[];
     references?: RawEntry[];
+    missing_layers?: string[];
     processing?: {
         status?: string; error?: string | null; processed_at?: string | null;
         steps?: { kind?: string; name?: string; status: string }[];
@@ -180,6 +181,7 @@ export function normaliseStructure(raw: RawStructure): Structure {
         tables: (raw.tables ?? []).map(toItem("table")),
         equations: (raw.equations ?? []).map(toItem("equation")),
         references: (raw.references ?? []).map(toItem("reference")),
+        missing_layers: raw.missing_layers ?? [],
         processing: p ? {
             status: p.status ?? raw.state ?? "",
             error: p.error ?? null,

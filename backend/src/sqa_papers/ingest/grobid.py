@@ -10,6 +10,7 @@ separated by `;`.
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,11 +27,15 @@ TEI_COORDINATES = "s,head,ref,biblStruct,figure,formula,p"
 
 
 class GrobidUnavailable(RuntimeError):
-    pass
+    """GROBID could not be asked (not reachable, gone mid-request, busy): usually transient, worth a retry."""
+
+
+class GrobidFailed(RuntimeError):
+    """GROBID answered, but not with TEI for this PDF (error status, timeout): asking again will not help."""
 
 
 def process_fulltext(pdf_path: Path, base_url: str, timeout: float = 300.0) -> str:
-    """POST the PDF to GROBID and return the TEI XML."""
+    """POST the PDF to GROBID and return the TEI XML; ``GrobidUnavailable`` or ``GrobidFailed`` otherwise."""
     data = {
         "consolidateHeader": "0",
         "consolidateCitations": "0",
@@ -44,12 +49,16 @@ def process_fulltext(pdf_path: Path, base_url: str, timeout: float = 300.0) -> s
         with pdf_path.open("rb") as fh:
             resp = httpx.post(url, data=data, files={"input": (pdf_path.name, fh, "application/pdf")},
                               timeout=timeout)
-    except httpx.HTTPError as exc:
+    except httpx.ConnectTimeout as exc:
         raise GrobidUnavailable(f"GROBID not reachable at {base_url}: {exc}") from exc
-    if resp.status_code == 503:
+    except httpx.TimeoutException as exc:  # it is there, but this PDF takes too long
+        raise GrobidFailed(f"GROBID timed out after {timeout:.0f} s") from exc
+    except httpx.HTTPError as exc:  # refused, or the server went away mid-request (e.g. killed)
+        raise GrobidUnavailable(f"GROBID not reachable at {base_url}: {exc}") from exc
+    if resp.status_code == 503:  # its engine pool is full (grobid.yaml ``concurrency``)
         raise GrobidUnavailable("GROBID is busy (503)")
     if resp.status_code != 200:
-        raise RuntimeError(f"GROBID failed with {resp.status_code}: {resp.text[:300]}")
+        raise GrobidFailed(f"GROBID failed with {resp.status_code}: {resp.text[:300]}")
     return resp.text
 
 
@@ -58,6 +67,18 @@ def is_alive(base_url: str) -> bool:
         return httpx.get(base_url.rstrip("/") + "/api/isalive", timeout=5).status_code == 200
     except httpx.HTTPError:
         return False
+
+
+def wait_until_alive(base_url: str, seconds: float, poll: float = 5.0) -> bool:
+    """Whether GROBID answers ``/api/isalive`` within ``seconds`` (a restarted GROBID loads its models)."""
+    deadline = time.monotonic() + seconds
+    while True:
+        if is_alive(base_url):
+            return True
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return False
+        time.sleep(min(poll, left))
 
 
 # --------------------------------------------------------------------------- parsing

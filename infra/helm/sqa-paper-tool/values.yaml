@@ -150,9 +150,18 @@ grobid:
   enabled: true
   # -crf is the CPU image; -full adds deep-learning models (better references, slow on CPU).
   image: grobid/grobid:0.9.1-crf
+  # Engine pool (grobid.yaml `concurrency`, image default 10). It bounds memory only while requests overlap:
+  # one at a time peaks the same with 2 or 10. Requests beyond it get 503 after a second, which the worker
+  # retries; the worker sends one PDF at a time, so 2 is enough for it.
+  concurrency: 10
+  # pdfalto's memory cap per PDF (grobid.yaml `pdf.pdfalto.memoryLimitMb`, image default 6096, above the
+  # container limit): a PDF that needs more fails on its own instead of getting GROBID OOM-killed.
+  pdfaltoMemoryLimitMb: 2048
+  # Measured on 0.9.1-crf: ~3.1 GiB idle (the CRF models are preloaded), ~4.1 GiB peak for one paper,
+  # ~0.6 GiB more per overlapping request (docs/develop/deployment.md, "GROBID").
   resources:
-    requests: { cpu: 500m, memory: 2Gi }
-    limits: { memory: 4Gi }
+    requests: { cpu: 500m, memory: 4Gi }
+    limits: { memory: 6Gi }
 
 compiler:
   # LaTeX compile service (image `<image.repository>/compiler`, infra/Dockerfile.compiler). Only the

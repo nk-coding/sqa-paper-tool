@@ -6,7 +6,8 @@
  * state pill is shown unless the paper is ready. Over the row's end on hover, or once Tab moves
  * into them from the focused row (VS Code style; the layout never changes, so hovering does not
  * re-wrap the title, and a row focused by the arrows keeps its title readable): BibTeX (the
- * paper's entry, for everyone) and, for editors, note, confidential flag and remove.
+ * paper's entry, for everyone) and, for editors, note, confidential flag and remove. A ready paper analysed
+ * without GROBID (no sections, references, citations) carries a "partial" pill.
  */
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -35,6 +36,7 @@ const draft = ref("");
 const field = ref<InstanceType<typeof Input> | null>(null);
 const picker = ref<HTMLInputElement | null>(null);
 const state = computed(() => relatedState(props.paper.state));
+const partial = computed(() => state.value === "ready" && !!props.paper.missing_layers?.length);
 const needsPdf = computed(() => props.canEdit && (state.value === "missing" || state.value === "failed"));
 
 async function editNote() {
@@ -106,6 +108,11 @@ function picked(e: Event) {
                     <Lock class="size-3 text-muted-foreground" :aria-label="t('library.row.confidential')" />
                 </TooltipHint>
                 <RelatedStatePill v-if="state !== 'ready'" :state="paper.state" />
+                <TooltipHint v-else-if="partial" :text="t('library.row.partialHint')">
+                    <span class="inline-flex items-center rounded-md bg-accent-amber/15 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-accent-amber" data-partial>
+                        {{ t("library.row.partial") }}
+                    </span>
+                </TooltipHint>
             </span>
             <!-- Overlaid on the row's end (opaque, in the row's tint) so showing them never re-wraps the title.
                  In the focused row they are laid out but transparent (Tab reaches them), and show

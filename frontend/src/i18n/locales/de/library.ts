@@ -38,6 +38,8 @@ export default {
         confidentialOff: "Als vertraulich markieren",
         confidentialHint: "Vertrauliche Paper werden anderen Projekten nie angeboten und sind für Agenten-Tokens und Gäste von Freigabelinks unsichtbar.",
         remove: "Aus dem Projekt entfernen",
+        partial: "Unvollständig",
+        partialHint: "Ohne GROBID analysiert: keine Abschnitte, erkannten Literaturangaben oder Zitate. Ein Admin kann die Analyse wiederholen.",
         confirmRemove: "„{title}“ aus diesem Projekt entfernen? Notiz, Schlüssel und Aussagen hier gehen mit.",
     },
     search: {
@@ -86,6 +88,7 @@ export default {
         copyAddress: "Agenten-Adresse kopieren",
         tabs: { outline: "Gliederung", figures: "Abbildungen", tables: "Tabellen", equations: "Formeln", references: "Literatur", processing: "Analyse" },
         emptyTab: "Nichts extrahiert.",
+        partial: "Unvollständige Analyse: GROBID lief für dieses Paper nicht, daher fehlen Abschnitte, erkannte Literaturangaben und Zitate. Sätze, Abbildungen und Tabellen sind vorhanden. Ein Admin kann die Analyse wiederholen.",
         notReady: "Die Analyse ist noch nicht abgeschlossen.",
         processing: { status: "Status", error: "Fehler", processedAt: "Analysiert", searchable: "Semantische Suche", searchableCount: "{n} von {total} Passagen durchsuchbar", warnings: "Warnungen" },
         page: "S. {page}",

@@ -80,6 +80,11 @@ try again.
   `not_found`, even if another project holds the same paper openly.
 - **Papers must be analysed.** Otherwise tools return `not_ready` (HTTP 409) with a hint;
   `paper_status` tells the state.
+- **A partial analysis says so.** A ready paper analysed without GROBID has its sentences, figures and
+  tables, but no section structure, parsed references or in-text citations: `find_paper`,
+  `paper_status`, `paper_overview` and `list_references` then carry `missing_layers` and a `note`, and
+  `list_project_papers` its `missing_layers`. Tell the user instead of concluding the paper cites nothing;
+  an admin can re-analyse it.
 - **Cite by address.** Every piece has an `address` such as `arxiv:2401.01234#fig:3` and a `link`
   that opens the project's reader with the item highlighted; hand the link to the user.
 - **People decide.** Only people verify claims, mark papers or sources confidential, manage members, share
@@ -104,10 +109,10 @@ try again.
 | `get_agent_guide` | any | – | this guide (`guide`, Markdown) and its REST `url` |
 | `find_paper` | read | `query`, `limit` | the project's papers (ref, title, authors, year, state, link) |
 | `register_paper` | register | `identifier` | adds the paper to the project: paper, `created`, hint |
-| `paper_status` | read | `paper` | state, hint |
-| `paper_overview` | read | `paper` | metadata, abstract, outline, item counts |
+| `paper_status` | read | `paper` | state, hint (`missing_layers`, `note` for a partial analysis) |
+| `paper_overview` | read | `paper` | metadata, abstract, outline, item counts (`missing_layers`, `note`) |
 | `list_figures` / `list_tables` / `list_equations` | read | `paper` | key, label, caption/LaTeX, page |
-| `list_references` | read | `paper` | parsed references, `in_project` ref |
+| `list_references` | read | `paper` | parsed references, `in_project` ref (`missing_layers`, `note` when none were parsed) |
 | `get_figure` | read | `paper`, `figure` (`3`, `Figure 3`, `fig:3`) | PNG image + caption, page, link |
 | `get_table` | read | `paper`, `table`, `include_image` | Markdown cells + caption (+ PNG) |
 | `get_reference` | read | `paper`, `ref` | one parsed reference |

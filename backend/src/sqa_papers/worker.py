@@ -142,7 +142,7 @@ def run_one(kinds: list[str]) -> bool:
     error: Exception | None = None
     trace = ""
     with (_Watchdog(job, jobs.deadline_of(job["kind"])) as dog, llm_trace.tally() as used,
-          llm_usage.for_job(job["kind"], job["payload"] or {})):
+          llm_usage.for_job(job["kind"], job["payload"] or {}), jobs.attempt(job["attempts"])):
         try:
             result = fn(job["payload"] or {})
         except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job row

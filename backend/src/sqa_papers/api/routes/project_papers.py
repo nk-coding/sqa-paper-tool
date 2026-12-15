@@ -277,7 +277,8 @@ def structure(paper_id: UUID, viewer: ProjectViewer = Depends(MEMBER)) -> dict:
     with db.connection() as conn:
         paper, file_id = _open(conn, viewer, paper_id)
         body: dict = {"paper_id": paper["id"], "file_id": file_id, "ref": paper["ref"],
-                      "state": paper["state"], "processing": _processing(conn, file_id, paper)}
+                      "state": paper["state"], "processing": _processing(conn, file_id, paper),
+                      "missing_layers": paper["missing_layers"]}
         if file_id and paper["state"] == "ready":
             body["outline"] = items.outline(conn, file_id)
             body["counts"] = items.counts(conn, file_id)

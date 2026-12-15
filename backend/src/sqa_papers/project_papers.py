@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from . import papers
 from .access.visibility import project_paper
+from .ingest.gaps import missing_layers
 
 SOURCES = ("upload", "reuse", "search", "bibtex", "agent", "migrated")
 PROJECT_FIELDS = {"note"}  # the confidential flag only through set_confidential (audited)
@@ -53,6 +54,7 @@ def _public(row: dict | None, *, external: bool = False) -> dict | None:
     if row is None:
         return None
     out = {k: v for k, v in row.items() if k not in _HIDDEN}
+    out["missing_layers"] = missing_layers(row)  # a partial analysis (GROBID did not run), ingest.gaps
     if external:
         out.pop("added_by", None)
     return out
