@@ -12,8 +12,9 @@
 #   oci://ghcr.io/<owner>/<repo>/charts/sqa-paper-tool, version X.Y.Z
 #
 # **Images and the chart are published on release tags only** (`v<major>.<minor>.<patch>`). Pushes
-# and pull requests run the tests and the chart checks and stop there. On a tag the chart job
-# refuses unless every version in the repo names that tag. Packages pushed from Actions start
+# and pull requests run the tests and the chart checks and stop there. The tag is the version: the
+# repo stays at 0.0.0-dev and every tag job writes X.Y.Z into its own checkout first
+# (scripts/stamp-version.sh, which refuses anything but vX.Y.Z). Packages pushed from Actions start
 # private: make them public once (package settings) or give the cluster a pull secret.
 
 name: CI
@@ -94,8 +95,8 @@ jobs:
       # vue-tsc + vite build: the same command the image runs.
       - run: npm run build
 
-  # The chart has to render and its fail-closed guards have to hold; on a tag, every version in the
-  # repo must name that tag.
+  # The chart has to render and its fail-closed guards have to hold; on a tag, rendered with the
+  # tag's version (a tag that is not vX.Y.Z stops the release here).
   chart:
     runs-on: ubuntu-24.04
     steps:
@@ -103,9 +104,9 @@ jobs:
       - uses: azure/setup-helm@v4
         with:
           version: v4.3.1
-      - run: scripts/check-chart.sh "ghcr.io/${GITHUB_REPOSITORY,,}"
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: scripts/check-release-versions.sh "$GITHUB_REF_NAME"
+        run: scripts/stamp-version.sh "$GITHUB_REF_NAME"
+      - run: scripts/check-chart.sh "ghcr.io/${GITHUB_REPOSITORY,,}"
 
   # -------------------------------------------------------------------------------------------
   # build — all images in parallel, pushed under the release tag (what the chart deploys) and latest.
@@ -146,6 +147,7 @@ jobs:
           sudo docker image prune --all --force > /dev/null
           df -h /
       - uses: actions/checkout@v5
+      - run: scripts/stamp-version.sh "$GITHUB_REF_NAME"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -220,6 +222,7 @@ jobs:
           print(open("/tmp/serve.log").read())
           sys.exit(1)
           PY
+          python -c 'import os, sqa_papers as p; assert p.__version__ == os.environ["GITHUB_REF_NAME"][1:], p.__version__'
           python -c "import docling, pypdfium2, fastmcp; print('docling ok, PDFium', pypdfium2.PDFIUM_INFO)"
           python -m sqa_papers.licenses
           test -n "$(ls -A "$DOCLING_ARTIFACTS_PATH")"
@@ -283,13 +286,15 @@ jobs:
           set -eu
           python3 -m sqa_compiler > /tmp/compiler.log 2>&1 &
           python3 - <<'PY'
-          import hashlib, io, json, sys, tarfile, time, urllib.request
+          import hashlib, io, json, os, sys, tarfile, time, urllib.request
           base = "http://127.0.0.1:8060"
           for _ in range(60):
               try:
-                  print(urllib.request.urlopen(base + "/health", timeout=2).read().decode()); break
+                  health = json.loads(urllib.request.urlopen(base + "/health", timeout=2).read()); break
               except OSError:
                   time.sleep(1)
+          print(health)
+          assert health["version"] == os.environ["GITHUB_REF_NAME"][1:], "the image does not report its tag"
           tex = b"\\documentclass{article}\\begin{document}Hello \\LaTeX.\\end{document}\n"
           req = {"engine": "pdflatex", "main": "main.tex", "manifest": {"main.tex": hashlib.sha256(tex).hexdigest()}}
           buf = io.BytesIO()
@@ -324,5 +329,6 @@ jobs:
         run: |
           set -eu
           echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          scripts/stamp-version.sh "$GITHUB_REF_NAME"
           helm package infra/helm/sqa-paper-tool --destination /tmp/chart
           helm push "/tmp/chart/sqa-paper-tool-${GITHUB_REF_NAME#v}.tgz" "oci://$PREFIX/charts"

@@ -203,19 +203,42 @@ GitHub Actions (`.github/workflows/ci.yml`). Every push and pull request: backen
 vue-tsc, build) and the chart (`scripts/check-chart.sh`: `helm lint --strict`, renderings and the
 fail-closed guards). On a `vX.Y.Z` tag additionally:
 
-1. `scripts/check-release-versions.sh` — the chart's `version` and `appVersion`, the backend and
-   compiler packages and the frontend name the tag;
+1. `scripts/stamp-version.sh` writes the tag's version into the job's checkout (see
+   [Releases](#releases)); a tag that is not `vX.Y.Z` stops here;
 2. the three images, built with buildx and pushed to `ghcr.io/<owner>/<repo>/{backend,frontend,compiler}`
    as `vX.Y.Z` and `latest` (the runner frees disk space first: the backend with torch and the
    Docling models and the ~6.5 GB TeX Live full image would not fit otherwise). The compiler's TeX
    Live layers come from the pinned base image and are identical in every release, so the registry
    already has them and a release uploads only its own few megabytes;
-3. each pushed image is run: the backend migrates twice, answers `/api/health`, imports Docling,
+3. each pushed image is run: the backend and the compiler report the tag's version, the backend
+   migrates twice, answers `/api/health`, imports Docling,
    PDFium and FastMCP and holds no GPL or AGPL distribution (`python -m sqa_papers.licenses`); the
    frontend renders its nginx config at `/` and under `BASE_PATH=/paper` and refuses a trailing
    slash; the compiler turns a document into a PDF (with `COMPILER_SANDBOX=none`, since a CI
    container cannot create user namespaces: this checks the image, not the sandbox);
 4. the chart is packaged and pushed to `oci://ghcr.io/<owner>/<repo>/charts`.
+
+### Releases
+
+The git tag is the version; nothing in the repo is bumped. To release, tag a commit on `main` and
+push the tag:
+
+```bash
+git tag v0.1.4 && git push origin v0.1.4
+```
+
+The repo always says `0.0.0-dev` in the four places a release reports its version: the chart's
+`version` and `appVersion` and the backend's and compiler's `__version__` (`/api/health`, the
+compiler's health and `Server` header). Every tag job runs `scripts/stamp-version.sh vX.Y.Z` on its
+own checkout before it renders, builds or packages, so the images, the chart and `image.tag`'s
+default (`v<appVersion>`) all name the tag. The package metadata, `backend/pyproject.toml` (and
+with it `uv.lock`) and `frontend/package.json`, stays `0.0.0` and is not stamped: those files are
+copied into the images before the code, and an unchanged copy keeps the dependency layers (torch,
+Docling, `npm ci`) cached from one release to the next. A guard keeps the repo on the dev version
+and checks the stamping (`test_a_release_tag_is_the_version_and_the_repo_is_never_bumped.py`).
+
+A chart rendered from a repo checkout names no release (`v0.0.0-dev` images do not exist): set
+`image.tag` there, or install the released chart from `oci://ghcr.io/<owner>/<repo>/charts`.
 
 Packages pushed from Actions start **private**. Make `backend`, `frontend`, `compiler` and
 `charts/sqa-paper-tool` public once (package settings → visibility), or give the cluster an image

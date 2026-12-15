@@ -21,7 +21,8 @@ image:
   # Required: the registry path that holds `backend`, `frontend` and `compiler`, e.g.
   # ghcr.io/<owner>/sqa-paper-tool (where .github/workflows/ci.yml pushes them on release tags).
   repository: ""
-  # Defaults to v<appVersion>, the tag the release pipeline pushes.
+  # Defaults to v<appVersion>, the tag the release pipeline pushes (a released chart names its own
+  # release; a chart rendered from a repo checkout says 0.0.0-dev, so set a tag there).
   tag: ""
   pullPolicy: IfNotPresent
 

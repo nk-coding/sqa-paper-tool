@@ -4,4 +4,4 @@ See ``server.py`` for the HTTP API and ``sandbox.py`` for the bwrap/prlimit sand
 each build in a pod of its own (``runner.py`` is the pod's side).
 """
 
-__version__ = "0.1.3"
+__version__ = "0.0.0-dev"  # the release tag in released images (scripts/stamp-version.sh)
