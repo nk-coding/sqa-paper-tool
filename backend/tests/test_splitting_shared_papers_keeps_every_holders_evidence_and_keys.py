@@ -161,7 +161,8 @@ def test_every_holder_keeps_its_row_evidence_keys_and_analysis(before_020):
             "p.current_file_id::text AS file FROM project_papers pp JOIN papers p ON p.id = pp.paper_id"
         )
     }
-    assert set(rows) == {a, b} and rows[a]["id"] == paper and rows[b]["id"] != paper
+    # both links were made in one transaction (same added_at): either holder may keep the original row
+    assert set(rows) == {a, b} and paper in {rows[a]["id"], rows[b]["id"]} and rows[a]["id"] != rows[b]["id"]
     for project, row in rows.items():
         assert row["owner"] == project and row["ref"] == "doi:10.5555/x" and row["title"] == "Shared title"
         key = _one(conn, "SELECT paper_id::text FROM project_bib_keys WHERE project_id = %s", project)
@@ -204,8 +205,10 @@ def test_every_holder_keeps_its_row_evidence_keys_and_analysis(before_020):
         assert aliases == {"doi:10.5555/x", "title:shared title"}
     assert _one(conn, "SELECT count(*) AS n FROM item_links")["n"] == 2
 
+    other = b if rows[a]["id"] == paper else a  # the holder that got the clone
     with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute(
-            "INSERT INTO project_papers (project_id, paper_id, source) VALUES (%s, %s, 'search')", (b, paper)
+            "INSERT INTO project_papers (project_id, paper_id, source) VALUES (%s, %s, 'search')",
+            (other, paper),
         )
     conn.rollback()
