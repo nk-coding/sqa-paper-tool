@@ -57,7 +57,7 @@ const older = computed(() => props.source.versions.filter((v) => v.seq < props.s
         <TooltipButton variant="ghost" size="icon-sm" class="size-7" :tooltip="t('sources.view.download')" data-source-download @click="emit('download')">
             <Download class="size-4" />
         </TooltipButton>
-        <TooltipHint v-if="canEdit" :text="source.confidential_locked ? t('sources.confidential.locked') : t('sources.confidential.hint')">
+        <TooltipHint v-if="canEdit" :text="source.confidential_locked ? t(source.confidential ? 'library.unflag.locked' : 'sources.confidential.locked') : t('sources.confidential.hint')">
             <label class="flex items-center gap-1.5 pl-1 text-xs">
                 <Lock class="size-3.5 text-muted-foreground" />{{ t("sources.confidential.label") }}
                 <Switch :model-value="source.confidential" :disabled="source.confidential_locked" data-source-confidential-switch @update:model-value="(v) => emit('confidential', !!v)" />

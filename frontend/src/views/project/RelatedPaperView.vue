@@ -33,6 +33,7 @@ import { usePdfStore } from "@/stores/pdf";
 import type { Structure } from "@/types";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import PaperBibtexDialog from "@/components/related/PaperBibtexDialog.vue";
+import { confirmUnflag } from "@/lib/confidentialConfirm";
 
 const props = defineProps<{ paperId: string; projectId?: string; token?: string }>();
 const { t } = useI18n();
@@ -80,8 +81,10 @@ const pdfUrl = computed(() => {
 const imageUrl = (key: string) => ctx.api.value?.itemImageUrl(paperId.value, key) ?? "";
 
 async function setConfidential(value: boolean) {
+    const p = paper.value;
+    if (!value && p?.confidential && !(await confirmUnflag("paper", p.title || p.ref || ""))) return;
     try {
-        store.upsert(await ctx.api.value!.update(paperId.value, { confidential: value }));
+        store.upsert(await ctx.api.value!.update(paperId.value, { confidential: value, confirm: !value }));
     } catch (err) {
         error.value = errorText(err);
     }
@@ -133,10 +136,10 @@ async function cite() {
                 <RelatedStatePill :state="paper.state" />
             </template>
             <div v-if="paper" class="ml-auto flex shrink-0 items-center gap-3">
-                <TooltipHint v-if="ctx.canEdit.value" :text="t('library.row.confidentialHint')">
+                <TooltipHint v-if="ctx.canEdit.value" :text="paper.confidential_locked ? t('library.unflag.locked') : t('library.row.confidentialHint')">
                     <label class="flex items-center gap-1.5 text-xs">
                         <Lock class="size-3.5 text-muted-foreground" />{{ t("library.row.confidential") }}
-                        <Switch :model-value="paper.confidential" @update:model-value="setConfidential" />
+                        <Switch :model-value="paper.confidential" :disabled="paper.confidential_locked" @update:model-value="setConfidential" />
                     </label>
                 </TooltipHint>
                 <TooltipHint :text="t('library.bibtex.actionHint')">

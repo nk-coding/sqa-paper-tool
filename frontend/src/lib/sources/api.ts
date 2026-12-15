@@ -71,8 +71,9 @@ export function sourcesApi(projectId: string, auth: ShareAuth | null = null) {
         /** A new version of a note (identical text makes none). */
         saveNote: (source: string, text: string, name?: string) =>
             req<SourceWritten>(`${one(source)}/note`, { method: "PUT", body: { text, name } }),
-        setConfidential: (source: string, confidential: boolean) =>
-            req<SourceBrief>(one(source), { method: "PATCH", body: { confidential } }),
+        /** Un-flagging needs `confirm` (after `confirmUnflag`; ADR 3 §3). */
+        setConfidential: (source: string, confidential: boolean, confirm = false) =>
+            req<SourceBrief>(one(source), { method: "PATCH", body: { confidential, confirm } }),
         remove: (source: string) =>
             req<{ key: string; removed: boolean; claims_changed: string[] }>(one(source), { method: "DELETE" }),
     };

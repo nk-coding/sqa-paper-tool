@@ -18,6 +18,7 @@ import type { ProjectPaper, RelatedState } from "@/types";
 import PaperBibtexDialog from "./PaperBibtexDialog.vue";
 import PaperRow from "./PaperRow.vue";
 import { useRelatedPapers } from "./useRelatedPapers";
+import { confirmUnflag } from "@/lib/confidentialConfirm";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -62,8 +63,11 @@ async function act(p: ProjectPaper, fn: () => Promise<ProjectPaper | null>) {
         busyId.value = null;
     }
 }
-const patch = (p: ProjectPaper, body: { confidential?: boolean; note?: string }) =>
-    act(p, () => ctx.api.value!.update(p.id, body));
+async function patch(p: ProjectPaper, body: { confidential?: boolean; note?: string }) {
+    const unflag = body.confidential === false && p.confidential;
+    if (unflag && !(await confirmUnflag("paper", p.title || p.ref || ""))) return;
+    await act(p, () => ctx.api.value!.update(p.id, unflag ? { ...body, confirm: true } : body));
+}
 const upload = (p: ProjectPaper, file: File) =>
     act(p, async () => (await ctx.api.value!.upload(file, { paperId: p.id })).paper);
 const bibtexFor = ref<string | null>(null);

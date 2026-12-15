@@ -8,6 +8,7 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { errorText } from "@/lib/api";
+import { confirmUnflag } from "@/lib/confidentialConfirm";
 import type { SourceBrief } from "@/lib/sources/types";
 import { useSources } from "./context";
 
@@ -54,8 +55,11 @@ export function useSourceActions() {
 
     const newVersion = (s: SourceBrief, file: File) =>
         run(s.key, async () => store.upsert(await api().upload(file, s.key)));
-    const setConfidential = (s: SourceBrief, value: boolean) =>
-        run(s.key, async () => store.upsert(await api().setConfidential(s.key, value)));
+    /** Un-flagging asks first (ADR 3 §3). */
+    async function setConfidential(s: SourceBrief, value: boolean): Promise<void> {
+        if (!value && s.confidential && !(await confirmUnflag("source", s.name))) return;
+        await run(s.key, async () => store.upsert(await api().setConfidential(s.key, value, !value)));
+    }
 
     async function remove(s: SourceBrief): Promise<boolean> {
         const cited = s.citations.claims;

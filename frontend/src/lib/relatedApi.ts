@@ -46,6 +46,7 @@ export function normaliseProjectPaper(raw: Record<string, unknown>): ProjectPape
         key: (merged.key ?? merged.bib_key ?? merged.bibtex_key ?? null) as string | null,
         note: (merged.note as string) ?? "",
         confidential: !!merged.confidential,
+        confidential_locked: !!merged.confidential_locked,
         source: (merged.source as ProjectPaper["source"]) ?? null,
         added_at: (merged.added_at as string) ?? null,
         claim_count: Number(merged.claim_count ?? (merged.counts as { claims?: number } | undefined)?.claims ?? 0),
@@ -119,7 +120,8 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
                 if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return { exists: false, paper: null };
                 throw e;
             }),
-        update: (paperId: string, patch: { confidential?: boolean; note?: string }) =>
+        /** Un-flagging confidential needs `confirm: true` (after `confirmUnflag`; ADR 3 §3). */
+        update: (paperId: string, patch: { confidential?: boolean; confirm?: boolean; note?: string }) =>
             req<Record<string, unknown>>(`${papers}/${enc(paperId)}`, { method: "PATCH", body: patch }).then(normaliseProjectPaper),
         remove: (paperId: string) => req<void>(`${papers}/${enc(paperId)}`, { method: "DELETE" }),
         bibtexPreview: (text: string) =>

@@ -7,8 +7,8 @@
 import { apiUrl } from "@/lib/api";
 import { shareQuery, writingRequest, type ShareAuth } from "./http";
 import type {
-    Build, Commit, CommitDiff, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate, MyInvitation, Project,
-    ProjectInvitation, ProjectPatch, ProjectRole,
+    Build, Commit, CommitDiff, ConfidentialityChange, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate,
+    MyInvitation, Project, ProjectInvitation, ProjectPatch, ProjectRole,
     ProjectSummary, ProjectTemplate, ProjectToken, ProjectVersion, ShareLink, ShareResolve, ShareRole, UploadResult,
     WordCount,
 } from "./types";
@@ -40,8 +40,11 @@ export const projectsApi = {
         writingRequest<Project>("/projects", { body: manuscript ? { title, template } : { title, manuscript: false } }),
     /** The caller's agent tokens across all projects, read-only (global settings). */
     allTokens: () => writingRequest<ProjectToken[]>("/tokens"),
-    /** A copy owned by the caller: files, references and claims; no members, links or comments. */
+    /** A copy owned by the caller (owners only): files, references and claims; no members, links or comments. */
     copy: (id: string, title: string) => writingRequest<Project>(`/projects/${enc(id)}/copy`, { body: { title } }),
+    /** Owners only: the latest flips of the confidential flag, newest first (ADR 3 §3). */
+    confidentialityChanges: (id: string) =>
+        writingRequest<ConfidentialityChange[]>(`/projects/${enc(id)}/confidentiality-changes`),
     update: (id: string, patch: ProjectPatch) =>
         writingRequest<Project>(`/projects/${enc(id)}`, { method: "PATCH", body: patch }),
     remove: (id: string) => writingRequest<void>(`/projects/${enc(id)}`, { method: "DELETE" }),

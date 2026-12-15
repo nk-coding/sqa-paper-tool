@@ -5,7 +5,7 @@ confidential), and the owner sees it under "Recent confidentiality changes". Onl
 project; what was confidential in the original stays confidential in the copy, locked."""
 # ruff: noqa: F811
 
-from db_fixtures import app, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
 from reorg_agents_support import held_paper, project_of
 
 from sqa_papers import db
@@ -21,7 +21,7 @@ def _ok(resp) -> dict:
 
 def _editor(app, owner, pid: str):
     editor, row = signed_in(app)
-    _ok(owner.put(f"/api/projects/{pid}/members/{row['id']}", json={"role": "editor"}))
+    add_member(owner, pid, row["id"], "editor")
     return editor, row
 
 

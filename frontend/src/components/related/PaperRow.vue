@@ -122,7 +122,7 @@ function picked(e: Event) {
                         <StickyNote class="size-3.5" />
                     </TooltipButton>
                     <TooltipButton
-                        v-if="canEdit"
+                        v-if="canEdit && !paper.confidential_locked"
                         variant="ghost"
                         size="icon-xs"
                         :tooltip="paper.confidential ? t('library.row.confidentialOn') : t('library.row.confidentialOff')"

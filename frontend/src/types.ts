@@ -102,6 +102,8 @@ export interface ProjectPaper extends Paper {
     note: string;
     /** Never offered for reuse, invisible to agent tokens and share-link guests. */
     confidential: boolean;
+    /** In a copy: confidential in the original, so it stays confidential here (ADR 3 §7). */
+    confidential_locked?: boolean;
     source: PaperSource | null;
     added_at: string | null;
     /** Claims of the manuscript citing it. */

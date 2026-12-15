@@ -31,6 +31,11 @@ const numbers = computed(() => {
 const review = computed(() => props.claim.review);
 const who = computed(() => {
     const r = review.value;
+    const o = r?.original;
+    if (r?.state === "unverified" && o?.at && (o.state === "verified" || o.state === "rejected")) {
+        const key = o.state === "verified" ? "originalVerified" : "originalRejected";
+        return t(`annotations.verification.${key}`, { name: personName(o.by) || "?", when: formatShortDate(o.at, locale.value) });
+    }
     if (!r?.at || r.state === "unverified") return "";
     return t("annotations.verification.by", { name: personName(r.by) || "?", when: formatShortDate(r.at, locale.value) });
 });

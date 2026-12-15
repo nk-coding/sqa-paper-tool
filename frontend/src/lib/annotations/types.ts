@@ -122,6 +122,17 @@ export interface ClaimReview {
     note: string;
     by: Person | null;
     at: string | null;
+    /** In a project copy: the review in the original (ADR 3 §7), shown but never current. */
+    original?: FromOriginal | null;
+}
+
+/** A review or sign-off made in the project a copy was made from. */
+export interface FromOriginal {
+    state: string;
+    note: string;
+    by: Person | null;
+    at: string | null;
+    project_id: string;
 }
 
 export const CHECK_VERDICTS = ["supports", "partly", "does_not_support", "cannot_judge"] as const;
@@ -235,7 +246,7 @@ export interface ValidationGroup {
     created_via: LinkVia;
     created_at: string;
     progress: GroupProgress;
-    signoff: { status: SignoffStatus; note: string; by: Person | null; at: string | null };
+    signoff: { status: SignoffStatus; note: string; by: Person | null; at: string | null; original?: FromOriginal | null };
 }
 
 export interface ValidationGroups {

@@ -17,6 +17,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter, type RouteLocationRaw } from "vue-router";
 import { hasEvidenceDrag } from "@/lib/evidenceDrag";
 import ProjectSettingsDialog from "@/components/settings/ProjectSettingsDialog.vue";
+import UnflagConfirmDialog from "@/components/confidential/UnflagConfirmDialog.vue";
 import {
     PROJECT_SETTINGS_QUERY, PROJECT_SETTINGS_SECTIONS, SETTINGS_QUERY, SETTINGS_SECTIONS, useQueryDialog,
 } from "@/components/settings/dialogQuery";
@@ -94,5 +95,6 @@ function select(s: Section, e: MouseEvent) {
             <UserMenu v-if="!guest" />
         </div>
         <ProjectSettingsDialog v-if="!guest" />
+        <UnflagConfirmDialog v-if="!guest" />
     </nav>
 </template>

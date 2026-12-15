@@ -90,4 +90,28 @@ export default {
         processing: { status: "Status", error: "Error", processedAt: "Processed", searchable: "Semantic search", searchableCount: "{n} of {total} passages searchable", warnings: "Warnings" },
         page: "p. {page}",
     },
+    // ADR 3 §3: un-flagging confidential (papers and sources) asks first; the owner sees every change.
+    unflag: {
+        title: "Make “{name}” open?",
+        paper: "This paper is confidential. Once it is open, these see it:",
+        source: "This source is confidential. Once it is open, these see it:",
+        exposed: {
+            git: "git clones and pushes of the project",
+            zips: "project zips and downloads",
+            guests: "guests of share links",
+            tokens: "agent tokens: whole, not as capped excerpts",
+        },
+        recorded: "The change is recorded in the project history, and the owner sees who made it.",
+        confirm: "Make it open",
+        locked: "Confidential in the project this copy was made from: it stays confidential here.",
+    },
+    changes: {
+        title: "Recent confidentiality changes",
+        intro: "Who marked a paper or source confidential or open again in this project.",
+        empty: "No changes yet.",
+        open: "made open",
+        confidential: "marked confidential",
+        paper: "Paper",
+        source: "Source",
+    },
 };

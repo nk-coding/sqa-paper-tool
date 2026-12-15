@@ -98,7 +98,7 @@ export default {
     },
     copy: {
         title: "Kopie anlegen",
-        intro: "Die Kopie gehört Ihnen: Dateien, Literatur, Quellen, Aussagen und Validierungsgruppen werden übernommen; Mitglieder, Freigabelinks, Kommentare und Verlauf nicht.",
+        intro: "Die Kopie gehört Ihnen: Dateien, Literatur, Quellen, Aussagen und Validierungsgruppen werden übernommen; Mitglieder, Freigabelinks, Kommentare und Verlauf nicht. Was hier vertraulich ist, bleibt in der Kopie vertraulich, und Prüfungen und Abzeichnungen erscheinen dort als im Original erfolgt, bis jemand erneut verifiziert.",
         defaultTitle: "Kopie von {title}",
         submit: "Kopieren",
     },

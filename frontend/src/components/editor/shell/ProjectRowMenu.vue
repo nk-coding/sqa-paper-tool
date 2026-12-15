@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Row actions of a project in the list: copy (everyone), archive / restore (editors), delete with confirm (owner). */
+/** Row actions of a project in the list: copy (owner, ADR 3 §7), archive / restore (editors), delete with confirm (owner). */
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Archive, ArchiveRestore, CopyPlus, Ellipsis, Trash2 } from "@lucide/vue";
@@ -26,7 +26,7 @@ const canArchive = () => props.project.role === "owner" || props.project.role ==
             </TooltipButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-            <DropdownMenuItem @select="emit('act', 'copy')"><CopyPlus />{{ t("editor.copy.title") }}</DropdownMenuItem>
+            <DropdownMenuItem v-if="project.role === 'owner'" @select="emit('act', 'copy')"><CopyPlus />{{ t("editor.copy.title") }}</DropdownMenuItem>
             <template v-if="canArchive()">
                 <DropdownMenuItem v-if="project.archived" @select="emit('act', 'restore')"><ArchiveRestore />{{ t("editor.projects.restore") }}</DropdownMenuItem>
                 <DropdownMenuItem v-else @select="emit('act', 'archive')"><Archive />{{ t("editor.projects.archive") }}</DropdownMenuItem>

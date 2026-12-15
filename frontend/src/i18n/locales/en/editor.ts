@@ -98,7 +98,7 @@ export default {
     },
     copy: {
         title: "Make a copy",
-        intro: "The copy is yours: files, references, sources, claims and validation groups come along; members, share links, comments and history do not.",
+        intro: "The copy is yours: files, references, sources, claims and validation groups come along; members, share links, comments and history do not. What is confidential here stays confidential in the copy, and reviews and sign-offs show there as made in the original until someone verifies again.",
         defaultTitle: "Copy of {title}",
         submit: "Copy",
     },

@@ -34,6 +34,10 @@ const signoffHint = computed(() => {
     const s = props.group?.signoff;
     if (!s) return "";
     const state = t(`annotations.groups.signoff.status.${s.status}`);
+    const o = s.original;
+    if (s.status === "none" && o?.at) {
+        return `${state} · ${t("annotations.groups.signoff.original", { name: personName(o.by) || "–", date: formatDateTime(o.at, locale.value) })}`;
+    }
     return s.status === "none" ? state : `${state} · ${t("annotations.groups.signoff.by", { name: personName(s.by) || "–", date: formatDateTime(s.at, locale.value) })}`;
 });
 </script>

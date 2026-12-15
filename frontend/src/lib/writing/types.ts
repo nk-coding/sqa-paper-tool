@@ -74,6 +74,17 @@ export interface ExcerptBudgetUse {
     last_at: string;
 }
 
+/** One flip of the confidential flag (GET /api/projects/{id}/confidentiality-changes, owners only). */
+export interface ConfidentialityChange {
+    at: string;
+    kind: "paper" | "source";
+    id: string;
+    label: string | null;
+    /** The new value: true = marked confidential, false = made open. */
+    confidential: boolean;
+    by: { id: string; username: string | null; display_name: string | null } | null;
+}
+
 /** A project's agent token (GET /api/projects/{id}/tokens; GET /api/tokens adds the project's title). */
 export interface ProjectToken {
     id: string;

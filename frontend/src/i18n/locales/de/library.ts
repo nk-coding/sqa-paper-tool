@@ -90,4 +90,28 @@ export default {
         processing: { status: "Status", error: "Fehler", processedAt: "Analysiert", searchable: "Semantische Suche", searchableCount: "{n} von {total} Passagen durchsuchbar", warnings: "Warnungen" },
         page: "S. {page}",
     },
+    // ADR 3 §3: un-flagging confidential (papers and sources) asks first; the owner sees every change.
+    unflag: {
+        title: "„{name}“ öffnen?",
+        paper: "Dieses Paper ist vertraulich. Sobald es offen ist, sehen es:",
+        source: "Diese Quelle ist vertraulich. Sobald sie offen ist, sehen sie:",
+        exposed: {
+            git: "Git-Klone und -Pushes des Projekts",
+            zips: "Projekt-Zips und Downloads",
+            guests: "Gäste von Freigabelinks",
+            tokens: "Agenten-Tokens: vollständig, nicht als begrenzte Auszüge",
+        },
+        recorded: "Die Änderung wird in der Projekthistorie festgehalten, und der Owner sieht, wer sie gemacht hat.",
+        confirm: "Öffnen",
+        locked: "Im Projekt, aus dem diese Kopie stammt, vertraulich: bleibt hier vertraulich.",
+    },
+    changes: {
+        title: "Letzte Änderungen der Vertraulichkeit",
+        intro: "Wer in diesem Projekt ein Paper oder eine Quelle als vertraulich markiert oder wieder geöffnet hat.",
+        empty: "Noch keine Änderungen.",
+        open: "geöffnet",
+        confidential: "als vertraulich markiert",
+        paper: "Paper",
+        source: "Quelle",
+    },
 };
