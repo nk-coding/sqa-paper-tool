@@ -11,6 +11,9 @@ nobody can appear under someone else's name; ``color`` is the cursor colour from
   Each change publishes a ``presence`` project event with the whole list:
   ``{users: [{key, name, color, file_id}], total}`` (at most ``MAX_LISTED`` users, sorted by name;
   ``file_id`` is null when the file was deleted while open).
+- Publishing takes the project's ``presence:<project>`` transaction lock before it reads the list,
+  so two changes from different processes cannot each publish a list without the other's change:
+  the later commit always reads the earlier one, and the last event is the current list.
 - The process holding the socket refreshes ``seen_at`` every ``HEARTBEAT_SECONDS`` (re-inserting
   rows that vanished, e.g. after a database crash truncated the unlogged table). Rows without a
   heartbeat for ``EXPIRE_SECONDS`` (a crashed API process) are deleted by any process with a live
@@ -117,8 +120,10 @@ def users(conn, project_id: str) -> dict:
 
 
 def publish(conn, project_id: str) -> None:
+    """Publish the project's list; the lock (held to commit) orders concurrent publishers."""
     from ..projects import events
 
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"presence:{project_id}",))
     events.publish(conn, project_id, EVENT, users(conn, project_id))
 
 

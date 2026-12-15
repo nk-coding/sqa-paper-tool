@@ -116,6 +116,10 @@ is the `presence` project event, `{users: [{key, name, color, file_id}], total}`
   joins, deleted when it leaves, `color` updated from the awareness `user.color` (only
   `#rgb`…`#rrggbbaa`). Each change publishes the whole list (at most 30 entries sorted by name;
   `total` counts all), so payloads stay far below the NOTIFY limit.
+- **Ordering.** Each change re-reads the list under a per-project transaction lock
+  (`presence:<project>`), so two changes made at the same moment on different replicas (a cursor
+  colour here, a guest joining there) never publish two lists that each miss the other: the last
+  event always shows both.
 - **Privacy.** `key` is a random id per connection, never a user id, so members, guests and
   tokens all receive the same list. `name` is the server's name for the connection (the user's
   display name, a share-link guest's guest name), not what the browser puts into its awareness:
