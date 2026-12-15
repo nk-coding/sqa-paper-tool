@@ -24,7 +24,7 @@ from sqa_papers.jobs import enqueue, handler
 from . import describe, pipeline
 from ._cfg import setting
 from .model import Analysis
-from .store import nul_free, save_analysis
+from .store import pg_safe, save_analysis
 
 # Docling on CPU and a model call per figure take long on a big paper: past this the worker gives up
 # on the job (jobs.handler deadline) and the retry starts over.
@@ -71,11 +71,11 @@ def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
              abstract = coalesce(nullif(abstract, ''), %s), updated_at = now()
            WHERE id = %s""",
         (
-            nul_free(h.title),
-            Jsonb(nul_free(h.authors)) if h.authors else None,
+            pg_safe(h.title),
+            Jsonb(pg_safe(h.authors)) if h.authors else None,
             h.year,
-            nul_free(h.venue),
-            nul_free(h.abstract),
+            pg_safe(h.venue),
+            pg_safe(h.abstract),
             paper_id,
         ),
     )

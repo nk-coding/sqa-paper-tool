@@ -82,6 +82,16 @@ storing. A sentence spanning lines has several rectangles. Figure and table imag
 not stored: they are rendered on demand from the box at 150 dpi and cached under
 `DATA_DIR/crops`.
 
+**What Postgres cannot hold is taken out of the text** (`ingest.store.pg_safe`, guard
+`test_ingest_text_postgres_cannot_store_never_reaches_it.py`). `text` and `jsonb` are UTF-8, so they
+hold neither a NUL character nor an unpaired UTF-16 surrogate, and some PDFs' text layers carry both —
+a surrogate where a font's encoding maps a glyph to half a pair. Every item label, item text, chunk
+text, jsonb payload and header field passes through `pg_safe`, which drops NUL and replaces a lone
+surrogate with `U+FFFD`, so it keeps the text's length and an item's offsets still line up. Same rule
+as the audit log's `clean_text` ([Agent API](./agent-api)), without its 300-character cap. Left in,
+psycopg raises while encoding the statement and the whole ingest job fails, which leaves the paper in
+`processing` for good — nothing re-ingests a paper on its own.
+
 Re-running the pipeline replaces the items of that file version in one transaction. The sources used, any
 warnings and the embedding outcome are stored in `papers.metadata.ingest`; empty paper fields (title, authors, year,
 venue, abstract) are filled from the GROBID header, but aliases and `ref`

@@ -6,6 +6,8 @@ wraps it together with the status updates).
 
 from __future__ import annotations
 
+import re
+
 from psycopg.types.json import Jsonb
 
 from .embed import to_pgvector
@@ -17,14 +19,31 @@ VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
 """
 
 
-def nul_free(value):
-    """PostgreSQL text and jsonb cannot hold NUL characters; some PDFs' text layers contain them."""
+# PostgreSQL text and jsonb are UTF-8: they hold neither a NUL character nor an unpaired UTF-16
+# surrogate, and some PDFs' text layers contain both -- a surrogate where a font's encoding maps a
+# glyph to half a pair. psycopg then raises while encoding the statement ("'utf-8' codec can't encode
+# characters ...: surrogates not allowed"), which failed the whole ingest job and left the paper in
+# `processing` for good, because nothing re-ingests it.
+#
+# Same rule as ``access.audit.clean_text`` (docs/develop/agent-api.md): NUL dropped, a lone surrogate
+# replaced rather than dropped, so the text keeps its length and an item's offsets still line up.
+# Kept here rather than shared because that one also caps every string at 300 characters, which a
+# paper's text layer must not be.
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def pg_safe(value):
+    """``value`` without the characters PostgreSQL text/jsonb cannot hold (strings, nested data).
+
+    The one place every item label, item text, chunk text, jsonb payload and header field of an
+    analysis passes through, so a paper whose text layer carries such a character is stored intact
+    apart from it instead of not being stored at all."""
     if isinstance(value, str):
-        return value.replace("\x00", "")
-    if isinstance(value, dict):
-        return {k: nul_free(v) for k, v in value.items()}
+        return _SURROGATE.sub("�", value.replace("\x00", ""))
+    if isinstance(value, dict):  # jsonb keys are text as well
+        return {pg_safe(k): pg_safe(v) for k, v in value.items()}
     if isinstance(value, list):
-        return [nul_free(v) for v in value]
+        return [pg_safe(v) for v in value]
     return value
 
 
@@ -45,10 +64,10 @@ def save_analysis(conn, paper_id, file_id, analysis: Analysis) -> dict[str, int]
                     item.key,
                     ids.get(item.parent_key or ""),
                     item.ordinal,
-                    nul_free(item.label),
-                    nul_free(item.text),
+                    pg_safe(item.label),
+                    pg_safe(item.text),
                     Jsonb(locator) if locator else None,
-                    Jsonb(nul_free(item.data)) if item.data else None,
+                    Jsonb(pg_safe(item.data)) if item.data else None,
                     item.section_key,
                 ),
             )
@@ -71,7 +90,7 @@ def save_analysis(conn, paper_id, file_id, analysis: Analysis) -> dict[str, int]
                     file_id,
                     paper_id,
                     c.section_key,
-                    nul_free(c.text),
+                    pg_safe(c.text),
                     c.page_from,
                     c.page_to,
                     [ids[k] for k in c.item_keys if k in ids],
