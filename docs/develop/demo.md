@@ -155,7 +155,8 @@ spell check English with a project dictionary, auto-compile on.
   (all marked *mock*).
 
 **Project "Demo: Flaky-test reading list"**: literature only, owned by alice (admin editor, bob
-viewer); TestGen-LLM added by arXiv id is **reused** from the demo project without a second upload,
+viewer); TestGen-LLM added by arXiv id gets the reading list's **own row** (ADR 3 §2: nothing of the demo
+project's copy, its PDF shows as missing until uploaded here; the same bytes would reuse the analysis),
 one paper registered by DOI (missing PDF) and one by title.
 
 **Project "Demo: Seminar notes 2025 (archived)"**: an archived article project (tick *Archived* in

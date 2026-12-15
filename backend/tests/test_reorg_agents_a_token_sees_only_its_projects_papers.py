@@ -6,7 +6,7 @@ project argument, REST project routes of other projects answer 404, and every ca
 the token's project."""
 # ruff: noqa: F811
 
-from db_fixtures import app, temp_db  # noqa: F401
+from db_fixtures import app, clone_paper, temp_db  # noqa: F401
 from reorg_agents_support import held_paper, hold, project_of, signed_in, token_for
 
 from sqa_papers import db
@@ -42,7 +42,7 @@ def test_paper_tools_see_only_the_tokens_project(app):
 def test_a_paper_confidential_in_the_tokens_project_stays_capped_even_if_open_elsewhere(app):
     client, _user, mine, other, token, _ = _setup(app)
     paper = held_paper(other)  # openly held by the other project …
-    hold(mine, paper["id"], confidential=True)  # … but confidential in the token's own
+    hold(mine, clone_paper(paper["id"], mine)["id"], confidential=True)  # … its own row confidential here
     for name, args in (("paper_overview", {}), ("paper_status", {}), ("list_figures", {})):
         assert _tool(token, name, paper=paper["ref"], **args).status_code == 200, name
     found = _tool(token, "find_paper", query=paper["ref"]).json()["papers"]

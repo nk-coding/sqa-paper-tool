@@ -4,10 +4,12 @@ Migrations are numbered SQL files in `backend/src/sqa_papers/migrations/`.
 
 ## Papers
 
-`papers` has a UUID `id` (used in browser URLs) and a canonical `ref`:
-`doi:10.xxx/yyy` (lower case), `arxiv:2401.01234` or `sqa:<ulid>`. `paper_aliases` maps
-every known identifier (DOI, arXiv, Semantic Scholar, OpenAlex, normalised title, BibTeX
-key) to one paper. `paper_files` holds PDF versions (sha256, page count, status).
+`papers` has a UUID `id` (used in browser URLs), the owning `project_id` and a canonical `ref`:
+`doi:10.xxx/yyy` (lower case), `arxiv:2401.01234` or `sqa:<ulid>`, unique per project. `paper_aliases`
+maps every known identifier (DOI, arXiv, Semantic Scholar, OpenAlex, normalised title, BibTeX
+key) to the paper rows carrying it (primary key `(alias, paper_id)`; lookups are scoped to a project).
+`paper_files` holds PDF versions (sha256, page count, status). `metadata.suggested` keeps identifiers
+found inside an uploaded PDF (suggestions only, see [Ingest](./ingest)).
 State: `registered → pdf_uploaded → processing → ready | failed`.
 
 ## Items
@@ -57,16 +59,34 @@ projects' versions name the same blob by its hash.
 
 ## Projects hold the papers, audit
 
-`009_projects_own_everything.sql`: the paper tables above are a hidden shared store that
-deduplicates by DOI, arXiv id and file sha256. People see papers only through
+People see papers only through
 `project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `confidential_locked`, `note`,
 imported BibTeX `bibtex_key`/`entry`): a member sees the papers of their projects, agent tokens
 (`api_tokens.project_id`) all papers of their project (confidential ones only as capped excerpts)
-and share-link guests only the non-confidential ones (`sqa_papers.access.visibility`). A project may link an existing store paper only
-when some project holds it non-confidentially (or it is bare metadata nobody holds);
-otherwise it gets its own copy (fresh `sqa:` ref, same DOI/arXiv id in its columns), so a
-confidential PDF never reaches another project and nothing names who holds the original.
+and share-link guests only the non-confidential ones (`sqa_papers.access.visibility`).
 A project paper whose paper has no ready PDF shows as *missing PDF* (the former "wanted").
+
+**Each project owns its paper rows** (ADR 3 §2, `020_project_owned_papers.sql`). `papers.project_id`
+names the one project a row belongs to; triggers refuse a `project_papers`, `project_bib_keys` or
+`claim_evidence` row that points at another project's paper (a row without a project, made by a script,
+is claimed by the first project that links it). So no write from one project (PDF, metadata, aliases,
+merges after a metadata lookup) changes what another sees, and the lookup (`…/papers/lookup`) answers
+only for the project's own rows (no existence oracle). Adding a DOI, arXiv id or title finds the
+project's own row (one it holds, or held before, so a re-added paper keeps its key) or creates one
+from the public metadata lookup; it never brings another project's PDF. An uploaded PDF always makes or
+updates an own row (see [Ingest](./ingest)): only the analysis of byte-identical files is shared, as a
+copy keyed by sha256. A project copy clones its rows the same way (`sqa_clone_paper`).
+
+Migration 020 split every row held by several projects (counting bibliography keys and claim evidence
+as holding): the first holder (oldest link) keeps the row, every other holder gets a clone with the
+metadata as last seen, the aliases and every file version (same sha256, same version number, no
+uploader) with a copy of its analysis; its link, keys, claim evidence (on the clone's file version),
+chats, chat sources and audit rows move to the clone. Guards:
+`test_splitting_shared_papers_keeps_every_holders_evidence_and_keys.py`,
+`test_adding_a_paper_another_project_holds_makes_an_own_row.py`.
+
+Before 020 (`009_projects_own_everything.sql`) the paper tables were a hidden store shared across
+projects, deduplicated by DOI, arXiv id and file sha256.
 `projects.manuscript = false` marks a literature-only project. `audit_log` has one row per agent call (token, tool, paper,
 item, characters returned, project; the paper ref in `detail`).
 

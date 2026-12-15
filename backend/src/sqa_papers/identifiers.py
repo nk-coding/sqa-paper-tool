@@ -24,6 +24,17 @@ _ARXIV_TEXT_RE = re.compile(r"arXiv\s*:\s*([\w.\-/]+)", re.IGNORECASE)
 
 SQA_RE = re.compile(r"^sqa:[0-9A-HJKMNP-TV-Z]{26}$")
 
+# Template DOIs that drafts carry before publication (ACM: ``10.1145/nnnnnnn.nnnnnnn``, the acmart
+# sample ``10.1145/1122445.1122456``, ``10.1145/3XXXXXX.XXXXXXX``); never a paper's identifier.
+_PLACEHOLDER_DOI_RE = re.compile(r"10\.\d{4,9}/(?=[\d.]*[nx])[nx\d]*[nx]{3}[nx\d.]*", re.IGNORECASE)
+_SAMPLE_DOIS = {"10.1145/1122445.1122456", "10.1145/0000000.0000000"}
+
+
+def is_placeholder_doi(doi: str) -> bool:
+    """A template DOI (``10.1145/nnnnnnn.nnnnnnn`` and friends), ignored wherever it is found."""
+    doi = (doi or "").strip().lower()
+    return doi in _SAMPLE_DOIS or bool(_PLACEHOLDER_DOI_RE.fullmatch(doi))
+
 
 @dataclass(frozen=True)
 class Identifier:
@@ -108,6 +119,8 @@ def find_in_text(text: str) -> list[Identifier]:
     found: list[Identifier] = []
     for m in DOI_RE.finditer(text or ""):
         ident = parse(m.group(1))
+        if ident and ident.kind == "doi" and is_placeholder_doi(ident.value):
+            continue
         if ident and ident not in found:
             found.append(ident)
     for m in _ARXIV_TEXT_RE.finditer(text or ""):

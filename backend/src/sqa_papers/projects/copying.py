@@ -4,10 +4,12 @@ What is copied (``POST /api/projects/{id}/copy``, owners of the source only, ADR
 
 - every folder, text file (its current live text) and binary (same blob, no byte copy), generated
   files stay generated; main file, engine and settings;
-- the project's papers (``project_papers`` with their confidential flag, source ``reuse``; a paper
-  confidential in the original is ``confidential_locked`` in the copy: it cannot be un-flagged there) and the
-  citation keys (``project_bib_keys``), so ``sqa-refs.bib`` and every ``\\cite`` keep working with
-  the same keys;
+- the project's papers as rows of the copy (ADR 3 §2: every paper row belongs to one project): each
+  row is cloned with its metadata, aliases, file versions (same sha256) and their analysis
+  (``sqa_copy_file_analysis``), linked with its confidential flag and note (source ``reuse``; a paper
+  confidential in the original is ``confidential_locked`` in the copy: it cannot be un-flagged there),
+  and the citation keys (``project_bib_keys``) point at the clones, so ``sqa-refs.bib`` and every
+  ``\\cite`` keep working with the same keys;
 - the project's sources (ADR 2) with all their versions, settings, confidential flags (locked like
   papers) and notes
   (``sources.copying``: blobs are shared by content hash, project-file sources point at the copied
@@ -62,20 +64,29 @@ def _copy_files(conn, src: str, dst: str, actor) -> dict[str, tuple[str, str]]:
     return texts
 
 
-def _copy_references(conn, src: str, dst: str, user_id: str) -> None:
-    """Papers confidential in the original stay confidential in the copy, locked (ADR 3 §7)."""
+def _copy_references(conn, src: str, dst: str, user_id: str) -> dict[str, str]:
+    """Clone every paper the source owns into the copy; returns source paper id → clone id. Papers
+    confidential in the original stay confidential in the copy, locked (ADR 3 §7)."""
+    paper_map = {str(r["id"]): str(conn.execute("SELECT sqa_clone_paper(%s, %s) AS id", (r["id"], dst))
+                                    .fetchone()["id"])
+                 for r in conn.execute("SELECT id FROM papers WHERE project_id = %s ORDER BY created_at, id",
+                                       (src,)).fetchall()}
+    old, new = list(paper_map), list(paper_map.values())
     conn.execute(
         "INSERT INTO project_papers (project_id, paper_id, added_by, source, confidential,"
-        " confidential_locked, note, bibtex_key, entry) SELECT %s, paper_id, %s, 'reuse', confidential,"
-        " confidential, note, bibtex_key, entry FROM project_papers WHERE project_id = %s",
-        (dst, user_id, src),
+        " confidential_locked, note, bibtex_key, entry) SELECT %s, m.new, %s, 'reuse', confidential,"
+        " confidential, note, bibtex_key, entry FROM project_papers pp"
+        " JOIN unnest(%s::uuid[], %s::uuid[]) AS m(old, new) ON m.old = pp.paper_id WHERE pp.project_id = %s",
+        (dst, user_id, old, new, src),
     )
     conn.execute(
         "INSERT INTO project_bib_keys (project_id, key, paper_id, source, bib_path, match, pinned)"
-        " SELECT %s, key, paper_id, source, bib_path, match, pinned FROM project_bib_keys"
-        " WHERE project_id = %s",
-        (dst, src),
+        " SELECT %s, key, m.new, source, bib_path, match, pinned FROM project_bib_keys k"
+        " LEFT JOIN unnest(%s::uuid[], %s::uuid[]) AS m(old, new) ON m.old = k.paper_id"
+        " WHERE k.project_id = %s",
+        (dst, old, new, src),
     )
+    return paper_map
 
 
 _REVIEW = ("review_state", "review_note", "reviewed_by", "reviewed_at")
@@ -110,8 +121,10 @@ def _anchor_in_copy(conn, dst: str, claim: dict, texts: dict[str, tuple[str, str
     return anchors.create(conn, dst, file_id, start, start + len(quote))
 
 
-def _insert_claim(conn, dst: str, src: str, claim: dict, anchor_id: str, user_id: str) -> str:
-    """The copy starts unverified; the original's review is kept as ``review_original`` (ADR 3 §7)."""
+def _insert_claim(conn, dst: str, src: str, claim: dict, anchor_id: str, user_id: str,
+                  paper_map: dict[str, str]) -> str:
+    """The copy starts unverified; the original's review is kept as ``review_original`` (ADR 3 §7).
+    Paper evidence points at the copy's clones (``paper_map``), file versions matched by number."""
     check = [_jsonb(claim[c]) if c == "check_result" else claim[c] for c in _CHECK]
     new = conn.execute(
         "INSERT INTO claims (project_id, anchor_id, kind, cite_keys, status, verdict, note, created_by,"
@@ -122,8 +135,12 @@ def _insert_claim(conn, dst: str, src: str, claim: dict, anchor_id: str, user_id
     ).fetchone()
     conn.execute(
         "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by)"
-        " SELECT %s, paper_id, item_key, file_id, note, %s FROM claim_evidence WHERE claim_id = %s",
-        (new["id"], user_id, claim["id"]),
+        " SELECT %s, m.new, e.item_key, nf.id, e.note, %s FROM claim_evidence e"
+        " JOIN unnest(%s::uuid[], %s::uuid[]) AS m(old, new) ON m.old = e.paper_id"
+        " LEFT JOIN paper_files of_ ON of_.id = e.file_id"
+        " LEFT JOIN paper_files nf ON nf.paper_id = m.new AND nf.version = of_.version"
+        " WHERE e.claim_id = %s",
+        (new["id"], user_id, list(paper_map), list(paper_map.values()), claim["id"]),
     )
     return str(new["id"])
 
@@ -165,7 +182,7 @@ def _carry_fingerprints(conn, src: str, dst: str, copied: list[tuple[dict, str, 
 
 
 def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], user_id: str,
-                 sources: Copied) -> dict[str, str]:
+                 sources: Copied, paper_map: dict[str, str]) -> dict[str, str]:
     """Original claim id → its copy's id (claims whose passage is gone are left out)."""
     from ..sources import copying as source_copying
 
@@ -173,7 +190,8 @@ def _copy_claims(conn, src: str, dst: str, texts: dict[str, tuple[str, str]], us
     for claim in _claim_rows(conn, src):
         anchor_id = _anchor_in_copy(conn, dst, claim, texts)
         if anchor_id is not None:
-            copied.append((claim, _insert_claim(conn, dst, src, claim, anchor_id, user_id), anchor_id))
+            new_id = _insert_claim(conn, dst, src, claim, anchor_id, user_id, paper_map)
+            copied.append((claim, new_id, anchor_id))
     claim_map = {str(c["id"]): new for c, new, _a in copied}
     source_copying.copy_evidence(conn, claim_map, sources)
     _carry_fingerprints(conn, src, dst, copied)
@@ -197,9 +215,9 @@ def copy_project(conn, source_id: str, owner_id: str, title: str, actor) -> dict
     store.update_project(conn, dst, {"main_path": source["main_path"], "engine": source["engine"],
                                      "settings": dict(source["settings"] or {})})
     texts = _copy_files(conn, source_id, dst, actor)
-    _copy_references(conn, source_id, dst, owner_id)
+    paper_map = _copy_references(conn, source_id, dst, owner_id)
     sources = source_copying.copy_sources(conn, source_id, dst)
-    claims = _copy_claims(conn, source_id, dst, texts, owner_id, sources)
+    claims = _copy_claims(conn, source_id, dst, texts, owner_id, sources, paper_map)
     groups = group_copying.copy_groups(conn, source_id, dst, claims)
     log.info("project %s copied to %s (%d files, %d sources, %d claims, %d groups)", source_id, dst,
              len(texts), len(sources.sources), len(claims), groups)

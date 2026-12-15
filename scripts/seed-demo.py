@@ -2134,7 +2134,7 @@ def seed_other_projects(ctx: Ctx) -> None:
         alice.post(f"/api/projects/{small['id']}/invitations", {"user_id": ctx.user_ids["carol"], "role": "commenter"})
     sp = f"/api/projects/{small['id']}"
     held = alice.get(f"{sp}/papers")
-    for identifier, note in (("arXiv:2402.09171", "Reused from the demo project (no second upload)."),
+    for identifier, note in (("arXiv:2402.09171", "Own row of this project (ADR 3 §2); PDF missing here."),
                              ("10.1145/3180155.3180164", "DeFlaker; PDF missing."),
                              ("An empirical analysis of flaky tests", "Luo et al., added by title.")):
         if len(held) >= 3:

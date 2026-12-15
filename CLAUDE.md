@@ -38,7 +38,11 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   24 h budget) and single figures/tables; no PDF, no full text, nothing that reassembles it. Every
   token call is written to `audit_log`. Share-link guests never see confidential papers; git clones,
   zips and `sqa-refs.bib` stay without them (the compiled PDF/log may cite them, deliberately). An
-  uploaded PDF without a public identifier starts confidential; only members flip the flag.
+  uploaded PDF without a confirmed public identifier starts confidential (identifiers found inside
+  the PDF are only suggestions); only members flip the flag.
+- **Each project owns its paper rows** (ADR 3 §2, `papers.project_id`, triggers in migration 020): no
+  write from one project changes what another sees; only the analysis of byte-identical files is
+  reused across projects (copied by sha256).
 - **Every claim cites a location.** Item address `<paper ref>#<item key>`
   (e.g. `arxiv:2401.01234#fig:3`); locators are `{page (1-based), rects}` in PDF points,
   top-left origin. Answers without evidence are worthless. Citations carry the file version.

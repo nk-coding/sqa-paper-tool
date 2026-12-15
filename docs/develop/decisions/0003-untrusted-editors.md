@@ -43,6 +43,9 @@ anonymously.
 
 *Decided: reuse identical PDFs only.*
 
+Built: [Data model → Projects hold the papers](../data-model#projects-hold-the-papers-audit) and
+[Ingest](../ingest) (migration 020).
+
 - A project's papers, their metadata and their files are its own rows. No write from one project
   changes what another sees.
 - The **analysis of a file** (items, text layer, chunks, embeddings, crops) is keyed by the file's

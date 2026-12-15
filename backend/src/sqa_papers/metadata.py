@@ -210,8 +210,14 @@ def apply(conn, paper_id: str, meta: dict[str, Any]) -> None:
 
 
 def _attach_doi(conn, paper_id: str, doi: str) -> None:
+    """A DOI the lookup found: another row of the same project with it is the same work (merged);
+    rows of other projects are never looked at (ADR 3 §2)."""
     ident = Identifier("doi", doi)
-    owner = papers.find_by_alias(conn, ident.ref)
+    if identifiers.is_placeholder_doi(ident.value):
+        return
+    project = conn.execute("SELECT project_id FROM papers WHERE id = %s", (paper_id,)).fetchone()
+    owner = (papers.find_by_alias(conn, ident.ref, project["project_id"])
+             if project and project["project_id"] else None)
     if owner and str(owner["id"]) != str(paper_id):
         log.info("paper %s is the same work as %s (%s): merging", paper_id, owner["id"], doi)
         papers.merge(conn, paper_id, str(owner["id"]))

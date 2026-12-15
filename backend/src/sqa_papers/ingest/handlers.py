@@ -3,6 +3,12 @@
 States: paper_files.status queued → processing → ready|failed; papers.state follows the
 current file (processing → ready|failed). The analysis itself runs outside any
 transaction; results and status land in one transaction.
+
+Byte-identical files share their analysis (ADR 3 §2): when a file with the same sha256 was analysed
+before (in any project), its items, links, chunks and embeddings are copied to the new file version
+instead of running the pipeline again. That reveals nothing: the uploader holds the same bytes. The
+paper row's metadata is never taken from the other file's paper; the header GROBID found is not
+copied either, so the new row keeps what its own project entered.
 """
 
 from __future__ import annotations
@@ -58,8 +64,7 @@ def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
              title = coalesce(nullif(title, ''), %s, title),
              authors = coalesce(nullif(authors, '[]'::jsonb), %s, authors),
              year = coalesce(year, %s), venue = coalesce(nullif(venue, ''), %s),
-             abstract = coalesce(nullif(abstract, ''), %s), doi = coalesce(doi, %s),
-             arxiv_id = coalesce(arxiv_id, %s), updated_at = now()
+             abstract = coalesce(nullif(abstract, ''), %s), updated_at = now()
            WHERE id = %s""",
         (
             nul_free(h.title),
@@ -67,11 +72,10 @@ def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
             h.year,
             nul_free(h.venue),
             nul_free(h.abstract),
-            h.doi,
-            h.arxiv_id,
             paper_id,
         ),
     )
+    _suggest_identifiers(conn, paper_id, h.doi, h.arxiv_id)
     # Provenance: GROBID fills only what nobody set; existing sources (right side of ||) win.
     filled = {
         "title": h.title,
@@ -79,8 +83,6 @@ def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
         "year": h.year,
         "venue": h.venue,
         "abstract": h.abstract,
-        "doi": h.doi,
-        "arxiv_id": h.arxiv_id,
     }
     grobid = {k: "grobid" for k, v in filled.items() if v}
     if grobid:
@@ -90,6 +92,21 @@ def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
                WHERE id = %s""",
             (Jsonb(grobid), paper_id),
         )
+
+
+def _suggest_identifiers(conn, paper_id, doi: str | None, arxiv_id: str | None) -> None:
+    """A DOI / arXiv id in the PDF header is only a suggestion (ADR 3 §2): it never fills ``doi`` /
+    ``arxiv_id``, so it neither names the paper nor makes an upload start open. Placeholders dropped."""
+    from sqa_papers.identifiers import is_placeholder_doi
+
+    found = {k: v for k, v in (("doi", doi), ("arxiv", arxiv_id)) if v}
+    if found.get("doi") and is_placeholder_doi(found["doi"]):
+        del found["doi"]
+    if found:
+        conn.execute(
+            "UPDATE papers SET metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{suggested}', "
+            "%s::jsonb || coalesce(metadata->'suggested', '{}'::jsonb)) WHERE id = %s",
+            (Jsonb(found), paper_id))
 
 
 def _mark_failed(file_id: str, paper_id, error: str) -> None:
@@ -111,10 +128,44 @@ def _ingest_meta(analysis: Analysis) -> dict:
     return meta
 
 
+def _analysed_twin(conn, file_id: str, sha256: str) -> dict | None:
+    """An analysed file version with the same bytes (oldest first), with its analysis facts."""
+    return conn.execute(
+        "SELECT f.id, f.page_count, p.metadata->'ingest' AS ingest FROM paper_files f "
+        "JOIN papers p ON p.id = f.paper_id WHERE f.sha256 = %s AND f.id <> %s AND f.status = 'ready' "
+        "AND EXISTS (SELECT 1 FROM items i WHERE i.file_id = f.id) ORDER BY f.processed_at, f.id LIMIT 1",
+        (sha256, file_id)).fetchone()
+
+
+def reuse_analysis(file_id: str, row: dict) -> dict | None:
+    """Copy the analysis of a byte-identical file to ``file_id``; None when there is none."""
+    with db.connection() as conn:
+        twin = _analysed_twin(conn, file_id, row["sha256"])
+        if twin is None:
+            return None
+        items = conn.execute("SELECT sqa_copy_file_analysis(%s, %s, %s) AS n",
+                             (twin["id"], file_id, row["paper_id"])).fetchone()["n"]
+        conn.execute("UPDATE paper_files SET status = 'ready', page_count = %s, processed_at = now(), "
+                     "error = NULL WHERE id = %s", (twin["page_count"], file_id))
+        conn.execute(
+            "UPDATE papers SET state = 'ready', current_file_id = coalesce(current_file_id, %s), "
+            "metadata = coalesce(metadata, '{}'::jsonb) || %s, updated_at = now() "
+            "WHERE id = %s AND (current_file_id IS NULL OR current_file_id = %s)",
+            (file_id, Jsonb({"ingest": {**(twin["ingest"] or {}), "reused": True}}), row["paper_id"],
+             file_id))
+        _refresh_bibliographies(conn, row["paper_id"])
+        if setting("LLM_VISION_MODEL"):
+            enqueue("describe_figures", {"file_id": file_id}, conn=conn)
+    return {"reused_from": str(twin["id"]), "items": items}
+
+
 @handler("ingest_file", model="embed")
 def ingest_file(payload: dict) -> dict:
     file_id = str(payload["file_id"])
     row = _load_file(file_id)
+    reused = reuse_analysis(file_id, row)
+    if reused is not None:
+        return reused
     try:
         analysis = pipeline.analyse(Path(blobs.path_for(row["sha256"])))
     except Exception as exc:

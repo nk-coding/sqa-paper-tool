@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import identifiers, papers, project_papers
-from .access.visibility import project_paper, reusable_for, reusable_sql
+from .access.visibility import project_paper
 from .identifiers import Identifier
 
 MAX_BIBTEX_BYTES = 5 * 1024 * 1024
@@ -226,14 +226,36 @@ def _ascii(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
+_KEY_JUNK = re.compile(r"[\s{}(),=\"#%\\]+")
+_NAME_JUNK = re.compile(r"[^A-Za-z0-9_\-]+")
+
+
+def balanced(value: str) -> str:
+    """``value`` with its braces balanced, so it can never close its field: a ``}`` without a matching
+    ``{`` is dropped and unclosed ``{`` are closed at the end (BibTeX counts braces even after a
+    backslash, so ``\\}`` counts too)."""
+    out, depth = [], 0
+    for ch in str(value):
+        if ch == "}":
+            if depth == 0:
+                continue
+            depth -= 1
+        elif ch == "{":
+            depth += 1
+        out.append(ch)
+    return "".join(out) + "}" * depth
+
+
 def serialize(entries: list[BibEntry]) -> str:
-    """BibTeX text with braces around every value."""
+    """BibTeX text with braces around every value; values brace-balanced, keys, types and field
+    names stripped of what could end them (ADR 3 §2: no value escapes its field)."""
     blocks = []
     for e in entries:
-        lines = [f"@{e.type}{{{e.key},"]
+        lines = [f"@{_NAME_JUNK.sub('', e.type) or 'misc'}{{{_KEY_JUNK.sub('', e.key)},"]
         for name, value in e.fields.items():
-            if value:
-                lines.append(f"  {name} = {{{value}}},")
+            name = _NAME_JUNK.sub("", str(name))
+            if value and name:
+                lines.append(f"  {name} = {{{balanced(value)}}},")
         lines.append("}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + ("\n" if blocks else "")
@@ -243,14 +265,11 @@ def serialize(entries: list[BibEntry]) -> str:
 
 
 def _reusable_alias(conn, project_id: str, alias: str | None) -> dict | None:
-    """A paper behind ``alias`` the project may link (held by it, or reusable); never another
-    project's confidential paper."""
+    """The project's own paper behind ``alias``; never another project's row (ADR 3 §2)."""
     if not alias:
         return None
-    for pid in papers.candidate_ids(conn, alias):
-        if reusable_for(conn, project_id, pid):
-            return papers.get(conn, pid)
-    return None
+    ids = papers.candidate_ids(conn, alias, project_id)
+    return papers.get(conn, ids[0]) if ids else None
 
 
 def _match(conn, project_id: str, entry: BibEntry) -> dict[str, Any]:
@@ -278,9 +297,9 @@ def _match(conn, project_id: str, entry: BibEntry) -> dict[str, Any]:
 
 def _title_candidates(conn, project_id: str, title: str) -> list[dict]:
     return conn.execute(
-        f"""SELECT p.id::text AS paper_id, p.ref, p.title, p.year FROM papers p
+        """SELECT p.id::text AS paper_id, p.ref, p.title, p.year FROM papers p
            WHERE p.search_tsv @@ plainto_tsquery('english', %s)
-             AND (p.id IN (SELECT paper_id FROM project_papers WHERE project_id = %s) OR {reusable_sql('p')})
+             AND p.project_id = %s
            ORDER BY ts_rank(p.search_tsv, plainto_tsquery('english', %s)) DESC LIMIT 3""",
         (title, str(project_id), title),
     ).fetchall()
@@ -326,7 +345,8 @@ def _linkable(conn, project_id: str, paper_id: str) -> bool:
         uuid.UUID(str(paper_id))
     except ValueError:
         return False
-    return reusable_for(conn, project_id, str(paper_id))
+    return conn.execute("SELECT 1 FROM papers WHERE id = %s AND project_id = %s",
+                        (str(paper_id), str(project_id))).fetchone() is not None
 
 
 def _paper_for_entry(conn, project_id: str, entry: BibEntry, row: dict,
@@ -336,7 +356,8 @@ def _paper_for_entry(conn, project_id: str, entry: BibEntry, row: dict,
         paper, created = project_papers.store_paper(conn, project_id, row["identifier"], user_id=user_id,
                                                     title=meta["title"])
     else:
-        paper, created = papers.create(conn, ident=None, title=meta["title"], user_id=user_id), True
+        paper = papers.create(conn, project_id=project_id, ident=None, title=meta["title"], user_id=user_id)
+        created = True
     fill = {k: v for k, v in meta.items() if v and not paper.get(k)}
     if fill and created:
         papers.update(conn, paper["id"], fill)

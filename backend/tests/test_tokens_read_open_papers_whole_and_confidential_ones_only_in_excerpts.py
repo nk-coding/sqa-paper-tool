@@ -113,5 +113,5 @@ def test_an_uploaded_pdf_without_a_public_identifier_starts_confidential(app):
         flags = {str(r["paper_id"]): r["confidential"] for r in conn.execute(
             "SELECT paper_id, confidential FROM project_papers WHERE project_id = %s", (pid,))}
     assert flags[str(plain.json()["id"])] is True
-    assert flags[str(arxiv.json()["id"])] is False
+    assert flags[str(arxiv.json()["id"])] is True  # an id found in the PDF is no confirmed id (ADR 3 §2)
     assert flags[str(added.json()["paper_id"])] is False

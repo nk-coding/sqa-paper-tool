@@ -173,6 +173,14 @@ def ready_paper(*, sentences: int = 30, sentence_len: int = 200, section: str = 
     return {**paper, "current_file_id": file["id"]}
 
 
+def clone_paper(paper_id, project_id) -> dict:
+    """Another project's own row of the same work (ADR 3 §2): metadata, files, analysis copied."""
+    with db.connection() as conn:
+        new = conn.execute("SELECT sqa_clone_paper(%s, %s) AS id",
+                           (str(paper_id), str(project_id))).fetchone()
+        return conn.execute("SELECT * FROM papers WHERE id = %s", (new["id"],)).fetchone()
+
+
 def tiny_pdf(text: str) -> bytes:
     """A one-page PDF whose text layer contains ``text`` (e.g. an arXiv id for auto-matching)."""
     from pdf_writer import text_pdf

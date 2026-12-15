@@ -85,14 +85,15 @@ def list_papers(viewer: ProjectViewer = Depends(READER), state: str = "", q: str
 
 @router.post("/papers", status_code=201)
 def add_paper(body: AddBody, viewer: ProjectViewer = Depends(EDITOR)) -> dict:
-    """Add by DOI / arXiv id / title (registers or links), or by ``sha256`` of a PDF the store has."""
+    """Add by DOI / arXiv id / title (the project's own row), or by ``sha256`` of a PDF this project
+    uploaded before. Another project's paper is never linked (ADR 3 §2)."""
     source = "agent" if viewer.token_id else "search"
     try:
         with db.connection() as conn:
             if body.sha256:
                 added = project_papers.add_by_sha(conn, viewer.project_id, body.sha256, user_id=_uid(viewer))
                 if added is None:
-                    raise api_error(404, "no reusable paper with this PDF; upload it instead")
+                    raise api_error(404, "no paper of this project has this PDF; upload it instead")
             elif body.identifier.strip() or body.title.strip():
                 added = project_papers.add(conn, viewer.project_id, body.identifier.strip() or body.title,
                                            user_id=_uid(viewer), title=body.title, source=source,
@@ -108,7 +109,7 @@ def add_paper(body: AddBody, viewer: ProjectViewer = Depends(EDITOR)) -> dict:
 
 @router.post("/papers/lookup")
 def lookup(body: LookupBody, viewer: ProjectViewer = Depends(EDITOR)) -> dict:
-    """The reuse prompt: is there a paper this project may link? Never says who holds it."""
+    """Does this project hold the paper already? Looks at the project's own papers only."""
     if not (body.identifier.strip() or body.sha256.strip()):
         raise api_error(422, "send identifier or sha256")
     with db.connection() as conn:

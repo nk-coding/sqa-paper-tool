@@ -9,7 +9,7 @@ import json
 import uuid
 
 import pytest
-from db_fixtures import ready_paper, temp_db  # noqa: F401
+from db_fixtures import clone_paper, ready_paper, temp_db  # noqa: F401
 from reorg_agents_support import hold
 from writing_fakes import add_file, fakes, make_project  # noqa: F401
 
@@ -71,7 +71,7 @@ def test_evidence_must_be_a_paper_of_the_claims_project(temp_db, fakes):
     with db.connection() as conn, pytest.raises(AccessError) as err:
         claims.add_evidence(conn, who, cid, stranger_paper["ref"], "s:1")
     assert err.value.status == 404
-    hold(pid, stranger_paper["id"], confidential=True)
+    hold(pid, clone_paper(stranger_paper["id"], pid)["id"], confidential=True)  # the project's own row
     guest = Who(project_id=pid, role="editor", user_id=None, share_link_id=str(uuid.uuid4()), origin="guest")
     with db.connection() as conn, pytest.raises(AccessError):
         claims.add_evidence(conn, guest, cid, stranger_paper["ref"], "s:1")

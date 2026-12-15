@@ -34,13 +34,13 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 ## 3. Access rules
 
 - A user may see a paper (metadata, items, PDF, crops) iff they are a member of a project that holds it (any role); guests of a share link iff the link's project holds it and it is not confidential there; tokens iff the token's project holds it — *since 2026-12-11 (PLAN §10) confidential ones included*: a non-confidential paper whole (full text, PDF, no caps or budget), a confidential one only as capped, budgeted excerpts. Audit stays for tokens (and guests).
-- The reuse lookup (`POST /api/projects/{id}/papers/lookup {identifier | sha256}`) answers `{exists: bool, paper: {title, authors, year, doi, arxiv_id, state}}` only from papers that are held non-confidentially by some project (or by this one); never which project.
+- The lookup (`POST /api/projects/{id}/papers/lookup {identifier | sha256}`) answers `{exists, in_project, paper}` from the project's own papers only (ADR 3 §2, superseding the cross-project reuse lookup): every paper row belongs to one project, so nothing tells whether another project has the paper.
 - Members of a project with role ≥ editor add/remove project papers and flip confidential (agent tokens never flip it); commenters/viewers read.
 
 ## 4. API (new / changed; all under a project unless noted)
 
 - `GET /api/projects/{id}/papers?state=&q=` → project papers with paper metadata, state, confidential, note, key, counts (claims citing it).
-- `POST /api/projects/{id}/papers` `{identifier | title}` → registers or links (`source`), returns the project paper + `reused: bool`; `POST …/papers/upload` (multipart PDF; dedup by sha256 → links); `POST …/papers/bibtex/preview|import`; `PATCH|DELETE …/papers/{paper_id}` (confidential, note); `POST …/papers/lookup` (reuse prompt).
+- `POST /api/projects/{id}/papers` `{identifier | title}` → registers or links (`source`), returns the project paper + `reused: bool` (always false since ADR 3 §2); `POST …/papers/upload` (multipart PDF; the same bytes in the same project give that paper back, otherwise a new own row); `POST …/papers/bibtex/preview|import`; `PATCH|DELETE …/papers/{paper_id}` (confidential, note); `POST …/papers/lookup` (own project only).
 - Paper reader/items routes become project-scoped: `/api/projects/{id}/papers/{paper_id}/structure|items|pdf|crop|search` (old global `/api/papers/*` removed).
 - Search over related work: `GET /api/projects/{id}/related/search?q=` (hybrid search over the project's papers).
 - Chats/reports: `/api/projects/{id}/chats…`, `/api/projects/{id}/reports…` (global routes removed).

@@ -8,8 +8,8 @@
   only as capped, budgeted excerpts (:mod:`.budget`).
 - Share-link guests see only the non-confidential papers of their link's project
   (:func:`hides_confidential`), signed in or not: a session never adds membership to a link.
-- The reuse lookup (another project adding the same paper) only ever offers papers that some
-  project holds non-confidentially (:func:`reusable_sql`), never which project.
+- Every paper row belongs to one project (ADR 3 §2): another project never links it, so nothing of
+  one project's papers reaches another (only the analysis of byte-identical uploads is reused).
 
 Project sources (ADR 2) follow the same rules through the ``source_*`` twins below: members see all,
 agent tokens all (confidential ones only as capped, budgeted excerpts: :func:`whole_source_allowed`),
@@ -141,41 +141,3 @@ def whole_source_allowed(viewer: Any, source: dict) -> bool:
     if not _get(viewer, "external", False):
         return True
     return source_visible(viewer, source) and not source.get("confidential")
-
-
-# ── reuse across projects ──────────────────────────────────────────────────────────
-
-REUSABLE_SQL = (
-    "(EXISTS (SELECT 1 FROM project_papers rp WHERE rp.paper_id = {p}.id AND NOT rp.confidential)"
-    " OR (NOT EXISTS (SELECT 1 FROM project_papers rp WHERE rp.paper_id = {p}.id)"
-    "     AND NOT EXISTS (SELECT 1 FROM paper_files rf WHERE rf.paper_id = {p}.id)))"
-)
-
-
-def reusable_sql(alias: str = "p") -> str:
-    """Condition on ``papers <alias>``: another project may link this paper (and its PDF/analysis).
-
-    True when some project holds it non-confidentially, or nobody holds it and it has no PDF
-    (bare metadata). A paper only held confidentially — or orphaned with a file — is never offered."""
-    return REUSABLE_SQL.format(p=alias)
-
-
-def reusable_for(conn, project_id: str, paper_id: str) -> bool:
-    """``project_id`` may link ``paper_id``: it holds it already, or the paper is reusable."""
-    row = conn.execute(
-        f"SELECT (EXISTS (SELECT 1 FROM project_papers WHERE project_id = %s AND paper_id = p.id)"
-        f" OR {reusable_sql('p')}) AS ok FROM papers p WHERE p.id = %s",
-        (str(project_id), str(paper_id)),
-    ).fetchone()
-    return bool(row and row["ok"])
-
-
-def merge_allowed(conn, src_id: str, dst_id: str) -> bool:
-    """Folding ``src`` into ``dst`` (same work) shares files both ways: only when neither side's file
-    is held confidentially-only (both reusable, or without a PDF)."""
-    row = conn.execute(
-        f"SELECT bool_and({reusable_sql('p')} OR p.current_file_id IS NULL) AS ok FROM papers p"
-        " WHERE p.id = ANY(%s::uuid[])",
-        ([str(src_id), str(dst_id)],),
-    ).fetchone()
-    return bool(row and row["ok"])

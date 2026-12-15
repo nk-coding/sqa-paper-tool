@@ -1,9 +1,9 @@
 """Identifier → paper for the access layer, through :mod:`.visibility`.
 
 A paper the viewer may not see (other project, confidential for externals) resolves to
-"not found", exactly like a paper that does not exist (no existence oracle). An identifier can
-name several store rows (a confidential original and a project's own copy of the same DOI);
-the first one the viewer may see wins.
+"not found", exactly like a paper that does not exist (no existence oracle). An identifier names
+one row per project that holds the work (ADR 3 §2); a viewer bound to a project looks only at its
+rows, otherwise the first one the viewer may see wins.
 """
 
 from __future__ import annotations
@@ -34,7 +34,8 @@ def visible(paper: dict | None, viewer: Viewer, conn=None) -> bool:
 
 def get_paper(conn, viewer: Viewer, identifier: str) -> dict:
     """The paper for any identifier (uuid, ref, alias, DOI/arXiv id or URL, exact title)."""
-    pid = first_visible(conn, viewer, papers.candidate_ids(conn, str(identifier or "")))
+    scope = getattr(viewer, "project_id", None)
+    pid = first_visible(conn, viewer, papers.candidate_ids(conn, str(identifier or ""), scope))
     paper = papers.get(conn, pid) if pid else None
     if not paper:
         raise not_found(f"Paper {identifier!r}")
@@ -55,7 +56,8 @@ def state_hint(state: str) -> str:
 
 def find_papers(conn, viewer: Viewer, query: str, limit: int = 10) -> list[dict]:
     """Exact identifier/title match first, then a search over the papers ``viewer`` may see."""
-    pid = first_visible(conn, viewer, papers.candidate_ids(conn, query))
+    scope = getattr(viewer, "project_id", None)
+    pid = first_visible(conn, viewer, papers.candidate_ids(conn, query, scope))
     if pid:
         return [papers.get(conn, pid)]
     return papers.list_papers(conn, q=query, limit=limit, within=visible_ids_sql(viewer))["items"]

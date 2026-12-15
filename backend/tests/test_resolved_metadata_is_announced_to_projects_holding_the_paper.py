@@ -1,5 +1,6 @@
-"""Guard: when the worker resolves the metadata of a paper registered by identifier, every project
-holding it gets a ``papers`` event (open related-work lists refetch and show the title)."""
+"""Guard: when the worker resolves the metadata of a paper registered by identifier, the project
+holding it gets a ``papers`` event (open related-work lists refetch and show the title). Another project
+with the same identifier has its own row (ADR 3 §2): neither its row nor its list changes."""
 # ruff: noqa: F811  (fixtures are imported and used as arguments)
 
 import uuid
@@ -18,7 +19,7 @@ def test_resolved_metadata_is_announced_to_projects_holding_the_paper(temp_db, m
     arxiv = f"2412.{uuid.uuid4().int % 90000 + 10000}"
     with db.connection() as conn:
         paper_id = str(project_papers.add(conn, holder, f"arXiv:{arxiv}", user_id=str(owner["id"])).row["id"])
-        project_papers.add(conn, other, f"arXiv:{arxiv}", user_id=str(owner["id"]))
+        their_id = str(project_papers.add(conn, other, f"arXiv:{arxiv}", user_id=str(owner["id"])).row["id"])
 
     published: list[tuple[str, str]] = []
     monkeypatch.setattr(events, "publish", lambda conn, pid, type, data: published.append((str(pid), type)))
@@ -28,5 +29,6 @@ def test_resolved_metadata_is_announced_to_projects_holding_the_paper(temp_db, m
 
     with db.connection() as conn:
         assert project_papers.get_for(conn, holder, paper_id)["title"] == "Resolved Title"
-    assert sorted(published) == sorted([(holder, "papers"), (other, "papers")])
+        assert project_papers.get_for(conn, other, their_id)["title"] != "Resolved Title"
+    assert published == [(holder, "papers")]
     assert bystander not in {pid for pid, _ in published}

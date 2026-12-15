@@ -84,8 +84,18 @@ not stored: they are rendered on demand from the box at 150 dpi and cached under
 
 Re-running the pipeline replaces the items of that file version in one transaction. The sources used, any
 warnings and the embedding outcome are stored in `papers.metadata.ingest`; empty paper fields (title, authors, year,
-venue, abstract, DOI, arXiv id) are filled from the GROBID header, but aliases and `ref`
-are changed only by `resolve_metadata`.
+venue, abstract) are filled from the GROBID header, but aliases and `ref`
+are changed only by `resolve_metadata`. A DOI or arXiv id in the header (or on the first two pages, read at
+upload) is only a suggestion (`papers.metadata.suggested`): it never fills `doi`/`arxiv_id`, never binds the
+upload to an existing row and never counts as a confirmed public identifier, so the upload starts
+confidential. Template DOIs (`10.1145/nnnnnnn.nnnnnnn`, the acmart sample DOI) are dropped
+(`identifiers.is_placeholder_doi`; guard `test_placeholder_dois_in_a_pdf_are_ignored.py`).
+
+**Identical files share their analysis** (ADR 3 §2). Before running the pipeline, `ingest_file` looks
+for an analysed file version with the same sha256 (any project) and copies its items, links, chunks and
+embeddings to the new version (`sqa_copy_file_analysis`, migration 020; `ingest.handlers.reuse_analysis`).
+That reveals nothing: the uploader holds the same bytes. The paper row's metadata is never taken from
+the other file's paper. Guard: `test_an_upload_lands_on_the_projects_own_row_and_reuses_only_identical_analysis.py`.
 
 ## Validation
 

@@ -1,7 +1,9 @@
-"""The hidden shared paper store: register by identifier, search, update, attach PDFs, merge duplicates.
+"""Paper rows: register by identifier, search, update, attach PDFs, merge duplicates.
 
-Users never see the store as such: they see papers through the projects that hold them
-(``project_papers``, :mod:`sqa_papers.project_papers`, :mod:`sqa_papers.access.visibility`).
+Every row belongs to one project (``papers.project_id``, ADR 3 §2): no write from one project changes
+what another sees. People see papers through the project that holds them (``project_papers``,
+:mod:`sqa_papers.project_papers`, :mod:`sqa_papers.access.visibility`). Only the analysis of a file is
+reused across projects, and only for byte-identical uploads (:mod:`sqa_papers.ingest.handlers`).
 All functions take an open psycopg connection (dict rows) so callers control the
 transaction; jobs are enqueued inside the same transaction.
 """
@@ -21,7 +23,7 @@ log = logging.getLogger(__name__)
 
 PAPER_COLUMNS = (
     "p.id, p.ref, p.title, p.authors, p.year, p.venue, p.abstract, p.doi, p.arxiv_id, p.state, "
-    "p.metadata, p.current_file_id, p.created_by, p.created_at, p.updated_at"
+    "p.metadata, p.current_file_id, p.created_by, p.created_at, p.updated_at, p.project_id"
 )
 EDITABLE = {"title", "authors", "year", "venue", "abstract"}
 STATES = ("registered", "pdf_uploaded", "processing", "ready", "failed")
@@ -59,9 +61,21 @@ def get(conn, paper_id: str) -> dict | None:
     return row
 
 
-def find_by_alias(conn, alias: str) -> dict | None:
-    row = conn.execute("SELECT paper_id FROM paper_aliases WHERE alias = %s", (alias,)).fetchone()
-    return get(conn, row["paper_id"]) if row else None
+def find_by_alias(conn, alias: str, project_id) -> dict | None:
+    """The row of ``project_id`` that carries ``alias`` (aliases are unique per project only)."""
+    ids = _alias_ids(conn, alias, project_id)
+    return get(conn, ids[0]) if ids else None
+
+
+def _alias_ids(conn, alias: str, project_id) -> list[str]:
+    """Rows carrying ``alias``: of ``project_id``, or of every project when it is None (callers then
+    filter by visibility)."""
+    scope, params = ("", [alias])
+    if project_id is not None:
+        scope, params = " AND p.project_id = %s", [alias, str(project_id)]
+    return [str(r["paper_id"]) for r in conn.execute(
+        "SELECT a.paper_id FROM paper_aliases a JOIN papers p ON p.id = a.paper_id "
+        f"WHERE a.alias = %s{scope} ORDER BY p.created_at, p.id", params)]
 
 
 def candidate_aliases(raw: str) -> list[str]:
@@ -73,44 +87,33 @@ def candidate_aliases(raw: str) -> list[str]:
     return [alias] if alias else []
 
 
-def resolve(conn, raw: str) -> dict | None:
-    """Find a paper by any identifier, ref, paper uuid or exact (normalised) title."""
+def candidate_ids(conn, raw: str, project_id=None) -> list[str]:
+    """Every row ``raw`` may name, best first: the uuid, the alias carriers, then rows carrying the
+    same DOI/arXiv id in their columns (older ``sqa:`` rows of a published work). With ``project_id``
+    only that project's rows; without, every project's (the caller filters by visibility)."""
     raw = (raw or "").strip()
+    scope, extra = ("", []) if project_id is None else (" AND project_id = %s", [str(project_id)])
     if _looks_like_uuid(raw):
-        return get(conn, raw)
-    for alias in candidate_aliases(raw):
-        paper = find_by_alias(conn, alias)
-        if paper:
-            return paper
-    return None
-
-
-def candidate_ids(conn, raw: str) -> list[str]:
-    """Every store row ``raw`` may name, best first: the uuid, the alias owner, then rows carrying the
-    same DOI/arXiv id (a project's own copy of a paper that is confidential elsewhere)."""
-    raw = (raw or "").strip()
-    if _looks_like_uuid(raw):
-        return [raw] if conn.execute("SELECT 1 FROM papers WHERE id = %s", (raw,)).fetchone() else []
+        row = conn.execute(f"SELECT 1 FROM papers WHERE id = %s{scope}", [raw, *extra]).fetchone()
+        return [raw] if row else []
     out: list[str] = []
     for alias in candidate_aliases(raw):
-        row = conn.execute("SELECT paper_id FROM paper_aliases WHERE alias = %s", (alias,)).fetchone()
-        if row:
-            out.append(str(row["paper_id"]))
+        out += _alias_ids(conn, alias, project_id)
     ident = identifiers.parse(raw)
     if ident and ident.kind in ("doi", "arxiv"):
         col = "lower(doi)" if ident.kind == "doi" else "arxiv_id"
         value = ident.value.lower() if ident.kind == "doi" else ident.value
         out += [str(r["id"]) for r in conn.execute(
-            f"SELECT id FROM papers WHERE {col} = %s ORDER BY created_at, id", (value,))]
+            f"SELECT id FROM papers WHERE {col} = %s{scope} ORDER BY created_at, id", [value, *extra])]
     return list(dict.fromkeys(out))
 
 
-def by_sha256(conn, sha: str) -> list[str]:
-    """Papers that have (had) a file with this content hash, current file first."""
+def own_by_sha256(conn, project_id, sha: str) -> list[str]:
+    """Rows of ``project_id`` that have (had) a file with this content hash, current file first."""
     return [str(r["paper_id"]) for r in conn.execute(
         "SELECT DISTINCT ON (f.paper_id) f.paper_id, (p.current_file_id = f.id) AS cur FROM paper_files f "
-        "JOIN papers p ON p.id = f.paper_id WHERE f.sha256 = %s ORDER BY f.paper_id, cur DESC",
-        (sha,)).fetchall()]
+        "JOIN papers p ON p.id = f.paper_id WHERE f.sha256 = %s AND p.project_id = %s "
+        "ORDER BY f.paper_id, cur DESC", (sha, str(project_id))).fetchall()]
 
 
 def _looks_like_uuid(value: str) -> bool:
@@ -189,16 +192,20 @@ def _aliases_for(ident: Identifier | None, title: str) -> list[tuple[str, str]]:
 
 
 def create(
-    conn, *, ident: Identifier | None, title: str = "", user_id: str | None = None, extra: dict | None = None
+    conn, *, project_id, ident: Identifier | None, title: str = "", user_id: str | None = None,
+    extra: dict | None = None
 ) -> dict:
-    """Insert a new paper (ref from ``ident`` or a fresh ``sqa:`` id) and queue metadata resolution."""
+    """Insert a new row of ``project_id`` (ref from ``ident`` or a fresh ``sqa:`` id) and queue the
+    public metadata lookup. Nothing of another project's row with the same identifier is used."""
     ref = ident.ref if ident and ident.kind in ("doi", "arxiv") else identifiers.new_sqa_ref()
     extra = extra or {}
     row = conn.execute(
-        """INSERT INTO papers (ref, title, doi, arxiv_id, created_by, authors, year, venue, abstract)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-           ON CONFLICT (ref) DO NOTHING RETURNING id""",
+        """INSERT INTO papers (project_id, ref, title, doi, arxiv_id, created_by, authors, year, venue,
+                               abstract)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+           ON CONFLICT (project_id, ref) DO NOTHING RETURNING id""",
         (
+            str(project_id),
             ref,
             title or "",
             ident.value if ident and ident.kind == "doi" else None,
@@ -210,8 +217,9 @@ def create(
             extra.get("abstract"),
         ),
     ).fetchone()
-    if row is None:  # a concurrent request created the same DOI/arXiv paper first
-        existing = conn.execute("SELECT id FROM papers WHERE ref = %s", (ref,)).fetchone()
+    if row is None:  # a concurrent request of the same project created the same DOI/arXiv paper first
+        existing = conn.execute("SELECT id FROM papers WHERE project_id = %s AND ref = %s",
+                                (str(project_id), ref)).fetchone()
         return get(conn, str(existing["id"]))
     paper_id = str(row["id"])
     add_aliases(conn, paper_id, [(ref, ref.split(":", 1)[0])] + _aliases_for(ident, title))
@@ -226,37 +234,6 @@ def check_input(raw: str, title: str = "") -> Identifier | None:
     if not ident and not (title or identifiers.title_alias(raw)):
         raise PaperError(f"not a DOI, arXiv id or usable title: {raw!r}")
     return ident
-
-
-def register(conn, raw: str, *, user_id: str | None, title: str = "", **_legacy) -> tuple[dict, bool]:
-    """Find or create a store paper for ``raw`` (identifier or title). Returns ``(paper, created)``.
-
-    Store level only: it neither checks nor grants visibility. Projects add papers through
-    :func:`sqa_papers.project_papers.add` (which keeps confidential papers of other projects out).
-    ``_legacy`` swallows the old ``note``/``token_id``/``request_pdf`` arguments (no Wanted inbox)."""
-    ident = check_input(raw, title)
-    if ident and ident.kind == "sqa":
-        paper = find_by_alias(conn, ident.ref)
-        if not paper:
-            raise PaperError(f"unknown internal id: {raw}")
-        return paper, False
-    paper = resolve(conn, raw) or (resolve(conn, title) if title else None)
-    if paper is not None:
-        return paper, False
-    return create(conn, ident=ident, title=title or ("" if ident else raw), user_id=user_id), True
-
-
-def create_copy(conn, *, ident: Identifier | None, title: str = "", user_id: str | None = None) -> dict:
-    """A separate store row for a work whose existing row may not be shared (confidential elsewhere).
-
-    It gets a fresh ``sqa:`` ref (refs and aliases stay with the original), carries the DOI/arXiv id
-    in its columns so lookups find it, copies nothing else and resolves its metadata itself."""
-    paper = create(conn, ident=None, title=title, user_id=user_id)
-    if ident and ident.kind in ("doi", "arxiv"):
-        col = "doi" if ident.kind == "doi" else "arxiv_id"
-        conn.execute(f"UPDATE papers SET {col} = %s WHERE id = %s", (ident.value, paper["id"]))
-        jobs.enqueue("resolve_metadata", {"paper_id": str(paper["id"])}, conn=conn)
-    return get(conn, paper["id"])
 
 
 _BIBLIOGRAPHIC = ("title", "authors", "year", "venue", "abstract", "doi", "arxiv_id")
@@ -310,34 +287,31 @@ def store_pdf(data: bytes) -> StoredPdf:
     return StoredPdf(sha, len(data), str(blobs.path_for(sha)))
 
 
-def match_pdf(conn, path: str) -> tuple[list[str], list[Identifier], str]:
-    """Store rows an uploaded PDF may belong to (identifiers in the file, else its title), the
-    identifiers found and the title guess."""
-    found = identifiers.find_in_pdf(path)
-    ids: list[str] = []
-    for ident in found:
-        ids += candidate_ids(conn, ident.ref)
-    title = identifiers.pdf_title_guess(path)
-    if not ids and title:
-        ids = candidate_ids(conn, title)
-    return list(dict.fromkeys(ids)), found, title
+def pdf_hints(path: str) -> tuple[list[Identifier], str]:
+    """Identifiers (DOI / arXiv id, placeholders dropped) and a title guess found in an uploaded PDF.
+
+    They are only suggestions for the uploading project's own row: they never bind the upload to an
+    existing row and never count as a confirmed public identifier (ADR 3 §2)."""
+    found = [i for i in identifiers.find_in_pdf(path) if i.kind in ("doi", "arxiv")]
+    return found, identifiers.pdf_title_guess(path)
 
 
-def new_for_pdf(conn, found: list[Identifier], title: str, user_id: str | None, *, copy: bool) -> dict:
-    """A store row for an uploaded PDF nobody has yet (``copy``: the work exists but may not be shared)."""
-    ident = next((i for i in found if i.kind in ("doi", "arxiv")), None)
-    if copy:
-        return create_copy(conn, ident=ident, title=title, user_id=user_id)
-    return create(conn, ident=ident, title=title, user_id=user_id)
+def new_for_pdf(conn, project_id, found: list[Identifier], title: str, user_id: str | None) -> dict:
+    """A new row of ``project_id`` for an uploaded PDF: an ``sqa:`` ref, the title guess, the found
+    identifiers kept as suggestions in ``metadata.suggested`` (not in ``doi``/``arxiv_id``)."""
+    paper = create(conn, project_id=project_id, ident=None, title=title, user_id=user_id)
+    suggested = {i.kind: i.value for i in reversed(found)}
+    if suggested:
+        conn.execute("UPDATE papers SET metadata = metadata || %s WHERE id = %s",
+                     (Jsonb({"suggested": suggested}), paper["id"]))
+    return get(conn, paper["id"])
 
 
-def attach_file(conn, paper_id: str, pdf: StoredPdf, *, user_id: str | None,
-                found: list[Identifier] = ()) -> UploadResult:
+def attach_file(conn, paper_id: str, pdf: StoredPdf, *, user_id: str | None) -> UploadResult:
     """Make ``pdf`` the current file of a paper and queue its analysis (no-op if it already is)."""
     paper = get(conn, paper_id)
     if not paper:
         raise PaperError("unknown paper")
-    _adopt_identifiers(conn, paper, list(found))
     if paper["current_file_id"]:
         current = conn.execute("SELECT id FROM paper_files WHERE id = %s AND sha256 = %s",
                                (paper["current_file_id"], pdf.sha)).fetchone()
@@ -366,28 +340,17 @@ def _add_file(conn, paper_id: str, sha: str, size: int, pages: int, user_id: str
     return file_id
 
 
-def _adopt_identifiers(conn, paper: dict, found: list[Identifier]) -> None:
-    """Identifiers discovered in a PDF become aliases; an ``sqa:`` paper is promoted to its DOI."""
-    for ident in found:
-        if ident.kind not in ("doi", "arxiv"):
-            continue
-        owner = find_by_alias(conn, ident.ref)
-        if owner and str(owner["id"]) != str(paper["id"]):
-            continue
-        add_aliases(conn, paper["id"], [(ident.ref, ident.kind)])
-        promote(conn, paper["id"], ident)
-
-
 def promote(conn, paper_id: str, ident: Identifier) -> None:
     """Give an ``sqa:`` paper its public identifier as ref (DOI preferred over arXiv)."""
-    paper = conn.execute("SELECT ref, doi, arxiv_id FROM papers WHERE id = %s", (paper_id,)).fetchone()
+    paper = conn.execute("SELECT ref FROM papers WHERE id = %s", (paper_id,)).fetchone()
     col = "doi" if ident.kind == "doi" else "arxiv_id"
     conn.execute(
         f"UPDATE papers SET {col} = coalesce({col}, %s), updated_at = now() WHERE id = %s",
         (ident.value, paper_id),
     )
     better = paper["ref"].startswith("sqa:") or (ident.kind == "doi" and paper["ref"].startswith("arxiv:"))
-    taken = conn.execute("SELECT 1 FROM papers WHERE ref = %s", (ident.ref,)).fetchone()
+    taken = conn.execute("SELECT 1 FROM papers WHERE ref = %s AND project_id IS NOT DISTINCT FROM "
+                         "(SELECT project_id FROM papers WHERE id = %s)", (ident.ref, paper_id)).fetchone()
     if better and not taken:
         conn.execute("UPDATE papers SET ref = %s WHERE id = %s", (ident.ref, paper_id))
 
@@ -396,17 +359,17 @@ def promote(conn, paper_id: str, ident: Identifier) -> None:
 
 
 def merge(conn, src_id: str, dst_id: str) -> dict | None:
-    """Fold paper ``src`` into ``dst`` (same work found twice): aliases, files, project links,
-    bibliography keys and claim evidence. Refused (None) when it would share a file that is held
-    confidentially only (:func:`sqa_papers.access.visibility.merge_allowed`)."""
-    from .access.visibility import merge_allowed
-
+    """Fold paper ``src`` into ``dst`` (same work found twice in one project): aliases, files, the
+    project link, bibliography keys and claim evidence. Refused (None) across projects."""
     if str(src_id) == str(dst_id):
         return get(conn, dst_id)
-    if not merge_allowed(conn, src_id, dst_id):
-        log.info("not merging %s into %s: a confidential file would be shared", src_id, dst_id)
+    owners = conn.execute("SELECT count(DISTINCT project_id) AS n, count(project_id) AS k FROM papers "
+                          "WHERE id = ANY(%s::uuid[])", ([str(src_id), str(dst_id)],)).fetchone()
+    if owners["n"] != 1 or owners["k"] != 2:
+        log.info("not merging %s into %s: they belong to different projects", src_id, dst_id)
         return None
-    conn.execute("UPDATE paper_aliases SET paper_id = %s WHERE paper_id = %s", (dst_id, src_id))
+    conn.execute("INSERT INTO paper_aliases (alias, paper_id, kind) SELECT alias, %s, kind "
+                 "FROM paper_aliases WHERE paper_id = %s ON CONFLICT DO NOTHING", (dst_id, src_id))
     _move_links(conn, src_id, dst_id)
     src = conn.execute("SELECT current_file_id FROM papers WHERE id = %s", (src_id,)).fetchone()
     dst = conn.execute("SELECT current_file_id FROM papers WHERE id = %s", (dst_id,)).fetchone()

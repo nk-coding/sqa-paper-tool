@@ -1,10 +1,12 @@
-"""The papers a project holds (``project_papers``): list, add (identifier, title, PDF, reuse), change, remove.
+"""The papers a project holds (``project_papers``): list, add (identifier, title, PDF), change, remove.
 
-The shared store (:mod:`.papers`) deduplicates by DOI / arXiv id / file sha256. A project links an
-existing store row only if it is *reusable* — held non-confidentially by some project, or bare
-metadata nobody holds (:func:`.access.visibility.reusable_sql`). Otherwise the project gets its own
-copy (:func:`.papers.create_copy`), so a confidential PDF never reaches another project and nothing
-tells which project or person holds the original. "Wanted" = a project paper without a ready PDF.
+Every paper row belongs to one project (ADR 3 §2, ``papers.project_id``; the database refuses a link,
+key or evidence row to another project's paper). Adding by DOI / arXiv id / title finds the project's
+own row or creates one from the public metadata lookup; it never brings another project's row, PDF or
+metadata, and nothing tells whether another project has the paper. An uploaded PDF always lands on
+the project's own row (a new one, or the one named by ``paper_id``); identifiers found in it are only
+suggestions. Only its analysis is reused when the same bytes were analysed before
+(:mod:`.ingest.handlers`). "Wanted" = a project paper without a ready PDF.
 """
 
 from __future__ import annotations
@@ -14,14 +16,14 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
-from . import identifiers, papers
-from .access.visibility import project_paper, reusable_for
+from . import papers
+from .access.visibility import project_paper
 
 SOURCES = ("upload", "reuse", "search", "bibtex", "agent", "migrated")
 PROJECT_FIELDS = {"note"}  # the confidential flag only through set_confidential (audited)
 WANTED_STATES = ("registered", "failed")
 _BRIEF = ("title", "authors", "year", "doi", "arxiv_id", "state")
-_HIDDEN = ("created_by",)  # who created a store row (maybe in another project) stays invisible
+_HIDDEN = ("created_by", "project_id")  # internal: who made the row, the owning project (the caller's)
 
 _LIST_SQL = """
 SELECT p.id, p.ref, p.title, p.authors, p.year, p.venue, p.abstract, p.doi, p.arxiv_id, p.state,
@@ -42,8 +44,8 @@ SELECT p.id, p.ref, p.title, p.authors, p.year, p.venue, p.abstract, p.doi, p.ar
 @dataclass
 class Added:
     row: dict
-    reused: bool    # an existing store paper (with whatever PDF/analysis it has) was linked
-    created: bool   # a new store row was made
+    reused: bool    # always False since ADR 3 §2 (kept in the API shape)
+    created: bool   # a new row was made
     already: bool = False  # the project held it before
 
 
@@ -103,13 +105,16 @@ def ready_ids(conn, project_id: str, *, external: bool = False) -> list[str]:
 
 
 def lookup(conn, project_id: str, *, identifier: str = "", sha256: str = "") -> dict:
-    """The reuse prompt: does a paper this project may link exist? Never says who holds it."""
-    ids = papers.by_sha256(conn, sha256.strip().lower()) if sha256 else papers.candidate_ids(conn, identifier)
+    """Does this project hold the paper already? Only the project's own rows are looked at, so the
+    answer says nothing about other projects (no existence oracle)."""
+    if sha256:
+        ids = papers.own_by_sha256(conn, project_id, sha256.strip().lower())
+    else:
+        ids = papers.candidate_ids(conn, identifier, project_id)
     for pid in ids:
-        if reusable_for(conn, project_id, pid):
+        if project_paper(conn, project_id, pid) is not None:
             paper = papers.get(conn, pid)
-            return {"exists": True, "in_project": project_paper(conn, project_id, pid) is not None,
-                    "paper": {k: paper.get(k) for k in _BRIEF}}
+            return {"exists": True, "in_project": True, "paper": {k: paper.get(k) for k in _BRIEF}}
     return {"exists": False, "in_project": False, "paper": None}
 
 
@@ -139,23 +144,19 @@ def link(conn, project_id: str, paper_id: str, *, user_id: str | None, source: s
 
 def store_paper(conn, project_id: str, raw: str, *, user_id: str | None,
                 title: str = "") -> tuple[dict, bool]:
-    """The store row this project should hold for ``raw``: one it holds, else a reusable one, else a
-    new row (a private copy when the work exists but may not be shared). Returns ``(paper, created)``."""
+    """The project's own row for ``raw`` (one it holds or held before, so a re-added paper keeps its
+    key), else a new row filled by the public metadata lookup. Returns ``(paper, created)``."""
     ident = papers.check_input(raw, title)
-    ids = papers.candidate_ids(conn, raw) + (papers.candidate_ids(conn, title) if title else [])
+    ids = papers.candidate_ids(conn, raw, project_id) + (
+        papers.candidate_ids(conn, title, project_id) if title else [])
     ids = list(dict.fromkeys(ids))
-    for pid in ids:
-        if project_paper(conn, project_id, pid):
-            return papers.get(conn, pid), False
-    for pid in ids:
-        if reusable_for(conn, project_id, pid):
-            return papers.get(conn, pid), False
+    held = [pid for pid in ids if project_paper(conn, project_id, pid)]
+    if held or ids:
+        return papers.get(conn, (held or ids)[0]), False
     if ident and ident.kind == "sqa":
         raise papers.PaperError(f"unknown internal id: {raw}")
     name = title or ("" if ident else raw)
-    if ids:
-        return papers.create_copy(conn, ident=ident, title=name, user_id=user_id), True
-    return papers.create(conn, ident=ident, title=name, user_id=user_id), True
+    return papers.create(conn, project_id=project_id, ident=ident, title=name, user_id=user_id), True
 
 
 def add(conn, project_id: str, raw: str, *, user_id: str | None, title: str = "",
@@ -165,91 +166,60 @@ def add(conn, project_id: str, raw: str, *, user_id: str | None, title: str = ""
     return _hold(conn, project_id, paper, created, user_id=user_id, source=source, note=note)
 
 
-def add_by_sha(conn, project_id: str, sha256: str, *, user_id: str | None,
-               upload: bool = False) -> Added | None:
-    """Link the paper whose PDF has this hash, if the project may (the reuse prompt's "use it");
-    ``upload``: the hash is of a PDF just uploaded (see :func:`starts_confidential`)."""
-    for pid in papers.by_sha256(conn, sha256.strip().lower()):
-        if reusable_for(conn, project_id, pid):
-            paper = papers.get(conn, pid)
-            return _hold(conn, project_id, paper, False, user_id=user_id, source="reuse",
-                         confidential=upload and starts_confidential(paper))
+def add_by_sha(conn, project_id: str, sha256: str, *, user_id: str | None) -> Added | None:
+    """The project's own paper whose PDF has this hash (a repeated upload); None otherwise. A hash
+    alone never links another project's paper: the bytes have to be uploaded."""
+    for pid in papers.own_by_sha256(conn, project_id, sha256.strip().lower()):
+        return _hold(conn, project_id, papers.get(conn, pid), False, user_id=user_id, source="upload")
     return None
 
 
 def starts_confidential(paper: dict) -> bool:
     """Decision 2026-12-11 (docs/PLAN.md §10): a paper added by a public identifier starts
-    non-confidential; an uploaded PDF without a resolvable public identifier (DOI, arXiv id) starts
-    confidential, so an unpublished manuscript is never handed whole to agent tokens by default.
-    Editors toggle it."""
+    non-confidential; an uploaded PDF without a confirmed public identifier (DOI, arXiv id the
+    project entered) starts confidential, so an unpublished manuscript is never handed whole to agent
+    tokens by default. Identifiers found inside a PDF are not confirmed (ADR 3 §2). Editors toggle it."""
     return not (paper.get("doi") or paper.get("arxiv_id"))
 
 
 def _hold(conn, project_id: str, paper: dict, created: bool, *, user_id: str | None, source: str,
           note: str = "", confidential: bool = False, **bib: Any) -> Added:
     pid = str(paper["id"])
-    held_elsewhere = not created and conn.execute(
-        "SELECT 1 FROM project_papers WHERE paper_id = %s AND project_id <> %s LIMIT 1",
-        (pid, str(project_id))).fetchone() is not None
-    if held_elsewhere and source in ("search", "upload"):
-        source = "reuse"
     inserted = link(conn, project_id, pid, user_id=user_id, source=source, note=note,
                     confidential=confidential, **bib)
-    return Added(get_for(conn, project_id, pid), reused=held_elsewhere and inserted, created=created,
-                 already=not inserted)
+    return Added(get_for(conn, project_id, pid), reused=False, created=created, already=not inserted)
 
 
 # ── upload ────────────────────────────────────────────────────────────────────────────
 
 
 def upload(conn, project_id: str, data: bytes, *, user_id: str | None, paper_id: str | None = None) -> dict:
-    """Add a PDF: with ``paper_id`` it becomes that project paper's PDF; otherwise a PDF the store
-    already has (same sha256) links the existing paper and analysis, else it is matched to a paper by
-    DOI / arXiv id / title in the file, else a new paper is made. Ingest is queued for new files."""
+    """Add a PDF: with ``paper_id`` it becomes that project paper's PDF; otherwise the same bytes
+    uploaded here before give that paper back, else a new confidential row of this project is made
+    (identifiers and title found in the file only fill it, as suggestions). Ingest is queued for new
+    files; it reuses the analysis of identical bytes (ADR 3 §2)."""
     pdf = papers.store_pdf(data)
     if paper_id:
         return _upload_to(conn, project_id, str(paper_id), pdf, user_id)
-    again = add_by_sha(conn, project_id, pdf.sha, user_id=user_id, upload=True)
+    again = add_by_sha(conn, project_id, pdf.sha, user_id=user_id)
     if again is not None:
         return _upload_result(again, duplicate=True)
-    ids, found, title = papers.match_pdf(conn, pdf.path)
-    target = next((pid for pid in ids if reusable_for(conn, project_id, pid)), None)
-    created = target is None
-    paper = papers.get(conn, target) if target else papers.new_for_pdf(conn, found, title, user_id,
-                                                                     copy=bool(ids))
-    result = papers.attach_file(conn, str(paper["id"]), pdf, user_id=user_id, found=found)
-    added = _hold(conn, project_id, result.paper, created, user_id=user_id, source="upload",
+    found, title = papers.pdf_hints(pdf.path)
+    paper = papers.new_for_pdf(conn, project_id, found, title, user_id)
+    result = papers.attach_file(conn, str(paper["id"]), pdf, user_id=user_id)
+    added = _hold(conn, project_id, result.paper, True, user_id=user_id, source="upload",
                   confidential=starts_confidential(result.paper))
     return _upload_result(added, duplicate=result.duplicate, file_id=result.file_id)
 
 
 def _upload_to(conn, project_id: str, paper_id: str, pdf: papers.StoredPdf, user_id: str | None) -> dict:
-    """The PDF of a project paper (e.g. a wanted one). A confidential project paper whose store row
-    other projects hold gets its own copy first, so the confidential PDF stays in this project."""
-    own = project_paper(conn, project_id, paper_id)
-    if own is None:
+    """The PDF of a project paper (e.g. a wanted one); the row is the project's own."""
+    if project_paper(conn, project_id, paper_id) is None:
         raise papers.PaperError("unknown paper")
-    target = paper_id
-    shared = conn.execute("SELECT 1 FROM project_papers WHERE paper_id = %s AND project_id <> %s LIMIT 1",
-                          (paper_id, str(project_id))).fetchone()
-    if own["confidential"] and shared:
-        target = str(_split_off(conn, project_id, paper_id, own, user_id)["id"])
-    result = papers.attach_file(conn, target, pdf, user_id=user_id)
-    row = get_for(conn, project_id, target)
+    result = papers.attach_file(conn, paper_id, pdf, user_id=user_id)
+    row = get_for(conn, project_id, paper_id)
     return {**row, "file_id": result.file_id, "duplicate": result.duplicate, "reused": False,
-            "created": target != paper_id}
-
-
-def _split_off(conn, project_id: str, paper_id: str, own: dict, user_id: str | None) -> dict:
-    """Move this project's link from a shared store row to a private copy of the same work."""
-    old = papers.get(conn, paper_id)
-    ident = identifiers.parse(old["doi"] or old["arxiv_id"] or "")
-    copy = papers.create_copy(conn, ident=ident, title=old["title"], user_id=user_id)
-    conn.execute("UPDATE project_papers SET paper_id = %s WHERE project_id = %s AND paper_id = %s",
-                 (copy["id"], str(project_id), paper_id))
-    conn.execute("UPDATE project_bib_keys SET paper_id = %s WHERE project_id = %s AND paper_id = %s",
-                 (copy["id"], str(project_id), paper_id))
-    return copy
+            "created": False}
 
 
 def _upload_result(added: Added, *, duplicate: bool, file_id: str | None = None) -> dict:
@@ -263,7 +233,7 @@ def _upload_result(added: Added, *, duplicate: bool, file_id: str | None = None)
 
 
 def update(conn, project_id: str, paper_id: str, fields: dict[str, Any]) -> dict | None:
-    """The project note and the shared bibliographic fields of the paper (the flag: set_confidential)."""
+    """The project note and the bibliographic fields of the project's own row (the flag: set_confidential)."""
     if project_paper(conn, project_id, paper_id) is None:
         return None
     own = {k: v for k, v in fields.items() if k in PROJECT_FIELDS and v is not None}

@@ -34,7 +34,7 @@ def holds(conn, project_id: str | None, paper_id, *, external: bool = False) -> 
 def held(conn, project_id: str, identifier: str, *, external: bool = False) -> dict | None:
     """The project's own paper for an identifier (any of the store rows the identifier names);
     external callers never get a paper the project holds confidentially."""
-    for pid in papers.candidate_ids(conn, identifier):
+    for pid in papers.candidate_ids(conn, identifier, project_id):
         if holds(conn, project_id, pid, external=external):
             return papers.get(conn, pid)
     return None

@@ -6,7 +6,7 @@ only, reset brings back the generated entry, and broken input is refused with it
 import uuid
 
 import pytest
-from db_fixtures import ready_paper, temp_db  # noqa: F401
+from db_fixtures import clone_paper, ready_paper, temp_db  # noqa: F401
 from writing_fakes import fakes, make_project  # noqa: F401
 
 from sqa_papers import bibtex, db
@@ -24,9 +24,11 @@ EDITED = """@inproceedings{{{key},
 """
 
 
-def _project_with(paper: dict) -> tuple[str, Who]:
+def _project_with(paper: dict, *, clone: bool = False) -> tuple[str, Who]:
     owner = users.create_user(f"w{uuid.uuid4().hex[:8]}", "password123")
     pid = make_project(owner)
+    if clone:  # another project's own row of the same work (ADR 3 §2)
+        paper = clone_paper(paper["id"], pid)
     with db.connection() as conn:
         conn.execute("INSERT INTO project_papers (project_id, paper_id) VALUES (%s, %s)", (pid, paper["id"]))
         refs.regenerate(conn, pid)
@@ -77,12 +79,14 @@ def test_saving_the_generated_entry_unchanged_stores_nothing(temp_db, fakes):
 def test_another_project_holding_the_same_paper_keeps_its_entry(temp_db, fakes):
     paper = ready_paper(sentences=2)
     pid, who = _project_with(paper)
-    other_pid, other = _project_with(paper)
+    other_pid, other = _project_with(paper, clone=True)
     with db.connection() as conn:
-        theirs = paper_bib.get(conn, other, str(paper["id"]))
+        their_id = conn.execute("SELECT paper_id FROM project_papers WHERE project_id = %s",
+                                (other_pid,)).fetchone()["paper_id"]
+        theirs = paper_bib.get(conn, other, str(their_id))
         key = paper_bib.get(conn, who, str(paper["id"]))["key"]
         paper_bib.save(conn, who, str(paper["id"]), EDITED.format(key=key))
-        assert paper_bib.get(conn, other, str(paper["id"])) == theirs
+        assert paper_bib.get(conn, other, str(their_id)) == theirs
     assert "@inproceedings" not in _bib(fakes, other_pid)
 
 

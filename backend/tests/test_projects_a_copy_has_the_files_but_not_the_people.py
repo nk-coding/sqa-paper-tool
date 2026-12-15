@@ -72,8 +72,10 @@ def test_the_owner_copies_files_references_and_claims_but_not_members_links_or_c
     assert [(e["paper_ref"], e["item_key"]) for e in claims[0]["evidence"]] == [(paper["ref"], "s:3")]
     assert reader.get(f"/api/projects/{cid}/threads").json() == []
     assert reader.get(f"/api/projects/{cid}/share-links").json() == []
-    held = reader.get(f"/api/projects/{cid}/papers").json()
-    assert [p["id"] for p in held] == [str(paper["id"])]
+    held = reader.get(f"/api/projects/{cid}/papers").json()  # the copy owns a clone (ADR 3 §2)
+    assert [p["ref"] for p in held] == [paper["ref"]] and held[0]["id"] != str(paper["id"])
+    assert held[0]["current_file_id"] != str(paper["current_file_id"]) and held[0]["state"] == "ready"
+    assert claims[0]["evidence"][0]["paper_id"] == held[0]["id"]
     with db.connection() as conn:
         count = "SELECT count(*) AS n FROM project_bib_keys WHERE project_id = %s"
         keys, copied = (conn.execute(count, (p,)).fetchone() for p in (pid, cid))
