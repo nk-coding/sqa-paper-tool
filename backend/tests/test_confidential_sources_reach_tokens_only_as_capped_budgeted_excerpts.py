@@ -11,6 +11,7 @@ from sources_support import claim_on_sentence, setup, tool, upload
 from writing_fakes import fakes  # noqa: F401
 
 from sqa_papers import db
+from sqa_papers.access import budget
 
 LONG = "".join(f"value {n:03d} = compute(step={n})  # forty characters\n" for n in range(1, 101))
 
@@ -44,7 +45,9 @@ def test_open_sources_reach_tokens_whole_and_confidential_ones_capped(app, fakes
         assert tool(s["token"], "read_source", source="run-py", include_raw=True).status_code == 403
     charged = _audited(s)[-1]
     assert str(charged["source_id"]) == made["id"]
-    assert charged["chars_returned"] == sum(len(line["text"]) for line in capped.json()["lines"])
+    meta = capped.json()["meta"]  # the version's meta is source text too (ADR 3 §8), charged after the lines
+    assert meta and charged["chars_returned"] == sum(len(line["text"]) for line in capped.json()["lines"]) + \
+        budget.text_size(meta)
 
     used = sum(r["chars_returned"] for r in _audited(s))  # every read of the source in 24 h counts
     with override(external_budget_chars_per_paper=used + 20):
