@@ -2,7 +2,7 @@
 role; other projects (even of the same user) are not found."""
 # ruff: noqa: F811
 
-from db_fixtures import agent_client, app, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, agent_client, app, signed_in, temp_db  # noqa: F401
 from test_projects_support import live_text, owner_with_project  # noqa: F401
 
 from sqa_papers import db
@@ -33,7 +33,7 @@ def test_a_token_acts_with_its_users_role_and_never_manages_the_project(app, liv
     owner, _, project = owner_with_project(app)
     pid = project["id"]
     member, member_row = signed_in(app)
-    owner.put(f"/api/projects/{pid}/members/{member_row['id']}", json={"role": "editor"})
+    add_member(owner, pid, member_row["id"], "editor")
     viewer_agent, _ = agent_client(app, member, scopes=("projects:read", "projects:write"), project_id=pid)
     owner.put(f"/api/projects/{pid}/members/{member_row['id']}", json={"role": "viewer"})
     assert viewer_agent.get(f"/api/projects/{pid}/files").status_code == 200

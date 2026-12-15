@@ -40,7 +40,10 @@ def test_members_see_their_role(app, live_text):
     pid = project["id"]
     reader, reader_row = signed_in(app)
     member_url = f"/api/projects/{pid}/members/{reader_row['id']}"
-    assert owner.put(member_url, json={"role": "viewer"}).status_code == 200
+    assert owner.put(member_url, json={"role": "viewer"}).status_code == 404  # adding is inviting
+    invite = {"user_id": str(reader_row["id"]), "role": "viewer"}
+    sent = owner.post(f"/api/projects/{pid}/invitations", json=invite)
+    assert reader.post(f"/api/invitations/{sent.json()['id']}/accept").status_code == 200
     assert reader.get(f"/api/projects/{pid}").json()["role"] == "viewer"
     assert [p["role"] for p in reader.get("/api/projects").json() if p["id"] == pid] == ["viewer"]
     assert reader.post(f"/api/projects/{pid}/files", json={"path": "x.tex"}).status_code == 403

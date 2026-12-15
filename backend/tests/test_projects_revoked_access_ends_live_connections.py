@@ -8,7 +8,7 @@ import asyncio
 
 import httpx
 import pytest
-from db_fixtures import app, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
 from test_ydocs_two_browsers_and_the_server_share_one_live_room import YClient, server, until  # noqa: F401
 from websockets.asyncio.client import connect
 from ydocs_helpers import read
@@ -37,7 +37,7 @@ def _project(app) -> tuple:
 
 def _member(app, owner, pid: str, role: str) -> tuple[dict, str]:
     member, user = signed_in(app)
-    assert owner.put(f"/api/projects/{pid}/members/{user['id']}", json={"role": role}).status_code == 200
+    add_member(owner, pid, user["id"], role)
     return user, member.cookies[settings.session_cookie]
 
 

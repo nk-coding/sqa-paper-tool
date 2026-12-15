@@ -4,7 +4,7 @@ guests see only the non-confidential ones; the paper reader and related-work sea
 only."""
 # ruff: noqa: F811
 
-from db_fixtures import app, ready_paper, temp_db  # noqa: F401
+from db_fixtures import add_member, app, ready_paper, temp_db  # noqa: F401
 from fastapi.testclient import TestClient
 from reorg_core_support import guest_viewer, hold, member_viewer, member_with_project, token_viewer
 from test_projects_support import share_link
@@ -41,7 +41,7 @@ def test_a_token_loses_its_papers_when_its_user_leaves_the_project(app):
     _, member_row, _ = member_with_project(app)
     paper = ready_paper()
     hold(project["id"], paper["id"])
-    owner.put(f"/api/projects/{project['id']}/members/{member_row['id']}", json={"role": "editor"})
+    add_member(owner, project["id"], member_row["id"], "editor")
     token = token_viewer(member_row, project["id"])
     with db.connection() as conn:
         assert visibility.can_see_paper(conn, token, paper["id"])

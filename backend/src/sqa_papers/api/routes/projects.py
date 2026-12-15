@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 
 from ... import db
 from ...chat.sse import SSE_HEADERS
-from ...projects import access, copying, events, share, store, textdocs
+from ...projects import access, copying, events, invitations, share, store, textdocs
 from ...projects.access import ProjectViewer, project_viewer
 from ...projects.errors import ProjectError
 from ...ydocs import presence
@@ -161,6 +161,7 @@ def put_member(project_id: UUID, user_id: UUID, body: MemberBody,
                viewer: ProjectViewer = Depends(OWNER_ONLY)) -> list[dict]:
     try:
         with db.connection() as conn:
+            invitations.require_member(conn, str(project_id), str(user_id))  # adding = inviting
             store.set_member(conn, str(project_id), str(user_id), body.role)
             events.publish(conn, str(project_id), "members", {"user_id": str(user_id), "role": body.role})
             events.publish_access(conn, str(project_id), user_id=user_id)

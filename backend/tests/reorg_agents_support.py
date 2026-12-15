@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from db_fixtures import agent_client, ready_paper, signed_in
+from db_fixtures import add_member, agent_client, ready_paper, signed_in
 from fastapi.testclient import TestClient
 
 from sqa_papers import db
@@ -41,8 +41,12 @@ def held_paper(project_id: str, *, confidential: bool = False, **kw) -> dict:
 
 
 def member(client: TestClient, project_id: str, user: dict, role: str = "editor") -> None:
+    """Set ``user``'s role; a non-member is invited and accepts first (ADR 3 §11)."""
     resp = client.put(f"/api/projects/{project_id}/members/{user['id']}", json={"role": role})
-    assert resp.status_code < 300, resp.text
+    if resp.status_code == 404 and resp.json().get("code") == "not_a_member":
+        add_member(client, project_id, user["id"], role)
+    else:
+        assert resp.status_code < 300, resp.text
 
 
 def token_for(app, client: TestClient, project_id: str, scopes=("read", "register", "verify")):

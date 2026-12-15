@@ -47,9 +47,13 @@ copy.
 | Owner | also manage members and delete the project |
 
 The creator is the owner. **Share & members** in the project rail lists everyone with
-their role. The owner adds people there by typing two or more letters of their name or user
-name (the search shows at most ten matching accounts that are not members yet, with nothing but
-their names), changes roles and removes members; everybody else sees the list read-only.
+their role. The owner invites people there by typing the first two or more letters of their user
+name or of a word of their name (the search shows at most ten matching accounts that are neither
+members nor invited yet, with nothing but their names), changes roles and removes members;
+everybody else sees the list read-only. An invitation waits under *Invitations* on the invitee's
+project list until they accept or decline it; until they accept, the project is not in their list
+and they cannot open it. The owner sees pending invitations below the members and can withdraw
+them.
 Administrators have no implicit access: they see a project only as a member. People without
 an account work through [share links](./writing-sharing).
 

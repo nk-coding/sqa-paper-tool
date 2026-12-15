@@ -157,6 +157,11 @@ Member search keeps its prefix search (revised by the user the same day). The in
 directory lists every user anyway, so hiding names here would only make adding people harder. It
 still returns only username and display name, to owners.
 
+Built: `project_invitations` (migration 025, `projects/invitations.py`, routes `api/routes/invitations.py`);
+`PUT /members` changes roles only; the search matches prefixes of the user name or a display-name word and
+skips invited users; tokens neither invite nor answer (agent parity `project.invitations`). See
+docs/develop/auth.md#invitations.
+
 ### 12. Fixes that need no decision
 
 Built alongside, with their guard tests:

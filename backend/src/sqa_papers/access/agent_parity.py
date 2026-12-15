@@ -80,6 +80,10 @@ ROWS: tuple[Row, ...] = (
     _r("project.members.manage", "Project", NO, "Add, change or remove members",
        "Who may see the project stays with its owner; a token cannot widen access.",
        routes=["GET /member-candidates", "PUT /members/{user_id}", "DELETE /members/{user_id}"]),
+    _r("project.invitations", "Project", NO, "Invite people; see and withdraw pending invitations",
+       "Inviting widens access like adding a member did, so it stays with the owner. Accepting or "
+       "declining is a person's own decision (session-only /api/invitations, outside any project).",
+       routes=["GET /invitations", "POST /invitations", "DELETE /invitations/{invitation_id}"]),
     _r("project.share", "Project", NO, "Share links for guests",
        "A token must not hand out access to people outside the project.",
        routes=["GET /share-links", "POST /share-links", "DELETE /share-links/{link_id}"]),

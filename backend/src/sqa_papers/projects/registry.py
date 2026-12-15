@@ -235,24 +235,28 @@ def remove_member(conn, project_id: str, user_id: str) -> None:
                  (project_id, user_id))
 
 
-def _like_pattern(text: str) -> str:
-    return "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+def _like_prefix(text: str) -> str:
+    return re.sub(r"([\\%_])", r"\\\1", text) + "%"
 
 
 def member_candidates(conn, project_id: str, query: str, limit: int = CANDIDATE_LIMIT) -> list[dict]:
-    """Enabled users who are not members yet, by user or display name (for the owner's add dialog).
+    """Enabled users who are neither members nor invited yet, for the owner's invite search (ADR 3 §11).
 
-    Only ``id``, ``username`` and ``display_name`` leave this function: the lookup must not become a
-    way to read other user data. Exact and prefix matches of the user name come first."""
+    A prefix search: the user name, or a word of the display name, starts with the query. Only ``id``,
+    ``username`` and ``display_name`` leave this function: the lookup must not become a way to read
+    other user data. An exact user name comes first, then user-name prefixes."""
     query = query.strip()
-    pattern = _like_pattern(query)
+    prefix = _like_prefix(query)
     rows = conn.execute(
         "SELECT u.id, u.username, u.display_name FROM users u WHERE NOT u.disabled"
         " AND NOT EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = %(pid)s AND m.user_id = u.id)"
-        " AND (u.username ILIKE %(pat)s OR u.display_name ILIKE %(pat)s)"
+        " AND NOT EXISTS (SELECT 1 FROM project_invitations i"
+        " WHERE i.project_id = %(pid)s AND i.invitee_id = u.id)"
+        " AND (u.username ILIKE %(prefix)s OR u.display_name ILIKE %(prefix)s"
+        " OR u.display_name ILIKE %(word)s)"
         " ORDER BY lower(u.username) = lower(%(q)s) DESC, u.username ILIKE %(prefix)s DESC, u.username"
         " LIMIT %(limit)s",
-        {"pid": project_id, "pat": pattern, "q": query, "prefix": pattern[1:], "limit": limit},
+        {"pid": project_id, "q": query, "prefix": prefix, "word": "% " + prefix, "limit": limit},
     ).fetchall()
     return [{"id": str(r["id"]), "username": r["username"],
              "display_name": r["display_name"] or r["username"]} for r in rows]

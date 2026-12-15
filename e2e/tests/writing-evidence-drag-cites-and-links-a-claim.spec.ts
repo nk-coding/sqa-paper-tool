@@ -139,7 +139,7 @@ test("viewers get no draggable items and their editor refuses a dropped item", a
     const paper = await readySamplePaper(api, id);
     const name = uniq("viewer").toLowerCase();
     const user = await (await api.post("/api/users", { data: { username: name, password: "viewer-pass-1", role: "member" } })).json();
-    expect((await api.put(`/api/projects/${id}/members/${user.id}`, { data: { role: "viewer" } })).ok()).toBeTruthy();
+    const invitation = await (await api.post(`/api/projects/${id}/invitations`, { data: { user_id: user.id, role: "viewer" } })).json();
 
     const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
     await context.addInitScript(() => localStorage.setItem("sqa-papers-language", "en"));
@@ -150,6 +150,7 @@ test("viewers get no draggable items and their editor refuses a dropped item", a
         await page.getByLabel("Password").fill("viewer-pass-1");
         await page.getByRole("button", { name: "Sign in" }).click();
         await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+        expect((await page.request.post(`/api/invitations/${invitation.id}/accept`)).ok()).toBeTruthy();
         await page.goto(`/p/${id}/related/${paper.id}`);
         await openTab(page, /Figures/);
         await expect(page.locator("li[data-item-key='fig:1']")).toBeVisible();

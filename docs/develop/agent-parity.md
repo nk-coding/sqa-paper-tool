@@ -66,8 +66,9 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 - **SyncTeX on the server.** Agents cannot click into a PDF: `find_pdf_for_source` and
   `find_source_for_pdf` answer both directions from the build's `output.synctex.gz` (a port of the
   browser's parser).
-- **Owner things stay with people**: members, share links, tokens and their call log, archiving,
-  deleting and copying the project. The internal chat and its reports are not for tokens (uncapped,
+- **Owner things stay with people**: members and invitations, share links, tokens and their call
+  log, archiving, deleting and copying the project. Accepting or declining an invitation
+  (`/api/invitations`, outside any project) is the invitee's own decision and session-only. The internal chat and its reports are not for tokens (uncapped,
   confidential text); an external agent is its own agent.
 - **Diagrams render in the browser.** A HyLiMo diagram (`.hyl`) is text and fully agent-editable;
   only writing its PDF is excluded (`files.diagram_pdf`): HyLiMo is JavaScript and the backend has no
@@ -94,6 +95,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Copy the project | excluded | – | – | Creates a project outside the token's one project. |
 | Project | See the members | REST only | projects:read | – | Names and roles only; GET members with the token is enough. |
 | Project | Add, change or remove members | excluded | – | – | Who may see the project stays with its owner; a token cannot widen access. |
+| Project | Invite people; see and withdraw pending invitations | excluded | – | – | Inviting widens access like adding a member did, so it stays with the owner. Accepting or declining is a person's own decision (session-only /api/invitations, outside any project). |
 | Project | Share links for guests | excluded | – | – | A token must not hand out access to people outside the project. |
 | Project | Agent tokens and their call log | excluded | – | – | No self-escalation; the call log is the people's oversight of agents. |
 | Project | Live updates of the project (event stream) | REST only | projects:read | – | Server-sent events; MCP has no streams, agents re-read instead. |
@@ -176,5 +178,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-89 → tool: 70, REST only: 6, git: 1, excluded: 12, in progress: 0
+90 → tool: 70, REST only: 6, git: 1, excluded: 13, in progress: 0
 <!-- parity:end -->

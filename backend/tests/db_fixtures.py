@@ -114,6 +114,17 @@ def signed_in(app, role: str = "member") -> tuple[TestClient, dict]:
     return client, user
 
 
+def add_member(owner: TestClient, project_id, user_id, role: str = "editor") -> None:
+    """Make ``user_id`` a member the way people do (ADR 3 §11): the owner invites through the API,
+    the invitee accepts (here directly, so tests need no client of the invitee)."""
+    from sqa_papers.projects import invitations
+
+    sent = owner.post(f"/api/projects/{project_id}/invitations", json={"user_id": str(user_id), "role": role})
+    assert sent.status_code == 201, sent.text
+    with db.connection() as conn:
+        invitations.accept(conn, sent.json()["id"], str(user_id))
+
+
 def agent_client(app, user_client: TestClient, scopes=("read", "register", "verify"),
                  project_id=None) -> tuple[TestClient, dict]:
     """A client authenticated by a fresh agent token of ``user_client``'s user. Tokens belong to one

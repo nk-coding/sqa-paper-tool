@@ -3,7 +3,7 @@ live files (text and binaries), main file, engine, settings, project papers, cit
 claims (anchors re-found by quote, evidence kept) — but no other members, share links or comments."""
 # ruff: noqa: F811
 
-from db_fixtures import app, ready_paper, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, ready_paper, signed_in, temp_db  # noqa: F401
 from test_projects_support import files_by_path, live_text, owner_with_project, share_link  # noqa: F401
 
 from sqa_papers import db
@@ -44,7 +44,7 @@ def _source(app):
 def test_a_viewer_copies_files_references_and_claims_but_not_members_links_or_comments(app, live_text):
     owner, pid, paper = _source(app)
     reader, reader_row = signed_in(app)
-    owner.put(f"/api/projects/{pid}/members/{reader_row['id']}", json={"role": "viewer"})
+    add_member(owner, pid, reader_row["id"], "viewer")
     resp = reader.post(f"/api/projects/{pid}/copy", json={"title": "My copy"})
     assert resp.status_code == 201, resp.text
     copy = resp.json()

@@ -3,7 +3,7 @@ auto-compile switch and the spell-check language of different browsers never ove
 the known keys are typed (``auto_compile`` boolean, ``spell_lang`` off|en|de)."""
 # ruff: noqa: F811
 
-from db_fixtures import app, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
 from test_projects_support import live_text, owner_with_project  # noqa: F401
 
 
@@ -24,6 +24,6 @@ def test_settings_merge_and_known_keys_are_checked(app, live_text):
 def test_viewers_cannot_change_settings(app, live_text):
     owner, _, project = owner_with_project(app)
     reader, row = signed_in(app)
-    owner.put(f"/api/projects/{project['id']}/members/{row['id']}", json={"role": "viewer"})
+    add_member(owner, project["id"], row["id"], "viewer")
     denied = reader.patch(f"/api/projects/{project['id']}", json={"settings": {"auto_compile": True}})
     assert denied.status_code == 403

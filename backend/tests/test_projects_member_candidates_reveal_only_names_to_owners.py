@@ -1,8 +1,10 @@
 """Guard: the member lookup (``GET /api/projects/{id}/member-candidates``) is an owner tool that
-returns id, user name and display name of at most 10 non-members — nothing else, to nobody else."""
+returns id, user name and display name of at most 10 users who are neither members nor invited —
+nothing else, to nobody else. It is a prefix search (ADR 3 §11): the user name or a word of the
+display name starts with the query."""
 # ruff: noqa: F811
 
-from db_fixtures import app, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, signed_in, temp_db  # noqa: F401
 from fastapi.testclient import TestClient
 from test_projects_support import live_text, owner_with_project, share_link  # noqa: F401
 
@@ -26,6 +28,12 @@ def test_owners_find_non_members_by_name_and_get_nothing_but_names(app, live_tex
     by_username = owner.get(url, params={"q": ada["username"]}).json()
     assert [c["id"] for c in by_username] == [str(ada["id"])]
     assert owner.get(url, params={"q": owner_row["username"]}).json() == []  # members are not candidates
+    assert owner.get(url, params={"q": "ada zy"}).json() == [expected]  # the whole display name
+    assert owner.get(url, params={"q": "yxwv"}).json() == []  # a prefix search, not a substring one
+    assert owner.get(url, params={"q": ada["username"][1:]}).json() == []
+    invite = {"user_id": str(ada["id"]), "role": "viewer"}
+    assert owner.post(f"/api/projects/{project['id']}/invitations", json=invite).status_code == 201
+    assert owner.get(url, params={"q": "zyxwv"}).json() == []  # nor are invited users
     assert owner.get(url, params={"q": "z"}).status_code == 422
     assert owner.get(url, params={"q": "%_"}).json() == []  # LIKE wildcards match literally
 
@@ -47,8 +55,7 @@ def test_editors_strangers_guests_and_anonymous_callers_get_no_candidates(app, l
     pid = project["id"]
     url = f"/api/projects/{pid}/member-candidates?q=user"
     editor, editor_row = signed_in(app)
-    added = owner.put(f"/api/projects/{pid}/members/{editor_row['id']}", json={"role": "editor"})
-    assert added.status_code == 200
+    add_member(owner, pid, editor_row["id"], "editor")
     stranger, _ = signed_in(app)
     link = share_link(owner, pid, "editor")
     assert editor.get(url).status_code == 403

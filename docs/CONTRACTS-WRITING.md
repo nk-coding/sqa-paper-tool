@@ -166,9 +166,15 @@ A projects:
 - `POST /api/projects/{id}/copy` `{title}` (members ≥ viewer, session only) → new project owned by the caller: files
   (live text, binaries by blob), main/engine/settings, linked collections, bib keys, claims (+evidence, anchors re-found
   by quote); no members, share links, comments, suggestions, builds, git history (`projects/copying.py`)
-- `GET /api/projects/{id}/members` · `PUT /api/projects/{id}/members/{user_id}` `{role}` · `DELETE …` (owner)
+- `GET /api/projects/{id}/members` · `PUT /api/projects/{id}/members/{user_id}` `{role}` (changes a member's role;
+  404 `not_a_member` otherwise) · `DELETE …` (owner)
+- Invitations (ADR 3 §11; owner, session only): `GET /api/projects/{id}/invitations` →
+  `[{id, user_id, username, display_name, role, invited_by, created_at}]` · `POST …` `{user_id, role}` → 201 one of
+  those (409 for members; inviting again replaces the pending one) · `DELETE …/{invitation_id}` (withdraw). Invitee
+  (session only): `GET /api/invitations` → `[{id, project: {id, title, owner: {display_name}}, role, invited_by,
+  created_at}]` · `POST /api/invitations/{id}/accept` → project with `role` · `POST /api/invitations/{id}/decline` → 204
 - `GET /api/projects/{id}/member-candidates?q=` (owner, session only; `q` ≥ 2 chars) → `[{id, username, display_name}]`,
-  ≤ 10 enabled non-members, nothing else
+  ≤ 10 enabled users who are neither members nor invited, by prefix of the user name or of a display-name word
 - `GET /api/projects/{id}/files` → `[EditorFile]` (see `frontend/src/components/editor/context.ts`)
 - `POST /api/projects/{id}/files` `{path, kind: "text"|"folder", content?}` · `POST /api/projects/{id}/files/upload`
   (multipart `file`, `path`; .tex/.bib/.sty/.cls/.txt/.md/… → text, else binary; zip upload unpacks)

@@ -7,7 +7,7 @@ answers 503 when no dictionary is installed, and honours the project dictionary
 
 from pathlib import Path
 
-from db_fixtures import app, override, signed_in, temp_db  # noqa: F401
+from db_fixtures import add_member, app, override, signed_in, temp_db  # noqa: F401
 from fastapi.testclient import TestClient
 from test_projects_support import live_text, owner_with_project, share_link  # noqa: F401
 
@@ -65,7 +65,7 @@ def test_editors_extend_the_project_dictionary(app, live_text):
     owner, _, project = owner_with_project(app)
     pid = project["id"]
     reader, row = signed_in(app)
-    owner.put(f"/api/projects/{pid}/members/{row['id']}", json={"role": "viewer"})
+    add_member(owner, pid, row["id"], "viewer")
     _fresh_engine()
     with override(spell_dict_dirs=(FIXTURE_DICTS,)):
         words = owner.post(f"/api/projects/{pid}/spellcheck/words", json={"word": "Transformer"}).json()

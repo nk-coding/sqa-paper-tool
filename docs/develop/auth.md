@@ -72,6 +72,30 @@ service's `viewer_of` and `access.visibility`.
 - Guard: `tests/test_a_signed_in_stranger_with_a_share_link_is_a_guest.py` runs the guest rules for
   viewer, commenter and editor links with a session as well as anonymously and compares the answers.
 
+## Invitations
+
+[ADR 3 §11](decisions/0003-untrusted-editors#_11-members-join-by-invitation-search-stays-as-it-is):
+nobody becomes a member without saying yes.
+
+- The owner invites (`POST /api/projects/{id}/invitations` `{user_id, role}`, session only): a row in
+  `project_invitations` (project, invitee, role, inviter, `created_at`; one per project and user,
+  inviting again replaces it). `PUT /members/{user_id}` only changes the role of an existing member
+  (404 `not_a_member` otherwise), so there is no way to add someone directly.
+- Only accepting (`POST /api/invitations/{id}/accept`, the invitee's session) inserts the
+  `project_members` row. Access never reads `project_invitations`: a pending invitee is a stranger
+  (404 on every project route, no project in their list). Decline and the owner's withdraw delete
+  the row; so does accepting. Someone else's invitation id answers 404.
+- Agent tokens neither invite (inviting widens access, like adding a member did) nor answer
+  (accepting is the person's own decision; `/api/invitations` takes a session only), listed as
+  `project.invitations` in [agent parity](agent-parity). Share-link guests get neither.
+- Member search (`member-candidates`, owner, session only) stays a prefix search: the user name or a
+  word of the display name starts with the query (≥ 2 characters), at most ten enabled users who are
+  neither members nor invited, and only id, user name and display name. The directory lists every
+  user anyway; hiding names would only make inviting harder.
+- Existing memberships stayed as they were (no migration into invitations).
+- Guards: `tests/test_people_join_a_project_only_by_accepting_an_invitation.py`,
+  `tests/test_projects_member_candidates_reveal_only_names_to_owners.py`.
+
 ## Sign in with SQA (OIDC)
 
 `auth/oidc.py`, `auth/provisioning.py`, `api/routes/auth_oidc.py`; guards `tests/test_oidc_*.py`
