@@ -11,7 +11,7 @@
  */
 import type { Component } from "vue";
 import {
-    Files, FolderKanban, GitBranch, LibraryBig, ListChecks, MessagesSquare, Paperclip, Search, Settings, Settings2, Share2, Users,
+    Files, FolderKanban, GitBranch, LibraryBig, ListChecks, MessagesSquare, Paperclip, Search, Settings, Settings2, Share2, ShieldUser,
 } from "@lucide/vue";
 
 /**
@@ -41,7 +41,7 @@ export const PROJECTS_AREA: Area = {
     id: "projects", route: "projects", icon: FolderKanban, label: "shell.nav.projects", prefixes: ["/"],
 };
 export const ADMIN_AREA: Area = {
-    id: "admin", route: "admin-users", icon: Users, label: "shell.nav.admin", prefixes: ["/admin"],
+    id: "admin", route: "admin-users", icon: ShieldUser, label: "shell.nav.admin", prefixes: ["/admin"],
 };
 
 const AREAS = [PROJECTS_AREA, ADMIN_AREA];

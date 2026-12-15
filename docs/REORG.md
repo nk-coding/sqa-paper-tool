@@ -51,7 +51,7 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 
 ## 5. Frontend structure
 
-- Routes: `/` project list; `/p/:projectId` project shell with child routes `files` (default when manuscript), `related` (default otherwise), `related/:paperId` (reader), `chat`, `chat/:chatId`, `reports/:reportId`, `history`, `share`; `/admin/users`; guests `/s/:token` (same shell, reduced rail). Settings are dialogs addressed by query (`?settings=…`, `?projectSettings=…`); the old `/settings[/<section>]` and `/p/:projectId/settings[/<section>]` redirect to them.
+- Routes: `/` project list; `/p/:projectId` project shell with child routes `files` (default when manuscript), `related` (default otherwise), `related/:paperId` (reader), `chat`, `chat/:chatId`, `reports/:reportId`, `history`, `share`; `/admin/users` and `/admin/projects` (pill tabs in the admin header); guests `/s/:token` (same shell, reduced rail). Settings are dialogs addressed by query (`?settings=…`, `?projectSettings=…`); the old `/settings[/<section>]` and `/p/:projectId/settings[/<section>]` redirect to them.
 - Project shell: rail (activity bar) → side panel (Files tree + outline, Search, Literature list, Git & history, Share & members) + main area (editor + PDF with review margin, or paper reader, or chat). Side panel and main area both resizable; side panel collapses when the active rail item is clicked again (VS Code behaviour).
 - Remove: LibraryView, CollectionsView/CollectionView, WantedView, global ChatView/ReportsView routes (their components are reused inside the project).
 

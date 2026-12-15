@@ -1,5 +1,5 @@
 export default {
-    nav: { projects: "Projekte", settings: "Einstellungen", admin: "Benutzer" },
+    nav: { projects: "Projekte", settings: "Einstellungen", admin: "Verwaltung" },
     navHistory: { back: "Zurück", forward: "Vorwärts" },
     rail: { label: "Hauptnavigation" },
     update: { available: "Eine neue Version ist verfügbar.", reload: "Neu laden", dismiss: "Später" },

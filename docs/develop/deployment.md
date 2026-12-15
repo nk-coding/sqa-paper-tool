@@ -249,7 +249,11 @@ file, member or paper leaves the route (guard
 Each figure is one grouped query over all projects (five queries per request, no per-project round
 trips). Git sizes walk each repository on disk and are kept in memory for 5 minutes per process
 (`GIT_CACHE_SECONDS`), so a reload within that window shows the same git figure. The page sorts by any
-column (default: storage descending) and formats bytes (kB/MB/GB) and tokens (k/M).
+column (default: storage descending; clicking the sorted column reverses it), formats bytes (KB/MB/GB)
+and tokens (k/M), lists the tokens per model under each project's figure and ends with a totals row
+(`AdminProjectsView.vue`, `components/admin/projectUsage.ts`, guard
+`adminProjectUsageSortsSumsAndFormatsFigures.test.ts`). The admin area's two pages, Users and
+Projects, are pill tabs in its slim header (`AdminTabs.vue`); the rail item is "Admin".
 
 ## Caching and the service worker
 

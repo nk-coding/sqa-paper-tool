@@ -5,6 +5,7 @@ import { Plus } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import AdminTabs from "@/components/admin/AdminTabs.vue";
 import UserRoleSelect from "@/components/admin/UserRoleSelect.vue";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import PageShell from "@/components/layout/PageShell.vue";
@@ -46,7 +47,9 @@ onMounted(load);
 
 <template>
     <PageShell>
-        <template #header><AppHeader /></template>
+        <template #header>
+            <AppHeader><template #title><AdminTabs /></template></AppHeader>
+        </template>
         <form class="flex flex-wrap items-end gap-2 border-b px-3 py-2" @submit.prevent="create">
             <Input v-model="form.username" :placeholder="t('settings.admin.username')" class="h-8 w-40 text-xs" />
             <Input v-model="form.display_name" :placeholder="t('settings.admin.displayName')" class="h-8 w-48 text-xs" />

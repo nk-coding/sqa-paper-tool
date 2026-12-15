@@ -78,6 +78,7 @@ export const router = createRouter({
         // The settings are a dialog over the current page (decision 2026-12-11); the old page's address opens it.
         { path: "/settings/:section?", redirect: (to) => settingsRedirect(String(to.params.section || "account")) },
         { path: "/admin/users", name: "admin-users", component: () => import("@/views/AdminUsersView.vue"), meta: { admin: true } },
+        { path: "/admin/projects", name: "admin-projects", component: () => import("@/views/AdminProjectsView.vue"), meta: { admin: true } },
         { path: "/w/:projectId/:rest(.*)*", redirect: (to) => ({ name: "project-files", params: { projectId: to.params.projectId } }) },
         ...LEGACY.map((path) => ({ path, redirect: "/" })),
         { path: "/:pathMatch(.*)*", redirect: "/" },
