@@ -71,7 +71,8 @@ def compiler_url():
     name = f"sqa-compiler-coverage-{uuid.uuid4().hex[:8]}"
     subprocess.run(["docker", "run", "-d", "--rm", "--name", name, "-p", "127.0.0.1::8060",
                     "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                    "-e", "COMPILER_SANDBOX=none", "-e", "COMPILER_ALLOW_LUALATEX_UNSANDBOXED=1", IMAGE],
+                    "-e", "COMPILER_SANDBOX=none", "-e", "APP_ENV=test",
+                    "-e", "COMPILER_ALLOW_LUALATEX_UNSANDBOXED=1", IMAGE],
                    check=True, capture_output=True)
     try:
         port = subprocess.run(["docker", "port", name, "8060/tcp"], capture_output=True, text=True,

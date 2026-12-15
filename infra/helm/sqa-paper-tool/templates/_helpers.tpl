@@ -125,6 +125,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- if and .Values.compiler.enabled (not (has .Values.compiler.sandbox (list "k8s" "bwrap" "none"))) -}}
 {{- fail (printf "compiler.sandbox must be k8s, bwrap or none, not %q" .Values.compiler.sandbox) -}}
 {{- end -}}
+{{- /* ADR 4 "Scope": none runs only with APP_ENV development or test, which the chart never sets. */ -}}
+{{- if and .Values.compiler.enabled (eq .Values.compiler.sandbox "none") -}}
+{{- fail "compiler.sandbox none runs TeX without any sandbox and refuses to run outside APP_ENV development or test; the chart is the multi-user deployment: use k8s (or bwrap for trusted users only)" -}}
+{{- end -}}
 {{- end -}}
 
 {{/* Env shared by backend, worker and migrate: ConfigMap + Secret + in-cluster addresses. */}}

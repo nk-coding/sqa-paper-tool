@@ -171,16 +171,6 @@ if grep -Eq '^kind: (Role|RoleBinding|ServiceAccount)$' "$out" || [ -n "$(obj Ne
   fail "bwrap renders the k8s RBAC or build-pod policy"
 fi
 obj NetworkPolicy $c | grep -q '^  egress: \[\]$' || fail "bwrap: the compiler may open connections"
-# none: still renders, without API access.
-helm template papers "$chart" $ok --set compiler.sandbox=none > "$out"
-dep="$(obj Deployment $c)"
-[ "$(envof COMPILER_SANDBOX)" = '"none"' ] || fail "none: COMPILER_SANDBOX"
-if grep -Eq '^kind: (Role|RoleBinding|ServiceAccount)$' "$out"; then fail "none renders the k8s RBAC"; fi
-echo "$dep" | grep -q 'type: RuntimeDefault' || fail "none: seccomp is not RuntimeDefault"
-if echo "$dep" | grep -Eq 'Unconfined|appArmorProfile|procMount|hostUsers'; then
-  fail "none renders bwrap-only settings"
-fi
-
 # Fail closed (`if`, not `! cmd`: set -e ignores a negated command).
 refuses() {  # refuses <what> <helm args…>
   what="$1"; shift
@@ -195,4 +185,6 @@ refuses "plain-HTTP URLs without allowInsecureHttp" $ok $ip
 refuses "a basePath with a trailing slash" $ok --set basePath=/paper/
 refuses "a path in config.publicBaseUrl (it belongs in basePath)" $ok --set config.publicBaseUrl=https://h.example/paper
 refuses "an unknown compiler.sandbox" $ok --set compiler.sandbox=gvisor
-echo "chart renders; compiler sandboxes k8s, bwrap and none render as specified; fail-closed guards hold"
+# ADR 4 "Scope": sandbox none runs only with APP_ENV development/test, never in the chart.
+refuses "compiler.sandbox none" $ok --set compiler.sandbox=none
+echo "chart renders; compiler sandboxes k8s and bwrap render as specified, none is refused; fail-closed guards hold"

@@ -172,12 +172,11 @@ compiler:
   #   bwrap every run is wrapped in bubblewrap inside the compiler pod. REQUIRES the AppArmor profile
   #         infra/apparmor/sqa-compiler loaded on every node (Ubuntu >= 23.10) and Unconfined seccomp
   #         (the bwrap-only settings below); the pod is then "privileged" under Pod Security.
-  #   none  NO sandbox (prlimit + timeout + paranoid kpathsea + restricted shell escape; lualatex off
-  #         unless allowLualatexUnsandboxed). Any project can read the container's files and other
-  #         projects' warm directories: SINGLE-TENANT ONLY (one trusted user/group), never for a
-  #         shared instance with view/edit links or external tokens.
+  #         TRUSTED USERS ONLY (ADR 4): one pod holds every project's warm directory.
+  #   none  REFUSED by the chart: NO sandbox, and the service runs it only with APP_ENV development
+  #         or test (docker-compose.dev.yaml), never in a shared deployment.
   sandbox: k8s
-  allowLualatexUnsandboxed: false  # COMPILER_ALLOW_LUALATEX_UNSANDBOXED, only with sandbox: none
+  allowLualatexUnsandboxed: false  # COMPILER_ALLOW_LUALATEX_UNSANDBOXED (sandbox none only, which the chart refuses)
   maxParallel: "2"             # concurrent builds per replica (in mode k8s: at most this many build pods)
   # Mode k8s only (ignored otherwise). Build pods run the compiler image as uid/gid 10002 and meet
   # the "restricted" Pod Security Standard; they are created and deleted by the service, not the chart.

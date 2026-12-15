@@ -55,7 +55,7 @@ def _start_container() -> tuple[str, str]:
     name = f"sqa-compiler-test-{uuid.uuid4().hex[:8]}"
     subprocess.run(["docker", "run", "-d", "--rm", "--name", name, "-p", "127.0.0.1::8060",
                     "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                    "-e", "COMPILER_SANDBOX=none", IMAGE],
+                    "-e", "COMPILER_SANDBOX=none", "-e", "APP_ENV=test", IMAGE],
                    check=True, capture_output=True)
     port = subprocess.run(["docker", "port", name, "8060/tcp"], capture_output=True, text=True,
                           check=True).stdout.split(":")[-1].strip()

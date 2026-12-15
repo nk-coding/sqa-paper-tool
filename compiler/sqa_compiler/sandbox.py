@@ -3,16 +3,23 @@ prlimit (as/cpu/fsize/nproc) + wall-clock timeout; kpathsea paranoid open modes 
 escape (``latexminted`` only).
 
 bwrap needs unprivileged user namespaces. Inside Docker that means a seccomp profile that allows
-``unshare``/``clone(CLONE_NEWUSER)``, an AppArmor profile that allows ``userns`` (Ubuntu ≥ 23.10
-hosts restrict unconfined user namespaces), and an unmasked /proc for a fresh procfs.
-``COMPILER_SANDBOX`` is ``bwrap`` (default), ``k8s`` or ``none``; the sandbox fails closed:
+``unshare``/``clone(CLONE_NEWUSER)``/``mount``/``pivot_root`` (``infra/seccomp/sqa-compiler.json``),
+an AppArmor profile that allows ``userns`` (Ubuntu ≥ 23.10 hosts restrict unconfined user
+namespaces), and an unmasked /proc for a fresh procfs (``--disable-userns`` writes the sandbox's
+``user.max_user_namespaces``). ``COMPILER_SANDBOX`` is ``bwrap`` (default), ``k8s`` or ``none``;
+the sandbox fails closed:
 
-    bwrap        new user/pid/net/ipc/uts namespaces, fresh /proc
+    bwrap        new user/pid/net/ipc/uts namespaces, fresh /proc, no nested user namespaces
     bwrap-proc   same, but the container's /proc is bind-mounted read-only (masked /proc)
     unavailable  COMPILER_SANDBOX=bwrap but neither works: /health is not ok, every job is refused
-                 with ``BWRAP_REQUIRED`` (never a silent fallback)
-    none         only when COMPILER_SANDBOX=none is set explicitly: no namespaces (prlimit, timeout,
-                 paranoid kpathsea, restricted shell escape); single-tenant development only
+                 with ``BWRAP_REQUIRED`` (never a silent fallback); or ``none`` outside
+                 ``APP_ENV=development|test`` (``NONE_REFUSED``)
+    none         only when COMPILER_SANDBOX=none is set explicitly and APP_ENV is development or
+                 test: no namespaces (prlimit, timeout, paranoid kpathsea, restricted shell
+                 escape); single-tenant development only
+
+bwrap itself is for trusted users only (ADR 4): one long-lived container holds every project's warm
+directory, so a kernel exploit from a build crosses projects. It logs ``TRUSTED_USERS_ONLY`` at start.
     k8s          only when COMPILER_SANDBOX=k8s is set: every run in a build pod of its own (``k8s.py``);
                  ``unavailable`` with the reason when the pod cannot create pods (never a fallback)
 """
@@ -43,10 +50,23 @@ UNAVAILABLE = "unavailable"
 SHELL_ESCAPE_COMMANDS = "latexminted"
 BWRAP_REQUIRED = (
     "The LaTeX sandbox (bubblewrap) cannot create user namespaces in the compiler container, so "
-    "compiling is disabled. Run the container with a seccomp profile that allows unshare/clone/mount "
-    "(e.g. seccomp=unconfined) and, on Ubuntu >= 23.10 hosts, the AppArmor profile "
+    "compiling is disabled. Run the container with a seccomp profile that allows unshare/clone/mount/"
+    "pivot_root (infra/seccomp/sqa-compiler.json), a writable /proc/sys (systempaths=unconfined; "
+    "--disable-userns needs it) and, on Ubuntu >= 23.10 hosts, the AppArmor profile "
     "infra/apparmor/sqa-compiler (apparmor=sqa-compiler). COMPILER_SANDBOX=none disables the sandbox "
-    "and is only acceptable for a single-tenant development setup."
+    "and is only acceptable for a single-tenant development setup (APP_ENV=development or test)."
+)
+# Where sandbox none may run at all (ADR 4 "Scope"): the APP_ENV values of a development setup.
+NONE_ENVS = ("development", "test")
+NONE_REFUSED = (
+    "COMPILER_SANDBOX=none runs TeX without any sandbox and is refused unless APP_ENV is development or "
+    "test (APP_ENV is {!r}). Compiling is disabled. Use bwrap (trusted users only) or the Helm chart's "
+    "mode k8s."
+)
+TRUSTED_USERS_ONLY = (
+    "sandbox {}: one container holds every project's warm directory, so this mode is for TRUSTED USERS "
+    "ONLY (a kernel exploit from a document crosses projects). Instances with untrusted editors, share "
+    "links or external tokens belong on the Helm chart's mode k8s (docs/develop/decisions/0004)."
 )
 NO_SANDBOX_WARNING = (
     "COMPILER_SANDBOX=none: TeX runs WITHOUT a namespace sandbox (only prlimit, timeout, paranoid "
@@ -122,10 +142,13 @@ def _system_binds() -> list[str]:
 
 
 def bwrap_prefix(mode: str, workdir: Path) -> list[str]:
-    """bwrap argv up to (not including) the command; ``mode`` is ``bwrap`` or ``bwrap-proc``."""
+    """bwrap argv up to (not including) the command; ``mode`` is ``bwrap`` or ``bwrap-proc``.
+    ``--disable-userns`` (with the ``--unshare-user`` it requires): nothing in the sandbox can create
+    a further user namespace, the usual door to kernel bugs in mount and netfilter code."""
     proc = ["--proc", "/proc"] if mode == "bwrap" else ["--ro-bind", "/proc", "/proc"]
     return [
-        "bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+        "bwrap", "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent",
+        "--new-session", "--clearenv",
         *_system_binds(), "--tmpfs", "/tmp", "--dev", "/dev", *proc,
         "--bind", str(workdir), SANDBOX_WORK, "--chdir", SANDBOX_WORK,
     ]
@@ -229,6 +252,11 @@ def probe(wanted: str, scratch: Path, cfg: Config | None = None) -> Sandbox:
     API (``k8s.probe``); ``bwrap`` (also any unknown value) tries bwrap, then bwrap-proc. Each fails
     closed (mode ``unavailable``)."""
     if wanted == "none":
+        app_env = os.environ.get("APP_ENV", "production").strip().lower() or "production"
+        if app_env not in NONE_ENVS:
+            reason = NONE_REFUSED.format(app_env)
+            log.error(reason)
+            return Sandbox(UNAVAILABLE, reason)
         log.warning(NO_SANDBOX_WARNING)
         return Sandbox("none")
     if wanted == "k8s":
@@ -240,6 +268,7 @@ def probe(wanted: str, scratch: Path, cfg: Config | None = None) -> Sandbox:
     for mode in ("bwrap", "bwrap-proc"):
         if _try_mode(mode, scratch / "probe"):
             log.info("sandbox: %s", mode)
+            log.warning(TRUSTED_USERS_ONLY.format(mode))
             return Sandbox(mode)
     log.error(BWRAP_REQUIRED)
     return Sandbox(UNAVAILABLE)

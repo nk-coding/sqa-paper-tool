@@ -65,20 +65,25 @@ services:
     # (3 attempts with backoff) while GROBID is still loading its models.
 
   # LaTeX compile service (infra/Dockerfile.compiler). Each run is sandboxed with bubblewrap
-  # (no network, read-only system, only the project directory writable) when the container may
-  # create unprivileged user namespaces, which needs:
-  #   seccomp=unconfined          docker's default profile blocks unshare/clone(CLONE_NEWUSER)
+  # (no network, read-only system, only the project directory writable, no nested user namespaces)
+  # when the container may create unprivileged user namespaces, which needs:
+  #   seccomp=./seccomp/sqa-compiler.json
+  #                               docker's default profile blocks unshare/clone(CLONE_NEWUSER)/
+  #                               mount/pivot_root; this one allows them and denies what neither
+  #                               bwrap nor TeX uses (ptrace, keyctl, bpf, perf, userfaultfd,
+  #                               io_uring, the new mount API, modules, kexec, ...)
   #   apparmor=<profile>          docker-default denies mount; on Ubuntu >= 23.10 hosts
   #                               (kernel.apparmor_restrict_unprivileged_userns=1) `unconfined` is
   #                               not enough either: load infra/apparmor/sqa-compiler and set
   #                               COMPILER_APPARMOR_PROFILE=sqa-compiler
-  #   systempaths=unconfined      lets bwrap mount a fresh /proc for the sandboxed pid namespace
-  # The trade-off: a wider syscall surface for this one container (non-root, no capabilities,
-  # no-new-privileges, no egress) in exchange for per-run namespaces. The sandbox fails closed:
-  # with COMPILER_SANDBOX=bwrap (default) and no working bwrap the container is unhealthy
-  # (GET /health 503) and every compile is refused with this explanation. COMPILER_SANDBOX=none
-  # turns the sandbox off (prlimit + timeout + paranoid kpathsea + restricted shell escape only, no
-  # lualatex): single-tenant use only — documents can then read the container's files.
+  #   systempaths=unconfined      lets bwrap mount a fresh /proc for the sandboxed pid namespace and
+  #                               set user.max_user_namespaces for --disable-userns
+  # TRUSTED USERS ONLY (ADR 4): one container holds every project's warm directory, so a kernel
+  # exploit from a document crosses projects; the service logs this at start. Instances with
+  # untrusted editors, share links or external tokens belong on the Helm chart (mode k8s).
+  # The sandbox fails closed: with COMPILER_SANDBOX=bwrap (default) and no working bwrap the
+  # container is unhealthy (GET /health 503) and every compile is refused with this explanation.
+  # COMPILER_SANDBOX=none (no namespaces) is refused unless APP_ENV is development or test.
   compiler:
     build:
       context: ../compiler
@@ -88,10 +93,12 @@ services:
     environment:
       COMPILER_SANDBOX: ${COMPILER_SANDBOX:-bwrap}
       COMPILER_MAX_PARALLEL: ${COMPILER_MAX_PARALLEL:-2}
+      # Sandbox none runs only with APP_ENV development or test.
+      APP_ENV: ${APP_ENV:-production}
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-      - seccomp=unconfined
+      - seccomp=./seccomp/sqa-compiler.json
       - apparmor=${COMPILER_APPARMOR_PROFILE:-unconfined}
       - systempaths=unconfined
     mem_limit: 4g

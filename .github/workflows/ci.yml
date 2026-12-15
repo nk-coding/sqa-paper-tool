@@ -264,7 +264,8 @@ jobs:
 
   # The compiler turns a small LaTeX document into a PDF through its HTTP API. A CI container cannot
   # create user namespaces, and the default sandbox (bwrap) fails closed without them, so this run
-  # sets COMPILER_SANDBOX=none: it checks the image and the service, not the sandbox.
+  # sets COMPILER_SANDBOX=none (with APP_ENV=test, without which none is refused): it checks the
+  # image and the service, not the sandbox.
   verify-compiler:
     needs: [build, image-name]
     runs-on: ubuntu-24.04
@@ -278,6 +279,7 @@ jobs:
     env:
       COMPILER_WORK_ROOT: /tmp/compiler
       COMPILER_SANDBOX: none
+      APP_ENV: test
     defaults:
       run:
         shell: sh

@@ -37,17 +37,21 @@ reasoning are [ADR 1](./decisions/0001-one-pod-per-compile).
 | `compiler.sandbox` | What isolates a run | Needs on the nodes | Pod Security |
 |---|---|---|---|
 | `k8s` (default) | a short-lived build pod per run, holding only that project's files | nothing; every node that runs builds pulls the compiler image | build pods `restricted`; compiler pod `baseline` at least |
-| `bwrap` | bubblewrap inside the compiler pod | the AppArmor profile `infra/apparmor/sqa-compiler` loaded on every node (Ubuntu ≥ 23.10) | `privileged` (`Unconfined` seccomp) |
-| `none` | nothing but `prlimit`, timeouts and TeX's own restrictions | nothing (the chart renders `RuntimeDefault` seccomp and no AppArmor profile) | `baseline` |
+| `bwrap` | bubblewrap inside the compiler pod; **trusted users only** | the AppArmor profile `infra/apparmor/sqa-compiler` loaded on every node (Ubuntu ≥ 23.10) | `privileged` (`Unconfined` seccomp) |
+| `none` | refused: the chart does not render it | — | — |
 
-All three fail closed: a sandbox that cannot work leaves the compiler unready (`GET /health` 503)
-and every compile refused with the reason. `none` is for a **single-tenant** instance only: a
-document can read the container's files and every other project's warm directory, so never with
-share links or external agent tokens. `bwrap` needs `Unconfined` seccomp and, on Ubuntu ≥ 23.10
+Both fail closed: a sandbox that cannot work leaves the compiler unready (`GET /health` 503)
+and every compile refused with the reason. Per [ADR 4](./decisions/0004-one-pod-per-hostile-job)
+the chart is the multi-user deployment and mode `k8s` the one meant for untrusted editors. `none`
+(no sandbox at all) refuses to run unless `APP_ENV` is `development` or `test`, which the chart never
+sets, so the chart refuses to render it; it stays for the development compose file. `bwrap` keeps
+every project's warm directory in one pod: **trusted users only**, and the service logs that at
+start. `bwrap` needs `Unconfined` seccomp and, on Ubuntu ≥ 23.10
 nodes, the AppArmor profile (the `compiler.seccompProfile`, `appArmorProfile`, `hostUsers` and
 `procMount` values, documented in `values.yaml`); these bwrap-only settings render in mode `bwrap`
-only, modes `k8s` and `none` get `RuntimeDefault` seccomp. Docker Compose keeps `bwrap` (production) and `none`
-(development).
+only, mode `k8s` gets `RuntimeDefault` seccomp. Docker Compose keeps `bwrap` (production, trusted
+users only, under the seccomp profile `infra/seccomp/sqa-compiler.json`) and `none` (development,
+with `APP_ENV=development`).
 
 ### Mode `k8s`
 
@@ -243,7 +247,7 @@ fail-closed guards). On a `vX.Y.Z` tag additionally:
    migrates twice, answers `/api/health`, imports Docling,
    PDFium and FastMCP and holds no GPL or AGPL distribution (`python -m sqa_papers.licenses`); the
    frontend renders its nginx config at `/` and under `BASE_PATH=/paper` and refuses a trailing
-   slash; the compiler turns a document into a PDF (with `COMPILER_SANDBOX=none`, since a CI
+   slash; the compiler turns a document into a PDF (with `COMPILER_SANDBOX=none` and `APP_ENV=test`, since a CI
    container cannot create user namespaces: this checks the image, not the sandbox);
 4. the chart is packaged and pushed to `oci://ghcr.io/<owner>/<repo>/charts`.
 

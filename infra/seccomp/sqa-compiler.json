@@ -1,0 +1,54 @@
+{
+  "comment": "Seccomp profile of the compile service in Docker Compose (sandbox bwrap; docs/develop/compile.md). Docker's default profile blocks unshare, mount, umount2, pivot_root and clone(CLONE_NEWUSER) without CAP_SYS_ADMIN, which bubblewrap needs to build its sandbox, so this profile allows by default and denies (EPERM) what Docker's default profile denies that neither bwrap nor a TeX build uses: tracing other processes, the kernel keyring, eBPF, perf, userfaultfd, io_uring, the new mount API, kernel modules, kexec, raw I/O ports and system-wide clock, swap, quota and reboot calls. Only native 64-bit system calls: 32-bit compat entry points get the runtime's bad-arch answer. Guard: test_builds_bwrap_runs_without_nested_user_namespaces_under_a_seccomp_profile.py.",
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "defaultErrnoRet": 1,
+  "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_AARCH64"],
+  "syscalls": [
+    {
+      "comment": "Reading or controlling other processes.",
+      "names": ["ptrace", "process_vm_readv", "process_vm_writev", "process_madvise", "kcmp", "pidfd_getfd"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "comment": "The kernel keyring.",
+      "names": ["add_key", "request_key", "keyctl"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "comment": "Large kernel attack surfaces a TeX build never needs.",
+      "names": ["bpf", "perf_event_open", "userfaultfd", "io_uring_setup", "io_uring_enter", "io_uring_register"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "comment": "The new mount API (fsconfig was CVE-2022-0185 from a user namespace); bwrap uses mount(2) only.",
+      "names": ["fsopen", "fsconfig", "fsmount", "fspick", "move_mount", "open_tree", "mount_setattr"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "comment": "Joining other namespaces and opening files by handle (container escape primitives).",
+      "names": ["setns", "open_by_handle_at", "name_to_handle_at"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "comment": "Kernel modules and kexec.",
+      "names": ["init_module", "finit_module", "delete_module", "create_module", "query_module",
+                "get_kernel_syms", "kexec_load", "kexec_file_load"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "comment": "System-wide state: reboot, swap, accounting, clocks, quotas, the kernel log, raw I/O ports, NUMA page moves and obsolete calls.",
+      "names": ["reboot", "swapon", "swapoff", "acct", "settimeofday", "stime", "clock_settime",
+                "clock_adjtime", "syslog", "quotactl", "quotactl_fd", "nfsservctl", "lookup_dcookie",
+                "uselib", "ustat", "sysfs", "_sysctl", "vhangup", "ioperm", "iopl", "vm86", "vm86old",
+                "migrate_pages", "move_pages"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    }
+  ]
+}

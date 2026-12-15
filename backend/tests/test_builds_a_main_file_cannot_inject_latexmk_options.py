@@ -148,7 +148,8 @@ def _run_in_image(probe: str) -> dict:
         pytest.skip(f"compiler image {IMAGE} not built")
     run = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt",
-         "no-new-privileges", "-e", "COMPILER_SANDBOX=none", "-e", "COMPILER_WORK_ROOT=/tmp/w",
+         "no-new-privileges", "-e", "COMPILER_SANDBOX=none", "-e", "APP_ENV=test",
+         "-e", "COMPILER_WORK_ROOT=/tmp/w",
          "--entrypoint", "python3", IMAGE, "-c", probe],
         capture_output=True, text=True, timeout=600)
     assert run.returncode == 0, run.stderr[-2000:]

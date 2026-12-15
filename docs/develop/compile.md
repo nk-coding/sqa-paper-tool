@@ -322,11 +322,11 @@ changed, was decided in [ADR 1](./decisions/0001-one-pod-per-compile) and is des
 
 | Mode | What |
 |---|---|
-| `bwrap` | new user/pid/net/ipc/uts namespaces, fresh `/proc`, read-only `/usr` and `/etc`, only the project directory and a private home writable, no network |
+| `bwrap` | new user/pid/net/ipc/uts namespaces, fresh `/proc`, read-only `/usr` and `/etc`, only the project directory and a private home writable, no network, no nested user namespaces (`--disable-userns`). **Trusted users only** (logged at start) |
 | `bwrap-proc` | the same with the container's `/proc` bind-mounted read-only (when `/proc` is masked) |
 | `k8s` | only when `COMPILER_SANDBOX=k8s` is set (the Helm default): every run in a build pod of its own that holds only this project's directory and home, `restricted` Pod Security, no network but the callback to the service pod |
 | `unavailable` | `COMPILER_SANDBOX=bwrap` (or any unknown value) but neither bwrap mode works, or `k8s` but the service cannot run build pods: `GET /health` answers 503, the container never becomes ready, every compile and word count is refused with an explanation of what is missing |
-| `none` | only when `COMPILER_SANDBOX=none` is set explicitly: no namespaces, logged as a warning at start and carried in `/health`. **Single-tenant development only**: a document can read the container's files and other projects' warm directories; never for an instance with share links or external tokens |
+| `none` | only when `COMPILER_SANDBOX=none` is set explicitly **and** `APP_ENV` is `development` or `test`; with any other `APP_ENV` (the default is `production`) the mode is `unavailable` with that reason. No namespaces, logged as a warning at start and carried in `/health`. **Single-tenant development only**: a document can read the container's files and other projects' warm directories; never for an instance with share links or external tokens |
 
 `lualatex` is off in mode `none` (LuaTeX's `io.open` reads absolute paths despite
 `openin_any=p`): `/health` leaves it out of the engines and a compile answers 422.
@@ -348,17 +348,42 @@ reads files with Perl's two-argument `open`, so an `\input{… |}` in a document
 copy uses the read-only three-argument form, and the image build fails if the upstream line
 changes so the patch cannot silently stop applying.
 
-bwrap needs unprivileged user namespaces: the compose file runs the container with
-`seccomp=unconfined`, the AppArmor profile `infra/apparmor/sqa-compiler` (allows exactly `userns`;
+**Scope** ([ADR 4](./decisions/0004-one-pod-per-hostile-job#scope-the-helm-chart)). Only the Helm
+chart's mode `k8s` is meant for untrusted editors. `bwrap` keeps one long-lived container with every
+project's warm directory, so a kernel exploit from a document crosses projects: compose installs
+with `bwrap` are for **trusted users only**, and the service logs that at start-up. `none` refuses to
+run outside `APP_ENV=development|test` (the development compose file sets `APP_ENV=development`; the
+Helm chart refuses to render `none`). Guard:
+`test_builds_sandbox_none_is_refused_outside_development_and_test.py`.
+
+bwrap needs unprivileged user namespaces: the compose file runs the container with the seccomp
+profile `infra/seccomp/sqa-compiler.json` (below), the AppArmor profile `infra/apparmor/sqa-compiler` (allows exactly `userns`;
 needed on Ubuntu ≥ 23.10, where `kernel.apparmor_restrict_unprivileged_userns=1`; load it on every
 host or node and set `COMPILER_APPARMOR_PROFILE=sqa-compiler` or Helm `compiler.appArmorProfile`)
-and `systempaths=unconfined`, drops all capabilities and sets `no-new-privileges`. With
+and `systempaths=unconfined` (a fresh `/proc`, and a writable `user.max_user_namespaces` for
+`--disable-userns`), drops all capabilities and sets `no-new-privileges`. With
 `compiler.sandbox: bwrap`, Helm sets `seccompProfile: Unconfined` and the `sqa-compiler` AppArmor
-profile; leaving `RuntimeDefault` seccomp makes the compiler unready (mode `k8s` needs neither). **The seccomp trade-off:** a wider syscall surface for this
-one non-root, capability-less, egress-less container in exchange for per-build namespaces.
+profile; leaving `RuntimeDefault` seccomp makes the compiler unready (mode `k8s` needs neither).
+
+**The seccomp profile** (`infra/seccomp/sqa-compiler.json`, referenced from both compose files as
+`seccomp=./seccomp/sqa-compiler.json`, relative to the compose file). Docker's default profile denies
+`unshare`, `mount`, `umount2`, `pivot_root` and `clone(CLONE_NEWUSER)` without `CAP_SYS_ADMIN`, and
+bwrap needs exactly those. The profile therefore allows by default and denies (EPERM) what Docker's
+default denies that neither bwrap nor TeX uses: `ptrace` and the `process_vm_*`/`kcmp`/`pidfd_getfd`
+family, the keyring (`add_key`, `request_key`, `keyctl`), `bpf`, `perf_event_open`, `userfaultfd`,
+`io_uring_*`, the new mount API (`fsopen`, `fsconfig`, … — `fsconfig` was CVE-2022-0185 from a user
+namespace; bwrap uses `mount(2)` only), `setns`, `open_by_handle_at`, kernel modules, `kexec_*`, raw
+I/O ports and the system-wide reboot, swap, clock, quota and kernel-log calls. Only native 64-bit
+architectures are listed, so 32-bit compat entry points are refused as a whole. **`--disable-userns`**
+(bubblewrap ≥ 0.8; the image has 0.13): inside the sandbox nothing can create a further user
+namespace, the usual door to kernel bugs reachable without privileges. The mode probe runs the same
+argv, so a host where it does not work fails closed. Guard:
+`test_builds_bwrap_runs_without_nested_user_namespaces_under_a_seccomp_profile.py`. **The remaining
+trade-off:** a wider syscall surface than Docker's default for this one non-root, capability-less,
+egress-less container in exchange for per-build namespaces.
 Unconfined seccomp is not admissible under the "baseline" Pod Security Standard (label the
-namespace `privileged` or use a Localhost seccomp profile that allows `unshare`/`clone`, `mount`
-and `pivot_root`). The `compile` network is `internal` (no route outside); only the backend and
+namespace `privileged` or install `infra/seccomp/sqa-compiler.json` on the nodes as a Localhost
+seccomp profile). The `compile` network is `internal` (no route outside); only the backend and
 worker share it.
 
 The image is TeX Live 2026 **full** pinned by digest (`infra/Dockerfile.compiler`; one image for

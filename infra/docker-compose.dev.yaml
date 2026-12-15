@@ -35,7 +35,8 @@ services:
   # (own net namespace). Development defaults to COMPILER_SANDBOX=none (most dev hosts cannot run
   # bwrap without the AppArmor profile): NO sandbox, TeX runs could read the container and reach
   # the network, lualatex is off (COMPILER_ALLOW_LUALATEX_UNSANDBOXED=1 enables it). Single-user
-  # development only; the service logs a warning and /health carries it. To test the real sandbox:
+  # development only (none is refused unless APP_ENV is development or test, set below); the
+  # service logs a warning and /health carries it. To test the real sandbox:
   # COMPILER_SANDBOX=bwrap COMPILER_APPARMOR_PROFILE=sqa-compiler (profile loaded, see above).
   compiler:
     build:
@@ -45,10 +46,11 @@ services:
     environment:
       COMPILER_SANDBOX: ${COMPILER_SANDBOX:-none}
       COMPILER_ALLOW_LUALATEX_UNSANDBOXED: ${COMPILER_ALLOW_LUALATEX_UNSANDBOXED:-}
+      APP_ENV: development
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-      - seccomp=unconfined
+      - seccomp=./seccomp/sqa-compiler.json
       - apparmor=${COMPILER_APPARMOR_PROFILE:-unconfined}
       - systempaths=unconfined
     mem_limit: 4g
