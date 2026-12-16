@@ -11,7 +11,7 @@
  */
 import type { Component } from "vue";
 import {
-    Files, FolderKanban, GitBranch, LibraryBig, ListChecks, MessagesSquare, Paperclip, Search, Settings, Settings2, Share2, ShieldUser,
+    BotMessageSquare, Files, FolderKanban, GitBranch, LibraryBig, ListChecks, Paperclip, Search, Settings, Settings2, Share2, ShieldUser,
 } from "@lucide/vue";
 
 /**
@@ -91,7 +91,7 @@ export const SECTIONS: Section[] = [
     { id: "sources", icon: Paperclip, label: "shell.project.sources", panel: true, view: true, manuscript: false, guest: true },
     // Verify mode (docs/guide/verifying-claims.md): every sentence ↔ evidence link, one by one.
     { id: "verify", icon: ListChecks, label: "shell.project.verify", panel: false, view: true, manuscript: true, guest: false },
-    { id: "chat", icon: MessagesSquare, label: "shell.project.chat", panel: false, view: true, manuscript: false, guest: false },
+    { id: "chat", icon: BotMessageSquare, label: "shell.project.chat", panel: false, view: true, manuscript: false, guest: false },
     { id: "history", icon: GitBranch, label: "shell.project.history", panel: true, view: false, manuscript: true, guest: false },
     { id: "share", icon: Share2, label: "shell.project.share", panel: true, view: false, manuscript: false, guest: false },
 ];

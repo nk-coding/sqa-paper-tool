@@ -151,7 +151,8 @@ SCHEMAS = {
     ),
     "write_report": _fn(
         "write_report",
-        "Save a Markdown report (e.g. a related-work section) with [Source n] markers as a report document.",
+        "Save a Markdown report with [Source n] markers as a report document, outside the manuscript "
+        "(text for the paper goes through propose_edit when the project has a manuscript).",
         {"title": {"type": "string"}, "markdown": {"type": "string"}, "report_id": {"type": "string"}},
         ["title", "markdown"],
     ),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-/** Shows/hides the workbench's right side panel (agent chat); mount it at the right end of a top bar. */
+/** Shows/hides the workbench's right side panel (agent chat), with the Chat rail item's icon; mount it at the right end of a top bar. */
 import { useI18n } from "vue-i18n";
-import { MessageSquareText } from "@lucide/vue";
+import { BotMessageSquare } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { useRightPanel } from "./rightPanel";
 
@@ -22,6 +22,6 @@ const panel = useRightPanel();
         data-testid="right-panel-toggle"
         @click="panel.toggle()"
     >
-        <MessageSquareText class="size-4" />
+        <BotMessageSquare class="size-4" />
     </TooltipButton>
 </template>

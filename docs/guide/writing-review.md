@@ -141,6 +141,12 @@ files. On top of the paper tools the agent can
 - list claims and attach evidence to them,
 - propose edits, which arrive as suggestions in the review margin.
 
+Ask it to write text for the paper ("write a paragraph about X", "extend the related work") and
+it proposes that text in the manuscript as a suggestion: at your selection or cursor if you sent
+the message from the dock beside the editor, otherwise in the section where it fits; it asks only
+when it finds no sensible place. Its answer says what it proposed and where. Text in the chat
+itself you get by asking for it there; a report goes to *Reports*.
+
 Like every chat answer, its statements cite their sources. The chat is available to signed-in
 members only, not to guests of share links.
 
