@@ -20,6 +20,7 @@ import { shareQuery } from "@/lib/writing/http";
 import type { Diagnostic, EditorFile } from "@/lib/writing/types";
 import { annotationContributions } from "./annotations";
 import { EDITOR_CTX } from "./context";
+import { glyphHoverGrace } from "./monaco/glyphHoverGrace";
 import { appMonoFont, loadEditorKit, type EditorKit } from "./monaco/loader";
 import { editorOptions, languageOf, modelUri } from "./monaco/options";
 import { remoteCursorStyles } from "./monaco/remoteCursors";
@@ -99,6 +100,7 @@ function createEditor(kit: EditorKit, h: Handle): void {
     disposables.push(
         ...tracked.disposables,
         remoteCursorStyles(h.awareness),
+        glyphHoverGrace(editor),
         yUndo(api, editor, h.ytext, binding, { undo: t("editor.monaco.undo"), redo: t("editor.monaco.redo") }, tracked.undo),
         ...shellActions(api, editor, {
             compile: () => void ctx.compile(),
