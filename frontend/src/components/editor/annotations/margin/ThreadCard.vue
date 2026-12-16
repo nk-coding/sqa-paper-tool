@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { personId, personName } from "@/lib/annotations/display";
 import { foldedThreads } from "@/lib/annotations/margin";
 import type { Comment, Thread } from "@/lib/annotations/types";
+import { vAutoGrow } from "@/lib/autoGrow";
 import { formatShortDate } from "@/lib/format";
 import AnchorState from "../parts/AnchorState.vue";
 
@@ -14,8 +15,8 @@ import AnchorState from "../parts/AnchorState.vue";
  * A comment thread as a margin card: the first comment with resolve / reopen at the top right,
  * then the replies (shown by default; a toggle folds them away and shows how many there are,
  * remembered per thread for the session). Not focused, every text is clamped. Expanded
- * (focused): own comments editable, the anchor state and a reply box (Enter or the send button
- * sends, Shift+Enter breaks the line).
+ * (focused): own comments editable, the anchor state and a reply box that grows with its text
+ * (Enter or the send button sends, Shift+Enter breaks the line).
  */
 const props = defineProps<{ thread: Thread; expanded: boolean; canComment: boolean; meId: string | null; busy?: boolean }>();
 const emit = defineEmits<{
@@ -89,7 +90,7 @@ function saveEdit(c: Comment) {
                     </span>
                 </p>
                 <form v-if="editing === c.id" class="mt-1 space-y-1" @submit.prevent="saveEdit(c)">
-                    <Textarea v-model="editText" rows="2" class="text-xs md:text-xs" />
+                    <Textarea v-model="editText" v-auto-grow rows="2" class="resize-none text-xs md:text-xs" />
                     <div class="flex justify-end gap-1">
                         <Button type="button" variant="ghost" size="xs" @click="editing = null">{{ t("annotations.common.cancel") }}</Button>
                         <Button type="submit" size="xs">{{ t("annotations.common.save") }}</Button>
@@ -114,8 +115,9 @@ function saveEdit(c: Comment) {
             <div v-if="canComment && !thread.resolved_at" class="flex items-end gap-1">
                 <Textarea
                     v-model="reply"
+                    v-auto-grow
                     rows="1"
-                    class="min-h-8 flex-1 py-1 text-xs"
+                    class="min-h-8 flex-1 resize-none py-1.5 text-xs md:text-xs"
                     :placeholder="t('annotations.comments.reply')"
                     @keydown.enter.exact.prevent="sendReply"
                 />

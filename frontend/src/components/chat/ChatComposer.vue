@@ -5,6 +5,7 @@ import { Square } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import type { Paper } from "@/types";
 import { paperTitle } from "@/lib/paper";
+import { fitToContent } from "@/lib/autoGrow";
 
 /**
  * The message field: Enter sends, Shift+Enter breaks the line, no send button
@@ -35,8 +36,7 @@ function onInput() {
     const m = /(^|\s)#([^\s#]*)$/.exec(upto);
     mention.value = m ? { start: upto.length - m[2].length - 1, query: m[2] } : null;
     active.value = 0;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    fitToContent(el);
 }
 
 async function pick(p: Paper) {

@@ -22,8 +22,8 @@ const modelValue = useVModel(props, "modelValue", emits, {
 <!--
   The many-lined sibling of Input, down to the same border, radius, shadow and
   focus ring. It does NOT size itself to its content: every field that uses it
-  says how tall it is with `rows`, and a box that grows while somebody types is
-  a different control (see the agent composer, which is one).
+  says how tall it is with `rows`. A field that should grow while somebody types
+  adds `v-auto-grow` (lib/autoGrow.ts, like the comment boxes of the review margin).
 -->
 <template>
   <textarea

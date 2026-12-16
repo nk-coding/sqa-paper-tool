@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { vAutoGrow } from "@/lib/autoGrow";
 import type { Draft } from "@/lib/annotations/store";
 import DraftForm from "../parts/DraftForm.vue";
 import type { useAnnotations } from "../useAnnotations";
@@ -54,7 +55,7 @@ async function saveSuggestion() {
         @submit="saveComment"
         @cancel="store.draft = null"
     >
-        <Textarea v-model="text" rows="3" class="text-xs md:text-xs" :placeholder="t('annotations.comments.placeholder')" @keydown.ctrl.enter="saveComment" @keydown.meta.enter="saveComment" />
+        <Textarea v-model="text" v-auto-grow rows="3" class="resize-none text-xs md:text-xs" :placeholder="t('annotations.comments.placeholder')" @keydown.ctrl.enter="saveComment" @keydown.meta.enter="saveComment" />
     </DraftForm>
     <DraftForm
         v-else
