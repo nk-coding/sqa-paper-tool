@@ -75,6 +75,9 @@ export default {
         delete: "Delete",
         edited: "edited",
         replies: "1 more reply | {n} more replies",
+        showReplies: "Show 1 reply | Show {n} replies",
+        hideReplies: "Hide replies",
+        send: "Send reply (Enter)",
     },
     claims: {
         filterStatus: "Filter by status",

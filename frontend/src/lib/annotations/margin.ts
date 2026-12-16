@@ -100,3 +100,7 @@ export function countsFor(data: AnnotationData, fileId: string | null | undefine
     const suggestions = group ? 0 : data.suggestions.filter((s) => s.status === "pending" && here(s.anchor)).length;
     return { comments, claims, suggestions, pending: comments + suggestions, total: comments + claims + suggestions };
 }
+
+/** Threads whose replies the reader folded away in the margin (session only; replies show by
+ *  default). Kept outside the cards, as a card leaves the DOM when it scrolls far out of view. */
+export const foldedThreads: Set<string> = reactive(new Set<string>());

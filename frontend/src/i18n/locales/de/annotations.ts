@@ -75,6 +75,9 @@ export default {
         delete: "Löschen",
         edited: "bearbeitet",
         replies: "1 weitere Antwort | {n} weitere Antworten",
+        showReplies: "1 Antwort zeigen | {n} Antworten zeigen",
+        hideReplies: "Antworten ausblenden",
+        send: "Antwort senden (Enter)",
     },
     claims: {
         filterStatus: "Nach Status filtern",

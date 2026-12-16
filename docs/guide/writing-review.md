@@ -25,7 +25,7 @@ scrolls the editor. When cards would overlap they stack downward, and a thin lin
 moved card to its line.
 
 - **Focus**: click a highlight in the text (or its dot in the gutter) and its card opens; click
-  a card and its passage is highlighted. The focused card shows everything (all replies, the
+  a card and its passage is highlighted. The focused card shows everything (full texts, the
   reply box, evidence, the reason of a suggestion) and sits exactly on its line; the other
   cards make room. Click the empty margin to unfocus.
 - **Hover**: with the margin hidden, the highlights stay in the text; rest the mouse on a
@@ -55,9 +55,12 @@ PDF opens its source file).
 ## Comments
 
 *Comment* opens a new thread on the selected passage (Ctrl+Enter saves). The passage is
-highlighted in the editor. In the focused card, write a reply and press Enter (Shift+Enter
-starts a new line); the check mark resolves the thread, *Reopen* brings a resolved one back. You
-can edit and delete your own comments; the owner may delete any.
+highlighted in the editor. Every card shows its replies under the first comment; *Hide replies*
+folds them away for this session (*Show n replies* brings them back). In the focused card, write a
+reply and press Enter or the send button (Shift+Enter starts a new line). The check mark at the top
+right of the card resolves the thread (on a card that is not focused it shows on hover); the
+reopen arrow in the same place brings a resolved one back. You can edit and delete your own
+comments; the owner may delete any.
 
 Comments stay attached to their passage while the text changes around it. When the passage is
 gone they move to *Orphaned* with the quote they were made on (see

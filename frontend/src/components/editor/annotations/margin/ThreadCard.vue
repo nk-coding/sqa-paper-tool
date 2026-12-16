@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Check, Pencil, RotateCcw, Trash2 } from "@lucide/vue";
+import { Check, ChevronDown, ChevronRight, Pencil, RotateCcw, SendHorizontal, Trash2 } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { personId, personName } from "@/lib/annotations/display";
+import { foldedThreads } from "@/lib/annotations/margin";
 import type { Comment, Thread } from "@/lib/annotations/types";
 import { formatShortDate } from "@/lib/format";
 import AnchorState from "../parts/AnchorState.vue";
 
 /**
- * A comment thread as a margin card. Collapsed: the first comment (clamped) and the number of
- * replies. Expanded (focused): every comment (own ones editable), the anchor state, a reply
- * box (Enter sends, Shift+Enter breaks the line), resolve / reopen.
+ * A comment thread as a margin card: the first comment with resolve / reopen at the top right,
+ * then the replies (shown by default; a toggle folds them away and shows how many there are,
+ * remembered per thread for the session). Not focused, every text is clamped. Expanded
+ * (focused): own comments editable, the anchor state and a reply box (Enter or the send button
+ * sends, Shift+Enter breaks the line).
  */
 const props = defineProps<{ thread: Thread; expanded: boolean; canComment: boolean; meId: string | null; busy?: boolean }>();
 const emit = defineEmits<{
@@ -30,12 +33,18 @@ const reply = ref("");
 const editing = ref<string | null>(null);
 const editText = ref("");
 
-const shown = computed(() => (props.expanded ? props.thread.comments : props.thread.comments.slice(0, 1)));
-const more = computed(() => props.thread.comments.length - shown.value.length);
+const first = computed(() => props.thread.comments.slice(0, 1));
+const replies = computed(() => props.thread.comments.slice(1));
+const folded = computed(() => foldedThreads.has(props.thread.id));
+const shown = computed(() => (folded.value ? first.value : props.thread.comments));
 const own = (c: Comment) => !!props.meId && personId(c.author) === props.meId;
 
+function toggleReplies() {
+    if (folded.value) foldedThreads.delete(props.thread.id);
+    else foldedThreads.add(props.thread.id);
+}
 function sendReply() {
-    if (!reply.value.trim()) return;
+    if (!reply.value.trim() || props.busy) return;
     emit("reply", reply.value.trim());
     reply.value = "";
 }
@@ -50,42 +59,74 @@ function saveEdit(c: Comment) {
 </script>
 
 <template>
-    <div class="space-y-1.5" :class="thread.resolved_at && 'opacity-70'">
-        <div v-for="c in shown" :key="c.id" class="group text-xs">
-            <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <span class="truncate font-medium text-foreground">{{ personName(c.author, c.guest_name) }}</span>
-                <span v-if="c.via === 'share_link'" class="shrink-0" data-testid="comment-guest-mark">{{ t("annotations.comments.guest") }}</span>
-                <span v-else-if="c.via === 'token'" class="shrink-0">{{ t("annotations.comments.agent") }}</span>
-                <span class="shrink-0">{{ formatShortDate(c.created_at, locale) }}</span>
-                <span v-if="c.edited_at" class="shrink-0">· {{ t("annotations.comments.edited") }}</span>
-                <span v-if="expanded" class="ml-auto flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-                    <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.edit')" @click="startEdit(c)"><Pencil /></TooltipButton>
-                    <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.delete')" @click="emit('remove', c.id)"><Trash2 /></TooltipButton>
-                </span>
-            </p>
-            <form v-if="editing === c.id" class="mt-1 space-y-1" @submit.prevent="saveEdit(c)">
-                <Textarea v-model="editText" rows="2" class="text-xs md:text-xs" />
-                <div class="flex justify-end gap-1">
-                    <Button type="button" variant="ghost" size="xs" @click="editing = null">{{ t("annotations.common.cancel") }}</Button>
-                    <Button type="submit" size="xs">{{ t("annotations.common.save") }}</Button>
-                </div>
-            </form>
-            <p v-else class="whitespace-pre-wrap" :class="!expanded && 'line-clamp-3'">{{ c.body }}</p>
-        </div>
-        <p v-if="more > 0" class="text-[11px] text-muted-foreground">{{ t("annotations.comments.replies", { n: more }, more) }}</p>
+    <div class="group/thread space-y-1.5" :class="thread.resolved_at && 'opacity-70'">
+        <template v-for="(c, i) in shown" :key="c.id">
+            <div class="group text-xs" :class="i > 0 && 'border-t border-border/60 pt-1.5'" :data-thread-comment="i === 0 ? 'first' : 'reply'">
+                <p class="flex min-h-6 items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span class="truncate font-medium text-foreground">{{ personName(c.author, c.guest_name) }}</span>
+                    <span v-if="c.via === 'share_link'" class="shrink-0" data-testid="comment-guest-mark">{{ t("annotations.comments.guest") }}</span>
+                    <span v-else-if="c.via === 'token'" class="shrink-0">{{ t("annotations.comments.agent") }}</span>
+                    <span class="shrink-0">{{ formatShortDate(c.created_at, locale) }}</span>
+                    <span v-if="c.edited_at" class="shrink-0">· {{ t("annotations.comments.edited") }}</span>
+                    <span class="ml-auto flex shrink-0 items-center">
+                        <span v-if="expanded" class="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                            <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.edit')" @click.stop="startEdit(c)"><Pencil /></TooltipButton>
+                            <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.delete')" @click.stop="emit('remove', c.id)"><Trash2 /></TooltipButton>
+                        </span>
+                        <template v-if="i === 0 && canComment">
+                            <TooltipButton
+                                v-if="!thread.resolved_at"
+                                variant="ghost"
+                                size="icon-xs"
+                                data-testid="thread-resolve"
+                                :class="!expanded && 'opacity-0 group-hover/thread:opacity-100 focus-visible:opacity-100'"
+                                :disabled="busy"
+                                :tooltip="t('annotations.comments.resolve')"
+                                @click.stop="emit('resolve')"
+                            ><Check /></TooltipButton>
+                            <TooltipButton v-else variant="ghost" size="icon-xs" data-testid="thread-reopen" :disabled="busy" :tooltip="t('annotations.comments.reopen')" @click.stop="emit('reopen')"><RotateCcw /></TooltipButton>
+                        </template>
+                    </span>
+                </p>
+                <form v-if="editing === c.id" class="mt-1 space-y-1" @submit.prevent="saveEdit(c)">
+                    <Textarea v-model="editText" rows="2" class="text-xs md:text-xs" />
+                    <div class="flex justify-end gap-1">
+                        <Button type="button" variant="ghost" size="xs" @click="editing = null">{{ t("annotations.common.cancel") }}</Button>
+                        <Button type="submit" size="xs">{{ t("annotations.common.save") }}</Button>
+                    </div>
+                </form>
+                <p v-else class="whitespace-pre-wrap" :class="!expanded && 'line-clamp-3'">{{ c.body }}</p>
+            </div>
+            <button
+                v-if="i === 0 && replies.length"
+                type="button"
+                class="-ml-1 flex items-center gap-0.5 rounded px-1 text-[11px] text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                data-testid="thread-replies-toggle"
+                :aria-expanded="!folded"
+                @click.stop="toggleReplies"
+            >
+                <component :is="folded ? ChevronRight : ChevronDown" class="size-3" />
+                {{ folded ? t("annotations.comments.showReplies", { n: replies.length }, replies.length) : t("annotations.comments.hideReplies") }}
+            </button>
+        </template>
         <template v-if="expanded">
             <AnchorState :anchor="thread.anchor" :can-fix="canComment" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
-            <div v-if="canComment" class="flex items-end gap-1">
+            <div v-if="canComment && !thread.resolved_at" class="flex items-end gap-1">
                 <Textarea
-                    v-if="!thread.resolved_at"
                     v-model="reply"
                     rows="1"
                     class="min-h-8 flex-1 py-1 text-xs"
                     :placeholder="t('annotations.comments.reply')"
                     @keydown.enter.exact.prevent="sendReply"
                 />
-                <TooltipButton v-if="!thread.resolved_at" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.comments.resolve')" @click="emit('resolve')"><Check /></TooltipButton>
-                <Button v-else variant="ghost" size="xs" :disabled="busy" @click="emit('reopen')"><RotateCcw />{{ t("annotations.comments.reopen") }}</Button>
+                <TooltipButton
+                    variant="ghost"
+                    size="icon-sm"
+                    data-testid="thread-send-reply"
+                    :disabled="busy || !reply.trim()"
+                    :tooltip="t('annotations.comments.send')"
+                    @click.stop="sendReply"
+                ><SendHorizontal /></TooltipButton>
             </div>
         </template>
     </div>

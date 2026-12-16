@@ -3,7 +3,9 @@
  * A height stays known after its card leaves the DOM (the margin renders only the cards near the
  * view, lib/annotations/marginWindow.ts), so the layout does not jump when it comes back. The key
  * is the card's id plus its state (`heightKey`): an expanded card is taller than the same card
- * folded. Owner: R5.
+ * folded. One element changes key when its card is focused or unfocused; its sizes from then on
+ * are recorded under the new key (a fresh observation reports the current size at once), never
+ * under the old one. Owner: R5.
  */
 import { onBeforeUnmount, reactive } from "vue";
 
@@ -22,18 +24,27 @@ export function useCardHeights() {
         }
     });
 
+    function forget(key: string) {
+        const el = elements.get(key);
+        elements.delete(key);
+        if (el && keys.get(el) === key) {
+            keys.delete(el);
+            observer.unobserve(el);
+        }
+    }
+
     /** `:ref="(el) => track(heightKey(id, expanded), el)"` on every card. */
     function track(key: string, el: unknown) {
+        if (!(el instanceof Element)) return forget(key);
+        if (elements.get(key) === el && keys.get(el) === key) return;
+        const old = keys.get(el);
+        if (old !== undefined && old !== key && elements.get(old) === el) elements.delete(old);
         const prev = elements.get(key);
-        if (el === prev) return;
-        if (prev) observer.unobserve(prev);
-        if (el instanceof Element) {
-            elements.set(key, el);
-            keys.set(el, key);
-            observer.observe(el);
-        } else {
-            elements.delete(key);
-        }
+        if (prev && prev !== el) forget(key);
+        elements.set(key, el);
+        keys.set(el, key);
+        observer.unobserve(el);
+        observer.observe(el);
     }
 
     onBeforeUnmount(() => observer.disconnect());

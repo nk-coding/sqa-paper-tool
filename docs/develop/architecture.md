@@ -205,7 +205,10 @@ stays (it is pure and cheap, and a card far down still pushes the ones after it)
 cards within one screen above and below the visible band are rendered, plus the focused card,
 the draft, the card being re-attached and the claim card under a drag. Card heights are measured
 once rendered and kept per item and state (`useCardHeights`: folded and expanded separately), so
-the stack does not jump when a card comes back; unmeasured cards use a guess. The layout is
+the stack does not jump when a card comes back; unmeasured cards use a guess. A card that is
+focused or unfocused keeps its element but changes key, and is observed afresh under the new key:
+otherwise its folded size (a new reply, a folded reply list) lands under the expanded key and the
+cards below overlap it. The layout is
 memoised on the items' lines and heights (a keystroke that moves no card re-renders nothing), and
 the rendered set only changes when a card enters or leaves the band; scrolling itself only moves
 one transform per frame.
