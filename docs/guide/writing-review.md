@@ -56,12 +56,12 @@ PDF opens its source file).
 
 *Comment* opens a new thread on the selected passage (Ctrl+Enter saves). The passage is
 highlighted in the editor. Every card shows its replies under the first comment; *Hide replies*
-folds them away for this session (*Show n replies* brings them back). In the focused card, write a
-reply and press Enter or the send button (Shift+Enter starts a new line); the box grows with your
-text. The check mark at the top
-right of the card resolves the thread (on a card that is not focused it shows on hover); the
-reopen arrow in the same place brings a resolved one back. You can edit and delete your own
-comments; the owner may delete any.
+folds them away for this session (*Show n replies* brings them back). Clicking a card puts the
+cursor into its reply box (a highlight clicked in the text leaves it in the editor). Write a
+reply and press Enter or the send button (Shift+Enter starts a new line); the box grows with
+your text. The check mark at the top right of the card resolves the thread (on a card that is
+not focused it shows on hover); the reopen arrow in the same place brings a resolved one back.
+You can edit and delete your own comments; the owner may delete any.
 
 Comments stay attached to their passage while the text changes around it. When the passage is
 gone they move to *Orphaned* with the quote they were made on (see

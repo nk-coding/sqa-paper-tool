@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check, ChevronDown, ChevronRight, Pencil, RotateCcw, SendHorizontal, Trash2 } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
@@ -16,7 +16,9 @@ import AnchorState from "../parts/AnchorState.vue";
  * then the replies (shown by default; a toggle folds them away and shows how many there are,
  * remembered per thread for the session). Not focused, every text is clamped. Expanded
  * (focused): own comments editable, the anchor state and a reply box that grows with its text
- * (Enter or the send button sends, Shift+Enter breaks the line).
+ * (Enter or the send button sends, Shift+Enter breaks the line). Opening the card puts the cursor
+ * into the reply box, unless that would take the focus from somewhere else (a highlight clicked
+ * in the editor keeps the cursor in the editor, the margin's previous / next keep theirs).
  */
 const props = defineProps<{ thread: Thread; expanded: boolean; canComment: boolean; meId: string | null; busy?: boolean }>();
 const emit = defineEmits<{
@@ -31,6 +33,7 @@ const emit = defineEmits<{
 const { t, locale } = useI18n();
 
 const reply = ref("");
+const replyBox = ref<{ $el: HTMLTextAreaElement } | null>(null);
 const editing = ref<string | null>(null);
 const editText = ref("");
 
@@ -39,6 +42,22 @@ const replies = computed(() => props.thread.comments.slice(1));
 const folded = computed(() => foldedThreads.has(props.thread.id));
 const shown = computed(() => (folded.value ? first.value : props.thread.comments));
 const own = (c: Comment) => !!props.meId && personId(c.author) === props.meId;
+
+/** Whether focusing the reply box would take the focus from nothing but the page or this card. */
+function focusIsFree(box: HTMLElement): boolean {
+    const active = document.activeElement;
+    return !active || active === document.body || !!box.closest("[data-margin-card]")?.contains(active);
+}
+watch(
+    () => props.expanded,
+    async (open) => {
+        if (!open || !props.canComment || props.thread.resolved_at) return;
+        await nextTick();
+        const box = replyBox.value?.$el;
+        if (box instanceof HTMLTextAreaElement && focusIsFree(box)) box.focus({ preventScroll: true });
+    },
+    { immediate: true },
+);
 
 function toggleReplies() {
     if (folded.value) foldedThreads.delete(props.thread.id);
@@ -114,6 +133,7 @@ function saveEdit(c: Comment) {
             <AnchorState :anchor="thread.anchor" :can-fix="canComment" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
             <div v-if="canComment && !thread.resolved_at" class="flex items-end gap-1">
                 <Textarea
+                    ref="replyBox"
                     v-model="reply"
                     v-auto-grow
                     rows="1"

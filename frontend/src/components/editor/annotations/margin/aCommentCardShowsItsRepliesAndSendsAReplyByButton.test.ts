@@ -1,7 +1,8 @@
 // Guard: a comment card shows its replies by default and folds them on request (remembered per
 // thread), resolve sits at the card's top, and a reply can be sent with a button as well as Enter.
+// Opening a card puts the cursor into its reply box, but never takes the focus from the editor.
 import { afterEach, describe, expect, it } from "vitest";
-import { defineComponent, h, nextTick } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { TooltipProvider } from "reka-ui";
@@ -69,5 +70,32 @@ describe("a comment card", () => {
         await send.trigger("click");
         expect(w.emitted("reply")).toEqual([["Thanks"]]);
         expect((w.find("textarea").element as HTMLTextAreaElement).value).toBe("");
+    });
+
+    describe("opening it", () => {
+        const opened = async (before: () => void) => {
+            const expanded = ref(false);
+            const i18n = createI18n({ legacy: false, locale: "en", messages: { en: { annotations: en } } });
+            const Host = defineComponent(() => () => h(TooltipProvider, () => h("article", { "data-margin-card": "th1" }, [
+                h(ThreadCard, { thread: thread(), expanded: expanded.value, canComment: true, meId: "u1" }),
+            ])));
+            const w = mount(Host, { global: { plugins: [i18n] }, attachTo: document.body });
+            before();
+            expanded.value = true;
+            await nextTick();
+            await nextTick();
+            return w;
+        };
+
+        it("puts the cursor into the reply box after a click on the card", async () => {
+            const w = await opened(() => (document.activeElement as HTMLElement | null)?.blur());
+            expect(document.activeElement).toBe(w.find("textarea").element);
+        });
+
+        it("leaves the cursor where it is when the highlight was clicked in the editor", async () => {
+            const editor = document.body.appendChild(document.createElement("textarea"));
+            await opened(() => editor.focus());
+            expect(document.activeElement).toBe(editor);
+        });
     });
 });
