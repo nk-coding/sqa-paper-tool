@@ -3,7 +3,7 @@
 - **Backend**: `cd backend && uv run pytest && uv run ruff check`. Pure unit tests run
   without a database; tests that need Postgres skip when `DATABASE_URL` is unreachable.
   The LLM is mocked by default (`LLM_PROVIDER=mock`).
-- **Frontend**: `cd frontend && npm run test && npx vue-tsc --noEmit`.
+- **Frontend**: `cd frontend && npm run test && npx vue-tsc -b` (`-b` follows the project references; the root `tsconfig.json` lists no files, so `--noEmit` alone checks nothing).
 - **End-to-end**: Playwright in `e2e/` (`npx playwright test`), run locally against its own
   backend and worker (:8081, fresh database and data directory, mock LLM) and its own web server
   (:5201); `E2E_PORT_OFFSET` shifts both. The suite needs no internet: specs that would fetch a

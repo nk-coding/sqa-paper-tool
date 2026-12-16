@@ -19,32 +19,34 @@ afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
     const reveal = vi.fn();
-    const viewer = shallowRef<PdfViewerGeometry>({
-        tops: ref(new Float64Array([16, 900, 1784])), scale: ref(1), scroller: ref(null), ready: ref(true), reveal,
-    });
+    // Writable here; the viewer hands them out read-only.
+    const tops = ref(new Float64Array([16, 900, 1784]));
+    const scale = ref(1);
+    const ready = ref(true);
+    const viewer = shallowRef<PdfViewerGeometry>({ tops, scale, scroller: ref(null), ready, reveal });
     const places = shallowRef<ReadonlyMap<string, PdfPlace>>(new Map([["a", place(2, 100)], ["b", place(1, 400)], ["c", place(2, 100, 300)]]));
     let geo!: MarginGeometry;
     mount(defineComponent(() => {
         geo = usePdfGeometry({ viewer, places }, ref(null));
         return () => h("div");
     }));
-    return { geo, viewer, places, reveal };
+    return { geo, tops, scale, ready, places, reveal };
 }
 
 describe("the PDF rail's geometry", () => {
     it("puts a card at its place's page top plus its offset, at the viewer's zoom", async () => {
-        const { geo, viewer } = setup();
+        const { geo, tops, scale } = setup();
         expect(geo.topOf(entry("a"))).toBe(1000);
-        viewer.value.scale.value = 1.5;
-        (viewer.value.tops as { value: Float64Array }).value = new Float64Array([16, 1300, 2584]);
+        scale.value = 1.5;
+        tops.value = new Float64Array([16, 1300, 2584]);
         await nextTick();
         expect(geo.topOf(entry("a"))).toBe(1300 + 150);
         expect(geo.topOf(entry("missing"))).toBeNull();
     });
 
     it("places nothing before the PDF is laid out", () => {
-        const { geo, viewer } = setup();
-        viewer.value.ready.value = false;
+        const { geo, ready } = setup();
+        ready.value = false;
         expect(geo.topOf(entry("a"))).toBeNull();
         expect(geo.bound.value).toBe(false);
     });

@@ -156,7 +156,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 scripts/dev.sh            # postgres + grobid (compose dev), migrate, API :8050, worker, Vite :5173
 scripts/dev-stop.sh
 cd backend && uv sync && uv run pytest && uv run ruff check
-cd frontend && npm install && npm run test && npx vue-tsc --noEmit
+cd frontend && npm install && npm run test && npx vue-tsc -b
 cd docs && npm install && npm run dev
 ```
 
