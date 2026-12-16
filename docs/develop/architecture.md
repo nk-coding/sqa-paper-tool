@@ -227,7 +227,11 @@ marked faintly in the PDF (`useItemMarks`, `itemMarkOf` in `reviewMark.ts`: the 
 mark as the focused item's, `PdfViewer` prop `items`). The highlight layer takes no pointer events,
 so text stays selectable: `PdfPage` keeps the painted boxes and hit-tests the pointer itself
 (`markKeyAt`, the smallest box wins), emitting `itemHover` (sets `hoveredItem`, which marks the card)
-and `itemClick` (only when no text is selected; focuses the card).
+and `itemClick` (only when no text is selected; focuses the card). A draft from a PDF selection
+opens in that rail (`useSelectionDrafts` with `inRail`): its file is opened with
+`openSource(path, { background: true })`, which opens the tab in the collapsed source pane without
+leaving the *PDF* layout (the draft's anchor needs the live Y.Text), and the card is placed at the
+selection's start (`draftPlace`, kept only while the store's draft is that one; `MarginGeometry.draftTop`).
 
 Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,

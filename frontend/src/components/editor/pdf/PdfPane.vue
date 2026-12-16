@@ -12,7 +12,9 @@
  * In the PDF layout, with the review margin on, the review rail sits right of the viewer: every item
  * of the document level with where its passage is typed (ReviewMargin with `pdf`, ADR 5), and every
  * card's passage marked faintly in the PDF (hovering one marks its card, clicking it focuses the
- * card). Items of files that are not open are marked and placed from the server's text (useDocumentTexts).
+ * card). A selection's comment, claim or suggestion then opens as a draft card in that rail, the
+ * source opened in the background (useSelectionDrafts). Items of files that are not open are marked
+ * and placed from the server's text (useDocumentTexts).
  *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
  * band and as high as the editor's tab strip; a running build (spinner) and a newer build than the
@@ -91,9 +93,12 @@ const railShown = computed(() => session.layout.value === "pdf" && reviewMargin.
 const railMounted = ref(false);
 watch(railShown, (v) => v && (railMounted.value = true), { immediate: true });
 const railSources = { sources: usePdfSources({ positionsUrl, synctexUrl, enabled: () => railShown.value }), textOf, textsArrived: texts.arrived, enabled: () => railShown.value };
+/** Drafts from a PDF selection; with the rail shown they open in it, the source in the background. */
+const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, inRail: () => railShown.value });
 const rail: PdfRail = {
     viewer: computed(() => viewer.value?.geometry ?? null),
     places: usePdfPlaces({ ...railSources, items: annotations }),
+    draftPlace: drafts.draftPlace,
 };
 /** The rail's cards (as ReviewMargin lists them), each marked faintly over its passage: hover marks the card, a click focuses it. */
 const railListed = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
@@ -148,7 +153,6 @@ watch(
     },
 );
 
-const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash });
 const KIND_ICON = { comment: "thread", claim: "claim", suggest: "suggestion" } as const;
 
 function draftFrom(kind: DraftKind, selection: () => PdfSelection | null, close: () => void) {

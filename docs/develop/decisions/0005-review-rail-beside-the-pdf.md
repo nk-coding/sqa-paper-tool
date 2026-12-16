@@ -1,9 +1,8 @@
 # ADR 5: The review rail beside the PDF
 
 Status: accepted (2026-12-16). The choices in "Decided by the user" were made that day; the user
-accepted the whole record the same day. **Phases 1 and 2 are built** (2026-12-16); how they work is
-described in docs/develop/architecture.md ("Review margin") and docs/guide/writing-review.md.
-Phase 3 is open.
+accepted the whole record the same day. **All three phases are built** (2026-12-16); how they work
+is described in docs/develop/architecture.md ("Review margin") and docs/guide/writing-review.md.
 
 ## Context
 
@@ -140,6 +139,8 @@ with the toggle move.
 - The word count is offered in the Compile menu and no longer in the top bar.
 - Every card of the PDF rail is marked faintly in the PDF; the item under the pointer is the smallest
   box there; hovering a mark marks its card, clicking it focuses the card (phase 2).
+- A draft from a PDF selection opens in the rail beside the PDF, level with the selection, its source
+  in the background, and the layout stays (phase 3).
 
 ## Docs on acceptance
 

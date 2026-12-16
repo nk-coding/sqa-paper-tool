@@ -97,11 +97,12 @@ function useNavigation(files: Ref<EditorFile[]>, tabs: Tabs, registry: EditorReg
     let nonce = 0;
 
     /** Open the tab and apply the reveal once the file's text is there (without recording history). */
-    async function showFile(fileId: string, reveal?: Reveal): Promise<void> {
+    /** Open a file's tab (the *PDF* layout turns into *Both*, unless `keepLayout`) and reveal a place in it. */
+    async function showFile(fileId: string, reveal?: Reveal, keepLayout = false): Promise<void> {
         const file = files.value.find((f) => f.id === fileId);
         if (!file || file.kind === "folder") return;
         tabs.open(fileId);
-        if (layout.value === "pdf") layout.value = "both";
+        if (layout.value === "pdf" && !keepLayout) layout.value = "both";
         if (!reveal || file.kind !== "text") return;
         const ed = await registry.waitFor(fileId);
         await ed.synced;
@@ -136,11 +137,15 @@ function useNavigation(files: Ref<EditorFile[]>, tabs: Tabs, registry: EditorReg
      * shown (the PDF-only layout turns side by side) as a jump in the history, its text synced.
      * `show` puts the cursor at `from` and scrolls `from`..`to` into view without selecting it.
      */
-    async function openSource(path: string): Promise<SourceHandle | null> {
+    /**
+     * Open a text file's editor and hand out its synced text. `background`: the layout stays (in *PDF*
+     * the editor opens in the collapsed source pane, for a draft the rail beside the PDF completes).
+     */
+    async function openSource(path: string, opts: { background?: boolean } = {}): Promise<SourceHandle | null> {
         const file = findByPath(files.value, path);
         if (!file || file.kind !== "text") return null;
         const load = async (): Promise<SourceHandle | null> => {
-            await showFile(file.id);
+            await showFile(file.id, undefined, opts.background);
             const ed = await registry.waitFor(file.id);
             await ed.synced;
             const model = ed.editor.getModel();

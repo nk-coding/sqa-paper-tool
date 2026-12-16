@@ -9,7 +9,8 @@ placed in the source: the selected words are looked up in the LaTeX around the p
 records for them (the build's positions, else SyncTeX). Citations, references and inline math
 between those words are part of the passage, and a group the selection cuts is closed
 (`\emph{multi-agent}`, not `\emph{multi`). The file then opens beside the PDF, and the new card
-opens at that passage. While you write, the passage is marked in the PDF. A selection the source does
+opens at that passage; in the *PDF* layout with the review margin on, the card opens in the margin
+beside the PDF instead, level with the selection, and the layout stays. While you write, the passage is marked in the PDF. A selection the source does
 not spell out, such as a formula, a citation label or a page header, gives a notice instead.
 
 ## The review margin
@@ -28,8 +29,8 @@ added after the last build where no SyncTeX data places it) are listed under *No
 top, with their file; clicking one opens its file beside the PDF. While this margin is open, every
 card's passage is marked faintly in the PDF, tinted like its card (comments amber, claims blue,
 suggestions green): pointing at one marks its card, clicking it focuses the card (dragging over it
-still selects text). New comments from a PDF selection still open the file beside the PDF, as
-described above.
+still selects text). A comment, claim or suggestion on a PDF selection is written right there: its
+card opens in this margin at the selection, the source file is opened behind the PDF.
 
 The margin shows the open file only. Every comment thread, claim and pending suggestion is a
 card level with the line it belongs to and scrolls with the text; scrolling over the margin

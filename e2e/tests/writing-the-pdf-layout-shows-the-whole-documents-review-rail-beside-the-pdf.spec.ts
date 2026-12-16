@@ -6,8 +6,9 @@ import { test, expect, uniq, apiProject, openProject } from "../fixtures";
  * document's items (every file the PDF is built from), each card level with its passage in the PDF;
  * items the PDF does not show are pinned as "Not in the PDF". Focusing a card marks its passage
  * without opening the source; *Show in source* opens it beside the PDF. Every card's passage is
- * marked faintly in the PDF: hovering it marks the card, clicking it focuses the card. The toggle
- * sits in the top bar in every layout; the word count is in the Compile menu.
+ * marked faintly in the PDF: hovering it marks the card, clicking it focuses the card. A comment on
+ * a PDF selection is written in the rail, the layout stays. The toggle sits in the top bar in every
+ * layout; the word count is in the Compile menu.
  */
 // Compiles through the dev compiler container (see start-backend.sh); the machine may be busy.
 test.setTimeout(240_000);
@@ -95,6 +96,30 @@ test("every card's passage is marked faintly in the PDF; hovering it marks the c
     // Off the marks: no card is marked.
     await page.mouse.move(words.x + 10, words.y - 80);
     await expect(rail(page).locator("[data-margin-card][data-hovered]")).toHaveCount(0);
+});
+
+test("a comment on a PDF selection is written in the rail beside the PDF, and the layout stays", async ({ api, authedPage: page }) => {
+    await openRail(api, page, "PdfRailDraft");
+    const words = (await pdfText(page, "Quokkas").boundingBox())!;
+    await page.mouse.move(words.x + 1, words.y + words.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(words.x + words.width - 2, words.y + words.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.locator("[data-pdf-draft=comment]").click();
+
+    const draft = rail(page).locator('[data-margin-card="draft"]');
+    await expect(draft).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "PDF", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("source-panel")).toHaveAttribute("data-state", "collapsed");
+    // Level with the selection, the cursor in it.
+    expect(Math.abs((await draft.boundingBox())!.y - words.y)).toBeLessThan(24);
+    await expect(draft.locator("textarea")).toBeFocused();
+
+    await page.keyboard.type("Which islands?");
+    await page.keyboard.press("Control+Enter");
+    await expect(draft).toHaveCount(0);
+    await expect(rail(page).locator("[data-margin-card]").filter({ hasText: "Which islands?" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "PDF", exact: true })).toHaveAttribute("aria-checked", "true");
 });
 
 test("the word count opens from the Compile menu", async ({ api, authedPage: page }) => {

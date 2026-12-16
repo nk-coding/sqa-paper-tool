@@ -46,8 +46,9 @@ import { useAnnotations } from "./useAnnotations";
  * With `pdf` (the PDF layout, ADR 5) it is the rail beside the PDF instead: every item of the
  * document, each level with where its passage is typed (margin/geometry.ts); items the PDF does not
  * show are pinned at the top ("not in the PDF"), and clicking one opens its source beside the PDF.
- * The focused card offers *Show in source* (its file opens beside the PDF at the passage). No drafts
- * there (they open in the editor's margin) and no review-all menu (it is per file).
+ * The focused card offers *Show in source* (its file opens beside the PDF at the passage). A draft
+ * made from a PDF selection opens there, level with the selection (`pdf.draftPlace`); no review-all
+ * menu (it is per file).
  */
 const props = defineProps<{ fileId: string | null; pdf?: PdfRail | null }>();
 const { t } = useI18n();
@@ -66,7 +67,7 @@ const posOf = (e: MarginEntry) => store.liveRange(e.key)?.from ?? e.item.anchor.
 const editorGeo = pdf ? null : useMarginGeometry(ctx, toRef(props, "fileId"), body);
 const geo: MarginGeometry = editorGeo
     ? editorGeometry(editorGeo, posOf, () => store.placedIn(props.fileId))
-    : usePdfGeometry(pdf!.viewer, pdf!.places, body);
+    : usePdfGeometry(pdf!, body);
 const { heights, track } = useCardHeights();
 const extra = ref(0);
 
@@ -84,7 +85,11 @@ const entries = computed(() => {
 const byKey = computed(() => new Map(entries.value.placed.map((e) => [e.key, e])));
 const counts = computed(() => (pdf ? documentCounts(store, reviewMargin.group) : countsFor(store, props.fileId, reviewMargin.group)));
 const resolved = computed(() => store.threads.filter((th) => th.resolved_at && (pdf ? !!th.anchor.file_id : th.anchor.file_id === props.fileId)).length);
-const draft = computed(() => (!pdf && store.draft && store.draft.range.file_id === props.fileId ? store.draft : null));
+/** The draft card: beside the editor, the draft of its file; beside the PDF, one made from a PDF selection. */
+const draft = computed(() => {
+    if (pdf) return pdf.draftPlace?.value ? store.draft : null;
+    return store.draft && store.draft.range.file_id === props.fileId ? store.draft : null;
+});
 const orphans = computed(() => entries.value.pinned.map((e) => ({ key: e.key, kind: e.kind, anchor: e.item.anchor, path: pdf ? a.pathOf(e.item.anchor.file_id) || e.item.anchor.path : null })));
 
 /** The listed items in reading order, for previous / next. */
@@ -104,7 +109,7 @@ function marginItems(): MarginItem[] {
     };
     // Until the editor has placed them against its synced text, the cards have no line yet (topOf: null).
     for (const e of entries.value.placed) add(e.key, geo.topOf(e), 56);
-    if (draft.value && editorGeo) add(DRAFT, editorGeo.lineTop(draft.value.range.start), 140);
+    if (draft.value) add(DRAFT, geo.draftTop(draft.value.range.start), 140);
     return items;
 }
 

@@ -24,6 +24,8 @@ export interface MarginGeometry {
     height: Readonly<Ref<number>>;
     /** Top of the entry's line in the content (px), or null while it has none. */
     topOf(e: MarginEntry): number | null;
+    /** Top of the draft's line (its passage starts at `start` in its file), or null: no draft card here. */
+    draftTop(start: number): number | null;
     /** Bring the entry's passage into view. */
     reveal(e: MarginEntry): void;
     /** The entries in reading order (previous / next). */
@@ -46,6 +48,7 @@ export function editorGeometry(
         atEnd: geo.atEnd,
         height: geo.height,
         topOf: (e) => (placed() ? geo.lineTop(posOf(e)) : null),
+        draftTop: (start) => geo.lineTop(start),
         reveal: (e) => geo.scrollTo(posOf(e)),
         order: (entries) => inDocumentOrder(entries, posOf),
         scrollBy: geo.scrollBy,
@@ -103,20 +106,18 @@ function usePdfScroll(viewer: Readonly<Ref<PdfViewerGeometry | null>>, body: Ref
  * The PDF of the whole document: an entry's line is the top of its passage's first line in the PDF
  * (`places`, by item id), at the viewer's zoom; the viewer's scroll moves the cards.
  */
-export function usePdfGeometry(
-    viewer: Readonly<Ref<PdfViewerGeometry | null>>,
-    places: Readonly<Ref<ReadonlyMap<string, PdfPlace>>>,
-    body: Ref<HTMLElement | null>,
-): MarginGeometry {
-    const view = usePdfScroll(viewer, body, () => [viewer.value?.tops.value, viewer.value?.scale.value, viewer.value?.ready.value, places.value]);
+export function usePdfGeometry(rail: PdfRail, body: Ref<HTMLElement | null>): MarginGeometry {
+    const { viewer, places } = rail;
+    const draftPlace = () => rail.draftPlace?.value ?? null;
+    const view = usePdfScroll(viewer, body, () => [viewer.value?.tops.value, viewer.value?.scale.value, viewer.value?.ready.value, places.value, draftPlace()]);
     const at = (e: MarginEntry) => places.value.get(e.key);
     let reveals = 0;
 
-    function topOf(e: MarginEntry): number | null {
+    function topIn(place: PdfPlace | null | undefined): number | null {
         const v = viewer.value;
-        const place = at(e);
         return v?.ready.value && place ? placeTop(place, v.tops.value, v.scale.value) : null;
     }
+    const topOf = (e: MarginEntry) => topIn(at(e));
 
     return {
         bound: computed(() => !!viewer.value?.ready.value),
@@ -125,6 +126,7 @@ export function usePdfGeometry(
         atEnd: view.atEnd,
         height: view.height,
         topOf,
+        draftTop: () => topIn(draftPlace()),
         reveal(e) {
             const top = topOf(e);
             const v = viewer.value;
@@ -139,8 +141,12 @@ export function usePdfGeometry(
     };
 }
 
-/** What the PDF pane gives its rail: the viewer's geometry and where every item sits in the PDF. */
+/**
+ * What the PDF pane gives its rail: the viewer's geometry, where every item sits in the PDF, and
+ * where a draft made from a PDF selection began (null: no draft card in the rail).
+ */
 export interface PdfRail {
     viewer: Readonly<Ref<PdfViewerGeometry | null>>;
     places: Readonly<Ref<ReadonlyMap<string, PdfPlace>>>;
+    draftPlace?: Readonly<Ref<PdfPlace | null>>;
 }

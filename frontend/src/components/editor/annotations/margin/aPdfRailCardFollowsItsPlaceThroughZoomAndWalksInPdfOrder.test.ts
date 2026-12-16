@@ -25,7 +25,7 @@ function setup() {
     const places = shallowRef<ReadonlyMap<string, PdfPlace>>(new Map([["a", place(2, 100)], ["b", place(1, 400)], ["c", place(2, 100, 300)]]));
     let geo!: MarginGeometry;
     mount(defineComponent(() => {
-        geo = usePdfGeometry(viewer, places, ref(null));
+        geo = usePdfGeometry({ viewer, places }, ref(null));
         return () => h("div");
     }));
     return { geo, viewer, places, reveal };
