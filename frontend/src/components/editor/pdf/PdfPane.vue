@@ -40,6 +40,8 @@ import { useItemMarks, usePdfPlaces, usePdfSources } from "./usePdfPlaces";
 import { hoveredItem } from "../annotations/editor/hover";
 import { documentEntries } from "@/lib/annotations/marginEntries";
 import ReviewMargin from "../annotations/ReviewMargin.vue";
+import MarginResizeHandle from "../annotations/margin/MarginResizeHandle.vue";
+import { marginWidthStyle } from "@/lib/annotations/marginWidth";
 import type { PdfRail } from "../annotations/margin/geometry";
 import { reviewMargin } from "@/lib/annotations/margin";
 import KindIcon from "../annotations/margin/KindIcon.vue";
@@ -203,7 +205,8 @@ async function onDblClick(e: MouseEvent) {
             </div>
             <!-- Hidden, not unmounted, once shown: replies being typed survive the toggle and the layout.
                  The band on top continues the PDF's bar, as the tab strip runs over the editor's margin. -->
-            <div v-if="railMounted" v-show="railShown" class="flex min-h-0 w-[min(18rem,40%)] min-w-52 shrink-0 flex-col" data-testid="pdf-review-rail">
+            <div v-if="railMounted" v-show="railShown" class="relative flex min-h-0 min-w-52 shrink-0 flex-col" :style="marginWidthStyle()" data-testid="pdf-review-rail">
+                <MarginResizeHandle />
                 <div class="h-10 shrink-0 bg-tab-band" />
                 <div class="flex min-h-0 flex-1 flex-col border-l border-border">
                     <ReviewMargin :file-id="null" :pdf="rail" />

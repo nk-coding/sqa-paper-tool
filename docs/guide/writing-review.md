@@ -19,6 +19,8 @@ Comments, claims and suggestions live in the **review margin**, a column right o
 (as in Overleaf). The speech-bubble button in the editor toolbar, next to *Source / Both / PDF*,
 shows and hides it in every layout; its pill counts what the margin shows (amber while something
 waits: open comments, pending suggestions). Whether the margin is open is remembered per project.
+Drag its left edge to make it wider or narrower (arrow keys when the edge has the focus, double-click
+for the initial width); the width is remembered and holds for the PDF layout's margin too.
 
 In the **PDF** layout the margin sits right of the PDF instead and holds the whole document: one
 card for every comment, claim and suggestion of every file the PDF is built from, level with where

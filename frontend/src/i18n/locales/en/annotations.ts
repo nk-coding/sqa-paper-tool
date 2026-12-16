@@ -28,6 +28,7 @@ export default {
         notInHistory: "No commit contains this passage yet.",
     },
     margin: {
+        resize: "Resize the review margin",
         title: "Review margin",
         all: "All",
         filterMenu: "Show",

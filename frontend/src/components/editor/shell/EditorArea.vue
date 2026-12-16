@@ -3,12 +3,13 @@
  * The source column: tab strip, one editor (or preview, the HyLiMo hybrid editor for a `.hyl`
  * diagram or the draw.io editor for a `.drawio` one, both loaded on demand) per open file — kept mounted
  * so switching tabs keeps the live document — the review margin beside the editor
- * (toggled from the editor toolbar) and the collapsible Problems panel.
+ * (toggled from the editor toolbar, resized at its left edge) and the collapsible Problems panel.
  */
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { reviewMargin } from "@/lib/annotations/margin";
+import { marginWidthStyle } from "@/lib/annotations/marginWidth";
 import { diagnosticsFor } from "@/lib/writing/diagnostics";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import { isDrawioPath } from "@/lib/diagrams/drawio";
@@ -18,6 +19,7 @@ import type { Diagnostic, EditorFile } from "@/lib/writing/types";
 import CodeEditor from "../CodeEditor.vue";
 import FilePreview from "../FilePreview.vue";
 import ReviewMargin from "../annotations/ReviewMargin.vue";
+import MarginResizeHandle from "../annotations/margin/MarginResizeHandle.vue";
 import ProblemsPanel from "../problems/ProblemsPanel.vue";
 import ProblemsBar from "../problems/ProblemsBar.vue";
 import EditorTabs from "./EditorTabs.vue";
@@ -101,7 +103,14 @@ function readOnly(f: EditorFile): boolean {
                         </p>
                     </div>
                     <!-- Hidden, not unmounted, once shown: replies being typed and the scroll survive the toggle. -->
-                    <div v-if="marginMounted" v-show="marginShown" class="flex min-h-0 w-[min(18rem,40%)] min-w-52 shrink-0 flex-col border-l border-border" data-testid="review-margin">
+                    <div
+                        v-if="marginMounted"
+                        v-show="marginShown"
+                        class="relative flex min-h-0 min-w-52 shrink-0 flex-col border-l border-border"
+                        :style="marginWidthStyle()"
+                        data-testid="review-margin"
+                    >
+                        <MarginResizeHandle />
                         <ReviewMargin :file-id="tabs.activeFileId.value" />
                     </div>
                 </div>

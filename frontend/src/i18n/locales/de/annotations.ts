@@ -28,6 +28,7 @@ export default {
         notInHistory: "Noch kein Commit enthält diese Stelle.",
     },
     margin: {
+        resize: "Breite des Review-Rands ändern",
         title: "Review-Rand",
         all: "Alle",
         filterMenu: "Anzeigen",
