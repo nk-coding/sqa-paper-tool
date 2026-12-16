@@ -1,6 +1,7 @@
 """Comment threads on project text. Reading: viewer; writing: commenter (own comments only;
 the project owner may delete any). ``PUT …/threads/{tid}/anchor`` re-attaches a thread to a passage
-(orphaned or fuzzy anchors; commenter)."""
+(orphaned or fuzzy anchors; commenter). ``GET …/anchors/{aid}/origin`` shows the git snapshot that holds
+the passage a comment or claim was first written about, with the whole file of that moment (viewer)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ... import db
-from ...writing import comments
+from ...writing import anchor_origin, comments
 from ...writing.deps import COMMENTER, VIEWER, Range, access_errors
 from ...writing.project import Who
 
@@ -72,3 +73,9 @@ def resolve_thread(thread_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
 def reopen_thread(thread_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
     with access_errors(), db.connection() as conn:
         return comments.set_resolved(conn, who, str(thread_id), False)
+
+
+@router.get("/anchors/{anchor_id}/origin")
+def anchor_origin_at(anchor_id: UUID, who: Who = Depends(VIEWER)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return anchor_origin.find(conn, who.project_id, str(anchor_id), context=None)

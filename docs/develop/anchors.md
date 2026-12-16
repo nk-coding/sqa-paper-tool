@@ -13,11 +13,13 @@ that arrive as plain text from outside: a git push, a restore, an agent replacin
 | `quote`, `prefix`, `suffix` | the anchored text and 32 characters on each side (W3C TextQuoteSelector) |
 | `pos_hint` | the last known start offset |
 | `state`, `confidence` | result of the last resolve |
+| `original_quote`, `original_path`, `created_at` | what the anchor was first placed on, and when; never changed (see below) |
 
 The browser creates anchors from its own `RelativePosition`s (`rel_start`/`rel_end` in the request
 body, base64), so it never has to agree with the server on numeric offsets. Server-side callers
 (agent tools, sidecar import) pass code point offsets. Every API shape of a comment, claim or
-suggestion carries `{id, file_id, path, start, end, quote, state, confidence, rel_start, rel_end}`;
+suggestion carries `{id, file_id, path, start, end, quote, state, confidence, rel_start, rel_end,
+original_quote, original_path, created_at}`;
 browsers place highlights from `rel_start`/`rel_end`, the offsets are for server-side use.
 
 The editor decodes those positions only once the file's text has synced (`ContributionArgs.synced`;
@@ -26,6 +28,29 @@ arrives as one insert: anchors placed before it clamp to offset 0 and are stretc
 file by that insert. Until then no highlight, gutter mark or margin card is drawn (the margin waits
 for `placedIn(file)` of the annotations store), and line markers never grow with inserted text
 (`annotationsWaitForTheSyncedTextBeforeTheyAreDrawn.test.ts`).
+
+## What an anchor was first placed on
+
+`quote` follows the passage: every good resolve refreshes it, so after a few edits it no longer says
+what a comment or claim was written about. `original_quote` and `original_path` are written once, when
+the anchor is made, and never change (insert and update triggers of migration 030, so every writer keeps
+the rule): not on resolve, not on a re-attach (a person moving a thread to a
+new passage still wants to see what it was first about). Anchors from before migration 030 start from
+their quote and file at that migration, and from the creation time of their thread, claim, suggestion
+or statement.
+
+The review margin compares the two (`lib/annotations/origin.ts`): while the passage reads as it did
+(whitespace aside) nothing is shown; otherwise comment and claim cards show the original words (a word
+diff against today's text), the file they were in if it moved, or the original words of an orphan.
+`GET /api/projects/{id}/anchors/{anchor_id}/origin` (viewer, `writing/anchor_origin.py`) finds the git
+snapshot that shows the passage: among the file's commits, the first at or after `created_at` whose
+version contains `original_quote` (the live text is snapshotted after edits), else the last one before
+it; it answers with the commit, its time and that version of the file split around the passage
+(`before`, `passage`, `after`; the agent tool `get_annotation_origin` gets only a few lines on each side), or 404
+`not_in_history` when no snapshot holds it yet. So that one does: creating a comment thread or claim
+while the project has unsnapshotted edits has git snapshot it right away instead of after the idle
+delay ([Git bridge](./git-bridge)); only text changed within the seconds before that job runs is missed. It shows project text from the history, which viewers
+can read anyway. Guard: `test_a_comment_keeps_the_passage_it_was_written_about.py`.
 
 ## Edits at an anchor's edge
 

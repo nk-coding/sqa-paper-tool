@@ -18,6 +18,15 @@ export default {
         selectHint: "Select the new passage in the editor.",
         attachHere: "Re-attach here",
     },
+    origin: {
+        changed: "Original text (changes marked)",
+        moved: "Original text, in {path}",
+        gone: "Original text (passage deleted)",
+        history: "Open the original version",
+        title: "Original version",
+        snapshot: "{path} · {date} · commit {sha}",
+        notInHistory: "No commit contains this passage yet.",
+    },
     margin: {
         title: "Review margin",
         all: "All",

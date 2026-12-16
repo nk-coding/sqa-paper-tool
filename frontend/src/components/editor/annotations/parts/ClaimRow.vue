@@ -17,6 +17,7 @@ import EvidencePicker from "./EvidencePicker.vue";
 import ReviewControls from "./ReviewControls.vue";
 import ReviewPill from "./ReviewPill.vue";
 import EvidenceRow from "./EvidenceRow.vue";
+import AnchorOriginNote from "./AnchorOriginNote.vue";
 import AnchorState from "./AnchorState.vue";
 import QuoteText from "./QuoteText.vue";
 import StatusPill from "./StatusPill.vue";
@@ -127,6 +128,7 @@ function attached(address: string) {
         <template v-else>
             <GroupPill v-if="group" :name="group.name" />
             <p v-if="groupError" class="text-xs text-destructive">{{ groupError }}</p>
+            <AnchorOriginNote :anchor="claim.anchor" :item-id="claim.id" />
             <AnchorState :anchor="claim.anchor" :can-fix="canEdit" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
             <ReviewControls v-if="claim.review" :claim="claim" :can-review="canReview" :busy="busy" show-rationale @review="(s, n) => emit('review', s, n)" />
             <p v-if="verdictText(claim.verdict)" class="text-xs"><span class="font-medium">{{ t("annotations.claims.verdict") }}:</span> {{ verdictText(claim.verdict) }}</p>

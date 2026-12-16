@@ -113,6 +113,9 @@ def test_unknown_client_positions_fall_back_to_offsets_or_409(gated, fakes):
         "confidence",
         "rel_start",
         "rel_end",
+        "original_quote",
+        "original_path",
+        "created_at",
     }
 
 

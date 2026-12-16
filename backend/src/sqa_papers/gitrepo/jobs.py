@@ -58,6 +58,23 @@ def _is_ancestor(project_id: str, ancestor: str, descendant: str) -> bool:
     return git.succeeds(repo_mod.path(project_id), "merge-base", "--is-ancestor", ancestor, descendant)
 
 
+def snapshot_soon(conn, project_id: str) -> None:
+    """Snapshot a project with unsnapshotted edits now instead of after the idle delay: a comment or claim
+    was just made on its live text, and the history should show what it was written about
+    (docs/develop/anchors.md). A queued snapshot is pulled forward; a running one is left alone (the
+    sweeper queues the next one if edits remain)."""
+    pid = str(project_id)
+    row = conn.execute("SELECT dirty_at FROM projects WHERE id = %s", (pid,)).fetchone()
+    if row is None or row["dirty_at"] is None:
+        return
+    mine = "kind = 'git_snapshot' AND payload->>'project_id' = %s"
+    pending = conn.execute(f"UPDATE jobs SET run_after = least(run_after, now()) WHERE {mine} "
+                           "AND status = 'queued' RETURNING id", (pid,)).fetchall()
+    running = conn.execute(f"SELECT 1 FROM jobs WHERE {mine} AND status = 'running'", (pid,)).fetchone()
+    if not pending and running is None:
+        jobs.enqueue("git_snapshot", {"project_id": pid}, conn=conn)
+
+
 def sweep(idle: int | None = None) -> int:
     """Enqueue snapshots for dirty projects without one queued; returns how many were added."""
     delay = timedelta(seconds=idle_seconds() if idle is None else idle)

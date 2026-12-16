@@ -133,6 +133,7 @@ def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int |
         evidence.attach(conn, row["id"], ref.get("paper") or "", ref.get("item_key"),
                         note=ref.get("note") or "", user_id=who.user_id, external=external,
                         via=evidence.via_of(who))
+    anchored.snapshot_origin(conn, who.project_id)
     changed(conn, who.project_id, row["id"], who)
     return get_claim(conn, who.project_id, row["id"], **views(who))
 

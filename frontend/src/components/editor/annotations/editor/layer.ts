@@ -78,6 +78,11 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
     let alive = true;
     let synced = false;
 
+    /** Positions and the text under them for the store (the Y.Text and the model share offsets). */
+    const report = () => {
+        const text = ytext.toString();
+        store.setLive(file.id, placed, (from, to) => text.slice(from, to));
+    };
     const draw = () => {
         const active = store.focus?.id ?? null;
         const built = withItemHovers(layerDecorations(placed, active, hooks.canDecide(), (o) => model.getPositionAt(o), k, hooks.hover), placed, hooks.itemHover);
@@ -89,7 +94,7 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
         const decode = (b64: string) => (ytext.doc ? decodeRel(ytext.doc, b64) : null);
         placed = placementsFor(file.id, store, decode, model.getValueLength());
         draw();
-        store.setLive(file.id, placed);
+        report();
     };
     /** Read the ranges Monaco moved through an edit back into `placed`. */
     const follow = () => {
@@ -99,7 +104,7 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
             if (i < 0 || !ranges[d] || !placed[i]) return;
             placed[i] = { ...placed[i], from: model.getOffsetAt(ranges[d].getStartPosition()), to: model.getOffsetAt(ranges[d].getEndPosition()) };
         });
-        store.setLive(file.id, placed);
+        report();
         clearTimeout(timer);
         timer = setTimeout(place, RESOLVE_DELAY_MS);
     };

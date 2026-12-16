@@ -158,6 +158,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Validation | Sign off a group or revoke the sign-off | excluded | – | – | Only people verify and sign off (editor role, every member verified; same guard family as claims.verify): no tool, and the routes refuse tokens. |
 | Validation | Export a validation report (md, LaTeX, HTML, zip) | tool | projects:read | `export_validation_report` | Confidential evidence is left out whoever exports; share-link guests get no export. |
 | Review | Read comment threads | tool | projects:read | `list_comments` | Review margin. |
+| Review | See what a comment or claim was first written about | tool | projects:read | `get_annotation_origin` | Original words on every anchor; the passage in the git snapshot of that moment. |
 | Review | Comment on a passage, reply | tool | projects:write | `add_comment`, `reply_comment` | Passages by path + unique quote. |
 | Review | Edit or delete own comments | tool | projects:write | `update_comment` | Own comments only. |
 | Review | Resolve or reopen a thread | tool | projects:write | `resolve_comment` | Closing the loop on review. |
@@ -185,5 +186,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-93 → tool: 70, REST only: 6, git: 1, excluded: 16, in progress: 0
+94 → tool: 71, REST only: 6, git: 1, excluded: 16, in progress: 0
 <!-- parity:end -->

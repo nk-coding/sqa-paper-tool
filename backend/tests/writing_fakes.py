@@ -123,6 +123,9 @@ class FakeAnchors(types.ModuleType):
             "quote": text[start:end] if state == "ok" else row["quote"],
             "state": state,
             "confidence": 1.0 if state == "ok" else 0.0,
+            "original_quote": row["original_quote"],
+            "original_path": row["original_path"],
+            "created_at": row["created_at"].isoformat(),
         }
 
     def resolve_many(self, conn, project_id, file_id=None, anchor_ids=None):

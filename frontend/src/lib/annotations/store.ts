@@ -21,7 +21,7 @@
  *   one first lets its editor save it (`localSync`). docs/develop/track-changes.md.
  */
 import { defineStore } from "pinia";
-import { computed, ref, shallowRef, triggerRef } from "vue";
+import { computed, reactive, ref, shallowRef, triggerRef } from "vue";
 import { errorText } from "@/lib/api";
 import { createAnnotationsApi, type AnnotationsApi, type ProjectAuthSource } from "./api";
 import type { AnnotKind, Placed, Range } from "./ranges";
@@ -76,6 +76,9 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     let nonce = 0;
     const timers = new Map<DataKind, ReturnType<typeof setTimeout>>();
     const live = new Map<string, Range>();
+    /** The text under each placed item as the editor shows it now (the server's `anchor.quote` lags until
+     * the next reload); reactive, so cards that compare it with the original update while you type. */
+    const liveQuotes = reactive(new Map<string, string>());
     const placedFiles = shallowRef<ReadonlySet<string>>(new Set());
 
     const loaders: Record<DataKind, () => Promise<void>> = {
@@ -110,6 +113,7 @@ export const useAnnotationsStore = defineStore("annotations", () => {
         timers.forEach((t) => clearTimeout(t));
         timers.clear();
         live.clear();
+        liveQuotes.clear();
         placedFiles.value = new Set();
         threads.value = [];
         claims.value = [];
@@ -160,9 +164,13 @@ export const useAnnotationsStore = defineStore("annotations", () => {
         reviewMargin.setOpen(true);
     }
 
-    /** An editor reports where it draws its file's annotations now (only once its text is synced). */
-    function setLive(fileId: string, placed: readonly Placed[]): void {
-        for (const p of placed) live.set(p.id, { from: p.from, to: p.to });
+    /** An editor reports where it draws its file's annotations now (only once its text is synced), and
+     * with `textOf` the text there. */
+    function setLive(fileId: string, placed: readonly Placed[], textOf?: (from: number, to: number) => string): void {
+        for (const p of placed) {
+            live.set(p.id, { from: p.from, to: p.to });
+            if (textOf) liveQuotes.set(p.id, textOf(p.from, p.to));
+        }
         if (!placedFiles.value.has(fileId)) placedFiles.value = new Set([...placedFiles.value, fileId]);
     }
 
@@ -175,6 +183,8 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     }
 
     const liveRange = (id: string): Range | null => live.get(id) ?? null;
+    /** The live text of an item placed in an open editor, else null (use its anchor's quote). */
+    const liveQuote = (id: string): string | null => liveQuotes.get(id) ?? null;
     /** An editor has placed the file's annotations against its synced text (reactive). */
     const placedIn = (fileId: string | null): boolean => !!fileId && placedFiles.value.has(fileId);
 
@@ -277,7 +287,7 @@ export const useAnnotationsStore = defineStore("annotations", () => {
 
     return {
         projectId, threads, claims, suggestions, remote, pending, error, focus, draft, reattaching, picked,
-        api, attach, reload, schedule, decide, decideAll, setLocal, flushLocal, focusItem, clearFocus, startDraft, setLive, dropLive, liveRange, placedIn,
+        api, attach, reload, schedule, decide, decideAll, setLocal, flushLocal, focusItem, clearFocus, startDraft, setLive, dropLive, liveRange, liveQuote, placedIn,
         startReattach, cancelReattach, pick, confirmReattach, confirmPosition,
     };
 });

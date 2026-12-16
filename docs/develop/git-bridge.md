@@ -27,7 +27,10 @@ value as a check), never a working tree:
 When: the worker's sweeper looks at `projects.dirty_at` every 30 s and enqueues one `git_snapshot`
 job per dirty project with `run_after = dirty_at + GIT_SNAPSHOT_IDLE` (120 s); before serving any
 clone or fetch (`info/refs?service=git-upload-pack`); on *Name version* (then tagged `v/<n>`);
-after a push or restore; and `POST /api/projects/{id}/git/snapshot`. A failed snapshot before a
+after a push or restore; right away (a queued snapshot pulled forward) when a comment thread or claim is
+created while the project has unsnapshotted edits (`jobs.snapshot_soon`, so the history shows what it was
+written about, [Anchors](./anchors#what-an-anchor-was-first-placed-on)); and
+`POST /api/projects/{id}/git/snapshot`. A failed snapshot before a
 clone is logged and the last committed state is served.
 
 ## Smart HTTP

@@ -53,6 +53,14 @@ def create(conn, project_id: str, file_id: str, start: int | None = None, end: i
                       lambda fid, s, e: mod.create(conn, pid, fid, s, e)))
 
 
+def snapshot_origin(conn, project_id: str) -> None:
+    """A comment thread or claim was just placed on live text: have git snapshot it now, so the history
+    link of its origin (``writing.anchor_origin``) finds the text even if it changes within minutes."""
+    from ..gitrepo import jobs as git_jobs
+
+    git_jobs.snapshot_soon(conn, str(project_id))
+
+
 def reattach(conn, project_id: str, anchor_id: str, file_id: str, start: int | None = None,
              end: int | None = None, rel_start: str | None = None, rel_end: str | None = None, *,
              allow_empty: bool = False) -> dict:

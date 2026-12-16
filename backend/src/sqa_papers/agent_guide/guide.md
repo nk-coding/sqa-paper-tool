@@ -293,6 +293,7 @@ and hour.
 | `update_project_settings` | projects:write | `title`, `description`, `spell_language`, `engine`, `auto_compile`, `track_changes` | changes the given settings (main file: `set_project_main_file`; `track_changes`: everyone types tracked changes) |
 | `add_spelling_words` | projects:write | `words` | adds words to the project's spell-check dictionary |
 | `list_comments` | projects:read | `resolved`, `path` | comment threads with their passage and comments (default: open ones) |
+| `get_annotation_origin` | projects:read | `anchor` | what a thread or claim was first written about: the git snapshot of that moment with the passage and lines around it (`anchor.original_quote` has the original words) |
 | `add_comment` | projects:write | `path`, `quote`, `body` | opens a thread on the passage |
 | `reply_comment` | projects:write | `thread`, `body` | replies to a thread |
 | `resolve_comment` | projects:write | `thread`, `reopen` | resolves (or reopens) a thread |

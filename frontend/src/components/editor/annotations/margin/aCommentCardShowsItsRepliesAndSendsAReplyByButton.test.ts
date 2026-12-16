@@ -1,7 +1,8 @@
 // Guard: a comment card shows its replies by default and folds them on request (remembered per
 // thread), resolve sits at the card's top, and a reply can be sent with a button as well as Enter.
 // Opening a card puts the cursor into its reply box, but never takes the focus from the editor.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, h, nextTick, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
@@ -31,6 +32,8 @@ function card(props: { expanded?: boolean; resolved?: boolean } = {}) {
     return mount(Host, { global: { plugins: [i18n] }, attachTo: document.body });
 }
 
+// The card reads the live text of its passage from the annotations store (AnchorOriginNote).
+beforeEach(() => setActivePinia(createPinia()));
 afterEach(() => {
     foldedThreads.clear();
     document.body.innerHTML = "";

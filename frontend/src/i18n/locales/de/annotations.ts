@@ -18,6 +18,15 @@ export default {
         selectHint: "Markiere die neue Stelle im Editor.",
         attachHere: "Hier verankern",
     },
+    origin: {
+        changed: "Ursprünglicher Text (Änderungen markiert)",
+        moved: "Ursprünglicher Text, in {path}",
+        gone: "Ursprünglicher Text (Stelle gelöscht)",
+        history: "Ursprüngliche Fassung öffnen",
+        title: "Ursprüngliche Fassung",
+        snapshot: "{path} · {date} · Commit {sha}",
+        notInHistory: "Noch kein Commit enthält diese Stelle.",
+    },
     margin: {
         title: "Review-Rand",
         all: "Alle",

@@ -1,11 +1,11 @@
 """Review of the token's project: comment threads (read, open, reply, edit/delete own, resolve,
-re-attach) and suggestions — tracked changes included — (list, propose, revise/withdraw own,
-accept/reject one or all, re-attach). Passages are named by
+re-attach, where a comment or claim was first written) and suggestions — tracked changes included —
+(list, propose, revise/withdraw own, accept/reject one or all, re-attach). Passages are named by
 ``path`` + a ``quote`` that occurs exactly once (offsets are the server's, not the browser's)."""
 
 from __future__ import annotations
 
-from ...writing import comments, suggestions, tracked
+from ...writing import anchor_origin, comments, suggestions, tracked
 from ..common import AccessError, Viewer
 from .common import Result, project, result, text_offset, tool, uuid_arg
 
@@ -25,6 +25,15 @@ def list_comments(conn, viewer: Viewer, resolved: bool | None = False, path: str
     _row, who = project(conn, viewer)
     threads = comments.list_threads(conn, who.project_id, _file_id(conn, who, path), resolved)
     return result(who, {"threads": threads})
+
+
+@tool("get_annotation_origin", "projects:read",
+      "What a comment thread or claim was first written about: give the `anchor` id (its `anchor.id`; "
+      "`anchor.original_quote` holds the original words). Returns the git snapshot of that moment "
+      "(sha, time, path) with numbered lines around the passage (first_line, before, passage, after).")
+def get_annotation_origin(conn, viewer: Viewer, anchor: str) -> Result:
+    _row, who = project(conn, viewer)
+    return result(who, {"origin": anchor_origin.find(conn, who.project_id, uuid_arg(anchor, "anchor"))})
 
 
 @tool("add_comment", "projects:write",

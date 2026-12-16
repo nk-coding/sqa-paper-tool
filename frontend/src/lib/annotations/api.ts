@@ -8,7 +8,7 @@ import { apiUrl, normaliseStructure, type RawStructure, type RequestOptions } fr
 import { writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { Item, Page, Paper } from "@/types";
 import type {
-    BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, GroupLogEntry, RangeBody, ReportFormat, ReviewEntry,
+    AnchorOrigin, BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, GroupLogEntry, RangeBody, ReportFormat, ReviewEntry,
     ReviewState, ScanSite, Suggestion, SuggestionStatus, Thread, UnresolvedKey, ValidationGroup, ValidationGroups, VerifyFilter, VerifyQueue,
 } from "./types";
 
@@ -48,6 +48,10 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             resolve: (tid: string) => post<Thread>(`/threads/${enc(tid)}/resolve`),
             reopen: (tid: string) => post<Thread>(`/threads/${enc(tid)}/reopen`),
             reanchor: (tid: string, range: RangeBody) => put<Thread>(`/threads/${enc(tid)}/anchor`, range),
+        },
+        anchors: {
+            /** The git snapshot showing what a comment or claim was first written about (404 `not_in_history`). */
+            origin: (anchorId: string) => call<AnchorOrigin>(`/anchors/${enc(anchorId)}/origin`),
         },
         claims: {
             list: () => call<Claim[]>("/claims"),

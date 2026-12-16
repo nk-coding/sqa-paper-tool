@@ -6,6 +6,10 @@ An anchor keeps two positions and a fallback:
   end to its last), identical on server (``ydocs.positions``) and browser (``lib/collab/relpos``);
 - ``quote`` + 32-character ``prefix``/``suffix`` (W3C TextQuote) + ``pos_hint``.
 
+``original_quote``/``original_path``/``created_at`` record what the anchor was first placed on; triggers
+(migration 030) set them on insert and keep them on every update, re-attach included
+(``writing.anchor_origin`` finds the git snapshot showing it).
+
 Resolving: sticky positions → verify the quote survived there (similar, or still contained in order:
 a range that grew by insertions stays the same passage) → fuzzy search in the same file →
 in all text files of the project → orphaned. After a good resolve the quote, context,
@@ -86,7 +90,7 @@ class _Files:
 def _insert(conn: psycopg.Connection, project_id: str, f: _File, start: int, end: int,
             rels: tuple[bytes, bytes]) -> str:
     prefix, suffix = textquote.context(f.text, start, end)
-    row = conn.execute(
+    row = conn.execute(  # original_quote/original_path: set by the insert trigger (migration 030)
         "INSERT INTO anchors (project_id, file_id, rel_start, rel_end, quote, prefix, suffix, pos_hint) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (project_id, f.id, rels[0], rels[1], f.text[start:end], prefix, suffix, start),
@@ -168,6 +172,8 @@ def _result(row: dict, f: _File | None, start: int | None, end: int | None, stat
         "path": f.path if f else None, "start": start, "end": end,
         "quote": f.text[start:end] if f and start is not None else row["quote"],
         "state": state, "confidence": round(float(confidence), 3), "rel_start": rels[0], "rel_end": rels[1],
+        "original_quote": row.get("original_quote"), "original_path": row.get("original_path"),
+        "created_at": row.get("created_at"),
     }
 
 
@@ -307,6 +313,9 @@ def _b64(value: bytes | None) -> str | None:
 
 def to_json(resolved: dict) -> dict:
     """The API shape used in every comment, claim and suggestion."""
-    keys = ("id", "file_id", "path", "start", "end", "quote", "state", "confidence")
-    return {k: resolved[k] for k in keys} | {"rel_start": _b64(resolved["rel_start"]),
-                                             "rel_end": _b64(resolved["rel_end"])}
+    keys = ("id", "file_id", "path", "start", "end", "quote", "state", "confidence", "original_quote",
+            "original_path")
+    created = resolved.get("created_at")
+    return {k: resolved.get(k) for k in keys} | {
+        "created_at": created.isoformat() if created else None,
+        "rel_start": _b64(resolved["rel_start"]), "rel_end": _b64(resolved["rel_end"])}

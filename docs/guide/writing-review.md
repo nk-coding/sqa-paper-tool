@@ -83,6 +83,13 @@ gone they move to *Orphaned* with the quote they were made on (see
 threads at an *approximate position* (dashed underline) can be re-attached to a passage you
 select, or confirmed in place, as described there; commenters may do that for threads.
 
+A comment never forgets what it was written about. Once its passage reads differently, the focused
+card shows *Original text* with the words it was first made on: changed words are marked against
+today's text, a passage that moved to another file names that file, an orphan shows its original
+words. The history button next to it opens the *Original version*: the whole file as the git snapshot
+of that moment had it, highlighted like the editor, with the passage marked and scrolled into view.
+Claims show the same.
+
 ## Suggestions
 
 A suggestion is an edit that does not touch the text until someone accepts it. They come from

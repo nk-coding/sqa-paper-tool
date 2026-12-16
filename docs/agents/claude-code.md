@@ -82,7 +82,7 @@ or fetch snapshots the live state first, so git always shows what people see.
 | Cite it | `cite_item` (inserts `\cite`, gives the key, links the claim with the item) or `link_evidence` |
 | Compile and fix | `compile_project` → `get_project_diagnostics` / `get_project_build_log` → `find_pdf_for_source` / `find_source_for_pdf` → `get_project_pdf` |
 | Other versions of the paper | write another root `.tex`, `list_compile_targets`, `compile_project(main_path=…)`, `set_project_main_file` |
-| Review | `list_comments`, `reply_comment`, `resolve_comment`; `propose_edit` for changes a person should approve; `review_suggestion` |
+| Review | `list_comments`, `get_annotation_origin`, `reply_comment`, `resolve_comment`; `propose_edit` for changes a person should approve; `review_suggestion` |
 | Claims | `list_claim_reviews`, `request_claim_check`; fix links with `replace_claim_evidence` — only people mark a claim verified |
 | History | `list_history`, `get_history_diff`, `read_file_at_version`, `restore_version`, `create_version` |
 

@@ -298,6 +298,9 @@ ROWS: tuple[Row, ...] = (
     # ── comments and suggestions ───────────────────────────────────────────────────────
     _r("comments.read", "Review", TOOL, "Read comment threads", "Review margin.",
        tools=["list_comments"], routes=["GET /threads"]),
+    _r("comments.origin", "Review", TOOL, "See what a comment or claim was first written about",
+       "Original words on every anchor; the passage in the git snapshot of that moment.",
+       tools=["get_annotation_origin"], routes=["GET /anchors/{anchor_id}/origin"]),
     _r("comments.write", "Review", TOOL, "Comment on a passage, reply", "Passages by path + unique quote.",
        tools=["add_comment", "reply_comment"],
        routes=["POST /threads", "POST /threads/{thread_id}/comments"]),

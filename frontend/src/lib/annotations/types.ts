@@ -17,6 +17,23 @@ export interface Anchor {
     confidence: number;
     rel_start: string | null;
     rel_end: string | null;
+    /** What the anchor was first placed on; never changes, not even on re-attach (docs/develop/anchors.md). */
+    original_quote?: string | null;
+    original_path?: string | null;
+    created_at?: string | null;
+}
+
+/** The git snapshot that shows an anchor's original passage, with a few lines around it. */
+export interface AnchorOrigin {
+    sha: string;
+    at: string;
+    path: string;
+    /** Line number of the first line of `before`; `passage_line` is where the passage starts. */
+    first_line: number;
+    passage_line: number;
+    before: string;
+    passage: string;
+    after: string;
 }
 
 export interface Person {

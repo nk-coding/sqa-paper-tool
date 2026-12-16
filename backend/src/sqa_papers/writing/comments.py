@@ -77,6 +77,7 @@ def create_thread(conn, who: Who, *, file_id: str, body: str, start: int | None 
                        (who.project_id, anchor_id, who.user_id, who.guest_name, who.token_id,
                         who.share_link_id)).fetchone()
     _insert_comment(conn, row["id"], who, body)
+    anchored.snapshot_origin(conn, who.project_id)
     _changed(conn, who.project_id, row["id"])
     return get_thread(conn, who.project_id, row["id"])
 

@@ -9,6 +9,11 @@
 .src-cited-line.src-prev {
     background: color-mix(in oklch, var(--accent-amber) 16%, transparent);
 }
+/* An exact passage inside the cited lines (MonacoText `mark`). */
+.src-cited-text {
+    background: color-mix(in oklch, var(--accent-blue) 30%, transparent);
+    border-radius: 2px;
+}
 .src-cited-gutter.src-prev {
     border-left-color: var(--accent-amber);
 }

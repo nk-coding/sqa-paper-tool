@@ -9,6 +9,7 @@ import { foldedThreads } from "@/lib/annotations/margin";
 import type { Comment, Thread } from "@/lib/annotations/types";
 import { vAutoGrow } from "@/lib/autoGrow";
 import { formatShortDate } from "@/lib/format";
+import AnchorOriginNote from "../parts/AnchorOriginNote.vue";
 import AnchorState from "../parts/AnchorState.vue";
 
 /**
@@ -130,6 +131,7 @@ function saveEdit(c: Comment) {
             </button>
         </template>
         <template v-if="expanded">
+            <AnchorOriginNote :anchor="thread.anchor" :item-id="thread.id" />
             <AnchorState :anchor="thread.anchor" :can-fix="canComment" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
             <div v-if="canComment && !thread.resolved_at" class="flex items-end gap-1">
                 <Textarea
