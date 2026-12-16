@@ -6,6 +6,8 @@
  * size container, and below 26rem the zoom group folds into a "more" menu (zoom out / in / fit
  * width, with the current zoom); below 17rem the "of N" label goes too. Page navigation, search
  * and download stay. Separation is the gap (`gap-x-3` between groups vs. `gap-0.5` inside).
+ * The controls stay centred; the optional `status` slot (the editor's build state) sits at the left
+ * end in a column as wide as the one on the right, and is the first thing clipped when room runs out.
  */
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -72,93 +74,99 @@ function commit() {
 
 <template>
     <div
-        class="@container flex h-10 shrink-0 items-center justify-center gap-x-3 overflow-hidden bg-tab-band px-2"
+        class="@container grid h-10 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 overflow-hidden bg-tab-band px-2"
         data-testid="pdf-toolbar"
     >
-        <div class="flex shrink-0 items-center gap-0.5">
-            <TooltipButton
-                variant="ghost"
-                size="icon-sm"
-                :disabled="currentPage <= 1"
-                :tooltip="t('pdf.prevPage')"
-                @click="emit('goPage', currentPage - 1)"
-            >
-                <ChevronUp class="size-4" />
-            </TooltipButton>
-            <Input
-                v-model="pageText"
-                inputmode="numeric"
-                class="h-7 w-11 px-1 text-center text-xs tabular-nums md:text-xs"
-                :aria-label="t('pdf.pageInput')"
-                @focus="editing = true; ($event.target as HTMLInputElement).select()"
-                @blur="editing = false; commit()"
-                @keydown.enter.prevent="commit(); ($event.target as HTMLInputElement).select()"
-                @keydown.esc="pageText = String(currentPage); ($event.target as HTMLInputElement).blur()"
-            />
-            <span class="whitespace-nowrap px-1 text-xs text-muted-foreground @max-[17rem]:hidden">
-                {{ t("pdf.pageOf", { total: totalPages }) }}
-            </span>
-            <TooltipButton
-                variant="ghost"
-                size="icon-sm"
-                :disabled="currentPage >= totalPages"
-                :tooltip="t('pdf.nextPage')"
-                @click="emit('goPage', currentPage + 1)"
-            >
-                <ChevronDown class="size-4" />
-            </TooltipButton>
+        <div class="flex min-w-0 items-center gap-2 overflow-hidden" data-pdf-toolbar-status>
+            <slot name="status" />
         </div>
+        <div class="flex items-center justify-center gap-x-3">
+            <div class="flex shrink-0 items-center gap-0.5">
+                <TooltipButton
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="currentPage <= 1"
+                    :tooltip="t('pdf.prevPage')"
+                    @click="emit('goPage', currentPage - 1)"
+                >
+                    <ChevronUp class="size-4" />
+                </TooltipButton>
+                <Input
+                    v-model="pageText"
+                    inputmode="numeric"
+                    class="h-7 w-11 px-1 text-center text-xs tabular-nums md:text-xs"
+                    :aria-label="t('pdf.pageInput')"
+                    @focus="editing = true; ($event.target as HTMLInputElement).select()"
+                    @blur="editing = false; commit()"
+                    @keydown.enter.prevent="commit(); ($event.target as HTMLInputElement).select()"
+                    @keydown.esc="pageText = String(currentPage); ($event.target as HTMLInputElement).blur()"
+                />
+                <span class="whitespace-nowrap px-1 text-xs text-muted-foreground @max-[17rem]:hidden">
+                    {{ t("pdf.pageOf", { total: totalPages }) }}
+                </span>
+                <TooltipButton
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="currentPage >= totalPages"
+                    :tooltip="t('pdf.nextPage')"
+                    @click="emit('goPage', currentPage + 1)"
+                >
+                    <ChevronDown class="size-4" />
+                </TooltipButton>
+            </div>
 
-        <div class="flex shrink-0 items-center gap-0.5 @max-[26rem]:hidden">
-            <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.zoomOut')" @click="emit('zoomOut')">
-                <ZoomOut class="size-4" />
-            </TooltipButton>
-            <span class="w-10 text-center text-xs tabular-nums text-muted-foreground">{{ zoomPct }}%</span>
-            <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.zoomIn')" @click="emit('zoomIn')">
-                <ZoomIn class="size-4" />
-            </TooltipButton>
-            <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.fitWidth')" @click="emit('fitWidth')">
-                <Maximize class="size-4" />
-            </TooltipButton>
-        </div>
+            <div class="flex shrink-0 items-center gap-0.5 @max-[26rem]:hidden">
+                <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.zoomOut')" @click="emit('zoomOut')">
+                    <ZoomOut class="size-4" />
+                </TooltipButton>
+                <span class="w-10 text-center text-xs tabular-nums text-muted-foreground">{{ zoomPct }}%</span>
+                <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.zoomIn')" @click="emit('zoomIn')">
+                    <ZoomIn class="size-4" />
+                </TooltipButton>
+                <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.fitWidth')" @click="emit('fitWidth')">
+                    <Maximize class="size-4" />
+                </TooltipButton>
+            </div>
 
-        <div class="flex shrink-0 items-center gap-0.5">
-            <DropdownMenu>
-                <DropdownMenuTrigger as-child>
-                    <TooltipButton variant="ghost" size="icon-sm" class="hidden @max-[26rem]:inline-flex" :tooltip="t('pdf.more')" data-testid="pdf-more">
-                        <Ellipsis class="size-4" />
-                    </TooltipButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuLabel class="text-xs tabular-nums text-muted-foreground">{{ t("pdf.zoom", { pct: zoomPct }) }}</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem @select="emit('zoomOut')"><ZoomOut />{{ t("pdf.zoomOut") }}</DropdownMenuItem>
-                    <DropdownMenuItem @select="emit('zoomIn')"><ZoomIn />{{ t("pdf.zoomIn") }}</DropdownMenuItem>
-                    <DropdownMenuItem @select="emit('fitWidth')"><Maximize />{{ t("pdf.fitWidth") }}</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <TooltipButton
-                :variant="searchOpen ? 'secondary' : 'ghost'"
-                size="icon-sm"
-                :aria-pressed="searchOpen"
-                :tooltip="t('pdf.openSearch')"
-                @click="emit('toggleSearch')"
-            >
-                <Search class="size-4" />
-            </TooltipButton>
-            <TooltipButton
-                v-if="downloadUrl"
-                variant="ghost"
-                size="icon-sm"
-                :class="downloadFailed && 'text-destructive'"
-                :disabled="downloading"
-                :tooltip="downloadFailed ? t('pdf.downloadFailed') : t('pdf.download')"
-                data-testid="pdf-download"
-                @click="download"
-            >
-                <Loader2 v-if="downloading" class="size-4 animate-spin" />
-                <Download v-else class="size-4" />
-            </TooltipButton>
+            <div class="flex shrink-0 items-center gap-0.5">
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                        <TooltipButton variant="ghost" size="icon-sm" class="hidden @max-[26rem]:inline-flex" :tooltip="t('pdf.more')" data-testid="pdf-more">
+                            <Ellipsis class="size-4" />
+                        </TooltipButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel class="text-xs tabular-nums text-muted-foreground">{{ t("pdf.zoom", { pct: zoomPct }) }}</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem @select="emit('zoomOut')"><ZoomOut />{{ t("pdf.zoomOut") }}</DropdownMenuItem>
+                        <DropdownMenuItem @select="emit('zoomIn')"><ZoomIn />{{ t("pdf.zoomIn") }}</DropdownMenuItem>
+                        <DropdownMenuItem @select="emit('fitWidth')"><Maximize />{{ t("pdf.fitWidth") }}</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <TooltipButton
+                    :variant="searchOpen ? 'secondary' : 'ghost'"
+                    size="icon-sm"
+                    :aria-pressed="searchOpen"
+                    :tooltip="t('pdf.openSearch')"
+                    @click="emit('toggleSearch')"
+                >
+                    <Search class="size-4" />
+                </TooltipButton>
+                <TooltipButton
+                    v-if="downloadUrl"
+                    variant="ghost"
+                    size="icon-sm"
+                    :class="downloadFailed && 'text-destructive'"
+                    :disabled="downloading"
+                    :tooltip="downloadFailed ? t('pdf.downloadFailed') : t('pdf.download')"
+                    data-testid="pdf-download"
+                    @click="download"
+                >
+                    <Loader2 v-if="downloading" class="size-4 animate-spin" />
+                    <Download v-else class="size-4" />
+                </TooltipButton>
+            </div>
         </div>
+        <div />
     </div>
 </template>

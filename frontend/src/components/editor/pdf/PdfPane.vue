@@ -10,8 +10,8 @@
  * (useSelectionDrafts.ts).
  *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
- * band and as high as the editor's tab strip. Notices and the state of a newer build without a PDF
- * float over the page area.
+ * band and as high as the editor's tab strip; a running build (spinner) and a newer build than the
+ * one shown (its status pill) sit at the bar's left end. Notices float over the page area.
  */
 import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -133,6 +133,12 @@ async function onDblClick(e: MouseEvent) {
         <div v-if="!pdfUrl" class="h-10 shrink-0 bg-tab-band" />
         <div class="flex min-h-0 flex-1 flex-col" @dblclick="onDblClick">
             <PdfViewer v-if="pdfUrl" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" keep-view>
+                <template #toolbar-status>
+                    <LoaderCircle v-if="session.builds.running.value" class="size-4 shrink-0 animate-spin text-muted-foreground" data-pdf-build-running />
+                    <span v-if="session.builds.lastBuild.value && session.builds.lastBuild.value !== shown" class="min-w-0 shrink-0">
+                        <BuildStatusPill />
+                    </span>
+                </template>
                 <template #selection-actions="{ selection, close }">
                     <Button v-for="k in drafts.kinds.value" :key="k" size="xs" variant="ghost" :data-pdf-draft="k" @click="draftFrom(k, selection, close)">
                         <KindIcon :kind="KIND_ICON[k]" />
@@ -146,10 +152,6 @@ async function onDblClick(e: MouseEvent) {
         </div>
         <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">
             <span v-if="notice" class="rounded-full bg-popover px-2.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border">{{ notice }}</span>
-            <LoaderCircle v-if="session.builds.running.value && pdfUrl" class="size-4 animate-spin text-muted-foreground" />
-            <span v-if="session.builds.lastBuild.value && session.builds.lastBuild.value !== shown" class="pointer-events-auto">
-                <BuildStatusPill />
-            </span>
         </div>
     </div>
 </template>

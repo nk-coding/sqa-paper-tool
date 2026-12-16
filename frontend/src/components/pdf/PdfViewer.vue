@@ -626,7 +626,9 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale });
             @zoom-out="zoomOut"
             @fit-width="fitWidth"
             @toggle-search="toggleSearch"
-        />
+        >
+            <template #status><slot name="toolbar-status" /></template>
+        </PdfToolbar>
 
         <PdfSearchBar
             v-if="searchOpen"
