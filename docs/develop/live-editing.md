@@ -115,8 +115,8 @@ which broadcasts them to its clients.
   not renewed for 45 s (browsers renew every 15 s) are dropped, so cursors of a crashed replica
   disappear.
 
-**Project presence** (who has which file of the project open; the avatars in the editor header)
-is the `presence` project event, `{users: [{key, name, color, file_id}], total}`
+**Project presence** (who has which file of the project open; the avatars in the editor header,
+an overlapping stack that spreads apart on hover or focus, `PresenceAvatars.vue`) is the `presence` project event, `{users: [{key, name, color, file_id}], total}`
 (`ydocs/presence.py`):
 
 - Every document websocket has a row in `project_presence` (unlogged table): written when it
