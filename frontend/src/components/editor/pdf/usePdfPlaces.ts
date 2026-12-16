@@ -1,15 +1,18 @@
 /**
- * Where every review item sits in the shown build's PDF, for the PDF layout's rail (ADR 5 §2):
- * the build's positions (exact, by anchor id) and its SyncTeX (the fallback, needs the file's text),
- * loaded only while the rail is in use (`enabled`), each time the shown build or its position build
- * changes. An answer that arrives after a newer request is dropped; a failed load places nothing by
- * that way, quietly (the item is then listed as not in the PDF).
+ * Where every review item sits in the shown build's PDF, for the PDF layout's rail (ADR 5 §2), and
+ * its faint mark there (§6.1): the build's positions (exact, by anchor id) and its SyncTeX (the
+ * fallback, needs the file's text), loaded only while the rail is in use (`enabled`), each time the
+ * shown build or its position build changes. An answer that arrives after a newer request is dropped;
+ * a failed load places nothing by that way, quietly (the item is then listed as not in the PDF).
  */
-import { computed, shallowRef, watch, type Ref } from "vue";
+import { computed, shallowRef, watch, type Ref, type ShallowRef } from "vue";
+import type { ItemMark } from "@/components/pdf/mark";
+import type { AnnotKind } from "@/lib/annotations/ranges";
 import type { Anchor } from "@/lib/annotations/types";
 import { placeOf, type PdfPlace } from "@/lib/annotations/pdfPlaces";
 import { loadPositions, positionsEpoch, type BuildPositions } from "@/lib/positions/load";
 import { loadSyncTex, type PdfSyncObject } from "@/lib/synctex";
+import { itemMarkOf } from "./reviewMark";
 
 export interface PlacedItems {
     threads: readonly { id: string; anchor: Anchor }[];
@@ -18,7 +21,23 @@ export interface PlacedItems {
     liveRange(id: string): { from: number; to: number } | null;
 }
 
+/** The shown build's positions and SyncTeX, while the rail is in use. */
+export interface PdfSources {
+    positions: ShallowRef<BuildPositions | null>;
+    sync: ShallowRef<PdfSyncObject | null>;
+}
+
+/** What placing an item needs besides the sources: its file's text, and when more texts are known. */
+interface TextsAndSwitch {
+    sources: PdfSources;
+    textOf: (fileId: string) => string | null;
+    /** Bumped when a fetched text arrives (textOf may answer now). */
+    textsArrived: Ref<number>;
+    enabled: () => boolean;
+}
+
 const NONE: ReadonlyMap<string, PdfPlace> = new Map();
+const NO_MARKS: readonly ItemMark[] = [];
 
 /** The latest answer of `load(url())` while `enabled`, else null. */
 function latest<T>(enabled: () => boolean, url: () => string | null, load: (url: string) => Promise<T | null>) {
@@ -33,27 +52,21 @@ function latest<T>(enabled: () => boolean, url: () => string | null, load: (url:
     return value;
 }
 
-export function usePdfPlaces(opts: {
-    items: PlacedItems;
-    positionsUrl: Ref<string | null>;
-    synctexUrl: Ref<string | null>;
-    textOf: (fileId: string) => string | null;
-    /** Bumped when a fetched text arrives (textOf may answer now). */
-    textsArrived: Ref<number>;
-    enabled: () => boolean;
-}): Ref<ReadonlyMap<string, PdfPlace>> {
+export function usePdfSources(opts: { positionsUrl: Ref<string | null>; synctexUrl: Ref<string | null>; enabled: () => boolean }): PdfSources {
     const positions = latest<BuildPositions>(opts.enabled, () => opts.positionsUrl.value, loadPositions);
     watch(positionsEpoch, () => {
         // A position build finished: the pending answer is asked again (loadPositions keeps only final ones).
         const url = opts.enabled() ? opts.positionsUrl.value : null;
         if (url) void loadPositions(url).then((p) => p && (positions.value = p), () => undefined);
     });
-    const sync = latest<PdfSyncObject>(opts.enabled, () => opts.synctexUrl.value, loadSyncTex);
+    return { positions, sync: latest<PdfSyncObject>(opts.enabled, () => opts.synctexUrl.value, loadSyncTex) };
+}
 
+export function usePdfPlaces(opts: TextsAndSwitch & { items: PlacedItems }): Ref<ReadonlyMap<string, PdfPlace>> {
     return computed(() => {
         if (!opts.enabled()) return NONE;
         void opts.textsArrived.value;
-        const src = { positions: positions.value, sync: sync.value, textOf: opts.textOf };
+        const src = { positions: opts.sources.positions.value, sync: opts.sources.sync.value, textOf: opts.textOf };
         const out = new Map<string, PdfPlace>();
         for (const list of [opts.items.threads, opts.items.claims, opts.items.suggestions]) {
             for (const it of list) {
@@ -62,5 +75,19 @@ export function usePdfPlaces(opts: {
             }
         }
         return out;
+    });
+}
+
+/** The faint marks of the `listed` items (the rail's cards), while enabled. */
+export function useItemMarks(opts: TextsAndSwitch & {
+    listed: () => readonly { key: string; kind: AnnotKind; item: { anchor: Anchor } }[];
+    liveRange(id: string): { from: number; to: number } | null;
+}): Ref<readonly ItemMark[]> {
+    return computed(() => {
+        if (!opts.enabled()) return NO_MARKS;
+        void opts.textsArrived.value;
+        const src = { positions: opts.sources.positions.value, sync: opts.sources.sync.value, textOf: opts.textOf };
+        if (!src.sync) return NO_MARKS;
+        return opts.listed().flatMap((e) => itemMarkOf({ id: e.key, kind: e.kind, anchor: e.item.anchor }, opts.liveRange(e.key), src) ?? []);
     });
 }

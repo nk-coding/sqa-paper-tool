@@ -1,10 +1,11 @@
 /**
- * Paints a source passage (`PdfPage` prop `mark`) on a rendered page: the passage's words found in
+ * Paints a source passage (`PdfPage` props `mark` and `items`) on a rendered page: the passage's words found in
  * the text layer (passageMatch) inside the SyncTeX region, one box per line fragment like a text
  * selection; without a text match, the SyncTeX line boxes themselves (one per typeset line). An
  * `exact` mark (from the build's positions) is no region but the passage itself: its boxes are
  * painted without word matching, each only trimmed to the text on its line (a paragraph's indent
- * or the empty end of its last line stay unmarked).
+ * or the empty end of its last line stay unmarked). The boxes drawn are returned, so the page can
+ * tell which item mark is under the pointer.
  */
 import { matchPassage, mergeLineRects, type Box } from "./passageMatch";
 import { matchItemRanges } from "./pdfSearch";
@@ -30,6 +31,8 @@ export interface MarkPaint {
     cls: string;
     /** Padding around each line fragment, layer pixels. */
     pad: number;
+    /** The item the mark is of (an item mark, `data-mark-key` on its boxes). */
+    key?: string;
 }
 
 function toLayer(r: DOMRect, base: DOMRect, s: number): Box {
@@ -93,19 +96,18 @@ function boxesOf(p: MarkPaint): Box[] {
     return match ? rangeBoxes(p, match.start, match.end) : p.region;
 }
 
-/** Paint the mark; returns the first box drawn (or null). */
-export function paintMark(p: MarkPaint): HTMLElement | null {
-    const boxes = boxesOf(p);
-    let first: HTMLElement | null = null;
-    for (const b of mergeLineRects(boxes, p.pad)) {
+/** Paint the mark; returns the boxes drawn (layer pixels). */
+export function paintMark(p: MarkPaint): Box[] {
+    const boxes = mergeLineRects(boxesOf(p), p.pad);
+    for (const b of boxes) {
         const el = document.createElement("div");
         el.className = p.cls;
         el.style.left = `${b.left}px`;
         el.style.top = `${b.top}px`;
         el.style.width = `${b.right - b.left}px`;
         el.style.height = `${b.bottom - b.top}px`;
+        if (p.key) el.dataset.markKey = p.key;
         p.layer.appendChild(el);
-        first ??= el;
     }
-    return first;
+    return boxes;
 }

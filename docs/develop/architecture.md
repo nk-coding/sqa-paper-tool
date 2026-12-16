@@ -222,7 +222,12 @@ from the shown build (`usePdfPlaces`, `lib/annotations/pdfPlaces.ts`): the posit
 item positions by anchor id, else SyncTeX on the anchor's source lines; files that are not open are
 read from the server once per version (`useDocumentTexts`), which also lets the PDF mark the focused
 item of a closed file. Items without a place are pinned as *Not in the PDF*. Positions and SyncTeX
-are loaded only while that rail is shown.
+are loaded only while that rail is shown (`usePdfSources`). Every listed card's passage is also
+marked faintly in the PDF (`useItemMarks`, `itemMarkOf` in `reviewMark.ts`: the same exact-else-word
+mark as the focused item's, `PdfViewer` prop `items`). The highlight layer takes no pointer events,
+so text stays selectable: `PdfPage` keeps the painted boxes and hit-tests the pointer itself
+(`markKeyAt`, the smallest box wins), emitting `itemHover` (sets `hoveredItem`, which marks the card)
+and `itemClick` (only when no text is selected; focuses the card).
 
 Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,

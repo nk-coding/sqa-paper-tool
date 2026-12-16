@@ -25,8 +25,11 @@ its passage is typed, scrolling and zooming with the PDF. Cards work as beside t
 resolving, review); focusing one marks its passage in the PDF without opening the source. Items the
 PDF does not show (a file the build does not typeset, a passage it leaves out, orphaned ones, or one
 added after the last build where no SyncTeX data places it) are listed under *Not in the PDF* at the
-top, with their file; clicking one opens its file beside the PDF. New comments from a PDF selection
-still open the file beside the PDF, as described above.
+top, with their file; clicking one opens its file beside the PDF. While this margin is open, every
+card's passage is marked faintly in the PDF, tinted like its card (comments amber, claims blue,
+suggestions green): pointing at one marks its card, clicking it focuses the card (dragging over it
+still selects text). New comments from a PDF selection still open the file beside the PDF, as
+described above.
 
 The margin shows the open file only. Every comment thread, claim and pending suggestion is a
 card level with the line it belongs to and scrolls with the text; scrolling over the margin
@@ -59,8 +62,8 @@ moved card to its line.
   *Orphaned (n)* with their original quote and *Re-attach* (see
   [Orphaned claims](./writing-claims#orphaned-claims)).
 
-The margin is beside the source editor only, not beside images or the PDF (an item made on the
-PDF opens its source file).
+The margin is beside the source editor, or beside the PDF in the *PDF* layout; never beside images
+(an item made on the PDF opens its source file).
 
 ## Comments
 

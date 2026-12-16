@@ -10,8 +10,9 @@
  * (useSelectionDrafts.ts).
  *
  * In the PDF layout, with the review margin on, the review rail sits right of the viewer: every item
- * of the document level with where its passage is typed (ReviewMargin with `pdf`, ADR 5). Items of
- * files that are not open are marked and placed from the server's text (useDocumentTexts).
+ * of the document level with where its passage is typed (ReviewMargin with `pdf`, ADR 5), and every
+ * card's passage marked faintly in the PDF (hovering one marks its card, clicking it focuses the
+ * card). Items of files that are not open are marked and placed from the server's text (useDocumentTexts).
  *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
  * band and as high as the editor's tab strip; a running build (spinner) and a newer build than the
@@ -33,7 +34,9 @@ import { cursorLineTarget, markOf, useReviewMark } from "./reviewMark";
 import { pdfPointOf, textAroundPoint } from "./textAtPoint";
 import { useSelectionDrafts } from "./useSelectionDrafts";
 import { useDocumentTexts } from "./useDocumentTexts";
-import { usePdfPlaces } from "./usePdfPlaces";
+import { useItemMarks, usePdfPlaces, usePdfSources } from "./usePdfPlaces";
+import { hoveredItem } from "../annotations/editor/hover";
+import { documentEntries } from "@/lib/annotations/marginEntries";
 import ReviewMargin from "../annotations/ReviewMargin.vue";
 import type { PdfRail } from "../annotations/margin/geometry";
 import { reviewMargin } from "@/lib/annotations/margin";
@@ -87,10 +90,23 @@ const reviewMark = useReviewMark({ source: annotations, layout: session.layout, 
 const railShown = computed(() => session.layout.value === "pdf" && reviewMargin.open && !!pdfUrl.value);
 const railMounted = ref(false);
 watch(railShown, (v) => v && (railMounted.value = true), { immediate: true });
+const railSources = { sources: usePdfSources({ positionsUrl, synctexUrl, enabled: () => railShown.value }), textOf, textsArrived: texts.arrived, enabled: () => railShown.value };
 const rail: PdfRail = {
     viewer: computed(() => viewer.value?.geometry ?? null),
-    places: usePdfPlaces({ items: annotations, positionsUrl, synctexUrl, textOf, textsArrived: texts.arrived, enabled: () => railShown.value }),
+    places: usePdfPlaces({ ...railSources, items: annotations }),
 };
+/** The rail's cards (as ReviewMargin lists them), each marked faintly over its passage: hover marks the card, a click focuses it. */
+const railListed = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
+const itemMarks = useItemMarks({ ...railSources, listed: () => railListed.value, liveRange: (id) => annotations.liveRange(id) });
+
+function onItemHover(key: string | null) {
+    hoveredItem.value = key;
+}
+
+function onItemClick(key: string) {
+    const e = railListed.value.find((x) => x.key === key);
+    if (e) annotations.focusItem(e.kind, key, false);
+}
 /** The last forward search's line, until a margin item is selected (that mark takes over). */
 const cursorMark = shallowRef<PdfMark | null>(null);
 watch([() => annotations.focus, () => annotations.draft], () => (cursorMark.value = null));
@@ -160,7 +176,7 @@ async function onDblClick(e: MouseEvent) {
         <div v-if="!pdfUrl" class="h-10 shrink-0 bg-tab-band" />
         <div class="flex min-h-0 flex-1">
             <div class="relative flex min-h-0 min-w-0 flex-1 flex-col" @dblclick="onDblClick">
-                <PdfViewer v-if="pdfUrl" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" keep-view>
+                <PdfViewer v-if="pdfUrl" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" :items="itemMarks" keep-view @item-hover="onItemHover" @item-click="onItemClick">
                     <template #toolbar-status>
                         <LoaderCircle v-if="session.builds.running.value" class="size-4 shrink-0 animate-spin text-muted-foreground" data-pdf-build-running />
                         <span v-if="session.builds.lastBuild.value && session.builds.lastBuild.value !== shown" class="min-w-0 shrink-0">

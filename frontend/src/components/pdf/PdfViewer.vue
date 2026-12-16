@@ -23,7 +23,7 @@ import PdfSearchBar from "./PdfSearchBar.vue";
 import PdfToolbar from "./PdfToolbar.vue";
 import ScrollThumb from "./ScrollThumb.vue";
 import SelectionPopover from "./SelectionPopover.vue";
-import { firstSpan, type PdfMark } from "./mark";
+import { firstSpan, itemMarksByPage, type ItemMark, type PageItemMark, type PdfMark } from "./mark";
 import type { PdfViewerGeometry } from "./geometry";
 import { createReveal, isScrollKey } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
@@ -49,6 +49,8 @@ const props = defineProps<{
     keepView?: boolean;
     /** A source passage to mark (SyncTeX boxes of the selected margin item / Verify claim). */
     mark?: PdfMark | null;
+    /** Review items to mark faintly (the rail beside the PDF): hovering one emits `itemHover`, clicking it `itemClick`. */
+    items?: readonly ItemMark[];
 }>();
 
 const { t } = useI18n();
@@ -57,6 +59,10 @@ const emit = defineEmits<{
     quote: [{ page_from: number; page_to: number; text: string }];
     /** A text selection starts being dragged out (synchronous: a listener may add drag data). */
     dragPassage: [event: DragEvent, passage: SelectedPassage];
+    /** The item mark under the pointer (null: none). */
+    itemHover: [key: string | null];
+    /** An item mark was clicked (not a text selection). */
+    itemClick: [key: string];
 }>();
 
 const pdf = usePdfDocument({ url: () => props.url });
@@ -408,6 +414,9 @@ const markByPage = computed(() => {
     return new Map((m?.pages ?? []).filter((p) => p.rects.length).map((p) => [p.page, { rects: p.rects, tone: m!.tone, segments: m!.segments, exact: m!.exact }]));
 });
 const markOn = (n: number) => markByPage.value.get(n) ?? null;
+const NO_ITEMS: readonly PageItemMark[] = [];
+const itemsByPage = computed(() => itemMarksByPage(props.items ?? []));
+const itemsOn = (n: number) => itemsByPage.value.get(n) ?? NO_ITEMS;
 
 // A new query starts at the first hit on or after the page being read, not
 // at the top of the document.
@@ -683,8 +692,11 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
                                     :focus="shownFocus && shownFocus.page === n ? shownFocus : null"
                                     :active-local="activeLocalFor(n)"
                                     :mark="markOn(n)"
+                                    :items="itemsOn(n)"
                                     :root="scrollRoot"
                                     @size="(size) => pdf.notePageSize(n, size)"
+                                    @item-hover="(key) => emit('itemHover', key)"
+                                    @item-click="(key) => emit('itemClick', key)"
                                 />
                                 <!-- A page outside the window: its box only (same size, same look). -->
                                 <div

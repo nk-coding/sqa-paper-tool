@@ -4,7 +4,7 @@
  * suggestion shows it as a Monaco markdown hover (lib/annotations/hoverCard.ts) — read it without
  * opening the margin; its links show it there, resolve, accept or reject. While the margin is
  * open the hover stays away (the card is right beside the text) and the card of the item under
- * the mouse is marked instead (`hoveredItem`).
+ * the mouse is marked instead (`hoveredItem`; the PDF's item marks set it too, PdfPane.vue).
  */
 import type * as Monaco from "monaco-editor";
 import { ref } from "vue";
@@ -23,7 +23,7 @@ type Store = ReturnType<typeof useAnnotationsStore>;
 /** Hover of one placed thread or suggestion, if it has one now. */
 export type ItemHover = (p: Placed) => Monaco.IMarkdownString | undefined;
 
-/** The annotation under the mouse in an editor while the review margin is open (its card is marked). */
+/** The annotation under the mouse in an editor, or its mark in the PDF, while the review margin is open (its card is marked). */
 export const hoveredItem = ref<string | null>(null);
 
 /** Give the range decorations of threads and suggestions their hover card (in place). */

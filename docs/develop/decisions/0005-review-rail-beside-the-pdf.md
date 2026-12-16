@@ -1,9 +1,9 @@
 # ADR 5: The review rail beside the PDF
 
 Status: accepted (2026-12-16). The choices in "Decided by the user" were made that day; the user
-accepted the whole record the same day. **Phase 1 is built** (2026-12-16); how it works is described
-in docs/develop/architecture.md ("Review margin") and docs/guide/writing-review.md. Phases 2 and 3
-are open.
+accepted the whole record the same day. **Phases 1 and 2 are built** (2026-12-16); how they work is
+described in docs/develop/architecture.md ("Review margin") and docs/guide/writing-review.md.
+Phase 3 is open.
 
 ## Context
 
@@ -138,6 +138,8 @@ with the toggle move.
 - The review toggle sits in the top bar in every layout and counts what its rail shows.
 - Focusing a card in the PDF layout marks it in the PDF without opening the source.
 - The word count is offered in the Compile menu and no longer in the top bar.
+- Every card of the PDF rail is marked faintly in the PDF; the item under the pointer is the smallest
+  box there; hovering a mark marks its card, clicking it focuses the card (phase 2).
 
 ## Docs on acceptance
 

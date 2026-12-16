@@ -11,6 +11,7 @@ import {
 import { scrollIntoContainer } from "@/lib/utils";
 import { locateQuote } from "./evidence";
 import { paintMark } from "./markPainter";
+import { markKeyAt, type MarkHit, type PageItemMark } from "./mark";
 import type { Box } from "./passageMatch";
 import type { LooseMatch } from "./looseMatch";
 import { pageBox } from "./pageWindow";
@@ -43,13 +44,16 @@ const props = defineProps<{
      *  rects are the passage itself (lib/positions), painted without word matching. The viewer
      *  scrolls to it; the page only paints it. */
     mark?: { rects: number[][]; tone: string; segments: readonly string[]; exact?: boolean } | null;
+    /** Review items marked faintly on THIS page (`.pdf-mark-item`, the rail beside the PDF): hovering
+     *  one emits `itemHover`, clicking it (without selecting text) `itemClick`. Under the `mark`. */
+    items?: readonly PageItemMark[];
     /** Scroll viewport used as the IntersectionObserver root (lazy render). */
     root: HTMLElement | null;
 }>();
 
 /** The page's own box at scale 1, once its proxy is here: the viewer keeps it for the box that
  *  stands in for the page while it is not mounted (pageWindow.ts). */
-const emit = defineEmits<{ size: [size: PageSize] }>();
+const emit = defineEmits<{ size: [size: PageSize]; itemHover: [key: string | null]; itemClick: [key: string] }>();
 
 const rootEl = ref<HTMLElement | null>(null);
 const canvasEl = ref<HTMLCanvasElement | null>(null);
@@ -210,9 +214,10 @@ function cancelRender() {
 }
 
 /**
- * Rebuild the highlight overlay from the rendered text-layer geometry. Three kinds,
+ * Rebuild the highlight overlay from the rendered text-layer geometry. Four kinds,
  * painted into one layer for a consistent look:
- * - a source passage (`props.mark`, SyncTeX boxes) — tinted like its margin card, lowest;
+ * - review items listed beside the PDF (`props.items`) — faint, lowest;
+ * - a source passage (`props.mark`, SyncTeX boxes) — tinted like its margin card, over those;
  * - citation marks (`props.focus`) — persistent yellow, underneath;
  * - in-document search hits (`props.query`) — amber, the active one emphasised,
  *   painted on top and scrolled into view.
@@ -315,11 +320,18 @@ function paintHighlights() {
         return first;
     }
 
+    const pad = 1.5 * (renderScale.value || props.scale);
+    const regionOf = (rects: number[][]) => rects.map(cssBox).filter((b): b is Box => !!b);
+    itemHits = [];
+    for (const it of props.items ?? []) {
+        const cls = `pdf-mark pdf-mark-item pdf-mark-${it.tone}`;
+        const boxes = paintMark({ layer, base, scale: s, info: textInfo, region: regionOf(it.rects), segments: it.segments, exact: it.exact, cls, pad, key: it.key });
+        for (const box of boxes) itemHits.push({ key: it.key, box });
+    }
+    showHovered();
     const m = props.mark;
     if (m?.rects.length) {
-        const region = m.rects.map(cssBox).filter((b): b is Box => !!b);
-        const pad = 1.5 * (renderScale.value || props.scale);
-        paintMark({ layer, base, scale: s, info: textInfo, region, segments: m.segments, exact: m.exact, cls: `pdf-mark pdf-mark-${m.tone}`, pad });
+        paintMark({ layer, base, scale: s, info: textInfo, region: regionOf(m.rects), segments: m.segments, exact: m.exact, cls: `pdf-mark pdf-mark-${m.tone}`, pad });
     }
     const f = props.focus;
     if (f && f.rects?.length) {
@@ -343,6 +355,46 @@ function paintHighlights() {
         }
     }
     paint(props.query, "pdf-hit", props.activeLocal);
+}
+
+// ---- Item marks under the pointer (props.items) ------------------------------
+/** The painted boxes of the item marks (layer pixels), and the item under the pointer. */
+let itemHits: MarkHit[] = [];
+const hoveredKey = ref<string | null>(null);
+
+/** The item mark under a pointer event, or null. The highlight layer takes no pointer events (text stays selectable). */
+function itemAt(e: MouseEvent): string | null {
+    const root = rootEl.value;
+    if (!itemHits.length || !root) return null;
+    const base = root.getBoundingClientRect();
+    const s = bridgeScale.value || 1;
+    return markKeyAt(itemHits, (e.clientX - base.left) / s, (e.clientY - base.top) / s);
+}
+
+/** The hovered item's boxes carry `data-hovered` (a stronger tint). */
+function showHovered() {
+    for (const el of highlightEl.value?.querySelectorAll<HTMLElement>(".pdf-mark-item") ?? []) {
+        el.toggleAttribute("data-hovered", el.dataset.markKey === hoveredKey.value);
+    }
+}
+
+function setHovered(key: string | null) {
+    if (key === hoveredKey.value) return;
+    hoveredKey.value = key;
+    showHovered();
+    emit("itemHover", key);
+}
+
+function onPointerMove(e: PointerEvent) {
+    // While text is being selected the marks stay as they are.
+    if (e.buttons) return;
+    setHovered(itemAt(e));
+}
+
+function onClick(e: MouseEvent) {
+    const key = itemAt(e);
+    const sel = window.getSelection();
+    if (key && (!sel || sel.isCollapsed)) emit("itemClick", key);
 }
 
 function setupObserver() {
@@ -385,6 +437,7 @@ onBeforeUnmount(() => {
     disposed = true;
     observer?.disconnect();
     observer = null;
+    if (hoveredKey.value) emit("itemHover", null);
     clearRenderTimer();
     cancelRender();
     page.value?.cleanup();
@@ -408,6 +461,7 @@ function release() {
     }
     textLayerEl.value?.replaceChildren();
     highlightEl.value?.replaceChildren();
+    itemHits = [];
     textInfo = null;
     rendered.value = false;
     renderScale.value = 0;
@@ -430,7 +484,7 @@ watch([() => props.query, () => props.activeLocal], () => {
 });
 
 // Repaint highlights when the query, the active hit, the focus or the mark change.
-watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0, () => props.mark], () => {
+watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0, () => props.mark, () => props.items], () => {
     if (rendered.value) paintHighlights();
 });
 </script>
@@ -439,6 +493,7 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
     <div
         ref="rootEl"
         class="pdf-page relative mx-auto overflow-hidden bg-white shadow-sm"
+        :class="hoveredKey && 'pdf-page-on-item'"
         :style="{
             width: `${box.w}px`,
             height: `${box.h}px`,
@@ -449,6 +504,9 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
             containIntrinsicSize: `${box.w}px ${box.h}px`,
         }"
         :data-page="pageNumber"
+        @pointermove="onPointerMove"
+        @pointerleave="setHovered(null)"
+        @click="onClick"
     >
         <!-- Bitmap + text layer live at `renderScale`; the wrapper is CSS-scaled
              by `bridgeScale` (1 when settled) to bridge to the target zoom
@@ -544,6 +602,18 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
 }
 .pdf-mark-claim {
     --pdf-mark-tone: var(--accent-blue);
+}
+/* Every item listed in the review rail beside the PDF: faint, like its highlight in the editor, and
+   a shade stronger under the pointer. Pointing at one makes the text there a link to its card. */
+.pdf-mark-item {
+    background: color-mix(in oklch, var(--pdf-mark-tone) 12%, transparent);
+    box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--pdf-mark-tone) 40%, transparent);
+}
+.pdf-mark-item[data-hovered] {
+    background: color-mix(in oklch, var(--pdf-mark-tone) 22%, transparent);
+}
+.pdf-page-on-item .pdf-text-layer span {
+    cursor: pointer;
 }
 .pdf-mark-suggestion {
     --pdf-mark-tone: var(--house-in);

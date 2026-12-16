@@ -12,7 +12,7 @@
  * not open it); a missing or stale SyncTeX simply gives no mark, without a notice.
  */
 import { ref, shallowRef, toRaw, watch, type Ref, type WatchSource } from "vue";
-import type { MarkTone, PdfMark } from "@/components/pdf/mark";
+import type { ItemMark, MarkTone, PdfMark } from "@/components/pdf/mark";
 import { passageSegments } from "@/components/pdf/passageMatch";
 import type { AnnotKind } from "@/lib/annotations/ranges";
 import type { DraftKind } from "@/lib/annotations/store";
@@ -82,15 +82,23 @@ export function markTarget(src: MarkSource, textOf: (fileId: string) => string |
     const f = src.focus;
     if (!f) return src.draft ? draftTarget(src.draft, textOf) : null;
     const item = src[LISTS[f.kind]].find((i) => i.id === f.id);
-    const anchor = item?.anchor;
-    if (!anchor || anchor.state === "orphaned" || !anchor.file_id || !anchor.path) return null;
+    return item ? itemTarget(item.anchor, src.liveRange(f.id), f.kind, f.nonce, textOf) : null;
+}
+
+/**
+ * The source lines of an item's `anchor` (its passage `range` in the open editor, else the anchor's
+ * saved offsets) in `textOf(file)`; null for an orphaned anchor or a file whose text is not known.
+ */
+export function itemTarget(
+    anchor: Anchor, range: { from: number; to: number } | null, tone: MarkTone, nonce: number, textOf: (fileId: string) => string | null,
+): MarkTarget | null {
+    if (anchor.state === "orphaned" || !anchor.file_id || !anchor.path) return null;
     const text = textOf(anchor.file_id);
     if (text === null) return null;
-    const range = src.liveRange(f.id) ?? { from: anchor.start, to: anchor.end };
-    const lines = lineSpan(text, range.from, range.to);
+    const r = range ?? { from: anchor.start, to: anchor.end };
     return {
-        path: anchor.path, ...lines, text: text.slice(range.from, range.to), tone: f.kind, nonce: f.nonce,
-        anchorId: anchor.id, span: spanOf(text, range.from, range.to),
+        path: anchor.path, ...lineSpan(text, r.from, r.to), text: text.slice(r.from, r.to), tone, nonce,
+        anchorId: anchor.id, span: spanOf(text, r.from, r.to),
     };
 }
 
@@ -157,6 +165,20 @@ export function markOf(sync: PdfSyncObject, t: MarkTarget, positions: BuildPosit
     if (exact) return exact;
     const pages = forwardSearchRange(sync, t.path, t.from, t.to);
     return pages.length ? { pages, segments: passageSegments(t.text), tone: t.tone, nonce: t.nonce } : null;
+}
+
+/**
+ * The faint mark of a listed item (the rail beside the PDF, ADR 5 §6.1), drawn like the focused one:
+ * exact from the build's positions, else its words in the SyncTeX boxes; null without SyncTeX, the
+ * file's text, or boxes for it.
+ */
+export function itemMarkOf(
+    item: { id: string; kind: AnnotKind; anchor: Anchor }, range: { from: number; to: number } | null,
+    src: { sync: PdfSyncObject | null; positions: BuildPositions | null; textOf: (fileId: string) => string | null },
+): ItemMark | null {
+    const t = src.sync && itemTarget(item.anchor, range, item.kind, 0, src.textOf);
+    const m = t && markOf(src.sync!, t, src.positions);
+    return m ? { key: item.id, pages: m.pages, segments: m.segments, tone: m.tone, exact: m.exact } : null;
 }
 
 /** Where a followed mark stands: nothing asked, SyncTeX on its way, shown, or no boxes for it. */

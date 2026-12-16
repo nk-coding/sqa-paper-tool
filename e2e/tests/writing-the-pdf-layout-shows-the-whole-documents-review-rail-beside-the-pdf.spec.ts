@@ -5,8 +5,9 @@ import { test, expect, uniq, apiProject, openProject } from "../fixtures";
  * ADR 5, phase 1: in the PDF layout the review margin sits right of the PDF and lists the whole
  * document's items (every file the PDF is built from), each card level with its passage in the PDF;
  * items the PDF does not show are pinned as "Not in the PDF". Focusing a card marks its passage
- * without opening the source; *Show in source* opens it beside the PDF. The toggle sits in the top
- * bar in every layout; the word count is in the Compile menu.
+ * without opening the source; *Show in source* opens it beside the PDF. Every card's passage is
+ * marked faintly in the PDF: hovering it marks the card, clicking it focuses the card. The toggle
+ * sits in the top bar in every layout; the word count is in the Compile menu.
  */
 // Compiles through the dev compiler container (see start-backend.sh); the machine may be busy.
 test.setTimeout(240_000);
@@ -28,8 +29,9 @@ async function comment(api: APIRequestContext, projectId: string, path: keyof ty
 const rail = (page: Page) => page.getByTestId("pdf-review-rail");
 const pdfText = (page: Page, text: string) => page.getByTestId("pdf-pane").locator("[data-page] span", { hasText: text }).first();
 
-test("the PDF layout shows the whole document's review cards beside the PDF, level with their passages", async ({ api, authedPage: page }) => {
-    const { id } = await apiProject(api, uniq("PdfRail"), FILES);
+/** A project with a comment in each of its three files, compiled, in the PDF layout with the rail on. */
+async function openRail(api: APIRequestContext, page: Page, name: string) {
+    const { id } = await apiProject(api, uniq(name), FILES);
     await comment(api, id, "main.tex", INTRO);
     await comment(api, id, "chapter.tex", CHAPTER);
     await comment(api, id, "notes.md", "echidnas");
@@ -42,6 +44,11 @@ test("the PDF layout shows the whole document's review cards beside the PDF, lev
     const toggle = page.locator("[data-review-toggle]");
     await expect(toggle).toBeVisible();
     if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+    return toggle;
+}
+
+test("the PDF layout shows the whole document's review cards beside the PDF, level with their passages", async ({ api, authedPage: page }) => {
+    const toggle = await openRail(api, page, "PdfRail");
     await expect(toggle.locator("[data-review-count]")).toHaveText("3");
 
     // Both files' comments as cards, the notes file's pinned as not in the PDF.
@@ -67,6 +74,27 @@ test("the PDF layout shows the whole document's review cards beside the PDF, lev
     await expect(page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "Both", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("editor-tabs").getByText("chapter.tex")).toBeVisible();
     await expect(toggle.locator("[data-review-count]")).toHaveText("1"); // the open file's now
+});
+
+test("every card's passage is marked faintly in the PDF; hovering it marks the card, clicking it focuses the card", async ({ api, authedPage: page }) => {
+    await openRail(api, page, "PdfItemMarks");
+    const itemMarks = page.getByTestId("pdf-pane").locator(".pdf-mark-item");
+    await expect(itemMarks).toHaveCount(2, { timeout: 20_000 }); // one line each; the notes file is not in the PDF
+    const card = rail(page).locator("[data-margin-card]").filter({ hasText: "About: Wombats produ" });
+
+    const words = (await pdfText(page, "Wombats").boundingBox())!;
+    await page.mouse.move(words.x + 10, words.y + words.height / 2);
+    await expect(card).toHaveAttribute("data-hovered", "true");
+    await expect(page.getByTestId("pdf-pane").locator(".pdf-mark-item[data-hovered]")).toHaveCount(1);
+
+    await page.mouse.click(words.x + 10, words.y + words.height / 2);
+    await expect(card).toHaveAttribute("data-focused", "true");
+    await expect(page.getByTestId("pdf-pane").locator(".pdf-mark:not(.pdf-mark-item)").first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("source-panel")).toHaveAttribute("data-state", "collapsed");
+
+    // Off the marks: no card is marked.
+    await page.mouse.move(words.x + 10, words.y - 80);
+    await expect(rail(page).locator("[data-margin-card][data-hovered]")).toHaveCount(0);
 });
 
 test("the word count opens from the Compile menu", async ({ api, authedPage: page }) => {
