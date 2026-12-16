@@ -213,6 +213,17 @@ memoised on the items' lines and heights (a keystroke that moves no card re-rend
 the rendered set only changes when a card enters or leaves the band; scrolling itself only moves
 one transform per frame.
 
+What the margin is aligned to is a **geometry** (`margin/geometry.ts`, ADR 5): beside the editor,
+an entry's line is the top of its passage's line in Monaco (`useMarginGeometry`); in the PDF layout
+the same component sits right of the PDF (`PdfPane.vue`, `ReviewMargin` with `pdf`), lists the whole
+document (`documentEntries`, `documentCounts`) and places each item at its passage's first line in
+the PDF (`usePdfGeometry` over the viewer's exposed page tops, zoom and scroller). The places come
+from the shown build (`usePdfPlaces`, `lib/annotations/pdfPlaces.ts`): the position build's exact
+item positions by anchor id, else SyncTeX on the anchor's source lines; files that are not open are
+read from the server once per version (`useDocumentTexts`), which also lets the PDF mark the focused
+item of a closed file. Items without a place are pinned as *Not in the PDF*. Positions and SyncTeX
+are loaded only while that rail is shown.
+
 Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,
 `marginCardsOutsideTheBandAreNotRenderedButTheFocusedOneIs.test.ts`; e2e

@@ -66,8 +66,8 @@ export default {
     },
     layout: { label: "Ansicht", source: "Quelltext", both: "Beides", pdf: "PDF" },
     words: {
-        title: "Wörter",
-        count: "{n} Wörter",
+        title: "Wortzahl",
+        open: "Wortzahl …",
         words: "Wörter im Text",
         headers: "Wörter in Überschriften",
         captions: "Wörter in Bildunterschriften",

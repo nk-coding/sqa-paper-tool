@@ -67,16 +67,19 @@ file tree (headed by the project title) and the **Outline** below it; **Search &
 **Git & history** and **Share & members** open their panels in the same place. Click the
 highlighted rail icon again to hide or show the panel.
 
-Above the editor sits a slim toolbar: *Compile* with auto-compile, the build status, *First
-error*, presence (initials of everyone else with a file of the project open; the hint names the
-files they are in), word count, the layout switch, the review margin toggle and downloads.
+Above the editor sits a slim toolbar: *Compile* (its menu holds the compile target, *Word count…*
+and auto-compile), the build status, *First error*, presence (initials of everyone else with a file
+of the project open; they spread apart on hover and the hint names the files they are in), the
+layout switch, the review margin toggle and downloads. A running build and a build newer than the
+PDF shown are also shown at the left end of the PDF's own bar.
 
 The columns, all resizable and remembered per project:
 
 - the **side panel** of the rail (Files + Outline, Search, Git & history, Share & members),
 - **Source**: tabs of open files with the editor, the **review margin** with comments, claims
   and suggestions beside it, and the *Problems* panel below,
-- **PDF** of the latest build.
+- **PDF** of the latest build; in the *PDF* layout with the review margin on, the margin sits right
+  of the PDF and holds the whole document's comments, claims and suggestions.
 
 Rename the project, change engine, main file, auto-compile and spell check, manage agent tokens,
 archive or delete in the **project settings** (gear at the foot of the rail). Literature and

@@ -1,7 +1,9 @@
 # ADR 5: The review rail beside the PDF
 
-Status: proposed (2026-12-16). The choices in "Decided by the user" were made that day, including
-the three formerly open points and the word count's new place; the design details await review.
+Status: accepted (2026-12-16). The choices in "Decided by the user" were made that day; the user
+accepted the whole record the same day. **Phase 1 is built** (2026-12-16); how it works is described
+in docs/develop/architecture.md ("Review margin") and docs/guide/writing-review.md. Phases 2 and 3
+are open.
 
 ## Context
 

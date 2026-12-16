@@ -1,5 +1,5 @@
 /**
- * Which items the review margin shows for one file: comment threads (resolved ones only on
+ * Which items the review margin shows for one file (or, in the PDF layout, the whole document): comment threads (resolved ones only on
  * request), claims and pending suggestions, narrowed by the filter chip; items whose text is
  * gone go to the pinned "orphaned" list instead of a line. A validation group's chip (`group`) shows
  * only that group's claims. Pure. Owner: R5.
@@ -29,6 +29,27 @@ export function marginEntries(
     showResolved: boolean,
     group: string | null = null,
 ): { placed: MarginEntry[]; orphaned: MarginEntry[] } {
+    return listed(data, filter, showResolved, group, (e) => !!fileId && e.item.anchor.file_id === fileId);
+}
+
+/** The same for the whole document (the PDF layout's rail, ADR 5): the items of every file. Which of
+ *  them the PDF shows is the caller's to find out (`pdfPlaces.ts`). */
+export function documentEntries(
+    data: AnnotationData,
+    filter: MarginFilter,
+    showResolved: boolean,
+    group: string | null = null,
+): { placed: MarginEntry[]; orphaned: MarginEntry[] } {
+    return listed(data, filter, showResolved, group, (e) => !!e.item.anchor.file_id);
+}
+
+function listed(
+    data: AnnotationData,
+    filter: MarginFilter,
+    showResolved: boolean,
+    group: string | null,
+    where: (e: MarginEntry) => boolean,
+): { placed: MarginEntry[]; orphaned: MarginEntry[] } {
     const all: MarginEntry[] = [
         ...data.threads.filter((t) => showResolved || !t.resolved_at).map((item) => ({ key: item.id, kind: "thread" as const, item })),
         ...data.claims.map((item) => ({ key: item.id, kind: "claim" as const, item })),
@@ -36,7 +57,7 @@ export function marginEntries(
     ];
     const want = filter === "all" ? null : KIND_OF_FILTER[filter];
     const inGroup = (e: MarginEntry) => !group || (e.kind === "claim" && inScope(e.item, group));
-    const mine = all.filter((e) => !!fileId && e.item.anchor.file_id === fileId && (!want || e.kind === want) && inGroup(e));
+    const mine = all.filter((e) => where(e) && (!want || e.kind === want) && inGroup(e));
     return {
         placed: mine.filter((e) => e.item.anchor.state !== "orphaned"),
         orphaned: mine.filter((e) => e.item.anchor.state === "orphaned"),

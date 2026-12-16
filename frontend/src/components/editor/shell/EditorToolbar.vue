@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * The slim bar on top of the editor and PDF: compile (+ auto-compile), build status, first error,
- * track changes, presence, word count, layout switch and downloads — the main area's part of the workbench's top bar
- * (WorkbenchBar adds the project name and the chat toggle). The review margin toggle sits in the
- * editor's tab strip. Members, share links, history and project settings
+ * track changes, presence, layout switch with the review margin's toggle beside it (in every layout:
+ * the margin follows the editor, in the PDF layout the PDF, ADR 5) and downloads — the main area's part
+ * of the workbench's top bar (WorkbenchBar adds the project name and the chat toggle). The word count
+ * is in the Compile menu. Members, share links, history and project settings
  * live in the project rail (docs/REORG.md §6).
  */
 import { computed } from "vue";
@@ -17,9 +18,9 @@ import CompileMenu from "./CompileMenu.vue";
 import DownloadMenu from "./DownloadMenu.vue";
 import PresenceAvatars from "./PresenceAvatars.vue";
 import Segmented from "./Segmented.vue";
-import WordCount from "./WordCount.vue";
 import WorkbenchBar from "./WorkbenchBar.vue";
 import { TrackChangesToggle } from "../trackChanges";
+import { ReviewToggle } from "../annotations";
 import { useSession } from "./inject";
 
 const { t } = useI18n();
@@ -50,8 +51,8 @@ function gotoFirstError() {
 
         <div class="ml-auto flex shrink-0 items-center gap-1.5">
             <PresenceAvatars />
-            <WordCount />
             <Segmented v-model="session.layout.value" size="bar" :options="layouts" :label="t('editor.layout.label')" />
+            <ReviewToggle :document="session.layout.value === 'pdf'" />
             <DownloadMenu />
         </div>
     </WorkbenchBar>

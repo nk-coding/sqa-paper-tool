@@ -31,6 +31,8 @@ export default {
         prev: "Vorheriges Element (Kommentar, Aussage, Vorschlag)",
         next: "Nächstes Element (Kommentar, Aussage, Vorschlag)",
         orphaned: "Verwaist ({n}) – Text nicht mehr gefunden",
+        notInPdf: "Nicht im PDF ({n})",
+        showInSource: "Im Quelltext zeigen",
         noFile: "Öffne eine Datei, um ihre Kommentare, Aussagen und Vorschläge zu sehen.",
         empty: "In dieser Datei gibt es nichts zu prüfen.",
         emptyHint: "In dieser Datei gibt es nichts zu prüfen. Markiere Text und wähle „Kommentieren“, „Aussage verknüpfen …“ oder „Änderung vorschlagen“.",

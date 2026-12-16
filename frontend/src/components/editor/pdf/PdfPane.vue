@@ -9,6 +9,10 @@
  * offers (comment, link claim, suggest edit): the passage is found in the source and drafted there
  * (useSelectionDrafts.ts).
  *
+ * In the PDF layout, with the review margin on, the review rail sits right of the viewer: every item
+ * of the document level with where its passage is typed (ReviewMargin with `pdf`, ADR 5). Items of
+ * files that are not open are marked and placed from the server's text (useDocumentTexts).
+ *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
  * band and as high as the editor's tab strip; a running build (spinner) and a newer build than the
  * one shown (its status pill) sit at the bar's left end. Notices float over the page area.
@@ -28,6 +32,11 @@ import type { PdfMark } from "@/components/pdf/mark";
 import { cursorLineTarget, markOf, useReviewMark } from "./reviewMark";
 import { pdfPointOf, textAroundPoint } from "./textAtPoint";
 import { useSelectionDrafts } from "./useSelectionDrafts";
+import { useDocumentTexts } from "./useDocumentTexts";
+import { usePdfPlaces } from "./usePdfPlaces";
+import ReviewMargin from "../annotations/ReviewMargin.vue";
+import type { PdfRail } from "../annotations/margin/geometry";
+import { reviewMargin } from "@/lib/annotations/margin";
 import KindIcon from "../annotations/margin/KindIcon.vue";
 import { Button } from "@/components/ui/button";
 import type { PdfSelection } from "@/components/pdf/selection";
@@ -62,8 +71,26 @@ async function syncTex() {
 }
 
 const annotations = useAnnotationsStore();
-const textOf = (fileId: string) => session.ctx.getYText(fileId)?.toString() ?? null;
-const reviewMark = useReviewMark({ source: annotations, layout: session.layout, synctexUrl, positionsUrl, textOf });
+const texts = useDocumentTexts({
+    live: (fileId) => session.ctx.getYText(fileId)?.toString() ?? null,
+    version: (fileId) => session.files.value.find((f) => f.id === fileId)?.updated_at ?? null,
+    fetchText: async (fileId, version) => {
+        const res = await fetch(session.api.rawUrl(fileId, version), { credentials: "include" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+    },
+});
+const textOf = texts.textOf;
+const reviewMark = useReviewMark({ source: annotations, layout: session.layout, synctexUrl, positionsUrl, textOf, texts: texts.arrived });
+
+/** The review rail beside the PDF (PDF layout, margin on); kept mounted once shown, like the editor's. */
+const railShown = computed(() => session.layout.value === "pdf" && reviewMargin.open && !!pdfUrl.value);
+const railMounted = ref(false);
+watch(railShown, (v) => v && (railMounted.value = true), { immediate: true });
+const rail: PdfRail = {
+    viewer: computed(() => viewer.value?.geometry ?? null),
+    places: usePdfPlaces({ items: annotations, positionsUrl, synctexUrl, textOf, textsArrived: texts.arrived, enabled: () => railShown.value }),
+};
 /** The last forward search's line, until a margin item is selected (that mark takes over). */
 const cursorMark = shallowRef<PdfMark | null>(null);
 watch([() => annotations.focus, () => annotations.draft], () => (cursorMark.value = null));
@@ -129,29 +156,39 @@ async function onDblClick(e: MouseEvent) {
 </script>
 
 <template>
-    <div class="relative flex h-full min-h-0 flex-col" data-testid="pdf-pane">
+    <div class="flex h-full min-h-0 flex-col" data-testid="pdf-pane">
         <div v-if="!pdfUrl" class="h-10 shrink-0 bg-tab-band" />
-        <div class="flex min-h-0 flex-1 flex-col" @dblclick="onDblClick">
-            <PdfViewer v-if="pdfUrl" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" keep-view>
-                <template #toolbar-status>
-                    <LoaderCircle v-if="session.builds.running.value" class="size-4 shrink-0 animate-spin text-muted-foreground" data-pdf-build-running />
-                    <span v-if="session.builds.lastBuild.value && session.builds.lastBuild.value !== shown" class="min-w-0 shrink-0">
-                        <BuildStatusPill />
-                    </span>
-                </template>
-                <template #selection-actions="{ selection, close }">
-                    <Button v-for="k in drafts.kinds.value" :key="k" size="xs" variant="ghost" :data-pdf-draft="k" @click="draftFrom(k, selection, close)">
-                        <KindIcon :kind="KIND_ICON[k]" />
-                        {{ t(`annotations.menu.${k}`) }}
-                    </Button>
-                </template>
-            </PdfViewer>
-            <div v-else class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-                {{ session.builds.running.value ? t("editor.build.compiling") : t("editor.pdf.compileFirst") }}
+        <div class="flex min-h-0 flex-1">
+            <div class="relative flex min-h-0 min-w-0 flex-1 flex-col" @dblclick="onDblClick">
+                <PdfViewer v-if="pdfUrl" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" keep-view>
+                    <template #toolbar-status>
+                        <LoaderCircle v-if="session.builds.running.value" class="size-4 shrink-0 animate-spin text-muted-foreground" data-pdf-build-running />
+                        <span v-if="session.builds.lastBuild.value && session.builds.lastBuild.value !== shown" class="min-w-0 shrink-0">
+                            <BuildStatusPill />
+                        </span>
+                    </template>
+                    <template #selection-actions="{ selection, close }">
+                        <Button v-for="k in drafts.kinds.value" :key="k" size="xs" variant="ghost" :data-pdf-draft="k" @click="draftFrom(k, selection, close)">
+                            <KindIcon :kind="KIND_ICON[k]" />
+                            {{ t(`annotations.menu.${k}`) }}
+                        </Button>
+                    </template>
+                </PdfViewer>
+                <div v-else class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                    {{ session.builds.running.value ? t("editor.build.compiling") : t("editor.pdf.compileFirst") }}
+                </div>
+                <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">
+                    <span v-if="notice" class="rounded-full bg-popover px-2.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border">{{ notice }}</span>
+                </div>
             </div>
-        </div>
-        <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">
-            <span v-if="notice" class="rounded-full bg-popover px-2.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border">{{ notice }}</span>
+            <!-- Hidden, not unmounted, once shown: replies being typed survive the toggle and the layout.
+                 The band on top continues the PDF's bar, as the tab strip runs over the editor's margin. -->
+            <div v-if="railMounted" v-show="railShown" class="flex min-h-0 w-[min(18rem,40%)] min-w-52 shrink-0 flex-col" data-testid="pdf-review-rail">
+                <div class="h-10 shrink-0 bg-tab-band" />
+                <div class="flex min-h-0 flex-1 flex-col border-l border-border">
+                    <ReviewMargin :file-id="null" :pdf="rail" />
+                </div>
+            </div>
         </div>
     </div>
 </template>

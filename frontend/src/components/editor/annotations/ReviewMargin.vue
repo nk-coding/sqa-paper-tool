@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, toRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { countsFor, reviewMargin } from "@/lib/annotations/margin";
-import { filterShows, marginEntries, type MarginEntry, type MarginKind } from "@/lib/annotations/marginEntries";
+import { FileCode } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
+import { countsFor, documentCounts, reviewMargin } from "@/lib/annotations/margin";
+import { documentEntries, filterShows, marginEntries, type MarginEntry, type MarginKind } from "@/lib/annotations/marginEntries";
 import { layoutMargin, marginExtent, type MarginItem, type MarginPlacement } from "@/lib/annotations/marginLayout";
 import { cardsInBand, marginBand, sameItems, samePlacements } from "@/lib/annotations/marginWindow";
-import { inDocumentOrder, navPosition, stepEntry } from "@/lib/annotations/marginNav";
+import { navPosition, stepEntry } from "@/lib/annotations/marginNav";
 import { useAuthStore } from "@/stores/auth";
 import { useClaimActions } from "./claimActions";
 import { hoveredItem } from "./editor/hover";
@@ -20,6 +22,7 @@ import SuggestionCard from "./margin/SuggestionCard.vue";
 import ThreadCard from "./margin/ThreadCard.vue";
 import { heightKey, useCardHeights } from "./margin/useCardHeights";
 import { useEvidenceCardDrop } from "./margin/useEvidenceCardDrop";
+import { editorGeometry, usePdfGeometry, type MarginGeometry, type PdfRail } from "./margin/geometry";
 import { useMarginGeometry } from "./margin/useMarginGeometry";
 import ClaimRow from "./parts/ClaimRow.vue";
 import ReattachForm from "./parts/ReattachForm.vue";
@@ -39,8 +42,14 @@ import { useAnnotations } from "./useAnnotations";
  * focused one, the draft and the one being re-attached; lib/annotations/marginWindow.ts).
  * Mounted beside the editor by the shell in a column of ~280–320 px (it fills its parent);
  * renders nothing while `reviewMargin.open` is false.
+ *
+ * With `pdf` (the PDF layout, ADR 5) it is the rail beside the PDF instead: every item of the
+ * document, each level with where its passage is typed (margin/geometry.ts); items the PDF does not
+ * show are pinned at the top ("not in the PDF"), and clicking one opens its source beside the PDF.
+ * The focused card offers *Show in source* (its file opens beside the PDF at the passage). No drafts
+ * there (they open in the editor's margin) and no review-all menu (it is per file).
  */
-const props = defineProps<{ fileId: string | null }>();
+const props = defineProps<{ fileId: string | null; pdf?: PdfRail | null }>();
 const { t } = useI18n();
 const a = useAnnotations();
 const { ctx, store, rights, notice, busy, confirmReattach } = a;
@@ -51,24 +60,37 @@ const vg = useValidationGroups(a);
 reviewMargin.bind(ctx.projectId);
 
 const DRAFT = "draft";
+const pdf = props.pdf ?? null; // an instance is one or the other for its whole life
 const body = ref<HTMLElement | null>(null);
-const geo = useMarginGeometry(ctx, toRef(props, "fileId"), body);
+const posOf = (e: MarginEntry) => store.liveRange(e.key)?.from ?? e.item.anchor.start;
+const editorGeo = pdf ? null : useMarginGeometry(ctx, toRef(props, "fileId"), body);
+const geo: MarginGeometry = editorGeo
+    ? editorGeometry(editorGeo, posOf, () => store.placedIn(props.fileId))
+    : usePdfGeometry(pdf!.viewer, pdf!.places, body);
 const { heights, track } = useCardHeights();
 const extra = ref(0);
 
 const meId = computed(() => (ctx.shareToken ? null : (auth.me?.id ?? null)));
-const entries = computed(() => marginEntries(store, props.fileId, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group));
+const listed = computed(() => (pdf
+    ? documentEntries(store, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group)
+    : marginEntries(store, props.fileId, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group)));
+/** In the PDF: the items it shows are placed, the others are pinned with the orphaned ones. */
+const entries = computed(() => {
+    const { placed, orphaned } = listed.value;
+    if (!pdf) return { placed, pinned: orphaned };
+    const shows = (e: MarginEntry) => pdf.places.value.has(e.key);
+    return { placed: placed.filter(shows), pinned: [...orphaned, ...placed.filter((e) => !shows(e))] };
+});
 const byKey = computed(() => new Map(entries.value.placed.map((e) => [e.key, e])));
-const counts = computed(() => countsFor(store, props.fileId, reviewMargin.group));
-const resolved = computed(() => store.threads.filter((th) => th.resolved_at && th.anchor.file_id === props.fileId).length);
-const draft = computed(() => (store.draft && store.draft.range.file_id === props.fileId ? store.draft : null));
-const orphans = computed(() => entries.value.orphaned.map((e) => ({ key: e.key, kind: e.kind, anchor: e.item.anchor })));
+const counts = computed(() => (pdf ? documentCounts(store, reviewMargin.group) : countsFor(store, props.fileId, reviewMargin.group)));
+const resolved = computed(() => store.threads.filter((th) => th.resolved_at && (pdf ? !!th.anchor.file_id : th.anchor.file_id === props.fileId)).length);
+const draft = computed(() => (!pdf && store.draft && store.draft.range.file_id === props.fileId ? store.draft : null));
+const orphans = computed(() => entries.value.pinned.map((e) => ({ key: e.key, kind: e.kind, anchor: e.item.anchor, path: pdf ? a.pathOf(e.item.anchor.file_id) || e.item.anchor.path : null })));
 
-const posOf = (e: MarginEntry) => store.liveRange(e.key)?.from ?? e.item.anchor.start;
-/** The listed items in document order, for previous / next. */
+/** The listed items in reading order, for previous / next. */
 const ordered = computed(() => {
     void geo.tick.value; // live positions move with edits
-    return inDocumentOrder(entries.value.placed, posOf);
+    return geo.order(entries.value.placed);
 });
 const position = computed(() => navPosition(ordered.value, store.focus?.id ?? null));
 const focusKey = computed(() => (draft.value ? DRAFT : (store.focus?.id ?? null)));
@@ -76,14 +98,13 @@ const focusKey = computed(() => (draft.value ? DRAFT : (store.focus?.id ?? null)
 /** The items with their lines and heights (measured, else guessed). */
 function marginItems(): MarginItem[] {
     const items: MarginItem[] = [];
-    const add = (id: string, pos: number, guess: number) => {
-        const top = geo.lineTop(pos);
+    const add = (id: string, top: number | null, guess: number) => {
         const h = heights.get(heightKey(id, id === focusKey.value)) ?? heights.get(id) ?? guess;
         if (top != null) items.push({ id, anchor: top, height: h });
     };
-    // Until the editor has placed them against its synced text, the cards have no line yet.
-    if (store.placedIn(props.fileId)) for (const e of entries.value.placed) add(e.key, posOf(e), 56);
-    if (draft.value) add(DRAFT, draft.value.range.start, 140);
+    // Until the editor has placed them against its synced text, the cards have no line yet (topOf: null).
+    for (const e of entries.value.placed) add(e.key, geo.topOf(e), 56);
+    if (draft.value && editorGeo) add(DRAFT, editorGeo.lineTop(draft.value.range.start), 140);
     return items;
 }
 
@@ -134,7 +155,7 @@ watch(() => reviewMargin.group, async (group) => {
     const view = marginBand(geo.offset.value - extra.value, geo.height.value, 0);
     if (layout.value.some((p) => p.top + p.height >= view.top && p.top <= view.bottom)) return;
     const first = ordered.value[0];
-    if (first) geo.scrollTo(posOf(first));
+    if (first) geo.reveal(first);
 });
 
 /** A new draft card: put the cursor into its first field without scrolling anything. */
@@ -148,7 +169,7 @@ function focusCard(key: string) {
     const e = byKey.value.get(key);
     if (!e || store.focus?.id === key) return;
     store.focusItem(e.kind, key, false);
-    geo.scrollTo(posOf(e));
+    geo.reveal(e);
 }
 
 /** Previous / next item: selected like a click, the editor brought to its text. */
@@ -156,22 +177,24 @@ function step(d: 1 | -1) {
     const e = stepEntry(ordered.value, store.focus?.id ?? null, d);
     if (!e) return;
     store.focusItem(e.kind, e.key, false);
-    geo.scrollTo(posOf(e));
+    geo.reveal(e);
 }
 
+/** A pinned item: focused here; in the PDF, shown in its source beside the PDF (it has no place here). */
 function focusOrphan(key: string) {
-    const e = entries.value.orphaned.find((x) => x.key === key);
-    if (e) store.focusItem(e.kind, key, false);
+    const e = entries.value.pinned.find((x) => x.key === key);
+    if (e && pdf) a.reveal(e.kind, key, e.item.anchor);
+    else if (e) store.focusItem(e.kind, key, false);
 }
 
 function reattachOrphan(key: string) {
-    const e = entries.value.orphaned.find((x) => x.key === key);
+    const e = entries.value.pinned.find((x) => x.key === key);
     if (e) a.anchorFixes(e.kind, e.key, e.item.anchor).reattach();
 }
 
 /** Wheel over the margin scrolls the editor; past the editor's end it moves the cards themselves. */
 function onWheel(e: WheelEvent) {
-    if (!geo.editor.value || (e.target as Element | null)?.closest("[data-margin-scroll]")) return;
+    if (!geo.bound.value || (e.target as Element | null)?.closest("[data-margin-scroll]")) return;
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * geo.pageHeight() : e.deltaY;
     e.preventDefault();
     if (dy > 0 && geo.atEnd.value && extra.value < maxExtra.value) extra.value = Math.min(maxExtra.value, extra.value + dy);
@@ -194,16 +217,16 @@ const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor +
 <template>
     <aside v-show="reviewMargin.open" data-review-margin class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden" :aria-label="t('annotations.margin.title')">
         <MarginFilterBar :counts="counts" :resolved="resolved" :position="position" @step="step">
-            <ReviewAllMenu v-if="rights.decide" :file-id="fileId" />
+            <ReviewAllMenu v-if="rights.decide && !pdf" :file-id="fileId" />
         </MarginFilterBar>
         <MarginGroupFilter :groups="vg.store.groups" />
         <p v-if="notice || store.error" class="shrink-0 px-2 py-1 text-xs text-destructive">{{ notice || store.error }}</p>
-        <OrphanedSection :items="orphans" :can-fix="canFix" @focus="focusOrphan" @reattach="reattachOrphan" />
+        <OrphanedSection :items="orphans" :can-fix="canFix" :not-in-pdf="!!pdf" @focus="focusOrphan" @reattach="reattachOrphan" />
         <div v-if="reattachPinned && store.reattaching" class="shrink-0 border-b border-border p-2">
             <ReattachForm :target="store.reattaching" :picked="store.picked" :busy="busy === 'reattach'" @confirm="confirmReattach" @cancel="store.cancelReattach()" />
         </div>
         <div ref="body" class="relative min-h-0 flex-1 overflow-hidden" @wheel="onWheel" @scroll="body && (body.scrollTop = 0)" @click.self="store.clearFocus()">
-            <p v-if="!fileId" class="p-4 text-xs text-muted-foreground">{{ t("annotations.margin.noFile") }}</p>
+            <p v-if="!fileId && !pdf" class="p-4 text-xs text-muted-foreground">{{ t("annotations.margin.noFile") }}</p>
             <p v-else-if="empty" class="p-4 text-xs text-muted-foreground">{{ rights.comment ? t("annotations.margin.emptyHint") : t("annotations.margin.empty") }}</p>
             <div class="absolute inset-x-0 top-0" :style="{ transform: `translateY(${geo.offset.value - extra}px)` }">
                 <svg class="pointer-events-none absolute top-0 left-0 h-px w-3 overflow-visible" aria-hidden="true">
@@ -265,6 +288,16 @@ const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor +
                             :group="p.id === focusKey ? groupOf(store.pending, p.entry.item).length : 1"
                             v-on="suggestionHandlers(a, p.entry.item)"
                         />
+                        <Button
+                            v-if="pdf && p.id === focusKey"
+                            variant="ghost"
+                            size="xs"
+                            class="mt-1.5 -ml-1 text-muted-foreground"
+                            data-show-in-source
+                            @click.stop="a.reveal(p.entry.kind, p.id, p.entry.item.anchor)"
+                        >
+                            <FileCode />{{ t("annotations.margin.showInSource") }}
+                        </Button>
                         <ReattachForm
                             v-if="store.reattaching?.id === p.id"
                             class="mt-2"

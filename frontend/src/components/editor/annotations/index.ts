@@ -6,7 +6,7 @@
  *
  * For the Monaco host (M1): `annotationContributions` for every editor
  * (`@/components/editor/monaco/types`), `<ReviewMargin :file-id>` beside the editor,
- * `<ReviewToggle />` in the tab strip, `reviewMargin` (open state, per project) and
+ * `<ReviewToggle />` in the editor top bar, `reviewMargin` (open state, per project) and
  * `countsFor` for badges.
  */
 import type * as Monaco from "monaco-editor";

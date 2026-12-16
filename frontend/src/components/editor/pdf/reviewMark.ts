@@ -223,9 +223,11 @@ export function useReviewMark(opts: {
     synctexUrl: Ref<string | null>;
     positionsUrl?: Ref<string | null>;
     textOf: (fileId: string) => string | null;
+    /** Changes when `textOf` may answer for more files (a fetched text arrived). */
+    texts?: WatchSource;
 }): Ref<PdfMark | null> {
     return followMark(
-        [() => opts.source.focus, () => opts.source.draft, opts.layout, opts.synctexUrl],
+        [() => opts.source.focus, () => opts.source.draft, opts.layout, opts.synctexUrl, ...(opts.texts ? [opts.texts] : [])],
         () => (opts.layout.value === "source" ? null : markTarget(opts.source, opts.textOf)),
         () => opts.synctexUrl.value,
         loadSyncTex,

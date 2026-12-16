@@ -31,6 +31,8 @@ export default {
         prev: "Previous comment, claim or suggestion",
         next: "Next comment, claim or suggestion",
         orphaned: "Orphaned ({n}) — text no longer found",
+        notInPdf: "Not in the PDF ({n})",
+        showInSource: "Show in source",
         noFile: "Open a file to see its comments, claims and suggestions.",
         empty: "Nothing to review in this file.",
         emptyHint: "Nothing to review in this file. Select text and choose “Comment”, “Link claim…” or “Suggest edit”.",

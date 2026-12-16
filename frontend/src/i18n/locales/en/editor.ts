@@ -66,8 +66,8 @@ export default {
     },
     layout: { label: "Layout", source: "Source", both: "Both", pdf: "PDF" },
     words: {
-        title: "Words",
-        count: "{n} words",
+        title: "Word count",
+        open: "Word count…",
         words: "Words in text",
         headers: "Words in headings",
         captions: "Words in captions",

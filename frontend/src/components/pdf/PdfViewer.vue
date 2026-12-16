@@ -24,6 +24,7 @@ import PdfToolbar from "./PdfToolbar.vue";
 import ScrollThumb from "./ScrollThumb.vue";
 import SelectionPopover from "./SelectionPopover.vue";
 import { firstSpan, type PdfMark } from "./mark";
+import type { PdfViewerGeometry } from "./geometry";
 import { createReveal, isScrollKey } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
 import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionEnds, type PdfSelection } from "./selection";
@@ -608,7 +609,22 @@ useSelectionDrag(
     },
 );
 
-defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale });
+/**
+ * For a column beside the pages (the editor's review rail in the PDF layout, ADR 5): where each page
+ * starts in the scroller's content (`tops`), the zoom, the scroller itself, and a reveal of a spot in
+ * that content (px), with the same care as a mark's (not while the reader scrolls; `key` once).
+ */
+const geometry: PdfViewerGeometry = {
+    tops: pages.tops,
+    scale: pdf.scale,
+    scroller: scrollRoot,
+    ready,
+    reveal(key, top, bottom) {
+        reveal.request({ key: `rail:${key}`, locate: () => ({ top, bottom }) }, ready.value);
+    },
+};
+
+defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
 </script>
 
 <template>

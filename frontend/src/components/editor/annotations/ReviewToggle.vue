@@ -4,20 +4,22 @@ import { useI18n } from "vue-i18n";
 import { MessagesSquare } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { countsFor, reviewMargin } from "@/lib/annotations/margin";
+import { countsFor, documentCounts, reviewMargin } from "@/lib/annotations/margin";
 import { useAnnotations } from "./useAnnotations";
 
 /**
- * Editor-toolbar button that shows/hides the review margin. The pill counts the active file's
- * items (open comments, claims, pending suggestions; amber while something waits for a decision);
- * the tooltip spells out the three numbers. The first file with items opens the margin once per
- * project (`reviewMargin.autoOpen`).
+ * Top-bar button (beside the layout switch, every layout) that shows/hides the review margin. The
+ * pill counts what the margin shows: the active file's items, or with `document` (the PDF layout,
+ * ADR 5) the whole document's (open comments, claims, pending suggestions; amber while something
+ * waits for a decision); the tooltip spells out the three numbers. The first file (or document) with
+ * items opens the margin once per project (`reviewMargin.autoOpen`).
  */
+const props = defineProps<{ document?: boolean }>();
 const { ctx, store } = useAnnotations();
 const { t } = useI18n();
 reviewMargin.bind(ctx.projectId);
 
-const counts = computed(() => countsFor(store, ctx.activeFileId.value));
+const counts = computed(() => (props.document ? documentCounts(store) : countsFor(store, ctx.activeFileId.value)));
 watch(() => counts.value.total, (n) => reviewMargin.autoOpen(n), { immediate: true });
 const label = computed(() => (reviewMargin.open ? t("annotations.toggle.hide") : t("annotations.toggle.show")));
 </script>

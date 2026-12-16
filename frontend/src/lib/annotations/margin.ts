@@ -9,7 +9,7 @@
  *   nothing opens it automatically again.
  * - `filter` / `showResolved` are the margin's chips (session only).
  * - `countsFor` gives the per-file numbers for the toggle's badge (and, narrowed to the group filter,
- *   for the margin's own chips).
+ *   for the margin's own chips); `documentCounts` the whole document's, for the PDF layout (ADR 5).
  */
 import { reactive } from "vue";
 import { inScope } from "./groups";
@@ -94,7 +94,15 @@ export const reviewMargin: MarginState = reactive({
 /** Numbers of one file: unresolved threads, claims, pending suggestions. With a validation `group` (the
  *  margin's group filter) only that group's claims count, as only they are shown. */
 export function countsFor(data: AnnotationData, fileId: string | null | undefined, group: string | null = null): MarginCounts {
-    const here = (a: { file_id: string | null }) => !!fileId && a.file_id === fileId;
+    return countsWhere(data, (a) => !!fileId && a.file_id === fileId, group);
+}
+
+/** The same for the whole document: what the PDF layout's rail shows (ADR 5 §3). */
+export function documentCounts(data: AnnotationData, group: string | null = null): MarginCounts {
+    return countsWhere(data, (a) => !!a.file_id, group);
+}
+
+function countsWhere(data: AnnotationData, here: (a: { file_id: string | null }) => boolean, group: string | null): MarginCounts {
     const comments = group ? 0 : data.threads.filter((t) => !t.resolved_at && here(t.anchor)).length;
     const claims = data.claims.filter((c) => here(c.anchor) && (!group || inScope(c, group))).length;
     const suggestions = group ? 0 : data.suggestions.filter((s) => s.status === "pending" && here(s.anchor)).length;

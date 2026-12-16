@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * Compile button (Ctrl/Cmd+S, Ctrl/Cmd+Enter) with a menu: the compile target (the main file or another
- * root document, a choice of this browser), and for editors auto-compile and the way to the project
- * settings (engine, main file, spell check — shared by all members).
+ * root document, a choice of this browser), the word count of that target (a dialog, ADR 5 §7), and
+ * for editors auto-compile and the way to the project settings (engine, main file, spell check —
+ * shared by all members).
  */
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { Check, ChevronDown, LoaderCircle, Play, Settings2 } from "@lucide/vue";
+import { Check, ChevronDown, LoaderCircle, Play, Settings2, WholeWord } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -16,6 +17,7 @@ import { TooltipHint } from "@/components/ui/tooltip";
 import { PROJECT_SETTINGS_QUERY, withDialog } from "@/components/settings/dialogQuery";
 import type { CompileTarget } from "@/lib/writing/types";
 import { useSession } from "./inject";
+import WordCountDialog from "./WordCountDialog.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -27,6 +29,7 @@ const shortcut = isMac ? "⌘S / ⌘↵" : "Ctrl+S / Ctrl+Enter";
 
 /** Root documents, loaded when the menu opens (the server detects `\documentclass`). */
 const targets = ref<CompileTarget[]>([]);
+const wordsOpen = ref(false);
 async function loadTargets(open: boolean) {
     if (!open) return;
     try {
@@ -67,6 +70,11 @@ function openSettings() {
                     <span class="truncate">{{ target.path }}</span>
                     <span v-if="target.main" class="ml-auto shrink-0 text-[11px] text-muted-foreground">{{ t("editor.build.mainTarget") }}</span>
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem data-testid="word-count-item" @select="wordsOpen = true">
+                    <WholeWord class="size-3.5" />
+                    {{ t("editor.words.open") }}
+                </DropdownMenuItem>
                 <template v-if="ctx.canEdit.value">
                     <DropdownMenuSeparator />
                     <DropdownMenuItem @select.prevent="session.autoCompile.value = !session.autoCompile.value">
@@ -83,5 +91,6 @@ function openSettings() {
                 </template>
             </DropdownMenuContent>
         </DropdownMenu>
+        <WordCountDialog v-model:open="wordsOpen" />
     </div>
 </template>

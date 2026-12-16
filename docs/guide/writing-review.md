@@ -15,9 +15,18 @@ not spell out, such as a formula, a citation label or a page header, gives a not
 ## The review margin
 
 Comments, claims and suggestions live in the **review margin**, a column right of the editor
-(as in Overleaf). The speech-bubble button in the editor toolbar shows and hides it; its pill
-counts what waits in the open file (open comments and pending suggestions). Whether the margin
-is open is remembered per project.
+(as in Overleaf). The speech-bubble button in the editor toolbar, next to *Source / Both / PDF*,
+shows and hides it in every layout; its pill counts what the margin shows (amber while something
+waits: open comments, pending suggestions). Whether the margin is open is remembered per project.
+
+In the **PDF** layout the margin sits right of the PDF instead and holds the whole document: one
+card for every comment, claim and suggestion of every file the PDF is built from, level with where
+its passage is typed, scrolling and zooming with the PDF. Cards work as beside the editor (replies,
+resolving, review); focusing one marks its passage in the PDF without opening the source. Items the
+PDF does not show (a file the build does not typeset, a passage it leaves out, orphaned ones, or one
+added after the last build where no SyncTeX data places it) are listed under *Not in the PDF* at the
+top, with their file; clicking one opens its file beside the PDF. New comments from a PDF selection
+still open the file beside the PDF, as described above.
 
 The margin shows the open file only. Every comment thread, claim and pending suggestion is a
 card level with the line it belongs to and scrolls with the text; scrolling over the margin
@@ -36,8 +45,9 @@ moved card to its line.
   hovering a highlight marks its card in the margin instead.
 - **In the PDF**: the focused comment, claim or suggestion is also marked in the compiled PDF,
   over the words of its passage like a text selection, and the PDF scrolls there if the passage
-  is off-screen (not while you are scrolling the PDF yourself). Unfocusing clears the mark; in the
-  *Source* layout, or without a build that has SyncTeX data, nothing is marked.
+  is off-screen (not while you are scrolling the PDF yourself), also for items of files that are not
+  open. Unfocusing clears the mark; in the *Source* layout, or without a build that has SyncTeX
+  data, nothing is marked.
 - **Previous / next**: the arrows in the margin's header (or Alt+F9 / Shift+Alt+F9 in the editor,
   also in its context menu) step through the items the filter shows, in the order of the text,
   and wrap at the ends; *n/total* says where you are. Orphaned items are skipped.

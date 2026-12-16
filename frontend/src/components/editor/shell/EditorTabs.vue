@@ -5,7 +5,7 @@
  * below; inactive tabs muted text. Icon by file type; close button on hover (always on the active
  * tab), middle click or Delete closes, arrows/Home/End move between tabs, drag to reorder, the
  * wheel scrolls an overflowing strip. Actions of the active file sit at the right end: symbol
- * palette (LaTeX), show in PDF, review margin.
+ * palette (LaTeX) and show in PDF (the review margin's toggle is in the top bar, ADR 5).
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -15,7 +15,6 @@ import { TooltipHint } from "@/components/ui/tooltip";
 import { TAB_PILL, TAB_STRIP, tabKeyTarget } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import SymbolPalette from "@/components/editor/latex/SymbolPalette.vue";
-import { ReviewToggle } from "@/components/editor/annotations";
 import { isDrawioPath } from "@/lib/diagrams/drawio";
 import { isHylimoPath } from "@/lib/hylimo/diagrams";
 import { baseName, extension, isLatexFile, previewKind } from "@/lib/writing/tree";
@@ -148,7 +147,6 @@ function showActiveInPdf() {
             <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.pdf.showInPdfKey')" @click="showActiveInPdf">
                 <ScanSearch class="size-4" />
             </TooltipButton>
-            <ReviewToggle v-if="session.layout.value !== 'pdf'" />
         </div>
     </div>
 </template>
