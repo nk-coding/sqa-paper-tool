@@ -52,7 +52,26 @@ def test_background_calls_wait_while_a_turn_streams_and_proceed_after_the_cap(te
         assert llm_priority.turns_streaming(KEY)
         waited = _wait(clock)
     assert waited == llm_priority.MAX_WAIT and clock.sleeps == llm_priority.MAX_WAIT / llm_priority.POLL
-    assert not llm_priority.turns_streaming(KEY)  # the lock went with the turn's connection
+    assert not llm_priority.turns_streaming(KEY)  # the turn unlocked before it returned
+
+
+def test_a_turn_releases_its_lock_before_it_returns(temp_db, monkeypatch):
+    """The server ends a closed session only after ``close()`` returned, so closing alone left the lock
+    visible for a moment (CI saw it held right after the turn): the turn unlocks before it closes. Kept
+    open here, the session would hold the lock without that unlock."""
+    import psycopg
+
+    kept = []
+    monkeypatch.setattr(psycopg.Connection, "close", lambda self: kept.append(self))
+    with llm_priority.interactive_turn(key=KEY):
+        assert llm_priority.turns_streaming(KEY)
+    assert kept and not kept[0].closed
+    try:
+        assert not llm_priority.turns_streaming(KEY)
+    finally:
+        monkeypatch.undo()
+        for conn in kept:
+            conn.close()
 
 
 def test_after_giving_up_background_calls_run_as_one_burst_then_wait_again(temp_db, monkeypatch):

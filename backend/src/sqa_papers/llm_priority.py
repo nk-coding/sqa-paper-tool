@@ -59,10 +59,21 @@ def interactive_turn(key: int = TURN_LOCK) -> Iterator[None]:
         yield
     finally:
         if conn is not None:
-            try:
-                conn.close()  # ends the session, which releases the lock
-            except Exception:  # noqa: BLE001
-                log.debug("closing the turn lock connection failed", exc_info=True)
+            _release(conn, key)
+
+
+def _release(conn: psycopg.Connection, key: int) -> None:
+    """Unlock, then close. Closing alone ends the session too, but the server finishes that after
+    ``close()`` has returned, so for a moment the lock would still be seen as held; the unlock is
+    answered only once the lock is gone."""
+    try:
+        conn.execute("SELECT pg_advisory_unlock_shared(%s::int, %s::int)", (LOCK_SPACE, key))
+    except Exception:  # noqa: BLE001 - closing the session releases it anyway
+        log.debug("unlocking the turn lock failed", exc_info=True)
+    try:
+        conn.close()
+    except Exception:  # noqa: BLE001
+        log.debug("closing the turn lock connection failed", exc_info=True)
 
 
 def _hold(key: int) -> psycopg.Connection | None:
