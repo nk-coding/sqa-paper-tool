@@ -67,6 +67,8 @@ data:
   GIT_REPO_MAX_MB: {{ .Values.config.gitRepoMaxMb | quote }}
   GIT_PUSH_MAX_MB: {{ .Values.config.gitPushMaxMb | quote }}
   BLOB_GC_GRACE_HOURS: {{ .Values.config.blobGcGraceHours | quote }}
+  ARCHIVE_KEEP_HOURS: {{ .Values.config.archiveKeepHours | quote }}
+  IMPORT_MAX_MB: {{ .Values.config.importMaxMb | quote }}
   {{- range $k, $v := .Values.config.extraEnv }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}

@@ -98,6 +98,13 @@ server {
             proxy_pass http://${BACKEND_UPSTREAM};
             client_max_body_size 210m;
         }
+        # Project archives (ADR 8): IMPORT_MAX_MB (default 4096) plus slack; the backend counts.
+        location = /api/projects/import {
+            proxy_pass http://${BACKEND_UPSTREAM};
+            client_max_body_size 4200m;
+            proxy_read_timeout 3600s;
+            proxy_send_timeout 3600s;
+        }
         # Agent tools over REST carry files base64-encoded (25 MB decoded).
         location /api/v1/agent/ {
             proxy_pass http://${BACKEND_UPSTREAM};

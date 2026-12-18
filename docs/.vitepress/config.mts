@@ -52,6 +52,7 @@ const SECTIONS: Section[] = [
       { path: 'hylimo', title: 'HyLiMo diagrams' },
       { path: 'drawio', title: 'draw.io diagrams' },
       { path: 'git-bridge', title: 'Git bridge' },
+      { path: 'project-archive', title: 'Project export and import' },
       { path: 'writing-agents', title: 'Writing: references and agents' },
       { path: 'agent-parity', title: 'Agent parity' },
       { path: 'auth', title: 'Accounts and sign-in' },

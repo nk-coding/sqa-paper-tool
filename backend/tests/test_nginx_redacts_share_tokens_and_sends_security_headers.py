@@ -123,8 +123,9 @@ def test_request_bodies_are_small_except_where_files_arrive():
     upload = next(h for h in sizes if "papers/upload" in h)
     assert "sources/upload" in upload and "files/upload" in upload and sizes[upload] == ["210m"]
     assert sizes["/git/"] == ["512m"] and sizes["/mcp"] == ["50m"] and sizes["/api/v1/agent/"] == ["50m"]
+    assert sizes["= /api/projects/import"] == ["4200m"]  # a project archive (docs/develop/project-archive.md)
     raised = {h for h, s in sizes.items() if s}
-    assert raised == {upload, "/git/", "/mcp", "/api/v1/agent/"}
+    assert raised == {upload, "/git/", "/mcp", "/api/v1/agent/", "= /api/projects/import"}
 
 
 def test_the_auth_routes_are_rate_limited():

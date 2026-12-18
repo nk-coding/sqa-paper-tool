@@ -65,16 +65,35 @@ def deadline_of(kind: str) -> float:
 
 
 _attempt: ContextVar[int | None] = ContextVar("job_attempt", default=None)
+_running: ContextVar[int | None] = ContextVar("job_running", default=None)
 
 
 @contextmanager
-def attempt(number: int) -> Iterator[None]:
-    """While the worker runs a job: the attempt it is on (1-based), for ``last_attempt``."""
-    token = _attempt.set(number)
+def attempt(number: int, job_id: int | None = None) -> Iterator[None]:
+    """While the worker runs a job: the attempt it is on (1-based), for ``last_attempt``, and the job's
+    id, for ``progress``."""
+    token, running = _attempt.set(number), _running.set(job_id)
     try:
         yield
     finally:
         _attempt.reset(token)
+        _running.reset(running)
+
+
+def current() -> int | None:
+    """The id of the job the worker runs in this context (None outside a worker job)."""
+    return _running.get()
+
+
+def progress(data: dict[str, Any]) -> None:
+    """Report how far the running job got: stored as its ``result`` while it runs (``complete``
+    replaces it with the real result). Outside a worker job nothing happens."""
+    job_id = _running.get()
+    if job_id is None:
+        return
+    with db.connection() as conn:
+        conn.execute("UPDATE jobs SET result = %s WHERE id = %s AND status = 'running'",
+                      (Jsonb(json.loads(json.dumps(data, default=str))), job_id))
 
 
 def last_attempt() -> bool:

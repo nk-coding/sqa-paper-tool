@@ -1,9 +1,9 @@
 # ADR 8: Exporting a whole project and importing it again
 
-Status: accepted (2026-12-18). The product owner answered the open questions the same day ("Decided by
-the user") and asked to build it right away; §5 refines decision 3 for archives this instance cannot
-vouch for (ADR 3's untrusted editors). Once built, how it works is described in
-docs/develop/project-archive.md.
+Status: built (2026-12-18), accepted the same day. The product owner answered the open questions
+("Decided by the user") and asked to build it right away; §5 refines decision 3 for archives this
+instance cannot vouch for (ADR 3's untrusted editors). How it works, and where the build differs from
+this record, is described in [docs/develop/project-archive.md](../project-archive).
 
 ## Context
 

@@ -8,7 +8,9 @@
   they were quiet for the chosen number of days (an event tells open clients, the log names them);
   ``notify.archive_notice.run`` tells their owners 7 days before;
 - ``notify.inbox.purge``: notification retention (read ones after 90 days, all after 180; finished
-  deliveries after 30 days).
+  deliveries after 30 days);
+- ``projects.archive.service.collect_files``: project archives (exports and uploads) after
+  ``ARCHIVE_KEEP_HOURS``.
 
 **Blob garbage collection is safe against concurrent writers by a grace period**: only a blob whose
 file is older than ``BLOB_GC_GRACE_HOURS`` is a candidate, and ``blobs.put`` refreshes the file's
@@ -160,6 +162,12 @@ def _notification_retention() -> int:
         return inbox.purge(conn) + delivery.purge(conn)
 
 
+def _project_archives() -> int:
+    from .projects.archive import service
+
+    return service.collect_files()
+
+
 TASKS: tuple[tuple[str, Callable[[], object]], ...] = (
     ("purge expired sessions", _purge_sessions),
     ("blob garbage collection", collect_blobs),
@@ -167,6 +175,7 @@ TASKS: tuple[tuple[str, Callable[[], object]], ...] = (
     ("automatic-archiving notices", _archive_notices),
     ("automatic archiving", _auto_archive),
     ("notification retention", _notification_retention),
+    ("project archives", _project_archives),
 )
 
 

@@ -126,6 +126,9 @@ class Settings:
     git_repo_max_mb: int
     git_push_max_mb: int
     blob_gc_grace_hours: int
+    # Project archives (ADR 8, projects/archive): hours an export or upload is kept, largest upload in MB.
+    archive_keep_hours: int
+    import_max_mb: int
     # Web link sources (ADR 2 §9, sources/fetch.py): admin switch, host patterns, ports, egress proxy.
     sources_web_fetch: bool
     sources_fetch_allow: tuple[str, ...]
@@ -250,6 +253,8 @@ def _quota_settings() -> dict:
         "git_repo_max_mb": _int("GIT_REPO_MAX_MB", 1024),
         "git_push_max_mb": _int("GIT_PUSH_MAX_MB", 200),
         "blob_gc_grace_hours": _int("BLOB_GC_GRACE_HOURS", 24),
+        "archive_keep_hours": _int("ARCHIVE_KEEP_HOURS", 24),
+        "import_max_mb": _int("IMPORT_MAX_MB", 4096),
     }
 
 

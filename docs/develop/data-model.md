@@ -260,6 +260,8 @@ documents, binaries are read from the blob store in chunks (`materialize.files(l
   archiving are archived once they were quiet long enough ([Automatic archiving](#automatic-archiving));
 - notification retention: read notifications after 90 days, all after 180, finished deliveries after 30
   ([Notifications](./notifications)).
+- project archives (exports and leftover import uploads) older than `ARCHIVE_KEEP_HOURS` (default 24)
+  are removed ([Project archives](./project-archive)).
 
 Build outputs are kept for every build (they stay referenced); retention of old builds is not
 implemented yet.

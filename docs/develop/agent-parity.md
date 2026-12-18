@@ -103,6 +103,8 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Choose the review rule (four-eyes) in project settings | excluded | – | – | The owner decides how independent verification and sign-off must be; a token must not loosen it. |
 | Project | Choose your own watch level in project settings → Notifications (all, participating, mentions, off) | excluded | – | – | A token has no inbox; the setting belongs to the person (ADR 6 §9). Tokens and share links are refused at the gate. |
 | Project | Copy the project (owners) | excluded | – | – | Creates a project outside the token's one project; people copy only projects they own (ADR 3 §7). |
+| Project | Export the whole project to one file (owners) | excluded | – | – | The archive carries confidential papers and sources whole; only owners export, in person, and every export is audited (ADR 8 §4). |
+| Project | Import a project archive as a new project (project list) | excluded | – | – | Creates a project outside the token's one project, like a copy (ADR 8 decision 6); the routes are session-only and outside /api/projects/{project_id}. |
 | Project | Recent confidentiality changes (owners) | excluded | – | – | The owner's oversight of who flipped the confidential flag; tokens cannot flip it. |
 | Project | See the members | REST only | projects:read | – | Names and roles only; GET members with the token is enough. |
 | Project | Add, change or remove members | excluded | – | – | Who may see the project stays with its owner; a token cannot widen access. |
@@ -191,5 +193,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-95 → tool: 71, REST only: 6, git: 1, excluded: 17, in progress: 0
+97 → tool: 71, REST only: 6, git: 1, excluded: 19, in progress: 0
 <!-- parity:end -->

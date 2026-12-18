@@ -1,5 +1,5 @@
 """Command line: ``sqa-papers serve | worker | migrate | create-admin | set-role | embed-missing |
-reanalyse``."""
+reanalyse | export-project | import-project``."""
 
 from __future__ import annotations
 
@@ -197,6 +197,50 @@ def _reanalyse_partial(dry_run: bool) -> int:
     return 0
 
 
+def cmd_export_project(args: argparse.Namespace) -> int:
+    """The whole project to one archive (ADR 8), as its owner exports it; the audit row names the owner."""
+    import json
+
+    from . import db
+    from .projects.archive.export import export_project
+
+    with db.connection() as conn:
+        row = conn.execute("SELECT id, owner_id FROM projects WHERE id::text = %s OR slug = %s",
+                           (args.project, args.project)).fetchone()
+    if row is None:
+        print(f"error: no project {args.project!r}", file=sys.stderr)
+        return 1
+    manifest = export_project(str(row["id"]), str(row["owner_id"]), Path(args.file).resolve())
+    print(json.dumps({"file": args.file, "rows": manifest["rows"], "blobs": manifest["blobs"],
+                      "missing_blobs": len(manifest["missing_blobs"]), "git": manifest["git"],
+                      "confidential": manifest["confidential"]}, indent=2))
+    return 0
+
+
+def cmd_import_project(args: argparse.Namespace) -> int:
+    """An archive as a new project of ``--owner``; run by an admin of the instance, so people are matched
+    as members (ADR 8 §5) even when the archive comes from another instance."""
+    import json
+
+    from . import db
+    from .projects.archive.importing import import_archive
+    from .projects.archive.reading import Refused
+
+    with db.connection() as conn:
+        owner = conn.execute("SELECT id FROM users WHERE username = %s AND NOT disabled",
+                             (args.owner,)).fetchone()
+    if owner is None:
+        print(f"error: no user {args.owner!r}", file=sys.stderr)
+        return 1
+    try:
+        report = import_archive(Path(args.file).resolve(), str(owner["id"]), admin=not args.untrusted)
+    except Refused as exc:
+        print("error: " + "; ".join(exc.problems), file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, default=str))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sqa-papers")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -231,6 +275,17 @@ def build_parser() -> argparse.ArgumentParser:
                        help="every paper analysed without GROBID (no sections, references, citations)")
     again.add_argument("--dry-run", action="store_true", help="with --partial: only list the papers")
     again.set_defaults(func=cmd_reanalyse)
+    out = sub.add_parser("export-project", help="export a whole project to one archive file (ADR 8)")
+    out.add_argument("project", help="project id or slug")
+    out.add_argument("file", help="the archive to write (.sqaproj.zip)")
+    out.set_defaults(func=cmd_export_project)
+    into = sub.add_parser("import-project", help="import a project archive as a new project")
+    into.add_argument("file", help="the archive (.sqaproj.zip)")
+    into.add_argument("--owner", required=True, help="username of the new project's owner")
+    into.add_argument("--untrusted", action="store_true",
+                      help="invite matched people instead of making them members (as a browser upload "
+                           "of an archive from elsewhere)")
+    into.set_defaults(func=cmd_import_project)
     return parser
 
 

@@ -16,7 +16,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 
 | Path | What |
 |---|---|
-| `backend/` | Python package `sqa_papers` (FastAPI, LangGraph, psycopg3, FastMCP), uv, Python 3.14 pinned (`.python-version`; 3.15 breaks Docling deps); CLI `sqa-papers serve\|worker\|migrate\|create-admin\|reanalyse` (`serve` runs `migrate` first; `migrate` waits for the DB and bootstraps the first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD`) |
+| `backend/` | Python package `sqa_papers` (FastAPI, LangGraph, psycopg3, FastMCP), uv, Python 3.14 pinned (`.python-version`; 3.15 breaks Docling deps); CLI `sqa-papers serve\|worker\|migrate\|create-admin\|reanalyse\|export-project\|import-project` (`serve` runs `migrate` first; `migrate` waits for the DB and bootstraps the first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD`) |
 | `backend/src/sqa_papers/migrations/NNN_*.sql` | Numbered SQL migrations (Postgres + pgvector); never edit an applied one, add a new file |
 | `backend/src/sqa_papers/ingest/` | PDF pipeline: GROBID + Docling + PDFium (`sqa_papers/pdf.py`, the one PDF reader) → items, links, chunks |
 | `backend/src/sqa_papers/access/`, `mcp_server.py` | Item access, search, exposure caps/budget, audit, claim verification, MCP (one tool registry in `access/tools.py` for MCP and REST) |
@@ -33,6 +33,10 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   GROBID consolidation stays off. All models run behind the institute llm-proxy.
   One exception (ADR 6, 2026-12-18): notification mails and Rocket.Chat DMs to regular project
   members carry the text of the comment, suggestion or claim (never paper content).
+  Second exception (ADR 8): a project archive (`projects/archive/`, docs/develop/project-archive.md) is
+  a whole-project download by an owner, confidential papers included, written to `audit_log`. Every
+  table that reaches `projects` is in its table list or excluded with a reason
+  (`test_every_project_table_is_exported_or_excluded_with_a_reason.py`).
 - **Agent tokens get non-confidential papers whole, confidential ones never** (decision
   2026-12-11, docs/PLAN.md §10; `access.visibility.whole_paper_allowed`). A paper the token's project
   holds non-confidentially: full text, PDF and figures, no caps or budget. A confidential project

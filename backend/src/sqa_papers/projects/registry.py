@@ -79,16 +79,17 @@ def clean_description(text: str | None) -> str:
 
 
 def insert_project(conn, title: str, owner_id: str, *, manuscript: bool = True,
-                   description: str = "") -> dict:
-    """Project row + owner membership; retries the random slug suffix on collision."""
+                   description: str = "", project_id: str | None = None) -> dict:
+    """Project row + owner membership; retries the random slug suffix on collision. ``project_id``: the
+    id to use (an import prepares the git repository before the row exists)."""
     title = clean_title(title)
     description = clean_description(description)
     for _ in range(8):
         row = conn.execute(
-            "INSERT INTO projects (slug, title, owner_id, manuscript, description)"
-            " VALUES (%s, %s, %s, %s, %s)"
+            "INSERT INTO projects (id, slug, title, owner_id, manuscript, description)"
+            " VALUES (coalesce(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s)"
             " ON CONFLICT (slug) DO NOTHING RETURNING id",
-            (slugify(title), title, owner_id, manuscript, description),
+            (project_id, slugify(title), title, owner_id, manuscript, description),
         ).fetchone()
         if row:
             conn.execute(

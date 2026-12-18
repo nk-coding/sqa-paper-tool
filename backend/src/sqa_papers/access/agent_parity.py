@@ -84,6 +84,13 @@ ROWS: tuple[Row, ...] = (
     _r("project.copy", "Project", NO, "Copy the project (owners)",
        "Creates a project outside the token's one project; people copy only projects they own (ADR 3 §7).",
        routes=["POST /copy"]),
+    _r("project.export", "Project", NO, "Export the whole project to one file (owners)",
+       "The archive carries confidential papers and sources whole; only owners export, in person, and every "
+       "export is audited (ADR 8 §4).",
+       routes=["POST /export", "GET /exports/{job_id}", "GET /exports/{job_id}/file"]),
+    _r("project.import", "Project", NO, "Import a project archive as a new project (project list)",
+       "Creates a project outside the token's one project, like a copy (ADR 8 decision 6); the routes are "
+       "session-only and outside /api/projects/{project_id}."),
     _r("project.confidentiality_changes", "Project", NO, "Recent confidentiality changes (owners)",
        "The owner's oversight of who flipped the confidential flag; tokens cannot flip it.",
        routes=["GET /confidentiality-changes"]),

@@ -24,6 +24,8 @@ HANDLER_MODULES = (
     "sqa_papers.builds.worker_hook",
     "sqa_papers.writing.check_worker",
     "sqa_papers.sources.web",
+    "sqa_papers.ingest.backfill",
+    "sqa_papers.projects.archive.service",
 )
 IDLE_SECONDS = 2.0
 MAX_STREAK = 20  # jobs of one model in a row before a job of another model may go first again
@@ -144,7 +146,7 @@ def run_one(kinds: list[str]) -> bool:
     error: Exception | None = None
     trace = ""
     with (_Watchdog(job, jobs.deadline_of(job["kind"])) as dog, llm_trace.tally() as used,
-          llm_usage.for_job(job["kind"], job["payload"] or {}), jobs.attempt(job["attempts"])):
+          llm_usage.for_job(job["kind"], job["payload"] or {}), jobs.attempt(job["attempts"], job["id"])):
         try:
             result = fn(job["payload"] or {})
         except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job row

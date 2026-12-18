@@ -115,6 +115,10 @@ config:
   gitRepoMaxMb: "1024"
   gitPushMaxMb: "200"
   blobGcGraceHours: "24"
+  # Project archives (ADR 8): hours an export or upload is kept; largest browser upload in MB (the
+  # ingress proxy-body-size below and the pod's nginx allow up to 4200m on the import route).
+  archiveKeepHours: "24"
+  importMaxMb: "4096"
   # Additional plain env vars for backend and worker.
   extraEnv: {}
 
@@ -321,9 +325,10 @@ ingress:
     # compiles (COMPILE_TIMEOUT); project websockets are upgraded by the controller automatically.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
-    # git pushes (/git/) stream large packs; the pod's nginx enforces the real per-route limits
-    # (8m by default, 210m on uploads, 512m on /git/; docs/develop/deployment.md).
-    nginx.ingress.kubernetes.io/proxy-body-size: 512m
+    # git pushes (/git/) and project imports stream large bodies; the pod's nginx enforces the real
+    # per-route limits (8m by default, 210m on uploads, 512m on /git/, 4200m on the project import;
+    # docs/develop/deployment.md).
+    nginx.ingress.kubernetes.io/proxy-body-size: 4200m
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
     # Share tokens travel in URLs (/s/<token>, /git/s/<token>/…, ?share=); the controller would log

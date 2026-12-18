@@ -241,7 +241,9 @@ which reads the template; no nginx binary needed):
   host of its own.
 - **Request bodies**: 8 MB by default (JSON writes, the BibTeX import); 210 MB on the upload routes
   (`/api/projects/<id>/{papers,sources,files}/upload`), 50 MB for agent tools (`/api/v1/agent/`,
-  `/mcp`: files travel base64-encoded), 512 MB on `/git/`.
+  `/mcp`: files travel base64-encoded), 512 MB on `/git/`, 4200 MB on the project import
+  (`/api/projects/import`, where `IMPORT_MAX_MB` is the real cap; [Project archives](./project-archive)).
+  The Helm ingress lets bodies up to 4200 MB through; the pod's nginx enforces these per-route limits.
 - **`limit_req` on `/api/auth/`**: 5 requests/s per address, burst 30, answer 429; a coarse flood
   guard. Behind a proxy all clients share the proxy's address there, so the per-user sign-in
   limiter in the backend (`TRUSTED_PROXIES`, docs/develop/auth.md) does the real counting.

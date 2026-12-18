@@ -11,7 +11,7 @@ import hashlib
 import os
 import re
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from .config import settings
@@ -48,6 +48,32 @@ def put(data: bytes) -> str:
     tmp.write_bytes(data)
     tmp.replace(path)
     return sha
+
+
+def put_stream(chunks: Iterable[bytes], expected: str | None = None) -> str:
+    """Store bytes that arrive in pieces (an archive entry) without holding them in memory; returns
+    their sha256. ``expected``: the hash they must have (``ValueError`` otherwise, nothing stored)."""
+    folder = blob_dir() / "tmp"
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = folder / f"{uuid.uuid4().hex}.tmp"
+    digest = hashlib.sha256()
+    try:
+        with tmp.open("wb") as fh:
+            for chunk in chunks:
+                digest.update(chunk)
+                fh.write(chunk)
+        sha = digest.hexdigest()
+        if expected is not None and sha != expected:
+            raise ValueError(f"bytes do not match their name {expected}")
+        path = path_for(sha)
+        if path.exists():
+            os.utime(path)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.replace(path)
+        return sha
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def exists(sha256: str) -> bool:

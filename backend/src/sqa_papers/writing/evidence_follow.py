@@ -306,12 +306,17 @@ def _rename_suggestions(conn, ref: str, suggested: list[dict], units: dict[str, 
 # ── claims: fingerprints follow what kept its text ──────────────────────────────────────────
 
 
-def _claims(conn, project_id: str) -> dict[str, dict]:
-    """claim id → ``{id, fingerprint, review: {status}, row}`` for every live claim of the project."""
+def _claims(conn, project_id: str, rename=None) -> dict[str, dict]:
+    """claim id → ``{id, fingerprint, review: {status}, row}`` for every live claim of the project;
+    ``rename`` (evidence key → key) gives the fingerprints as other ids would have made them."""
     rows = conn.execute("SELECT * FROM claims WHERE project_id = %s AND deleted_at IS NULL",
                         (str(project_id),)).fetchall()
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
-    fps = review.fingerprints(conn, rows, anchors)
+    keys = None
+    if rename is not None:
+        stored = review.evidence_keys(conn, [str(r["id"]) for r in rows])
+        keys = {cid: [rename(k) for k in found] for cid, found in stored.items()}
+    fps = review.fingerprints(conn, rows, anchors, keys)
     out = {}
     for r in rows:
         cid = str(r["id"])
@@ -349,6 +354,19 @@ def _move_groups(conn, project_id: str, before: dict[str, dict], after: dict[str
         if g["signoff_fingerprint"] == old and old != new:
             conn.execute("UPDATE validation_groups SET signoff_fingerprint = %s WHERE id = %s",
                          (new, g["id"]))
+
+
+def claim_states(conn, project_id: str, rename=None) -> dict[str, dict]:
+    """The project's live claims as ``carry_fingerprints`` compares them (``_claims``)."""
+    return _claims(conn, project_id, rename)
+
+
+def carry_fingerprints(conn, project_id: str, before: dict[str, dict]) -> None:
+    """Every stored review, check and sign-off fingerprint that matched ``before`` (claim id → state, as
+    ``claim_states`` gives it, ``id`` as the group fingerprint names the claim) moves to the claim's
+    fingerprint now; an imported project uses this after its ids changed (projects/archive)."""
+    if _move_claims(conn, before, _claims(conn, project_id), set(before)):
+        _move_groups(conn, project_id, before, _claims(conn, project_id), set())
 
 
 def _settle_claims(conn, before: dict[str, dict], report: list[dict], claim_ids: set[str]) -> None:

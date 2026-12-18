@@ -3,7 +3,8 @@
 Papers analysed while ``EMBED_MODEL`` was off (or whose embedding run stopped early) keep their
 chunks without vector; search then only has its keyword arms. This embeds exactly those chunks,
 paper by paper, with the same robust client as ingest (:mod:`.embed`), and refreshes each paper's
-``metadata.ingest.embedding`` summary so the Processing tab shows the new count.
+``metadata.ingest.embedding`` summary so the Processing tab shows the new count. The worker job
+``embed_missing`` does the same for one paper.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import logging
 
 from psycopg.types.json import Jsonb
 
-from .. import db
+from .. import db, jobs
 from .embed import embed_texts, enabled, to_pgvector
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,16 @@ def embed_paper(paper_id: str) -> tuple[int, int]:
                 done += 1
         _summary(conn, paper_id, outcome.stopped)
     return done, len(chunks) - done
+
+
+@jobs.handler("embed_missing", model="embed")
+def embed_missing_job(payload: dict) -> dict:
+    """One paper's passages without vector (queued by a project import whose archive was embedded with
+    another model, projects/archive)."""
+    if not enabled():
+        return {"embedded": 0, "skipped": "EMBED_MODEL is not set"}
+    done, missing = embed_paper(str(payload["paper_id"]))
+    return {"embedded": done, "missing": missing}
 
 
 def run(paper_id: str | None = None) -> int:

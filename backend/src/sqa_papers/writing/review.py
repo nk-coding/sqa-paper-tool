@@ -110,10 +110,13 @@ def context_fingerprint(around: dict | None) -> str:
     return hashlib.sha256(normalise((around or {}).get("before") or "").encode()).hexdigest()[:16]
 
 
-def current(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, tuple[str | None, str | None]]:
+def current(conn, rows: list[dict], anchors: dict[str, dict],
+            keys: dict[str, list[str]] | None = None) -> dict[str, tuple[str | None, str | None]]:
     """claim id → (its current fingerprint, its context fingerprint); ``(None, None)`` when orphaned.
-    ``rows`` are claim rows, ``anchors`` their resolved anchors (API JSON) by anchor id."""
-    keys = evidence_keys(conn, [str(r["id"]) for r in rows])
+    ``rows`` are claim rows, ``anchors`` their resolved anchors (API JSON) by anchor id; ``keys`` the
+    evidence keys to use instead of the stored ones (an import computes the fingerprints the archive's
+    ids gave)."""
+    keys = evidence_keys(conn, [str(r["id"]) for r in rows]) if keys is None else keys
     around = surroundings(conn, list(anchors.values()))
     out: dict[str, tuple[str | None, str | None]] = {}
     for r in rows:
@@ -128,10 +131,11 @@ def current(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, tuple
     return out
 
 
-def fingerprints(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, str | None]:
+def fingerprints(conn, rows: list[dict], anchors: dict[str, dict],
+                 keys: dict[str, list[str]] | None = None) -> dict[str, str | None]:
     """claim id → its current fingerprint (None: orphaned) for claim ``rows`` whose resolved anchors
-    (API JSON) ``anchors`` holds by anchor id."""
-    return {k: fp for k, (fp, _ctx) in current(conn, rows, anchors).items()}
+    (API JSON) ``anchors`` holds by anchor id (``keys``: see ``current``)."""
+    return {k: fp for k, (fp, _ctx) in current(conn, rows, anchors, keys).items()}
 
 
 def check_due(row: dict, fp: str | None, context_fp: str | None) -> bool:
