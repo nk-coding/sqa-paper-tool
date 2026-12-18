@@ -2,7 +2,8 @@
 /**
  * Row actions of a project in the list: "Tags…" (the user's own tags, a popover at the menu button),
  * copy (owner, ADR 3 §7), archive / restore (editors), delete with confirm (owner). `open()` opens the
- * menu from elsewhere (a long press on the row, ADR 7 §2).
+ * menu from elsewhere (a long press on the row, ADR 7 §2). The root is a fragment (menu + delete
+ * dialog), so attributes such as the row's `class` go to the menu button.
  */
 import { nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -18,6 +19,7 @@ import ProjectTagsPicker from "@/components/projects/ProjectTagsPicker.vue";
 import type { ProjectTag } from "@/lib/projectTags";
 import type { ProjectSummary } from "@/lib/writing/types";
 
+defineOptions({ inheritAttrs: false });
 const props = defineProps<{ project: ProjectSummary; tags: ProjectTag[] }>();
 const emit = defineEmits<{
     act: [action: "archive" | "restore" | "delete" | "copy"];
@@ -51,7 +53,7 @@ function tagsClosed(event: Event) {
         <DropdownMenu v-model:open="menuOpen">
             <PopoverAnchor as-child>
                 <DropdownMenuTrigger as-child>
-                    <TooltipButton ref="trigger" variant="ghost" size="icon-sm" align="end" :tooltip="t('editor.projects.actions')" data-testid="project-row-menu">
+                    <TooltipButton ref="trigger" v-bind="$attrs" variant="ghost" size="icon-sm" align="end" :tooltip="t('editor.projects.actions')" data-testid="project-row-menu">
                         <Ellipsis class="size-4" />
                     </TooltipButton>
                 </DropdownMenuTrigger>
