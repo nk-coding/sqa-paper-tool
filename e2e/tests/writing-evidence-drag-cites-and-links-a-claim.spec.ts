@@ -3,6 +3,7 @@ import {
     test, expect, uniq, apiProject, readySamplePaper, railItem, waitForEditor, editorText, expectDecoratedText, editorContent,
     expectEditorText,
 } from "../fixtures";
+import { WEB_URL } from "../ports";
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -150,7 +151,9 @@ test("viewers get no draggable items and their editor refuses a dropped item", a
         await page.getByLabel("Password").fill("viewer-pass-1");
         await page.getByRole("button", { name: "Sign in" }).click();
         await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
-        expect((await page.request.post(`/api/invitations/${invitation.id}/accept`)).ok()).toBeTruthy();
+        // A cookie write from outside the page carries the app's Origin, as the browser's would (auth.md, "Origin check").
+        const accept = await page.request.post(`/api/invitations/${invitation.id}/accept`, { headers: { Origin: WEB_URL } });
+        expect(accept.ok()).toBeTruthy();
         await page.goto(`/p/${id}/related/${paper.id}`);
         await openTab(page, /Figures/);
         await expect(page.locator("li[data-item-key='fig:1']")).toBeVisible();

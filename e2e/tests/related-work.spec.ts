@@ -11,7 +11,7 @@ async function useExistingIfAsked(page: Page): Promise<void> {
     if (await prompt.isVisible()) await prompt.getByRole("button", { name: "Use it" }).click();
 }
 
-test("a related-work-only project registers a paper by arXiv id; a second project is offered to reuse it", async ({ api, authedPage: page }) => {
+test("a related-work-only project registers a paper by arXiv id; a second project adding it gets its own row and no hint of the first", async ({ api, authedPage: page }) => {
     // A new project without a manuscript: related work is its home, there are no files.
     const title = uniq("Related");
     await page.goto("/");
@@ -46,17 +46,20 @@ test("a related-work-only project registers a paper by arXiv id; a second projec
     await expect(main.locator("[data-related-paper]")).toBeVisible();
     await expect(row.getByRole("link")).toHaveAttribute("aria-current", "page");
 
-    // Another project adds the same id from the side panel: "already uploaded — use it?".
+    const firstPaperId = page.url().match(/\/related\/([0-9a-f-]+)$/)![1];
+
+    // Another project adds the same id: it gets a row of its own, and nothing tells it that another
+    // project holds the paper (ADR 3 §2: each project owns its rows, no existence oracle).
     const other = await apiRelatedProject(api, uniq("Reuse"));
     await page.goto(`/p/${other.id}/related`);
     await add.getByRole("textbox").fill("arXiv:1512.03385");
     await add.getByRole("button", { name: "Add", exact: true }).click();
-    const prompt = page.locator("[data-reuse-prompt]");
-    await expect(prompt).toContainText("This paper was already uploaded");
-    await prompt.getByRole("button", { name: "Use it" }).click();
     await expect(list.locator("[data-paper]", { hasText: /1512\.03385|Deep Residual/ })).toBeVisible();
-    const papers = await (await api.get(`/api/projects/${other.id}/papers`)).json();
-    expect(papers).toEqual([expect.objectContaining({ source: "reuse" })]);
+    await expect(page.locator("[data-reuse-prompt]")).toHaveCount(0);
+    const papers: { id: string; source: string }[] = await (await api.get(`/api/projects/${other.id}/papers`)).json();
+    expect(papers).toHaveLength(1);
+    expect(papers[0].id).not.toBe(firstPaperId);
+    expect(papers[0].source).not.toBe("reuse");
 });
 
 test("an uploaded PDF is analysed (GROBID), searchable and opens in the reader; the folded list comes back from the main area", async ({ api, authedPage: page }) => {

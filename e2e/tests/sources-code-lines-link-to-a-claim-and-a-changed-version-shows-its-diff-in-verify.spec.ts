@@ -16,7 +16,7 @@ const SLOW = { timeout: 30_000 };
 const sourceLine = (scope: Page | ReturnType<Page["locator"]>, text: string) => scope.locator(".view-line", { hasText: text });
 
 async function claimOf(api: APIRequestContext, projectId: string, claimId: string) {
-    const claims: { id: string; review: { status: string }; evidence: Record<string, unknown>[] }[] =
+    const claims: { id: string; fingerprint: string; review: { status: string }; evidence: Record<string, unknown>[] }[] =
         await (await api.get(`/api/projects/${projectId}/claims`)).json();
     return claims.find((c) => c.id === claimId)!;
 }
@@ -86,7 +86,8 @@ test("lines of an uploaded code file link to a claim, Verify shows them, and a c
     await expect(pane.locator("[data-verify-source-diff]")).toHaveCount(0); // nothing changed yet
 
     // Someone verifies the claim; then a new version changes a cited line (and shifts the span down).
-    expect((await api.put(`/api/projects/${id}/claims/${claimId}/review`, { data: { state: "verified" } })).ok()).toBeTruthy();
+    const { fingerprint } = await claimOf(api, id, claimId); // a verification names what the person saw
+    expect((await api.put(`/api/projects/${id}/claims/${claimId}/review`, { data: { state: "verified", fingerprint } })).ok()).toBeTruthy();
     await page.goto(`/p/${id}/sources/${encodeURIComponent(key)}`);
     const sourceRow = page.locator(`[data-sources-panel] [data-source="${key}"]`);
     await sourceRow.hover();
