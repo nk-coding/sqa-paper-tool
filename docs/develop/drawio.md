@@ -141,7 +141,9 @@ border, images embedded):
 
 1. `PostConfig.js` switches draw.io's HTML labels to native SVG `<text>` during the export, so no
    `foreignObject` reaches the PDF.
-2. `prepareSvg` resolves CSS variables to their light fallback, drops the dark-mode `<style>`,
+2. `prepareSvg` resolves CSS variables to their light fallback and `light-dark(light, dark)` to its
+   light colour (draw.io writes every shape's fill and stroke that way, as an inline style that wins
+   over the attributes; svg2pdf.js cannot read it and drew the shapes empty), drops the dark-mode `<style>`,
    picks the non-`foreignObject` branch of every `<switch>`, drops the "viewer does not support"
    notice and maps fonts to the PDF standard fonts (Helvetica by default, Times, Courier). Then it
    sanitises the SVG (`sanitizeSvg`: DOMPurify with the SVG profile, in place; `href`s other than

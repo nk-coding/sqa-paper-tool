@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pdfFontFamily, prepareSvg, svgSize, svgToPdf } from "./svgToPdf";
+import { pdfFontFamily, plainStyle, prepareSvg, svgSize, svgToPdf } from "./svgToPdf";
 import { layoutText } from "./svgText";
 
 /** Shaped like draw.io's SVG export: adaptive colours, a label in a switch, the viewer notice. */
@@ -23,6 +23,16 @@ describe("SVG to PDF", () => {
         expect(svg.querySelector("rect")!.getAttribute("style")).toBe("fill: #ffffff; stroke: rgb(0, 0, 0);");
         expect(svgSize(svg)).toEqual({ width: 390, height: 70 });
         expect(() => prepareSvg("<html/>")).toThrow();
+    });
+
+    it("draws shapes whose colours draw.io writes as light-dark() in their light colour", () => {
+        // As draw.io 29 exports a box and an arrow head: the style overrides the attributes.
+        const svg = prepareSvg(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60">
+<rect x="4" y="4" width="180" height="44" fill="#f1f5f9" stroke="#334155" style="fill: light-dark(rgb(241, 245, 249), rgb(23, 27, 30)); stroke: light-dark(rgb(51, 65, 85), rgb(172, 184, 201));"/>
+<path d="M 0 0 L 5 5 Z" fill="#64748b" style="fill: light-dark(#64748b, var(--ge-dark, #7e8c9f)); stroke-width: 2;"/></svg>`);
+        expect(svg.querySelector("rect")!.getAttribute("style")).toBe("fill: rgb(241, 245, 249); stroke: rgb(51, 65, 85);");
+        expect(svg.querySelector("path")!.getAttribute("style")).toBe("fill: #64748b; stroke-width: 2;");
+        expect(plainStyle("stroke: light-dark(red,blue)")).toBe("stroke: red");
     });
 
     it("names every font by the PDF standard font that stands in for it, Helvetica by default", () => {

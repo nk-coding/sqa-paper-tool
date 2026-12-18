@@ -5,7 +5,8 @@
  * exports SVG but no PDF without a server; loaded only when a PDF is written.
  *
  * `prepareSvg` first makes the SVG plain enough for svg2pdf: CSS variables resolved to their
- * fallback, `<switch>` resolved to the content a viewer without foreignObject shows (draw.io's text
+ * fallback and `light-dark(light, dark)` to its light colour (draw.io writes every shape's fill and
+ * stroke that way; svg2pdf cannot read it and drew the shapes without either), `<switch>` resolved to the content a viewer without foreignObject shows (draw.io's text
  * fallback for labels it could not turn into SVG text), the "cannot display" notice dropped, and
  * every font named by the standard font that stands in for it (svg2pdf would take Times for any
  * name it does not know, "Helvetica" included). Then the text is laid out with the PDF fonts'
@@ -24,10 +25,18 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 /** `var(--name, fallback)` with a fallback that may hold one level of parentheses (`rgb(…)`). */
 const CSS_VAR = /var\(--[\w-]+\s*,\s*((?:[^()]|\([^()]*\))*)\)/g;
 
+/** `light-dark(light, dark)` with colours that may hold one level of parentheses (`rgb(…)`). */
+const LIGHT_DARK = /light-dark\(\s*((?:[^(),]|\([^()]*\))+?)\s*,(?:[^()]|\([^()]*\))*\)/g;
+
+/** A style with CSS variables at their fallback and adaptive colours at their light one (PDFs are light). */
+export function plainStyle(style: string): string {
+    return style.replace(CSS_VAR, (_, fallback: string) => fallback.trim()).replace(LIGHT_DARK, (_, light: string) => light.trim());
+}
+
 function resolveVariables(svg: Element): void {
     for (const el of [svg, ...svg.querySelectorAll("[style]")]) {
         const style = el.getAttribute("style");
-        if (style?.includes("var(")) el.setAttribute("style", style.replace(CSS_VAR, (_, fallback: string) => fallback.trim()));
+        if (style && /var\(|light-dark\(/.test(style)) el.setAttribute("style", plainStyle(style));
     }
     for (const style of [...svg.querySelectorAll("style")]) {
         if (style.textContent?.includes("light-dark(")) style.remove();
