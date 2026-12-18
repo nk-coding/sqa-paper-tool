@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import { baseName, dirName, findByPath, previewKind } from "@/lib/writing/tree";
+import { colorizedLines } from "@/components/editor/monaco/colorize";
 import MobileTopBar from "../MobileTopBar.vue";
 import MobileFileTree from "./MobileFileTree.vue";
 
@@ -38,17 +39,25 @@ const shows = computed(() => {
 });
 const rawUrl = computed(() => (file.value ? session.api.rawUrl(file.value.id, file.value.updated_at ?? undefined) : ""));
 const lines = ref<string[] | null>(null);
+/** The same lines coloured like the editor, once Monaco has tokenized them (plain until then). */
+const coloured = ref<string[] | null>(null);
 const error = ref<string | null>(null);
 watch(() => [file.value?.id, file.value?.updated_at] as const, async () => {
     const f = file.value;
     lines.value = null;
+    coloured.value = null;
     error.value = null;
     if (!f || f.kind !== "text") return;
+    let text: string;
     try {
-        lines.value = (await fetchProjectText(session, f.id, f.updated_at ?? null)).split("\n");
+        text = await fetchProjectText(session, f.id, f.updated_at ?? null);
+        lines.value = text.split("\n");
     } catch (err) {
         error.value = errorText(err);
+        return;
     }
+    const html = await colorizedLines(text, f.path).catch(() => null);
+    if (file.value?.id === f.id && html?.length === lines.value.length) coloured.value = html;
 }, { immediate: true });
 const findable = ref<InstanceType<typeof Findable> | null>(null);
 const back = computed(() => (path.value && shell ? shell.to("files") : shell?.guest ? null : { name: "projects" }));
@@ -91,7 +100,9 @@ const back = computed(() => (path.value && shell ? shell.to("files") : shell?.gu
                     <div class="min-h-0 flex-1 overflow-auto py-2 font-mono text-[13px] leading-5" data-file-text>
                         <div v-for="(l, i) in lines" :key="i" class="flex">
                             <span class="w-10 shrink-0 pr-2 text-right text-muted-foreground select-none">{{ i + 1 }}</span>
-                            <span class="min-w-0 pr-3 whitespace-pre-wrap break-words">{{ l || " " }}</span>
+                            <!-- eslint-disable-next-line vue/no-v-html -- escaped by Monaco's colorizer (colorize.ts) -->
+                            <span v-if="coloured" class="min-w-0 pr-3 whitespace-pre-wrap break-words" v-html="coloured[i] || ' '" />
+                            <span v-else class="min-w-0 pr-3 whitespace-pre-wrap break-words">{{ l || " " }}</span>
                         </div>
                     </div>
                 </Findable>

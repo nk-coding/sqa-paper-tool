@@ -8,13 +8,16 @@ const PNG = Buffer.from(
     "base64",
 );
 
+const INTRO = "\\section{Intro} Hello. % x < y & <b>z</b>\n";
+
 /**
  * ADR 7 §3 on a phone: Files (from More) is the project's tree — folders first, their files indented
- * below them, a tap on a folder folds it — and every file opens: text read-only with line numbers, a
- * PDF in the phone's PDF viewer, an image as a picture.
+ * below them, a tap on a folder folds it — and every file opens: text read-only with line numbers and
+ * coloured like the editor (Monaco's colorizer; markup in the text stays text), a PDF in the phone's
+ * PDF viewer, an image as a picture.
  */
 test("the files form a tree, and a PDF or an image opens in a viewer", async ({ api, authedPage: page }) => {
-    const { id } = await apiProject(api, uniq("PhoneFiles"), { "main.tex": MAIN, "sections/intro.tex": "Hello.\n" });
+    const { id } = await apiProject(api, uniq("PhoneFiles"), { "main.tex": MAIN, "sections/intro.tex": INTRO });
     for (const [path, name, mimeType, buffer] of [
         ["figures/paper.pdf", "paper.pdf", "application/pdf", fs.readFileSync(SAMPLE_PDF)],
         ["figures/mark.png", "mark.png", "image/png", PNG],
@@ -50,5 +53,10 @@ test("the files form a tree, and a PDF or an image opens in a viewer", async ({ 
 
     await page.locator("[data-mobile-back]").tap();
     await page.locator('[data-file-row="sections/intro.tex"]').tap();
-    await expect(page.locator("[data-file-text]")).toContainText("Hello.");
+    const text = page.locator("[data-file-text]");
+    await expect(text).toContainText("Hello. % x < y & <b>z</b>");
+    await expect(text.locator("b")).toHaveCount(0);
+    await expect(text.locator("[class*=mtk]").first()).toBeVisible({ timeout: 15_000 });
+    const colours = await text.locator("[class*=mtk]").evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).color)).size);
+    expect(colours, "command, text and comment in different colours").toBeGreaterThanOrEqual(2);
 });

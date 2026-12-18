@@ -332,7 +332,9 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
 - **Files.** `MobileFiles` shows the project's tree (`MobileFileTree`: `buildTree` and `visibleRows`
   as on the desktop, folders first and indented, a folder row a disclosure button that folds on tap;
   all start open, the folded ones are kept while a file is open). A file opens by its kind: text
-  read-only with line numbers and find (no Monaco on a phone), a PDF in the same `PdfViewer` as the
+  read-only with line numbers and find, coloured like the editor (no editor on a phone: Monaco's
+  colorizer alone, `editor/monaco/colorize.ts`, tokenizes it in Monaco's lazy chunk and returns
+  escaped HTML per line; the text shows plain until it is done), a PDF in the same `PdfViewer` as the
   PDF tab (`touch`, pinch zoom, find), an image as a picture, anything else with its download. All
   of them come from the file's `raw` route, so no endpoint is new.
 - **Literature.** The desktop panel across the screen (`RelatedPanel`); its paper count moves into
