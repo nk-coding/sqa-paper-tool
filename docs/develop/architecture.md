@@ -288,7 +288,8 @@ shows the review margin.
 **Sheets** (`ui/sheet`). Threads, review items, citations, figures, menus, the page's review items,
 chats and the account open in one bottom sheet on reka Dialog. It has:
 
-- a drag handle; swipe down to close (`sheetDrag.ts`);
+- a drag handle; swipe down to close (`sheetDrag.ts`): a sheet let go far enough leaves downwards
+  from where the finger left it, it never jumps back up first;
 - a focus trap that gives the focus back on close;
 - safe-area insets and the `motion-sheet` role;
 - `full` for full-height sheets.
@@ -376,7 +377,10 @@ controls to 44 px) does not apply on a phone.
 Hover-only affordances get a tap equivalent:
 
 - Every reka tooltip opens on long-press on a phone (`ui/tooltip/TooltipTrigger.vue`,
-  `lib/longPress.ts`).
+  `lib/longPress.ts`). A hint never hangs: only keyboard focus opens one (the provider's
+  `ignoreNonKeyboardFocus`), so the focus a closing sheet or dialog hands back to its trigger, or a
+  tap's late focus, does not; any touch closes a hint that is open. Guard:
+  `mobile-a-sheet-swiped-away-leaves-downwards-and-its-trigger-shows-no-hint.spec.ts`.
 - A row's hover actions are revealed by a "…" button or a long-press on the row
   (`RowActionsToggle`, `data-actions-open`).
 - Hover-only buttons elsewhere are shown (`phone:opacity-100`).
@@ -518,6 +522,12 @@ between pages do not grow with the zoom and narrow pages are centred, so a share
 drifted by a gap per page above. After the zoom the column is laid out again (next tick) and the
 scroller is moved so the place is back under the pointer. Wheel steps are gathered per frame.
 Guard: `zoomingKeepsThePlaceUnderThePointerWhereItIs.test.ts`.
+
+While a zoom runs, a page CSS-scales its last raster (the bridge) and re-rasters a few times a second
+(`PdfPage.vue`). A new raster lands before its text layer, and the marks (evidence, review items,
+search hits) are repainted only after that layer; until then the mark layer scales the boxes painted
+for the old raster onto the new one (`markScale`), so the marks stay on their words in every frame.
+Guard: `a-mark-on-a-pdf-page-stays-on-its-words-in-every-frame-of-a-zoom.spec.ts`.
 
 **Links** (`pdfLinks.ts`, `PdfLinkLayer.vue`). The viewer drew no annotations at all, so the
 links hyperref puts into the manuscript (citations, `\ref`, the table of contents, `\url`) and

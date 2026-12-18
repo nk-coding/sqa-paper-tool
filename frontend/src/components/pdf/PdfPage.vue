@@ -102,6 +102,12 @@ const box = computed(() => {
 // settled — the common, transform-free case.
 const bridgeScale = computed(() => (renderScale.value ? props.scale / renderScale.value : 1));
 
+// The raster scale the highlight boxes were painted at (0 = none painted). A new raster lands
+// before its text layer (async), and only then are the marks repainted: until that, the layer
+// scales its old boxes onto the new raster, so the marks never lag behind the page during a zoom.
+const paintedScale = ref(0);
+const markScale = computed(() => (paintedScale.value && renderScale.value ? renderScale.value / paintedScale.value : 1));
+
 // Text layer output kept for the search painter: item strings (for matching) and
 // the aligned DOM spans (for geometry). Rebuilt on every (re)render.
 let textInfo: { text: string; starts: number[]; divs: HTMLElement[] } | null = null;
@@ -261,6 +267,7 @@ function paintHighlights() {
     const container = rootEl.value;
     if (!layer || !container) return;
     layer.replaceChildren();
+    paintedScale.value = renderScale.value;
     if (!textInfo) return;
 
     const base = container.getBoundingClientRect();
@@ -377,7 +384,7 @@ function itemAt(e: MouseEvent): string | null {
     const root = rootEl.value;
     if (!itemHits.length || !root) return null;
     const base = root.getBoundingClientRect();
-    const s = bridgeScale.value || 1;
+    const s = (bridgeScale.value || 1) * markScale.value;
     return markKeyAt(itemHits, (e.clientX - base.left) / s, (e.clientY - base.top) / s);
 }
 
@@ -471,6 +478,7 @@ function release() {
     }
     textLayerEl.value?.replaceChildren();
     highlightEl.value?.replaceChildren();
+    paintedScale.value = 0;
     itemHits = [];
     textInfo = null;
     rendered.value = false;
@@ -531,7 +539,11 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
         >
             <canvas ref="canvasEl" class="block" />
             <div ref="textLayerEl" class="pdf-text-layer" />
-            <div ref="highlightEl" class="pointer-events-none absolute inset-0" />
+            <div
+                ref="highlightEl"
+                class="pointer-events-none absolute inset-0 origin-top-left"
+                :style="{ transform: markScale === 1 ? undefined : `scale(${markScale})` }"
+            />
         </div>
         <PdfLinkLayer :page="page" @follow="(t) => emit('link', t)" @hover="(l, b) => emit('linkHover', l, b)" />
     </div>
