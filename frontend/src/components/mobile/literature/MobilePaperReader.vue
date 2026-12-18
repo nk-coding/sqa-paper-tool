@@ -3,7 +3,9 @@
  * A paper of the literature on a phone (ADR 7 §3): **Text** (the default; the extracted structure
  * reflowed, evidence the project cites marked, figures full screen on tap) or **PDF** (pinch zoom),
  * the outline in a sheet, and "Ask the agent" (a new chat scoped to the paper); the switch and the
- * ask share one slim bar above the paper (ReaderBar). `?item=<key>`
+ * ask share one slim bar above the paper (ReaderBar). A paper without a PDF says so and lets an
+ * editor upload one; a PDF whose analysis is still running or failed opens in the PDF view, the Text
+ * view saying why it is empty. `?item=<key>`
  * (search hits, citations, agent links) opens the item in either view. Share-link guests read no paper,
  * as on the desktop.
  */
@@ -11,7 +13,8 @@ import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { ListTree } from "@lucide/vue";
+import { ListTree, Upload } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
@@ -38,7 +41,11 @@ const { ctx, store } = useRelatedPapers();
 const paperId = computed(() => String(route.params.paperId ?? ""));
 const paper = computed(() => store.byId(paperId.value));
 const ready = computed(() => paper.value?.state === "ready" && !!paper.value.current_file_id);
+const hasPdf = computed(() => !!paper.value?.current_file_id);
+/** Text while there is text to read, else the PDF; chosen per paper, so an analysis finishing
+ *  while the PDF is read does not switch the view under the reader. */
 const mode = ref<ReaderMode>("text");
+watch(() => [paperId.value, !!paper.value] as const, () => (mode.value = ready.value || !hasPdf.value ? "text" : "pdf"), { immediate: true });
 const meta = computed(() => {
     const p = paper.value;
     return p ? [authorShort(p.authors), p.year, p.key && `[${p.key}]`].filter(Boolean).join(" · ") : "";
@@ -92,6 +99,26 @@ const figure = ref<FloatBlock | null>(null);
 const figureOpen = computed({ get: () => !!figure.value, set: (on: boolean) => void (on || (figure.value = null)) });
 const openEvidence = (mark: EvidenceMark) => a.store.focusItem("claim", mark.claimIds[0], false);
 
+/** An editor's PDF for a paper without one (as the desktop reader's drop zone). */
+const picker = ref<HTMLInputElement | null>(null);
+const uploading = ref(false);
+const uploadError = ref<string | null>(null);
+async function picked(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || !ctx.api.value || !ctx.canEdit.value) return;
+    uploading.value = true;
+    uploadError.value = null;
+    try {
+        store.upsert((await ctx.api.value.upload(file, { paperId: paperId.value })).paper);
+    } catch (err) {
+        uploadError.value = t("library.add.uploadFailed", { detail: errorText(err) });
+    } finally {
+        uploading.value = false;
+    }
+}
+
 function ask() {
     chat.reset();
     void router.push(ctx.to("chat", {}, { papers: paperId.value }));
@@ -112,11 +139,23 @@ function ask() {
         <div class="sheet mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">
             <p v-if="!paper" class="p-6 text-sm text-muted-foreground">{{ store.loading ? t("shell.common.loading") : t("library.paper.notInProject") }}</p>
             <p v-else-if="ctx.guest" class="p-6 text-sm text-muted-foreground">{{ t("library.paper.membersOnly") }}</p>
-            <p v-else-if="!ready" class="p-6 text-sm text-muted-foreground">{{ t("mobile.reader.notReady") }}</p>
+            <div v-else-if="!hasPdf" class="flex flex-col items-start gap-3 p-6 text-sm text-muted-foreground" data-reader-no-pdf>
+                <p>{{ ctx.canEdit.value ? t("mobile.reader.noPdf") : t("library.paper.noPdfReadOnly") }}</p>
+                <template v-if="ctx.canEdit.value">
+                    <Button variant="outline" size="sm" :disabled="uploading" data-reader-upload @click="picker?.click()">
+                        <Upload />{{ uploading ? t("shell.common.loading") : t("library.row.uploadPdf") }}
+                    </Button>
+                    <input ref="picker" type="file" accept="application/pdf,.pdf" class="hidden" @change="picked" />
+                </template>
+                <p v-if="uploadError" class="text-destructive">{{ uploadError }}</p>
+            </div>
             <template v-else>
                 <ReaderBar v-model="mode" @ask="ask" />
                 <div v-if="mode === 'text'" class="min-h-0 flex-1 overflow-y-auto">
-                    <p v-if="textError" class="p-6 text-sm text-destructive">{{ textError }}</p>
+                    <p v-if="!ready" class="p-6 text-sm text-muted-foreground" data-reader-not-analysed>
+                        {{ paper.state === "failed" ? t("mobile.reader.failed") : t("mobile.reader.notReady") }}
+                    </p>
+                    <p v-else-if="textError" class="p-6 text-sm text-destructive">{{ textError }}</p>
                     <p v-else-if="!blocks" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
                     <PaperText v-else :blocks="blocks" :marks="marks" :image-url="imageUrl" :focus="focus" @figure="(b) => (figure = b)" @evidence="openEvidence" />
                 </div>
