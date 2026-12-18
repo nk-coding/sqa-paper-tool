@@ -74,26 +74,33 @@ def evidence_keys(conn, claim_ids: list[str]) -> dict[str, list[str]]:
     return out
 
 
-def sentences(conn, anchors: list[dict]) -> dict[str, str]:
-    """anchor id → the source text of the sentence(s) enclosing the anchored passage
-    (``latex.sentence_around``, widened to the passage), comments included; each file is read once.
-    Orphaned anchors are left out."""
+def surroundings(conn, anchors: list[dict]) -> dict[str, dict]:
+    """anchor id → ``{sentence, before, heading}``: the source text of the sentence(s) enclosing the
+    anchored passage (``latex.context_finder``, widened to the passage, comments included), the
+    sentences before it in its paragraph and the last heading before it in the file (the checker's
+    context); each file is read once. Orphaned anchors are left out."""
     from . import project as P
 
     by_file: dict[str, list[dict]] = {}
     for a in anchors:
         if a and a.get("state") != "orphaned" and a.get("file_id") and a.get("start") is not None:
             by_file.setdefault(str(a["file_id"]), []).append(a)
-    out: dict[str, str] = {}
+    out: dict[str, dict] = {}
     for file_id, placed in by_file.items():
         text = P.read_text(conn, file_id)
-        around = latex.sentence_finder(text)
+        find = latex.context_finder(text)
         for a in placed:
             start, end = int(a["start"]), int(a.get("end") or a["start"])
             if 0 <= start <= end <= len(text):
-                s, e = around(start, end)
-                out[str(a["id"])] = text[min(s, start):max(e, end)]
+                found = find(start, end)
+                out[str(a["id"])] = {"sentence": text[slice(*found["sentence"])],
+                                     "before": text[slice(*found["before"])], "heading": found["heading"]}
     return out
+
+
+def sentences(conn, anchors: list[dict]) -> dict[str, str]:
+    """anchor id → the source text of the sentence(s) enclosing the anchored passage (``surroundings``)."""
+    return {k: v["sentence"] for k, v in surroundings(conn, anchors).items()}
 
 
 def fingerprints(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, str | None]:

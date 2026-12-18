@@ -143,6 +143,39 @@ def sentence_finder(text: str) -> Callable[[int, int], tuple[int, int]]:
     return around
 
 
+CONTEXT_SENTENCES = 2  # sentences before a claim the checker reads as context (same paragraph only)
+
+
+def context_finder(text: str) -> Callable[[int, int], dict]:
+    """For many ranges of one text: ``{sentence: (start, end), before: (start, end), heading}`` — the
+    sentence(s) enclosing the range (as :func:`sentence_finder`, widened to the range), up to
+    ``CONTEXT_SENTENCES`` sentences before it within its paragraph (a blank line or a structural
+    command such as ``\\section`` ends a paragraph) and the title of the last heading before it in this
+    file. The checker reads them as context: what "it" or "this method" refers to, which field is meant."""
+    from .outline import headings_in
+
+    bounds = boundaries(text, find_cites(text))
+    starts = sorted(nxt for _prev, nxt in bounds)
+    ends = sorted(prev for prev, _nxt in bounds)
+    flat = mask_comments(text)
+    breaks = sorted(m.end() for m in (*_PARAGRAPH.finditer(flat), *_STRUCTURE.finditer(flat)))
+    heads = headings_in(text)
+    head_at = [at for at, _title in heads]
+
+    def find(start: int, end: int) -> dict:
+        s = starts[bisect.bisect_right(starts, start) - 1]
+        e = ends[bisect.bisect_left(ends, end)]
+        s, e = _trim_sentence(text, s, e)
+        s, e = min(s, start), max(e, end)
+        para = breaks[bisect.bisect_right(breaks, s) - 1] if breaks and breaks[0] <= s else 0
+        earlier = starts[bisect.bisect_left(starts, para):bisect.bisect_left(starts, s)]
+        before = max(para, earlier[-CONTEXT_SENTENCES] if len(earlier) >= CONTEXT_SENTENCES else para)
+        h = bisect.bisect_right(head_at, start) - 1
+        return {"sentence": (s, e), "before": (before, s), "heading": heads[h][1] if h >= 0 else None}
+
+    return find
+
+
 def _trim_sentence(text: str, s: int, e: int) -> tuple[int, int]:
     while s < e and text[s].isspace():
         s += 1

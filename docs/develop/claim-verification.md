@@ -153,11 +153,31 @@ the project's rule at its top and marks every self-verification and self-sign-of
 
 `link_check.check_claim(project_id, claim_id)`:
 
-1. Reads the anchored sentence (`latex.strip_cites`) and the text of every evidence item (sentences,
-   captions; confidential papers included — internal, behind the llm-proxy) in one short transaction.
+1. Reads the anchored passage (`latex.strip_cites`), its **context** and the text of every evidence
+   item (sentences, captions; confidential papers included — internal, behind the llm-proxy) in one
+   short transaction. The context (`review.surroundings` → `latex.context_finder`) is the title of the
+   last heading before the claim in its file, up to two sentences before it in its paragraph (never
+   across a blank line or a structural command such as `\section`, at most `MAX_CONTEXT_CHARS`, cut at
+   its start) and, when the claim covers only part of a sentence, the whole sentence.
 2. Asks the judge (system prompt with the `VERIFY_JUDGE` marker, so the offline mock answers by word
-   overlap) with the items as numbered candidates; `access.verify.parse_verdict` drops invented keys
-   and `apply_number_check` downgrades `supported` when a number of the sentence is missing. Labels
+   overlap) with the items as numbered candidates. The user message is
+
+   ```text
+   SECTION: <heading>
+   CONTEXT (not judged): <sentences before the claim>
+   SENTENCE (the claim is part of it; the rest is context): <whole sentence>
+   CLAIM: <anchored passage>
+
+   CANDIDATES:
+   [E1] (p. 3) <evidence text>
+   ```
+
+   (lines without content are left out). The system prompt says the context is only for reading —
+   what "it" or "this method" refers to — and the claim alone is judged: the evidence must support the
+   claim, not the context (guard
+   `test_the_checker_reads_the_sentences_before_a_claim_and_its_section_as_context_only.py`). Headings
+   of another file (a section opened in the main file, the claim in an `\input` file) are not looked
+   up. `access.verify.parse_verdict` drops invented keys and `apply_number_check` downgrades `supported` when a number of the sentence is missing. Labels
    map to `supports` / `partly` / `does_not_support` (`refuted` sets `contradicted`); no usable text
    → `cannot_judge`. The first evidence key named is the **decisive** item (address, page, rects).
 3. **Fix**: when the verdict is not `supports`, no person verified the claim and it cites papers of
@@ -777,6 +797,7 @@ over the static text (what the checker judges).
 `test_verify_agents_can_read_but_never_set_verified.py`,
 `test_verify_queue_shows_callers_only_the_evidence_their_claims_view_allows.py`,
 `test_verify_the_checker_runs_after_linking_and_stores_verdicts.py`,
+`test_the_checker_reads_the_sentences_before_a_claim_and_its_section_as_context_only.py`,
 `test_verify_agent_written_sentences_get_evidence_or_are_flagged.py`,
 `test_verify_queue_updates_the_named_claims_and_keeps_counts_exact.py`,
 `test_agents_can_group_claims_but_never_sign_off_a_group.py`,

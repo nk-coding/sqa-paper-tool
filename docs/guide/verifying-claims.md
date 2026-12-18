@@ -21,7 +21,10 @@ This page is about claims in the manuscript. For the citations of the chat's own
 ## The checker
 
 A few seconds after a link is made or changed, an internal model (the **checker**) reads the
-sentence and the linked passages and judges the link:
+sentence and the linked passages and judges the link. It also reads what a reader has in front of
+them — the section heading and the sentence or two before the claim in its paragraph — so a sentence
+that starts with "It …" is understood; that context only helps reading, the checker judges the
+claim itself:
 
 | Verdict | Meaning |
 |---|---|

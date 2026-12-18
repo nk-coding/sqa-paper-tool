@@ -62,3 +62,10 @@ def outline(texts: dict[str, str], main_path: str | None) -> dict:
     unreached = sorted(p for p in texts if p not in seen)
     return {"main_path": main_path, "entries": out, "truncated": len(out) >= MAX_ENTRIES,
             "unreached": unreached}
+
+
+def headings_in(text: str) -> list[tuple[int, str]]:
+    """``(offset, title)`` of every heading in one file's text, in order (comments skipped): the
+    section a claim stands in, for the checker's context (``latex.context_finder``)."""
+    masked = _COMMENT.sub(lambda m: " " * len(m.group(0)), text)
+    return [(m.start(), _braced(masked, m.end())) for m in _HEADING.finditer(masked)]

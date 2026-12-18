@@ -1,12 +1,14 @@
 """The link checker (internal agent): judges whether a claim's evidence supports its sentence.
 
-Per claim it reads the anchored sentence (cite commands stripped) and the text of every evidence item
-(sentences, captions; confidential papers included — this is internal, behind the llm-proxy) and
-asks the judge for ``supports | partly | does_not_support | cannot_judge`` with a short rationale and
-the decisive item. When the link does not hold, no person verified it and the claim cites papers of
-the project, it looks for better evidence in them (``access.verify``) and attaches what supports the
-sentence — as its own change (``claim_evidence.added_via = 'checker'``, no user). It never removes
-evidence, and it never touches a link a person verified (it records its doubt there).
+Per claim it reads the anchored sentence (cite commands stripped), its context (section heading, the
+sentences before it in its paragraph, the whole sentence when the claim is part of one: for reading,
+never judged) and the text of every evidence item (sentences, captions; confidential papers included —
+this is internal, behind the llm-proxy) and asks the judge for ``supports | partly | does_not_support |
+cannot_judge`` with a short rationale and the decisive item. When the link does not hold, no person
+verified it and the claim cites papers of the project, it looks for better evidence in them
+(``access.verify``) and attaches what supports the sentence — as its own change
+(``claim_evidence.added_via = 'checker'``, no user). It never removes evidence, and it never touches a
+link a person verified (it records its doubt there).
 
 Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers, data rows as a
 small table with row numbers, JSON values pretty-printed (each item at most ``MAX_ITEM_CHARS``), HTML
@@ -68,7 +70,11 @@ Answer with one JSON object and nothing else:
 - partially: some of it is stated, other parts are missing, weaker or narrower.
 - refuted: the items contradict the sentence.
 - not_found: the items do not address the sentence.
-List the decisive item first. Keys exactly as given in brackets, at most 3."""
+List the decisive item first. Keys exactly as given in brackets, at most 3.
+The user message may give, before the CLAIM, the SECTION it stands in, the CONTEXT before it in its
+paragraph and the whole SENTENCE when the claim is only part of it. Use them only to understand the
+claim (what "it", "this" or "they" refers to, which method or field is meant); judge the CLAIM alone:
+the evidence must support the claim, not the context."""
 
 
 def _candidate(i: dict) -> str:
@@ -81,10 +87,31 @@ def _candidate(i: dict) -> str:
     return f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['judge_text']}"
 
 
-def _prompt(text: str, items: list[dict]) -> list[dict]:
+MAX_CONTEXT_CHARS = 600  # context before the claim the judge reads (its end, nearest the claim)
+
+
+def context_lines(text: str, context: dict | None) -> list[str]:
+    """The lines before the CLAIM: section heading, the sentences before it in its paragraph and the
+    whole sentence when the claim is only part of it — context for reading, never judged."""
+    context = context or {}
+    heading = latex.strip_cites(context.get("heading") or "")
+    before = latex.strip_cites(context.get("before") or "")
+    if len(before) > MAX_CONTEXT_CHARS:
+        before = before[-MAX_CONTEXT_CHARS:].split(" ", 1)[-1]  # cut at a word
+    sentence = latex.strip_cites(context.get("sentence") or "")
+    lines = [f"SECTION: {heading}"] if heading else []
+    if before:
+        lines.append(f"CONTEXT (not judged): {before}")
+    if sentence and sentence != text:
+        lines.append(f"SENTENCE (the claim is part of it; the rest is context): {sentence}")
+    return lines
+
+
+def _prompt(text: str, items: list[dict], context: dict | None = None) -> list[dict]:
     lines = [_candidate(i) for i in items]
+    head = "".join(f"{line}\n" for line in context_lines(text, context))
     return [{"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"CLAIM: {text}\n\nCANDIDATES:\n" + "\n".join(lines)}]
+            {"role": "user", "content": f"{head}CLAIM: {text}\n\nCANDIDATES:\n" + "\n".join(lines)}]
 
 
 NOTES_BY_PEOPLE = "notes are verified by people"
@@ -159,10 +186,11 @@ def _usable(items: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
     return usable, listed, pictures
 
 
-def judge(text: str, items: list[dict], background: bool = False) -> dict:
+def judge(text: str, items: list[dict], background: bool = False, context: dict | None = None) -> dict:
     """``{verdict, contradicted, rationale, decisive, items[, vision]}`` for a sentence and its evidence:
     the text judge over the readable items and, with ``LLM_VISION_MODEL``, the vision judge over each
-    image; the verdict is the best of them, ``contradicted`` when any refutes (ADR 2 §6)."""
+    image; the verdict is the best of them, ``contradicted`` when any refutes (ADR 2 §6). ``context``
+    (``review.surroundings``: heading, sentences before, whole sentence) is for reading only."""
     usable, listed, pictures = _usable(items)
     if not text.strip():
         return {"verdict": "cannot_judge", "rationale": "The sentence is empty.", "decisive": None,
@@ -170,7 +198,7 @@ def judge(text: str, items: list[dict], background: bool = False) -> dict:
     if not usable and not pictures:
         return {"verdict": "cannot_judge", "rationale": _no_usable(items, listed), "decisive": None,
                 "items": listed}
-    out = _judge_texts(text, usable, listed, background) if usable else None
+    out = _judge_texts(text, usable, listed, background, context) if usable else None
     if not pictures:
         return out
     from ..sources import vision
@@ -178,10 +206,11 @@ def judge(text: str, items: list[dict], background: bool = False) -> dict:
     return _with_vision(out, vision.judge(text, pictures, background), pictures, listed)
 
 
-def _judge_texts(text: str, usable: list[dict], listed: list[dict], background: bool) -> dict:
+def _judge_texts(text: str, usable: list[dict], listed: list[dict], background: bool,
+                 context: dict | None = None) -> dict:
     if background:
         llm_priority.yield_to_turns()
-    raw = llm.chat_completion(_prompt(text, usable), model=settings.llm_model, json_object=True,
+    raw = llm.chat_completion(_prompt(text, usable, context), model=settings.llm_model, json_object=True,
                               max_tokens=600)
     by_key = {e["key"]: e for e in usable}
     verdict = verify.parse_verdict(raw, set(by_key))
@@ -274,8 +303,8 @@ def _inputs(project_id: str, claim_id: str) -> dict | None:
             return None
         items = evidence.for_claims(conn, [str(row["id"])]).get(str(row["id"]), [])
         quote = anchor.get("quote") or ""
-        return {"row": row, "quote": quote, "items": items,
-                "sentence": review.sentences(conn, [anchor]).get(str(anchor.get("id")), quote),
+        around = review.surroundings(conn, [anchor]).get(str(anchor.get("id"))) or {"sentence": quote}
+        return {"row": row, "quote": quote, "items": items, "sentence": around["sentence"], "context": around,
                 "keys": review.evidence_keys(conn, [str(row["id"])]).get(str(row["id"]), []),
                 "cited": _cited_papers(conn, project_id, row)}
 
@@ -307,7 +336,7 @@ def judge_claim(project_id: str, claim_id: str, *, background: bool = False) -> 
         return None
     text = latex.strip_cites(data["quote"])
     try:
-        result = judge(text, data["items"], background)
+        result = judge(text, data["items"], background, data["context"])
     except Exception as exc:  # noqa: BLE001 - recorded on the claim
         log.warning("link check of claim %s failed", claim_id, exc_info=True)
         result = {"verdict": "cannot_judge", "rationale": "", "decisive": None, "items": [],
