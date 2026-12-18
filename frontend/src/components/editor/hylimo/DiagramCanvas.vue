@@ -12,7 +12,7 @@ import { DiagramServerProxy, ResetCanvasBoundsAction, TYPES } from "@hylimo/diag
 import type { ActionHandlerRegistry, IActionDispatcher } from "sprotty";
 import { RequestModelAction, type ActionMessage } from "sprotty-protocol";
 import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
-import { createCanvas } from "./canvas";
+import { createCanvas, hasSize } from "./canvas";
 import type { HylimoLanguageServer } from "./languageServer";
 
 const props = defineProps<{
@@ -65,9 +65,17 @@ onMounted(() => {
     canvas.container.bind(Proxy).toSelf().inSingletonScope();
     canvas.container.bind(TYPES.ModelSource).toService(Proxy);
     const dispatcher = canvas.container.get<IActionDispatcher>(TYPES.IActionDispatcher);
-    void dispatcher.request(RequestModelAction.create()).then((response) => dispatcher.dispatch(response));
+    // The first picture is fitted to the canvas, so it waits until the canvas has a size: a pane
+    // mounted hidden (the PDF-only layout) would fit it into 0 × 0, zoom 0.01 at NaN, and stay there.
+    let requested = false;
     // Sprotty only listens to the window; a dragged splitter resizes the pane without one.
-    const observer = new ResizeObserver(() => void dispatcher.dispatch({ kind: ResetCanvasBoundsAction.KIND } satisfies ResetCanvasBoundsAction));
+    // A pane hidden later keeps its last bounds; showing it again resizes it to the real ones.
+    const observer = new ResizeObserver(() => {
+        if (!hasSize(wrapper.value!)) return;
+        if (requested) return void dispatcher.dispatch({ kind: ResetCanvasBoundsAction.KIND } satisfies ResetCanvasBoundsAction);
+        requested = true;
+        void dispatcher.request(RequestModelAction.create()).then((response) => dispatcher.dispatch(response));
+    });
     observer.observe(wrapper.value!);
     disposers.push(() => observer.disconnect());
     // Keyboard shortcuts (undo, fit) are bound to the canvas SVG, which only takes focus by hand.

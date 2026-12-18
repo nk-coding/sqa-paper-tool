@@ -28,6 +28,12 @@ export function createCanvas(readOnly: boolean): { container: Container; widgetI
     return { container, widgetId };
 }
 
+/** Whether an element takes room on screen: a hidden pane (`display: none`) or a collapsed one has none. */
+export function hasSize(el: Element): boolean {
+    const { width, height } = el.getBoundingClientRect();
+    return width > 0 && height > 0;
+}
+
 function isDark(): boolean {
     return document.documentElement.classList.contains("dark");
 }
