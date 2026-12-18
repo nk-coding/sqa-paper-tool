@@ -2,7 +2,7 @@
 /**
  * The project's activity bar (docs/REORG.md §1), in place of the app rail inside a project:
  * Files (+ outline), Search & replace, Related work, Sources, Verify claims, Chat, Git & history, Share & members; at the
- * bottom the project settings gear, the global settings gear and the account. Both gears open their
+ * bottom the notifications bell (ADR 6), the project settings gear, the global settings gear and the account. Both gears open their
  * dialog over the current section (decision 2026-12-11: settings are dialogs); the logo leads back
  * to the projects. Share-link guests get the reduced set and the global settings (Appearance only).
  *
@@ -18,6 +18,7 @@ import { useRouter, type RouteLocationRaw } from "vue-router";
 import { hasEvidenceDrag } from "@/lib/evidenceDrag";
 import ProjectSettingsDialog from "@/components/settings/ProjectSettingsDialog.vue";
 import UnflagConfirmDialog from "@/components/confidential/UnflagConfirmDialog.vue";
+import NotificationBell from "@/components/notifications/NotificationBell.vue";
 import {
     PROJECT_SETTINGS_QUERY, PROJECT_SETTINGS_SECTIONS, SETTINGS_QUERY, SETTINGS_SECTIONS, useQueryDialog,
 } from "@/components/settings/dialogQuery";
@@ -83,6 +84,7 @@ function select(s: Section, e: MouseEvent) {
             </li>
         </ul>
         <div :class="RAIL_FOOT">
+            <NotificationBell v-if="!guest" />
             <RailItem
                 v-if="!guest"
                 :icon="PROJECT_SETTINGS_ENTRY.icon"

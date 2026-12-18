@@ -77,7 +77,8 @@ cursor into its reply box (a highlight clicked in the text leaves it in the edit
 reply and press Enter or the send button (Shift+Enter starts a new line); the box grows with
 your text. The check mark at the top right of the card resolves the thread (on a card that is
 not focused it shows on hover); the reopen arrow in the same place brings a resolved one back.
-You can edit and delete your own comments; the owner may delete any.
+You can edit and delete your own comments; the owner may delete any. Type `@` to mention a member: they are
+[notified](./notifications#mentions), and the mention shows as a pill with their name.
 
 Comments stay attached to their passage while the text changes around it. When the passage is
 gone they move to *Orphaned* with the quote they were made on (see

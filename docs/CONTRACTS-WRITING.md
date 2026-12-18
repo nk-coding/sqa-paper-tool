@@ -160,6 +160,10 @@ A projects:
 - Personal tags, session only, outside the project prefix: `GET|POST /api/me/tags` (`{name, colour}`, colour
   `grey|blue|green|amber|red|violet`) · `PATCH|DELETE /api/me/tags/{id}` · `PUT /api/me/projects/{id}/tags`
   `{tag_ids}` (members only, else 404) → the project's tags (docs/develop/data-model.md)
+- Notifications (docs/develop/notifications.md), session only: `GET /api/me/notifications?unread=&limit=&before=` →
+  `{items, unread}` · `POST /api/me/notifications/read` `{ids}` | `{all: true}` → `{unread}` ·
+  `GET|PUT /api/projects/{id}/notify-level` `{level: all|participating|mentions|off}` (the member's own; tokens and
+  share links 403). Comments carry `mentions: [{id, username, display_name}]`
 - `POST /api/projects` `{title, template?: "article"|"ieee"|"acm"|"lncs"|"beamer"|"thesis"|"empty"}` → project · `GET|PATCH|DELETE /api/projects/{id}`
   (PATCH: `title, main_path, engine, settings, archived`; owner/editor; `auto_archive_days` 14–3650 or null = off:
   owner only, never tokens; DELETE owner). `settings` merges key by key

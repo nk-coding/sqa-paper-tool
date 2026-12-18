@@ -193,8 +193,9 @@ The worker's hourly housekeeping (`auto_archive.run`) archives what is due in on
 publishes a `project` event (`{"fields": ["archived"], "automatic": true}`) so open clients reload,
 and logs each project. **Hook for warnings**: `auto_archive.due_soon(conn, within_days)` lists the
 projects with automatic archiving on that are due within that many days (id, title, owner, days, due
-date); the notifications feature (ADR 6) is meant to call it to warn before archiving — no mail or
-chat message is sent today. Guards: `test_automatic_archiving_waits_for_the_quiet_period.py`,
+date); the hourly `notify/archive_notice.py` calls it to tell the owner 7 days before, once per quiet
+period ([Notifications](./notifications), `test_an_owner_hears_a_week_before_the_project_archives_itself.py`).
+Guards: `test_automatic_archiving_waits_for_the_quiet_period.py`,
 `test_a_restored_project_is_not_archived_again_at_once.py`,
 `test_only_the_owner_sets_automatic_archiving.py`,
 `test_tokens_are_refused_what_agent_parity_excludes.py`, `onlyTheOwnerSwitchesAutomaticArchivingOn.test.ts`,
@@ -249,8 +250,9 @@ documents, binaries are read from the blob store in chunks (`materialize.files(l
   `test_unreferenced_blobs_and_expired_sessions_are_collected_by_the_worker.py`);
 - git repositories of deleted projects (older than the grace period) are removed; the others get
   `git gc --auto` (requests never trigger gc, `gc.auto` is 0 in the repository config).
-- projects whose owner switched on automatic archiving are archived once they were quiet long
-  enough ([Automatic archiving](#automatic-archiving)).
+- owners hear 7 days before a project archives itself, then projects whose owner switched on automatic
+  archiving are archived once they were quiet long enough ([Automatic archiving](#automatic-archiving));
+- notification retention: read notifications after 90 days, all after 180 ([Notifications](./notifications)).
 
 Build outputs are kept for every build (they stay referenced); retention of old builds is not
 implemented yet.

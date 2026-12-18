@@ -4,14 +4,15 @@
  * route except /login, guests' /s/:token and the project shell (which draws its own activity bar,
  * ProjectRail). It lies on the --desk like the rest of the chrome — no band, no border.
  *
- * Top: logo, Projects, Admin (admins). Bottom: the settings gear (opens the settings dialog over
- * the current page) and the account. Icons only — the name is a tooltip on hover/focus (decision
+ * Top: logo, Projects, Admin (admins). Bottom: the notifications bell (the inbox, ADR 6), the settings
+ * gear (opens the settings dialog over the current page) and the account. Icons only — the name is a tooltip on hover/focus (decision
  * 2026-12-11: no text in the rail); language and theme live in the settings (Appearance).
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { SETTINGS_QUERY, SETTINGS_SECTIONS, useQueryDialog } from "@/components/settings/dialogQuery";
+import NotificationBell from "@/components/notifications/NotificationBell.vue";
 import { useAuthStore } from "@/stores/auth";
 import RailItem from "./RailItem.vue";
 import RailLogo from "./RailLogo.vue";
@@ -36,6 +37,7 @@ const active = (a: Area) => inArea(a, route.path);
             </li>
         </ul>
         <div :class="RAIL_FOOT">
+            <NotificationBell v-if="auth.me" />
             <RailItem :icon="SETTINGS_ENTRY.icon" :label="t(SETTINGS_ENTRY.label)" :to="settings.link()" :active="settings.open.value" data-rail="settings" />
             <UserMenu />
         </div>

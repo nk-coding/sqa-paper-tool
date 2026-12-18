@@ -5,7 +5,9 @@
 - ``collect_repositories``: git repositories of deleted projects are removed, the others get
   ``git gc --auto`` (``gc.auto`` is 0 in the repositories so requests never trigger it);
 - ``projects.auto_archive.run``: projects whose owner switched on automatic archiving are archived once
-  they were quiet for the chosen number of days (an event tells open clients, the log names them).
+  they were quiet for the chosen number of days (an event tells open clients, the log names them);
+  ``notify.archive_notice.run`` tells their owners 7 days before;
+- ``notify.inbox.purge``: notification retention (read ones after 90 days, all after 180).
 
 **Blob garbage collection is safe against concurrent writers by a grace period**: only a blob whose
 file is older than ``BLOB_GC_GRACE_HOURS`` is a candidate, and ``blobs.put`` refreshes the file's
@@ -144,11 +146,26 @@ def _auto_archive() -> int:
     return auto_archive.run()
 
 
+def _archive_notices() -> int:
+    from .notify import archive_notice
+
+    return archive_notice.run()
+
+
+def _notification_retention() -> int:
+    from .notify import inbox
+
+    with db.connection() as conn:
+        return inbox.purge(conn)
+
+
 TASKS: tuple[tuple[str, Callable[[], object]], ...] = (
     ("purge expired sessions", _purge_sessions),
     ("blob garbage collection", collect_blobs),
     ("git repositories", collect_repositories),
+    ("automatic-archiving notices", _archive_notices),
     ("automatic archiving", _auto_archive),
+    ("notification retention", _notification_retention),
 )
 
 

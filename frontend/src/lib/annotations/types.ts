@@ -1,3 +1,4 @@
+import type { MentionPerson } from "@/lib/notifications/mentions";
 import type { SourceLocator } from "@/lib/sources/types";
 
 /**
@@ -52,6 +53,8 @@ export interface Comment {
     body: string;
     created_at: string;
     edited_at: string | null;
+    /** The members the text mentions (`@username`, resolved by the server; ADR 6 §2). */
+    mentions?: MentionPerson[];
 }
 
 export interface Thread {

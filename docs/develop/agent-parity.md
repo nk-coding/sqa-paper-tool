@@ -101,6 +101,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Add a manuscript (template) to a literature-only project | REST only | projects:write | – | One-time setup a person does when creating the project; PATCH {manuscript: true, template} with projects:write works for agents that need it. |
 | Project | Archive or delete the project; archive it automatically after days without activity (owner) | excluded | – | – | The project's lifecycle is its people's decision; a token must not remove the project it works in nor set it to archive itself (PATCH archived / auto_archive_days are refused to tokens). |
 | Project | Choose the review rule (four-eyes) in project settings | excluded | – | – | The owner decides how independent verification and sign-off must be; a token must not loosen it. |
+| Project | Choose your own watch level in project settings → Notifications (all, participating, mentions, off) | excluded | – | – | A token has no inbox; the setting belongs to the person (ADR 6 §9). Tokens and share links are refused at the gate. |
 | Project | Copy the project (owners) | excluded | – | – | Creates a project outside the token's one project; people copy only projects they own (ADR 3 §7). |
 | Project | Recent confidentiality changes (owners) | excluded | – | – | The owner's oversight of who flipped the confidential flag; tokens cannot flip it. |
 | Project | See the members | REST only | projects:read | – | Names and roles only; GET members with the token is enough. |
@@ -190,5 +191,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-94 → tool: 71, REST only: 6, git: 1, excluded: 16, in progress: 0
+95 → tool: 71, REST only: 6, git: 1, excluded: 17, in progress: 0
 <!-- parity:end -->

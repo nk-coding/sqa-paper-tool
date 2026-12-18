@@ -42,7 +42,8 @@ agents do in the project: editing text and files, comments, suggestions, claims 
 sign-offs, chats, new papers and sources; opening, reading and compiling do not count. The settings
 show the date the project will be archived unless there is activity, and the project list shows
 *archives in N days* during the last two weeks. Anyone who may archive can restore the project
-(row menu or settings); it then gets the full number of days again before it is archived anew.
+(row menu or settings); it then gets the full number of days again before it is archived anew. A
+week before, the owner gets a [notification](./notifications).
 
 **Make a copy** (row menu, or *Make a copy* in the project settings; owners only) creates a new project
 that belongs to you alone: all files with their current text (binaries too), main file, engine and

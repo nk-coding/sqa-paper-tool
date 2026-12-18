@@ -25,10 +25,12 @@ import GitConflictBanner from "./GitConflictBanner.vue";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import type { PanelApi } from "./collapsible";
 import { useSession } from "./inject";
+import { useReviewDeepLink } from "../annotations/useReviewDeepLink";
 
 const props = defineProps<{ active: boolean }>();
 const { t } = useI18n();
 const s = useSession();
+useReviewDeepLink(); // ?thread= / ?suggestion= / ?claim= from notifications
 
 type Panel = PanelApi;
 const source = ref<Panel | null>(null);

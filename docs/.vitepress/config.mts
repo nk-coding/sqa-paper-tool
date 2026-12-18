@@ -27,6 +27,7 @@ const SECTIONS: Section[] = [
       { path: 'verifying-claims', title: 'Verifying claims' },
       { path: 'writing-review', title: 'Comments, suggestions, project chat' },
       { path: 'writing-sharing', title: 'Sharing, git and history' },
+      { path: 'notifications', title: 'Notifications' },
     ],
   },
   {
@@ -43,6 +44,7 @@ const SECTIONS: Section[] = [
       { path: 'track-changes', title: 'Track changes' },
       { path: 'navigation-history', title: 'Navigation history' },
       { path: 'pdf-window', title: 'The PDF in its own window' },
+      { path: 'notifications', title: 'Notifications' },
       { path: 'anchors', title: 'Anchors' },
       { path: 'claim-verification', title: 'Claim verification' },
       { path: 'compile', title: 'Compile service' },

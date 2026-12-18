@@ -12,6 +12,7 @@ from __future__ import annotations
 from psycopg.types.json import Jsonb
 
 from ..access.common import AccessError, jsonable
+from ..notify import record as notify
 from . import _ext, anchored, comments
 from . import project as P
 from .project import Who
@@ -48,6 +49,22 @@ def _replacement_fields(row: dict, external: bool, own: str | None = None) -> di
         return {"replacement": row["replacement"], "evidence": row.get("evidence") or []}
     return {"replacement": None, "replacement_withheld": True,
             "evidence": [{"address": e.get("address")} for e in row.get("evidence") or []]}
+
+
+def message_text(row: dict) -> str:
+    """What notifications carry of a suggestion (ADR 6 §7): its replacement and rationale as an external
+    reader may see them, so an agent's text a member has not accepted stays withheld (``_withheld``)."""
+    fields = _replacement_fields(row, external=True)
+    return "\n\n".join(t for t in (fields["replacement"], _rationale(row, external=True)) if t)
+
+
+def _notify(conn, who: Who, row: dict, kind: str, participants=()) -> None:
+    """Tracked changes are typing (file changes notify nobody); every other suggestion is reported."""
+    if row.get("tracked"):
+        return
+    notify.record(conn, who, kind, who.project_id,
+                  notify.Target("suggestion", str(row["id"]), str(row["anchor_id"]), message_text(row)),
+                  notify.hint(participants))
 
 
 def list_suggestions(conn, project_id: str, status: str | None = "pending", *,
@@ -109,6 +126,7 @@ def create(conn, who: Who, *, file_id: str, replacement: str, rationale: str = "
          "agent" if who.token_id else author_kind,  # a token's suggestion is an agent's on every path
          chat_id, turn_id, who.user_id, Jsonb(links), bool(tracked), who.token_id,
          who.share_link_id)).fetchone()
+    _notify(conn, who, _row(conn, who.project_id, row["id"]), "suggestion.created")
     changed(conn, who.project_id, row["id"], "pending")
     return get(conn, who.project_id, row["id"], external=who.is_external, own=own_of(who))
 
@@ -134,6 +152,8 @@ def _decide(conn, who: Who, row: dict, status: str) -> None:
     conn.execute("UPDATE suggestions SET status = %s, decided_by = %s, decided_at = now(), "
                  "decided_token_id = %s, decided_share_link_id = %s WHERE id = %s",
                  (status, who.user_id, who.token_id, who.share_link_id, row["id"]))
+    if status in ("accepted", "rejected"):
+        _notify(conn, who, {**row, "status": status}, f"suggestion.{status}", [row["created_by"]])
     changed(conn, who.project_id, row["id"], status)
 
 

@@ -75,6 +75,12 @@ ROWS: tuple[Row, ...] = (
     _r("project.review_rule", "Project", NO, "Choose the review rule (four-eyes) in project settings",
        "The owner decides how independent verification and sign-off must be; a token must not loosen it.",
        routes=["PUT /review-rule"]),
+    _r("project.notify_level", "Project", NO,
+       "Choose your own watch level in project settings → Notifications (all, participating, mentions, off)",
+       "A token has no inbox; the setting belongs to the person (ADR 6 §9). Tokens and share links are "
+       "refused at the gate.", routes=["GET /notify-level", "PUT /notify-level"],
+       guard="test_tokens_cannot_change_a_members_watch_level.py::"
+             "test_a_token_can_neither_read_nor_change_its_users_watch_level"),
     _r("project.copy", "Project", NO, "Copy the project (owners)",
        "Creates a project outside the token's one project; people copy only projects they own (ADR 3 §7).",
        routes=["POST /copy"]),

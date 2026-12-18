@@ -3,14 +3,14 @@ import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check, ChevronDown, ChevronRight, Pencil, RotateCcw, SendHorizontal, Trash2 } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { personId, personName } from "@/lib/annotations/display";
 import { foldedThreads } from "@/lib/annotations/margin";
 import type { Comment, Thread } from "@/lib/annotations/types";
-import { vAutoGrow } from "@/lib/autoGrow";
 import { formatShortDate } from "@/lib/format";
 import AnchorOriginNote from "../parts/AnchorOriginNote.vue";
 import AnchorState from "../parts/AnchorState.vue";
+import CommentText from "../parts/CommentText.vue";
+import MentionTextarea from "../parts/MentionTextarea.vue";
 
 /**
  * A comment thread as a margin card: the first comment with resolve / reopen at the top right,
@@ -19,7 +19,8 @@ import AnchorState from "../parts/AnchorState.vue";
  * (focused): own comments editable, the anchor state and a reply box that grows with its text
  * (Enter or the send button sends, Shift+Enter breaks the line). Opening the card puts the cursor
  * into the reply box, unless that would take the focus from somewhere else (a highlight clicked
- * in the editor keeps the cursor in the editor, the margin's previous / next keep theirs).
+ * in the editor keeps the cursor in the editor, the margin's previous / next keep theirs). Comment
+ * boxes offer the members after `@` (MentionTextarea); resolved mentions show as pills (ADR 6 §2).
  */
 const props = defineProps<{ thread: Thread; expanded: boolean; canComment: boolean; meId: string | null; busy?: boolean }>();
 const emit = defineEmits<{
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 const { t, locale } = useI18n();
 
 const reply = ref("");
-const replyBox = ref<{ $el: HTMLTextAreaElement } | null>(null);
+const replyBox = ref<InstanceType<typeof MentionTextarea> | null>(null);
 const editing = ref<string | null>(null);
 const editText = ref("");
 
@@ -54,7 +55,7 @@ watch(
     async (open) => {
         if (!open || !props.canComment || props.thread.resolved_at) return;
         await nextTick();
-        const box = replyBox.value?.$el;
+        const box = replyBox.value?.textarea();
         if (box instanceof HTMLTextAreaElement && focusIsFree(box)) box.focus({ preventScroll: true });
     },
     { immediate: true },
@@ -110,13 +111,13 @@ function saveEdit(c: Comment) {
                     </span>
                 </p>
                 <form v-if="editing === c.id" class="mt-1 space-y-1" @submit.prevent="saveEdit(c)">
-                    <Textarea v-model="editText" v-auto-grow rows="2" class="resize-none text-xs md:text-xs" />
+                    <MentionTextarea v-model="editText" rows="2" class="resize-none text-xs md:text-xs" />
                     <div class="flex justify-end gap-1">
                         <Button type="button" variant="ghost" size="xs" @click="editing = null">{{ t("annotations.common.cancel") }}</Button>
                         <Button type="submit" size="xs">{{ t("annotations.common.save") }}</Button>
                     </div>
                 </form>
-                <p v-else class="whitespace-pre-wrap" :class="!expanded && 'line-clamp-3'">{{ c.body }}</p>
+                <CommentText v-else :body="c.body" :mentions="c.mentions" :class="!expanded && 'line-clamp-3'" />
             </div>
             <button
                 v-if="i === 0 && replies.length"
@@ -134,12 +135,11 @@ function saveEdit(c: Comment) {
             <AnchorOriginNote :anchor="thread.anchor" :item-id="thread.id" />
             <AnchorState :anchor="thread.anchor" :can-fix="canComment" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
             <div v-if="canComment && !thread.resolved_at" class="flex items-end gap-1">
-                <Textarea
+                <MentionTextarea
                     ref="replyBox"
                     v-model="reply"
-                    v-auto-grow
                     rows="1"
-                    class="min-h-8 flex-1 resize-none py-1.5 text-xs md:text-xs"
+                    class="min-h-8 resize-none py-1.5 text-xs md:text-xs"
                     :placeholder="t('annotations.comments.reply')"
                     @keydown.enter.exact.prevent="sendReply"
                 />

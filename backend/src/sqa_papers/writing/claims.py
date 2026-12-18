@@ -11,6 +11,7 @@ people and agents change kind, cite keys and note.
 from __future__ import annotations
 
 from ..access.common import AccessError, jsonable
+from ..notify import record as notify
 from . import _ext, anchored, evidence, four_eyes, latex, review
 from . import project as P
 from .project import Who
@@ -134,6 +135,8 @@ def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int |
                         note=ref.get("note") or "", user_id=who.user_id, external=external,
                         via=evidence.via_of(who))
     anchored.snapshot_origin(conn, who.project_id)
+    notify.record(conn, who, "claim.created", who.project_id,
+                  notify.Target("claim", str(row["id"]), str(anchor_id), quote), notify.hint())
     changed(conn, who.project_id, row["id"], who)
     return get_claim(conn, who.project_id, row["id"], **views(who))
 

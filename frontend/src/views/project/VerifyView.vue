@@ -39,6 +39,7 @@ import { citeCommand } from "@/lib/annotations/display";
 import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/review";
 import { isSourceEvidence, VERIFY_FILTERS, type Evidence } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
+import { useDeepLink } from "@/lib/notifications/deepLink";
 import type { Item, Paper } from "@/types";
 
 defineProps<{ projectId?: string }>();
@@ -49,6 +50,12 @@ const q = useVerifyQueue();
 const { a } = q;
 const vg = useValidationGroups(a);
 const g = useVerifyGroups(q, vg);
+// `?group=` from a notification (ADR 6 §4): the queue shows that group.
+useDeepLink(["group"], [() => vg.store.groups], (_key, id) => {
+    if (!vg.store.groups.some((x) => x.id === id)) return false;
+    q.scope.value = id;
+    return true;
+});
 const picking = ref(false);
 const controls = ref<InstanceType<typeof ReviewControls> | null>(null);
 const canReview = computed(() => !a.ctx.shareToken && a.rights.value.comment);

@@ -75,6 +75,13 @@ describe("a comment card", () => {
         expect((w.find("textarea").element as HTMLTextAreaElement).value).toBe("");
     });
 
+    it("sends a reply with Enter (the mention box hands the key on)", async () => {
+        const w = card({ expanded: true });
+        await w.find("textarea").setValue("Agreed");
+        await w.find("textarea").trigger("keydown", { key: "Enter" });
+        expect(w.emitted("reply")).toEqual([["Agreed"]]);
+    });
+
     describe("opening it", () => {
         const opened = async (before: () => void) => {
             const expanded = ref(false);

@@ -24,6 +24,7 @@ import json
 import re
 
 from ..access.common import AccessError, jsonable
+from ..notify import record as notify
 from . import _ext, four_eyes, latex
 from .project import Who
 
@@ -243,6 +244,11 @@ def set_review(conn, who: Who, claim_id: str, state: str, note: str | None = Non
     conn.execute("INSERT INTO claim_review_log (claim_id, state, note, fingerprint, user_id, evidence, "
                  "self_review, review_rule) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)",
                  (row["id"], state, text, fp, who.user_id, json.dumps(seen), own, rule))
+    if state != "unverified":  # a person's judgement reaches the claim's creator
+        notify.record(conn, who, "claim.reviewed", who.project_id,
+                      notify.Target("claim", str(row["id"]), str(row["anchor_id"]), text,
+                                    detail={"state": state}),
+                      notify.hint([row["created_by"]]))
     _ext.publish(conn, who.project_id, "claims", {"claim_id": str(row["id"]), "review": state})
 
 

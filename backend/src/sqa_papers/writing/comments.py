@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from ..access.common import AccessError, jsonable
+from ..notify import mentions
+from ..notify import record as notify
 from . import _ext, anchored
 from .project import Who
 
@@ -41,12 +43,14 @@ def list_threads(conn, project_id: str, file_id: str | None = None,
                             ([t["id"] for t in threads],)).fetchall()
     users = _users(conn, {t["created_by"] for t in threads} | {c["author_id"] for c in comments})
     anchors = anchored.as_json(conn, project_id, [str(t["anchor_id"]) for t in threads])
+    named = mentions.of_comments(conn, comments)
     by_thread: dict[str, list] = {}
     for c in comments:
         by_thread.setdefault(str(c["thread_id"]), []).append({
             "id": c["id"], "author": users.get(str(c["author_id"])), "guest_name": c["guest_name"],
             "via": "share_link" if c["share_link_id"] else "token" if c.get("token_id") else None,
-            "body": c["body"], "created_at": c["created_at"], "edited_at": c["edited_at"]})
+            "body": c["body"], "created_at": c["created_at"], "edited_at": c["edited_at"],
+            "mentions": named.get(str(c["id"]), [])})
     return jsonable([{
         "id": t["id"], "anchor": anchors.get(str(t["anchor_id"])),
         "created_by": users.get(str(t["created_by"])),
@@ -61,10 +65,30 @@ def get_thread(conn, project_id: str, thread_id: str) -> dict:
     return hit[0]
 
 
-def _insert_comment(conn, thread_id: str, who: Who, body: str) -> None:
-    conn.execute("INSERT INTO comments (thread_id, author_id, share_link_id, guest_name, body, token_id) "
-                 "VALUES (%s, %s, %s, %s, %s, %s)",
-                 (str(thread_id), who.user_id, who.share_link_id, who.guest_name, _body(body), who.token_id))
+def _insert_comment(conn, thread_id: str, who: Who, body: str) -> tuple[str, set[str]]:
+    """The new comment's id and the members it mentions (stored, ``notify.mentions``)."""
+    row = conn.execute("INSERT INTO comments (thread_id, author_id, share_link_id, guest_name, body, "
+                       "token_id) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                       (str(thread_id), who.user_id, who.share_link_id, who.guest_name, _body(body),
+                        who.token_id)).fetchone()
+    mentioned = mentions.resolve(conn, who.project_id, body)
+    mentions.store(conn, str(row["id"]), mentioned)
+    return str(row["id"]), mentioned
+
+
+def _participants(conn, thread_id) -> set[str]:
+    """Who has a stake in a thread: its author and everyone who wrote in it."""
+    rows = conn.execute("SELECT created_by AS uid FROM comment_threads WHERE id = %(t)s UNION "
+                        "SELECT author_id FROM comments WHERE thread_id = %(t)s", {"t": str(thread_id)})
+    return {str(r["uid"]) for r in rows if r["uid"]}
+
+
+def _notify(conn, who: Who, kind: str, thread: dict, *, comment: tuple[str, set[str]] | None = None,
+            body: str = "", participants: set[str] | None = None, watchers: bool = True) -> None:
+    cid, mentioned = comment or (None, set())
+    notify.record(conn, who, kind, who.project_id,
+                  notify.Target("thread", str(thread["id"]), str(thread["anchor_id"]), body, cid),
+                  notify.hint(participants or (), mentioned, watchers))
 
 
 def create_thread(conn, who: Who, *, file_id: str, body: str, start: int | None = None,
@@ -76,8 +100,10 @@ def create_thread(conn, who: Who, *, file_id: str, body: str, start: int | None 
                        "token_id, share_link_id) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                        (who.project_id, anchor_id, who.user_id, who.guest_name, who.token_id,
                         who.share_link_id)).fetchone()
-    _insert_comment(conn, row["id"], who, body)
+    comment = _insert_comment(conn, row["id"], who, body)
     anchored.snapshot_origin(conn, who.project_id)
+    _notify(conn, who, "comment.thread", {"id": row["id"], "anchor_id": anchor_id}, comment=comment,
+            body=body)
     _changed(conn, who.project_id, row["id"])
     return get_thread(conn, who.project_id, row["id"])
 
@@ -92,8 +118,10 @@ def _thread_row(conn, project_id: str, thread_id: str) -> dict:
 
 def add_comment(conn, who: Who, thread_id: str, body: str) -> dict:
     who.require("commenter")
-    _thread_row(conn, who.project_id, thread_id)
-    _insert_comment(conn, thread_id, who, body)
+    thread = _thread_row(conn, who.project_id, thread_id)
+    participants = _participants(conn, thread_id)
+    comment = _insert_comment(conn, thread_id, who, body)
+    _notify(conn, who, "comment.reply", thread, comment=comment, body=body, participants=participants)
     _changed(conn, who.project_id, thread_id)
     return get_thread(conn, who.project_id, thread_id)
 
@@ -115,6 +143,10 @@ def edit_comment(conn, who: Who, comment_id: str, body: str) -> dict:
     who.require("commenter")
     row = _own_comment(conn, who, comment_id, owner_may=False)
     conn.execute("UPDATE comments SET body = %s, edited_at = now() WHERE id = %s", (_body(body), row["id"]))
+    added = mentions.store(conn, str(row["id"]), mentions.resolve(conn, who.project_id, body))
+    if added:  # only the people the edit newly mentions hear of it
+        _notify(conn, who, "comment.mention", _thread_row(conn, who.project_id, row["thread_id"]),
+                comment=(str(row["id"]), added), body=body, watchers=False)
     _changed(conn, who.project_id, row["thread_id"])
     return get_thread(conn, who.project_id, row["thread_id"])
 
@@ -144,11 +176,14 @@ def reattach(conn, who: Who, thread_id: str, *, file_id: str, start: int | None 
 
 def set_resolved(conn, who: Who, thread_id: str, resolved: bool) -> dict:
     who.require("commenter")
-    _thread_row(conn, who.project_id, thread_id)
+    thread = _thread_row(conn, who.project_id, thread_id)
     via = (who.token_id, who.share_link_id) if resolved else (None, None)  # ADR 3 §9: through what
     conn.execute("UPDATE comment_threads SET resolved_at = " + ("now()" if resolved else "NULL")
                  + ", resolved_by = %s, resolved_token_id = %s, resolved_share_link_id = %s WHERE id = %s",
                  (who.user_id if resolved else None, *via, str(thread_id)))
+    if bool(thread["resolved_at"]) != resolved:
+        _notify(conn, who, "comment.resolved" if resolved else "comment.reopened", thread,
+                participants=_participants(conn, thread_id))
     _changed(conn, who.project_id, thread_id)
     return get_thread(conn, who.project_id, thread_id)
 

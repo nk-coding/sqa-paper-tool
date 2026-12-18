@@ -21,6 +21,7 @@ import json
 import re
 
 from ..access.common import AccessError, jsonable
+from ..notify import record as notify
 from . import _ext, claims, evidence, four_eyes, review
 from . import project as P
 from .project import Who
@@ -309,6 +310,15 @@ def _log(conn, group_id, state: str, note: str, fp: str | None, members: list[di
                   *four_eyes_seen))
 
 
+def _notify(conn, who: Who, row: dict, kind: str, note: str) -> None:
+    """A sign-off or its withdrawal reaches the group's creator and everyone who signed it before."""
+    signers = conn.execute("SELECT DISTINCT user_id FROM validation_group_log WHERE group_id = %s "
+                           "AND state = 'signed'", (row["id"],)).fetchall()
+    notify.record(conn, who, kind, who.project_id,
+                  notify.Target("group", str(row["id"]), text=note, detail={"name": row["name"]}),
+                  notify.hint([row["created_by"], *(s["user_id"] for s in signers)]))
+
+
 class SignOffBlocked(AccessError):
     """409: the group is empty or has members that are not verified (``blocking`` names them)."""
 
@@ -334,6 +344,7 @@ def sign_off(conn, who: Who, ref: str, note: str = "", seen: str | None = None) 
                  "signoff_note = %s, signed_by = %s, signed_at = now(), signoff_self = %s, signoff_rule = %s "
                  "WHERE id = %s", (fp, text, who.user_id, own, rule, row["id"]))
     _log(conn, row["id"], "signed", text, fp, members, who.user_id, (own, rule))
+    _notify(conn, who, row, "group.signed_off", text)
     _publish(conn, who.project_id, {"group_id": row["id"], "signoff": "signed"})
     return get_group(conn, who.project_id, str(row["id"]))
 
@@ -348,5 +359,6 @@ def revoke(conn, who: Who, ref: str, note: str = "") -> dict:
                  "signoff_note = '', signed_by = NULL, signed_at = NULL, signoff_self = false, "
                  "signoff_rule = NULL WHERE id = %s", (row["id"],))
     _log(conn, row["id"], "revoked", text, None, members, who.user_id)
+    _notify(conn, who, row, "group.revoked", text)
     _publish(conn, who.project_id, {"group_id": row["id"], "signoff": "none"})
     return get_group(conn, who.project_id, str(row["id"]))
