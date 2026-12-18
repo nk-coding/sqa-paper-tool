@@ -7,7 +7,7 @@
  * same contexts as the desktop workbench (EDITOR_SESSION, EDITOR_CTX, PROJECT_SHELL), so views and
  * panel contents written for the desktop work here.
  *
- * The tab bar hides while a text field has the focus (the keyboard is up). The review item sheet is
+ * The tab bar hides while the on-screen keyboard is up (keyboard.ts). The review item sheet is
  * mounted once for every screen (a thread opens over the PDF, the Review list or the chat).
  */
 import { computed, defineAsyncComponent, provide, ref, watch, type Component } from "vue";
