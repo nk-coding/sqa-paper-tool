@@ -178,6 +178,7 @@ export default {
         addedByChecker: "linked by the checker",
         checkNow: "Check now",
         previousCheck: "Before the change:",
+        checkedPart: "Checked: “{part}”",
         via: {
             user: "linked by a person", guest: "linked by a guest", token: "linked by an agent",
             agent: "linked by the project chat", checker: "linked by the checker", git: "from git",

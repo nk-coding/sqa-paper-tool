@@ -16,7 +16,10 @@ from .tools import Result, _project, _project_result, tool
 from .visibility import hides_confidential
 
 LINK_RULE = ("Link EVERY sentence you write that states something about the literature (what other work "
-             "did, found or claimed), cited or not: a person verifies each link in the Verify mode.")
+             "did, found or claimed), cited or not: a person verifies each link in the Verify mode. Anchor "
+             "the claim on what its evidence supports: where a citation backs one term or clause, that "
+             "clause with its cite (e.g. 'chaos engineering~\\cite{k}: it injects production faults into a "
+             "running system', not the sentence that applies it to your own tool).")
 MAX_EVIDENCE = 12
 
 
@@ -58,7 +61,8 @@ def _brief_claim(conn, who, claim_id: str) -> dict:
 
 
 @tool("link_evidence", "projects:write",
-      "Link a sentence of a .tex file to its evidence: `quote` = the sentence's exact text, unique in the "
+      "Link a passage of a .tex file to its evidence: `quote` = the exact text the evidence supports (the "
+      "sentence, or the clause a citation is attached to), unique in the "
       "file (or `start`/`end` offsets), `evidence` = item addresses ref#key from the project's papers (find "
       "them with search_papers / search_paper / find_statement) or source spans src:<key>#L10-L42 / "
       "file:<path>#L10-L42 (code, notes: list_sources, read_source). Creates the claim (or adds to the claim "

@@ -31,6 +31,7 @@ the claim's ``status`` follows it. Checks run debounced in the worker (``check_w
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -64,17 +65,30 @@ what the code does as written;
 comments and names are not evidence of behaviour. For data, numbers must match the cited cells.
 Answer with one JSON object and nothing else:
 {"label": "supported" | "partially" | "refuted" | "not_found",
+ "checked": "<the words of the claim you judged, verbatim>",
  "evidence": ["<item key>", ...],
  "rationale": "<one or two sentences: what the items say and what is missing>"}
-- supported: the items state what the sentence says (paraphrase is fine; numbers must match).
+- supported: the items state what the checked part says (paraphrase is fine; numbers must match).
 - partially: some of it is stated, other parts are missing, weaker or narrower.
-- refuted: the items contradict the sentence.
-- not_found: the items do not address the sentence.
+- refuted: the items contradict it.
+- not_found: the items do not address it.
 List the decisive item first. Keys exactly as given in brackets, at most 3.
 The user message may give, before the CLAIM, the SECTION it stands in, the CONTEXT before it in its
 paragraph and the whole SENTENCE when the claim is only part of it. Use them only to understand the
 claim (what "it", "this" or "they" refers to, which method or field is meant); judge the CLAIM alone:
-the evidence must support the claim, not the context."""
+the evidence must support the claim, not the context.
+Citations appear as [cite: <keys>] markers where they stand. A citation supports only the words it is
+attached to: the term, name or clause right before the marker (back to the previous marker or clause
+boundary) and a general explanation of that term that directly follows it (e.g. after a colon). When
+the claim contains a marker, judge only that part. What the authors add of their own — their tool or
+setting, what they apply the cited work to, specifics such as "here ...", "in our case ...", "we ..." —
+is context and need not appear in the evidence. Without a marker, judge the whole claim. Name the part
+you judged in "checked".
+Example: "To show that NOTE can be used to evaluate architectural methods, we apply chaos engineering
+[cite: k10]: it injects production faults into a running system and checks an invariant, here
+convergence." The citation supports "chaos engineering [cite: k10]: it injects production faults into
+a running system and checks an invariant"; that the authors use it to evaluate NOTE and that their
+invariant is convergence is their own and not judged."""
 
 
 def _candidate(i: dict) -> str:
@@ -98,7 +112,7 @@ def context_lines(text: str, context: dict | None) -> list[str]:
     before = latex.strip_cites(context.get("before") or "")
     if len(before) > MAX_CONTEXT_CHARS:
         before = before[-MAX_CONTEXT_CHARS:].split(" ", 1)[-1]  # cut at a word
-    sentence = latex.strip_cites(context.get("sentence") or "")
+    sentence = latex.mark_cites(context.get("sentence") or "")
     lines = [f"SECTION: {heading}"] if heading else []
     if before:
         lines.append(f"CONTEXT (not judged): {before}")
@@ -108,7 +122,10 @@ def context_lines(text: str, context: dict | None) -> list[str]:
 
 
 def _prompt(text: str, items: list[dict], context: dict | None = None) -> list[dict]:
+    """The judge's messages; the CLAIM line shows ``context["claim"]`` (the passage with its citations as
+    ``[cite: key]`` markers) when given, else ``text``."""
     lines = [_candidate(i) for i in items]
+    text = (context or {}).get("claim") or text
     head = "".join(f"{line}\n" for line in context_lines(text, context))
     return [{"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": f"{head}CLAIM: {text}\n\nCANDIDATES:\n" + "\n".join(lines)}]
@@ -215,13 +232,30 @@ def _judge_texts(text: str, usable: list[dict], listed: list[dict], background: 
     by_key = {e["key"]: e for e in usable}
     verdict = verify.parse_verdict(raw, set(by_key))
     chosen = [by_key[k] for k in verdict["evidence"]]
-    verdict, numbers = _numbers_checked(verdict, text, usable, chosen)
+    verdict, numbers = _numbers_checked(verdict, checked_scope(verdict.get("checked"), text), usable, chosen)
     relevant = {e["address"] for e in chosen}
     return {"verdict": _LABEL.get(verdict["label"], "does_not_support"),
             "contradicted": verdict["label"] == "refuted", "rationale": verdict.get("rationale") or "",
+            **({"checked": verdict["checked"]} if verdict.get("checked") else {}),
             "decisive": _decisive(chosen[0]) if chosen else None,
             "items": [{**i, "relevant": i["address"] in relevant} for i in listed],
             **({"numbers": {k: numbers[k] for k in ("matched", "missing")}} if numbers else {})}
+
+
+def _flat(text: str) -> str:
+    """Lower case, citation markers and the space before punctuation dropped, whitespace collapsed."""
+    return re.sub(r"\s+([.,;:!?])", r"\1", " ".join(_CITE_MARK.sub(" ", text or "").split())).lower()
+
+
+_CITE_MARK = re.compile(r"\[cite:[^\]]*\]")
+
+
+def checked_scope(checked: str | None, text: str) -> str:
+    """What the number check compares: the part of the claim the judge says it checked (what its
+    citation supports) when that is really a part of the claim, else the whole claim — numbers the
+    authors add of their own are not the cited work's."""
+    part = _flat(checked or "")
+    return part if part and part in _flat(text) else text
 
 
 def _numbers_checked(verdict: dict, text: str, usable: list[dict],
@@ -258,7 +292,8 @@ def _with_vision(out: dict | None, seen: list[dict], pictures: list[dict], liste
               "contradicted": bool(out and out.get("contradicted")) or any(v["label"] == "refuted"
                                                                           for v in answered),
               "items": [{**i, "relevant": i["relevant"] or i["address"] in relevant} for i in items],
-              **({"numbers": out["numbers"]} if out and out.get("numbers") else {})}
+              **({"numbers": out["numbers"]} if out and out.get("numbers") else {}),
+              **({"checked": out["checked"]} if out and out.get("checked") else {})}
     if source == "text":
         return {**result, "rationale": out["rationale"], "decisive": out["decisive"]}
     rationale = f"Vision model {best['model']}: {best['rationale']}".strip()
@@ -335,8 +370,9 @@ def judge_claim(project_id: str, claim_id: str, *, background: bool = False) -> 
     if data is None:
         return None
     text = latex.strip_cites(data["quote"])
+    context = {**data["context"], "claim": latex.mark_cites(data["quote"])}  # the cites where they stand
     try:
-        result = judge(text, data["items"], background, data["context"])
+        result = judge(text, data["items"], background, context)
     except Exception as exc:  # noqa: BLE001 - recorded on the claim
         log.warning("link check of claim %s failed", claim_id, exc_info=True)
         result = {"verdict": "cannot_judge", "rationale": "", "decisive": None, "items": [],

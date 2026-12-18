@@ -287,11 +287,22 @@ def claim_context(text: str, start: int, end: int) -> dict:
 
 def strip_cites(text: str) -> str:
     """A sentence without cite commands, ties and simple markup: the claim as a reader states it."""
+    return _readable(text, marked=False)
+
+
+def mark_cites(text: str) -> str:
+    """A sentence as :func:`strip_cites`, each cite command a ``[cite: key, …]`` marker where it stands:
+    the checker sees which words a citation is attached to."""
+    return _readable(text, marked=True)
+
+
+def _readable(text: str, marked: bool) -> str:
     from ..bibtex import clean_latex
 
     cites = find_cites(text)
     for c in reversed(cites):
-        text = text[:c["start"]] + text[c["end"]:]
+        mark = f" [cite: {', '.join(c['keys'])}]" if marked and c["keys"] else ""
+        text = text[:c["start"]] + mark + text[c["end"]:]
     text = mask_comments(text).replace("~", " ")
     text = re.sub(r"(?<!\s)\s+([.,;:!?])", r"\1", clean_latex(text))  # (?<!\s): linear on long runs
     return " ".join(text.split())

@@ -12,7 +12,9 @@ This page is about claims in the manuscript. For the citations of the chat's own
 
 - **External agents** link while they write: they find evidence with the capped search tools and
   attach it to the sentence (`link_evidence`, `cite_item`; [agent guide](../agents/mcp#linking-evidence-while-writing)).
-  They are told to link every sentence that states something about the literature, cited or not.
+  They are told to link every sentence that states something about the literature, cited or not,
+  and to anchor the claim on what its evidence supports: where a citation backs one term or clause of
+  a sentence about your own work, that clause with its cite.
 - **The project chat** names the evidence for each sentence of an edit it proposes; when you accept
   the suggestion, the sentences become claims with that evidence.
 - **People** link claims in the editor (*Link claim…*) or by dragging an item from the reader into
@@ -24,7 +26,11 @@ A few seconds after a link is made or changed, an internal model (the **checker*
 sentence and the linked passages and judges the link. It also reads what a reader has in front of
 them — the section heading and the sentence or two before the claim in its paragraph — so a sentence
 that starts with "It …" is understood; that context only helps reading, the checker judges the
-claim itself:
+claim itself. A citation supports the words it is attached to, not the whole sentence: in "…, we
+apply chaos engineering [10]: it injects production faults into a running system and checks an
+invariant, here convergence." the checker judges chaos engineering and what it is, not that you apply
+it to your tool or that your invariant is convergence. Under the rationale it shows the part it
+checked (*Checked: "…"*):
 
 | Verdict | Meaning |
 |---|---|

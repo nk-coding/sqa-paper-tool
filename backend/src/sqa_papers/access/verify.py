@@ -29,6 +29,7 @@ from .common import address, deep_link, jsonable
 log = logging.getLogger(__name__)
 
 LABELS = ("supported", "partially", "refuted", "not_found")
+MAX_CHECKED = 400
 _NUMBER = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)*(?:\s?%)?")
 _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="verify")
 
@@ -73,6 +74,9 @@ def parse_verdict(raw: str, candidate_keys: set[str]) -> dict:
     valid = [k for k in evidence if k in candidate_keys][:4]
     dropped = [k for k in evidence if k not in candidate_keys]
     verdict = {"label": label, "evidence": valid, "rationale": str(data.get("rationale") or "")[:1000]}
+    checked = " ".join(str(data.get("checked") or "").split())[:MAX_CHECKED]
+    if checked:  # the part of the claim the judge says it checked (the link checker asks for it)
+        verdict["checked"] = checked
     if dropped:
         verdict["dropped_evidence"] = dropped
     if label in ("supported", "partially", "refuted") and not valid:

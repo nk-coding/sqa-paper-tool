@@ -166,7 +166,7 @@ the project's rule at its top and marks every self-verification and self-sign-of
    SECTION: <heading>
    CONTEXT (not judged): <sentences before the claim>
    SENTENCE (the claim is part of it; the rest is context): <whole sentence>
-   CLAIM: <anchored passage>
+   CLAIM: <anchored passage, each cite a [cite: key, …] marker where it stands>
 
    CANDIDATES:
    [E1] (p. 3) <evidence text>
@@ -175,7 +175,22 @@ the project's rule at its top and marks every self-verification and self-sign-of
    (lines without content are left out). The system prompt says the context is only for reading —
    what "it" or "this method" refers to — and the claim alone is judged: the evidence must support the
    claim, not the context (guard
-   `test_the_checker_reads_the_sentences_before_a_claim_and_its_section_as_context_only.py`). Headings
+   `test_the_checker_reads_the_sentences_before_a_claim_and_its_section_as_context_only.py`).
+   **Citation scope.** A citation supports the words it is attached to, not the whole sentence
+   (`latex.mark_cites` keeps each cite as a marker where it stands; the SENTENCE line too). The system
+   prompt says so: with a marker in the claim, the judge judges the term, name or clause right before
+   it and a general explanation of that term that directly follows it; what the authors add of their
+   own (their tool, what they apply the cited work to, "here …", "we …") is context and need not be in
+   the evidence; without a marker the whole claim is judged. It carries the worked example "…, we apply
+   chaos engineering [10]: it injects production faults into a running system and checks an
+   invariant, here convergence." (the cite backs chaos engineering and what it is, not NOTE or
+   convergence). The answer names the part judged in `checked` (`parse_verdict` keeps it, at most 400
+   characters), stored in `check_result.checked` and shown under the rationale; it is model text, so
+   claim views strip it with the rationale. The number check then compares only the numbers of
+   that part when it really is a part of the claim (`link_check.checked_scope`), else of the whole
+   claim (guard `test_the_checker_judges_only_what_a_citation_supports.py`). Agents are told the
+   same from the other end: anchor a claim on the clause its citation supports (agent guide,
+   `link_evidence`, the project chat's `propose_edit` evidence). Headings
    of another file (a section opened in the main file, the claim in an `\input` file) are not looked
    up. `access.verify.parse_verdict` drops invented keys and `apply_number_check` downgrades `supported` when a number of the sentence is missing. Labels
    map to `supports` / `partly` / `does_not_support` (`refuted` sets `contradicted`); no usable text
@@ -224,6 +239,7 @@ without asking; claims elsewhere are not judged again. The job first publishes a
 `stale` and the views show it as *re-checking…* (`checkState` → `rechecking`, the old rationale under
 "Before the change:") until the verdict's own event arrives (guards
 `test_an_edit_of_a_claims_passage_or_the_context_before_it_makes_only_that_claim_due.py`,
+`test_the_checker_judges_only_what_a_citation_supports.py`,
 `anEditedClaimShowsRecheckingUntilItsNewVerdictLands.test.ts`). Then it classifies pending agent
 sentences. It works in phases so its
 model requests come grouped by model: first the judge for every due claim, then, for the claims

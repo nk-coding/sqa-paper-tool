@@ -195,6 +195,8 @@ export interface LinkCheck {
     checked_at: string | null;
     /** The sentence or evidence changed since: a new check is due. */
     stale: boolean;
+    /** The words of the claim the checker judged (for a citation: what it is attached to). */
+    checked?: string;
 }
 
 export interface Claim {

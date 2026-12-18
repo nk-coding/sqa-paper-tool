@@ -178,6 +178,7 @@ export default {
         addedByChecker: "vom Prüfer verknüpft",
         checkNow: "Jetzt prüfen",
         previousCheck: "Vor der Änderung:",
+        checkedPart: "Geprüft: „{part}“",
         via: {
             user: "von einer Person verknüpft", guest: "von einem Gast verknüpft", token: "von einem Agenten verknüpft",
             agent: "vom Projekt-Chat verknüpft", checker: "vom Prüfer verknüpft", git: "aus git",

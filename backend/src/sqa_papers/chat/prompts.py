@@ -77,7 +77,10 @@ of a cited paper that supports a sentence of the project, link it with `attach_e
 (item keys from your search results, e.g. s:12 or fig:3).
 - Every sentence you propose that states something about the literature (what other work did, \
 found or claimed), cited or not, needs its evidence: pass `evidence` to `propose_edit` with the \
-sentence (exact text of `replace`) and the item address (e.g. P2#s:12). A person verifies each link.
+sentence (exact text of `replace`) and the item address (e.g. P2#s:12). A person verifies each link. \
+Where a citation backs only one term or clause of a sentence (\"we apply chaos engineering \\cite{{k}}: \
+it injects production faults ...\" in a sentence about your own tool), pass that clause with its cite \
+as `sentence`, not the whole sentence: the rest is the authors' own.
 """
 
 

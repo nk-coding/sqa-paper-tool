@@ -20,6 +20,7 @@ import re
 _WORD = re.compile(r"[^\W_]{3,}", re.UNICODE)
 _CANDIDATE = re.compile(r"^\[(?P<key>[^\]]+)\]\s*(?:\(p\.\s*\d+\)\s*)?(?P<text>.+)$", re.MULTILINE)
 _CLAIM = re.compile(r"^CLAIM:\s*(?P<claim>.+)$", re.MULTILINE)
+_CITE_MARK = re.compile(r"\[cite:[^\]]*\]")  # the link checker's citation markers are not claim words
 
 EMBED_DIM = 64
 
@@ -60,7 +61,7 @@ def complete(messages: list[dict]) -> str:
     user = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
     if "VERIFY_JUDGE" in system:
         claim_m = _CLAIM.search(user)
-        claim = claim_m.group("claim").strip() if claim_m else ""
+        claim = _CITE_MARK.sub("", claim_m.group("claim")).strip() if claim_m else ""
         found = list(_CANDIDATE.finditer(user))
         ends = [m.start() for m in found[1:]] + [len(user)]
         cands = [(m.group("key"), user[m.start("text"):end]) for m, end in zip(found, ends, strict=True)]

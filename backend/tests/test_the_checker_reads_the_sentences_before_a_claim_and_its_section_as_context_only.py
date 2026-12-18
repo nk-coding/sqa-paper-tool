@@ -67,5 +67,5 @@ def test_a_claim_on_part_of_a_sentence_gets_the_whole_sentence_as_context(app, f
     _system, user = _check(s, "what prior work reported as attention sentence 2", monkeypatch)
     lines = user.split("\n")
     assert lines[2] == ("SENTENCE (the claim is part of it; the rest is context): It's what prior work "
-                        "reported as attention sentence 2.")
+                        "reported as attention sentence 2 [cite: k2].")
     assert lines[3] == "CLAIM: what prior work reported as attention sentence 2"

@@ -159,7 +159,7 @@ Evidence can only name items of the project's papers or spans of its sources (`s
 | `set_paper_bibtex` | projects:write | `paper`, `bibtex`, `rename_citations` | replaces the entry for this project (exactly one entry; `invalid_bibtex` with `Line N:`); a new key must be free (`key_taken`); a cited key needs `rename_citations=true`, which rewrites its `\cite`s in every .tex file (else `key_cited`, nothing changes) |
 | `reset_paper_bibtex` | projects:write | `paper` | drops the project's entry: generated from the paper's metadata again, same key |
 | `cite_item` | projects:write | `path`, `paper`, `item_key`, `after` or `offset`, `quote` | cites an item of a project paper in a `.tex` file in one call: gives the paper its BibTeX key, inserts `\cite{key}` right after the unique text `after` (or at `offset`; appended to a `\cite` directly before it instead of nesting), and links the sentence as a citation claim with the item as evidence (a claim already covering the place gets the evidence). `quote: true` inserts the item's text as a quotation (`\enquote{…}` with csquotes, else ``` ``…'' ```, at most 400 characters) and is charged against the excerpt budget. Returns `key`, `claim_id`, the inserted `range` and the `claim_range` |
-| `link_evidence` | projects:write | `path`, `quote` (or `start`/`end`), `evidence` (list of addresses), `note` | links a sentence you wrote to its evidence: `quote` is the sentence's exact text, unique in the file; creates the claim (or adds to the claim already covering it) and queues the checker. Returns the claim with its `review` and `check` |
+| `link_evidence` | projects:write | `path`, `quote` (or `start`/`end`), `evidence` (list of addresses), `note` | links a passage you wrote to its evidence: `quote` is the exact text the evidence supports (the sentence, or for a citation the clause it is attached to), unique in the file; creates the claim (or adds to the claim already covering it) and queues the checker. Returns the claim with its `review` and `check` |
 | `list_claim_reviews` | projects:read | `filter`, `path`, `group` | the Verify queue in reading order: per claim the sentence, evidence addresses, the people's `review` (`unverified`, `verified`, `rejected`, `changed` = edited since the review, `orphaned` = its sentence was deleted, never counted as verified until you `reattach_claim` it; `note`, who, when), the checker's verdict (`supports`, `partly`, `does_not_support`, `cannot_judge`, decisive address) and its `group_id`; plus unsupported statements. `filter`: `open` (default), `unverified`, `changed`, `orphaned`, `rejected`, `verified`, `disagrees`, `unsupported`, `all`; `group` (a validation group's id or name, or `none`) limits items and counts to one group |
 | `request_claim_check` | projects:write | `claims` | queues the checker for these claims (empty: every claim whose sentence or evidence changed); read the verdicts with `list_claim_reviews` |
 | `replace_claim_evidence` | projects:write | `claim`, `evidence` | sets the claim's evidence to exactly these addresses (papers and sources) |
@@ -187,9 +187,17 @@ Help them:
 
 1. **Link every sentence you write that states something about the literature** — what other work
    did, found or claimed — whether it cites or not. Find the evidence with `search_papers` (the
-   sentence as query), `search_paper` or `find_statement`; then `link_evidence` with the sentence's
-   exact text and the item addresses, or `cite_item` to insert the `\cite` and link in one call.
-   Link the sentence itself (not half of it), one item per fact it states.
+   sentence as query), `search_paper` or `find_statement`; then `link_evidence` with the exact text
+   and the item addresses, or `cite_item` to insert the `\cite` and link in one call.
+   **Anchor the claim on what the evidence supports.** A sentence that reports other work links
+   whole. In a sentence where a citation backs only one term or clause, link that clause with its
+   `\cite`, not the whole sentence: the rest is your own contribution, which the cited paper cannot
+   show. In "To show that NOTE can be used to evaluate architectural methods, we apply chaos
+   engineering~\cite{basiri2016}: it injects production faults into a running system and checks an
+   invariant, here convergence." link `chaos engineering~\cite{basiri2016}: it injects production
+   faults into a running system` — that NOTE is evaluated with it and that the invariant is
+   convergence are yours. One item per fact the passage states. The checker judges a citation by the
+   words it is attached to either way, and names the part it checked (`check.checked`).
 2. The **checker** (an internal model) judges each link a few seconds later: `supports`, `partly`,
    `does_not_support`, `cannot_judge`. It may add better evidence from the cited papers itself
    (`added_via: checker`). Sentences you wrote that read like literature statements but have no

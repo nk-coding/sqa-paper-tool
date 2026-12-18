@@ -166,9 +166,9 @@ def _people(conn, ids: set) -> dict[str, dict]:
 
 
 def _strip_text(res: dict) -> dict:
-    """The checker's result without model text over paper text or pixels (rationale, quotes, what the
-    vision model said about an image)."""
-    out = {k: v for k, v in res.items() if k != "rationale"}
+    """The checker's result without model text over paper text or pixels (rationale, the part it says it
+    checked, quotes, what the vision model said about an image)."""
+    out = {k: v for k, v in res.items() if k not in ("rationale", "checked")}
     out["items"] = [{k: v for k, v in i.items() if k != "rationale"} for i in res.get("items") or []]
     if "vision" in out:
         out["vision"] = [{k: v for k, v in i.items() if k not in ("description", "rationale")}
