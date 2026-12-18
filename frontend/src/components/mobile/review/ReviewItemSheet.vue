@@ -10,6 +10,7 @@
  *
  * What only the editor can do here (re-attaching a passage, jumping into the source) says so instead.
  */
+import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -26,7 +27,6 @@ import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import { useProjectShell } from "@/components/layout/projectShell";
 import type { MarginEntry } from "@/lib/annotations/marginEntries";
 import { useAuthStore } from "@/stores/auth";
-import TouchHint from "../TouchHint.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -100,7 +100,7 @@ function showInPdf() {
 <template>
     <Sheet v-model:open="open" :title="title">
         <template v-if="entry && entry.item.anchor.file_id && entry.item.anchor.state !== 'orphaned' && shell?.manuscript.value" #actions>
-            <TouchHint :text="t('mobile.review.showInPdf')" side="bottom">
+            <TooltipHint :text="t('mobile.review.showInPdf')" side="bottom">
                 <button
                     type="button"
                     class="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -108,7 +108,7 @@ function showInPdf() {
                     data-show-in-pdf
                     @click="showInPdf"
                 ><FileText class="size-5" /></button>
-            </TouchHint>
+            </TooltipHint>
         </template>
         <div class="space-y-3 px-4 pt-3 pb-4 text-sm" data-review-sheet :data-review-item="entry?.key">
             <p v-if="notice || a.notice.value || store.error" class="text-xs text-destructive">{{ notice || a.notice.value || store.error }}</p>

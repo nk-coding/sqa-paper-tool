@@ -88,3 +88,56 @@ export async function apiClaimOnSample(api: APIRequestContext, projectId: string
     expect(res.ok(), `claim failed: ${res.status()} ${await res.text()}`).toBeTruthy();
     return { claim: (await res.json()).id, key };
 }
+
+/** What the phone guard (ADR 7 §5) finds wrong on the current screen: overflow and small targets. */
+export interface FitProblems {
+    overflow: string[];
+    small: string[];
+}
+
+/**
+ * Every visible element inside the viewport's width (or inside a box that scrolls or clips sideways),
+ * and every control at least 44 × 44 px — except switches and checkboxes (their 44 px label row counts),
+ * targets inside running text (`data-inline-target`) and the PDF's text layer (the CSS rule's
+ * exemptions, index.css).
+ */
+export async function phoneFit(page: Page): Promise<FitProblems> {
+    return page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const name = (el: Element) => {
+            const h = el as HTMLElement;
+            const id = [...h.attributes].filter((a) => a.name.startsWith("data-") && !a.name.startsWith("data-v-")).map((a) => a.name).slice(0, 2).join(",");
+            return `${el.tagName.toLowerCase()}${id ? `[${id}]` : ""} "${(h.getAttribute("aria-label") || h.textContent || "").trim().slice(0, 30)}"`;
+        };
+        const shown = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            if (r.width < 2 || r.height < 2) return false;
+            for (let p: Element | null = el; p; p = p.parentElement) {
+                const s = getComputedStyle(p);
+                if (s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0 || p.closest("[aria-hidden=true],[inert]")) return false;
+            }
+            return true;
+        };
+        const sideways = (el: Element) => {
+            for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+                const o = getComputedStyle(p).overflowX;
+                if (o === "auto" || o === "scroll" || o === "hidden" || o === "clip") return true;
+            }
+            return false;
+        };
+        const overflow: string[] = [];
+        if (document.documentElement.scrollWidth > vw + 1) overflow.push(`page ${document.documentElement.scrollWidth} > ${vw}`);
+        for (const el of document.body.querySelectorAll("*")) {
+            const r = el.getBoundingClientRect();
+            if ((r.right > vw + 1 || r.left < -1) && shown(el) && !sideways(el)) overflow.push(name(el));
+        }
+        const CONTROLS = 'button, a[href], [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="option"], input:not([type="hidden"]):not([type="file"]), textarea';
+        const small: string[] = [];
+        for (const el of document.body.querySelectorAll(CONTROLS)) {
+            if (el.closest('[role="switch"], [role="checkbox"], [data-inline-target], .pdf-page') || !shown(el)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width < 43.5 || r.height < 43.5) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+        }
+        return { overflow: [...new Set(overflow)].slice(0, 15), small: [...new Set(small)].slice(0, 15) };
+    });
+}

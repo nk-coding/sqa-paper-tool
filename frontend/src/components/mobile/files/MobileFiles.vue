@@ -4,6 +4,7 @@
  * desktop): the files as rows (name, folder), a row opens the file's text (`?path=`) with line numbers
  * and find; no Monaco, no writing. Binary files are listed but not shown.
  */
+import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute } from "vue-router";
@@ -16,7 +17,6 @@ import { errorText } from "@/lib/api";
 import { useRowListKeys } from "@/lib/rowList";
 import { findByPath } from "@/lib/writing/tree";
 import MobileTopBar from "../MobileTopBar.vue";
-import TouchHint from "../TouchHint.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -56,11 +56,11 @@ const back = computed(() => (path.value && shell ? shell.to("files") : shell?.gu
             :bell="!shell?.guest"
         >
             <template v-if="lines" #action>
-                <TouchHint :text="t('mobile.files.find')" side="bottom">
+                <TooltipHint :text="t('mobile.files.find')" side="bottom">
                     <button type="button" class="flex size-11 shrink-0 items-center justify-center rounded-md" :aria-label="t('mobile.files.find')" data-mobile-find @click="findable?.show()">
                         <Search class="size-5" />
                     </button>
-                </TouchHint>
+                </TooltipHint>
             </template>
         </MobileTopBar>
         <div class="sheet mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">

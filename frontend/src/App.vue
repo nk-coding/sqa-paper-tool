@@ -28,7 +28,7 @@ const rail = computed(() => !!auth.me && !phone.value && route.matched.length > 
     <TooltipProvider :delay-duration="300">
         <div class="flex h-dvh w-full bg-desk">
             <AppRail v-if="rail" />
-            <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell || route.meta.detached ? '' : rail ? SHELL_PAD : 'p-1.5'">
+            <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell || route.meta.detached ? '' : rail ? SHELL_PAD : phone ? 'px-1.5 pb-1.5' : 'p-1.5'">
                 <RouterView />
             </main>
         </div>

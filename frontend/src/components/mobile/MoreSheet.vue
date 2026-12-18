@@ -5,15 +5,16 @@
  * settings and the account (both settings open over the current screen, `?projectSettings=` /
  * `?settings=`). What the viewer may not see is left out, as in the rail.
  */
-import { computed, type Component } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink, type RouteLocationRaw } from "vue-router";
-import { ChevronRight, CircleUser } from "@lucide/vue";
+import type { RouteLocationRaw } from "vue-router";
+import { CircleUser } from "@lucide/vue";
 import { PROJECT_SETTINGS_ENTRY, SETTINGS_ENTRY, sectionById, visibleSections, type SectionId } from "@/components/layout/nav";
 import {
     PROJECT_SETTINGS_QUERY, PROJECT_SETTINGS_SECTIONS, SETTINGS_QUERY, SETTINGS_SECTIONS, useQueryDialog,
 } from "@/components/settings/dialogQuery";
 import { Sheet } from "@/components/ui/sheet";
+import SheetRows, { type SheetRow } from "./SheetRows.vue";
 import type { Viewer } from "./tabs";
 
 const props = defineProps<{ viewer: Viewer; routeFor: (section: SectionId) => RouteLocationRaw; signedIn: boolean }>();
@@ -23,13 +24,7 @@ const settings = useQueryDialog(SETTINGS_QUERY, () => SETTINGS_SECTIONS);
 const projectSettings = useQueryDialog(PROJECT_SETTINGS_QUERY, () => PROJECT_SETTINGS_SECTIONS);
 
 const PLACES: SectionId[] = ["sources", "verify", "files", "history", "share"];
-interface Row {
-    id: string;
-    icon: Component;
-    label: string;
-    to: RouteLocationRaw;
-}
-const rows = computed<Row[]>(() => {
+const rows = computed<SheetRow[]>(() => {
     const shown = new Set(visibleSections(props.viewer).map((s) => s.id));
     const places = PLACES.filter((id) => shown.has(id)).map((id) => {
         const s = sectionById(id);
@@ -47,21 +42,6 @@ const rows = computed<Row[]>(() => {
 
 <template>
     <Sheet v-model:open="open" :title="t('mobile.more.title')">
-        <ul class="divide-y divide-border/60 pb-2" data-more-sheet>
-            <li v-for="r in rows" :key="r.id">
-                <RouterLink v-slot="{ href, navigate }" :to="r.to" custom>
-                    <a
-                        :href="href"
-                        class="flex min-h-12 items-center gap-3 px-4 text-[15px] outline-none focus-visible:bg-accent"
-                        :data-more="r.id"
-                        @click="(e) => { open = false; navigate(e); }"
-                    >
-                        <component :is="r.icon" class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <span class="min-w-0 flex-1 truncate">{{ r.label }}</span>
-                        <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    </a>
-                </RouterLink>
-            </li>
-        </ul>
+        <SheetRows :rows="rows" name="more" data-more-sheet @chosen="open = false" />
     </Sheet>
 </template>

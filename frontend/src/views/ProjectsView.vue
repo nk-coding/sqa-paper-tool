@@ -22,6 +22,8 @@ import ManageTagsDialog from "@/components/projects/ManageTagsDialog.vue";
 import ProjectRow from "@/components/projects/ProjectRow.vue";
 import TagFilterBar from "@/components/projects/TagFilterBar.vue";
 import TagPill from "@/components/projects/TagPill.vue";
+import MobileProjectsHeader from "@/components/mobile/projects/MobileProjectsHeader.vue";
+import { useViewport } from "@/lib/viewport";
 import { useTagView } from "@/components/projects/tagView";
 import { errorText } from "@/lib/api";
 import { groupByTag, withEveryTag, type ProjectTag, type ProjectTagUse, type TagGroup } from "@/lib/projectTags";
@@ -47,8 +49,16 @@ const manageOpen = ref(false);
 const auth = useAuthStore();
 const { view, toggleGroup } = useTagView(() => auth.me?.id, tags);
 
-const shown = computed(() =>
-    withEveryTag(projects.value.filter((p) => showArchived.value || !p.archived), view.value.selected));
+const { phone } = useViewport();
+/** The phone's search field (ADR 7 §3): title or owner. */
+const search = ref("");
+const matches = (p: ProjectSummary, needle: string) =>
+    !needle || p.title.toLowerCase().includes(needle) || p.owner.display_name.toLowerCase().includes(needle);
+const shown = computed(() => {
+    const needle = search.value.trim().toLowerCase();
+    return withEveryTag(projects.value.filter((p) => (showArchived.value || !p.archived) && matches(p, needle)), view.value.selected);
+});
+const openCreate = () => ((title.value = ""), (template.value = "article"), (createOpen.value = true));
 type Group = TagGroup<ProjectSummary> & { header: boolean; open: boolean };
 const groups = computed<Group[]>(() => {
     if (!view.value.grouped) return [{ key: "all", tag: null, projects: shown.value, header: false, open: true }];
@@ -118,7 +128,17 @@ onMounted(reloadAll);
 <template>
     <PageShell>
         <template #header>
-            <AppHeader>
+            <MobileProjectsHeader
+                v-if="phone"
+                v-model:selected="view.selected"
+                v-model:grouped="view.grouped"
+                v-model:search="search"
+                v-model:archived="showArchived"
+                :tags="tags ?? []"
+                @create="openCreate"
+                @manage="manageOpen = true"
+            />
+            <AppHeader v-else>
                 <template #title>
                     <TagFilterBar v-model:selected="view.selected" v-model:grouped="view.grouped" :tags="tags ?? []" @manage="manageOpen = true" />
                 </template>
@@ -127,7 +147,7 @@ onMounted(reloadAll);
                         {{ t("editor.projects.showArchived") }}
                         <Switch v-model="showArchived" />
                     </label>
-                    <Button size="sm" class="h-7 text-xs" @click="(title = ''), (template = 'article'), (createOpen = true)"><Plus />{{ t("editor.projects.create") }}</Button>
+                    <Button size="sm" class="h-7 text-xs" @click="openCreate"><Plus />{{ t("editor.projects.create") }}</Button>
                 </template>
             </AppHeader>
         </template>

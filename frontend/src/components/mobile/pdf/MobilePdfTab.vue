@@ -12,6 +12,7 @@
  * - The focused item (from the Review tab, a notification, the chat) is marked; `?thread=` /
  *   `?suggestion=` / `?claim=` open their sheet here.
  */
+import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { MessageSquare, MessageSquareOff, RefreshCw } from "@lucide/vue";
@@ -28,7 +29,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { relativeTime } from "@/lib/notifications/display";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import MobileTopBar from "../MobileTopBar.vue";
-import TouchHint from "../TouchHint.vue";
 import ReviewList from "../review/ReviewList.vue";
 import { FILTER_KINDS, reviewTab } from "../review/reviewList";
 import { documentEntries } from "@/lib/annotations/marginEntries";
@@ -79,7 +79,7 @@ function onItemClick(key: string) {
     <div class="flex min-h-0 flex-1 flex-col" data-mobile-screen="pdf">
         <MobileTopBar :title="session.ctx.title.value" :subtitle="subtitle" :back="shell?.guest ? null : projects" :back-label="t('mobile.top.backToProjects')" :bell="!shell?.guest">
             <template #action>
-                <TouchHint v-if="canCompile" :text="running ? t('mobile.pdf.compiling') : t('mobile.pdf.compile')" side="bottom">
+                <TooltipHint v-if="canCompile" :text="running ? t('mobile.pdf.compiling') : t('mobile.pdf.compile')" side="bottom">
                     <button
                         type="button"
                         class="flex size-11 shrink-0 items-center justify-center rounded-md text-foreground/80 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
@@ -88,7 +88,7 @@ function onItemClick(key: string) {
                         data-mobile-compile
                         @click="session.ctx.compile()"
                     ><RefreshCw class="size-5" :class="running && 'animate-spin'" /></button>
-                </TouchHint>
+                </TooltipHint>
             </template>
         </MobileTopBar>
         <div class="sheet relative mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="mobile-pdf">
@@ -110,7 +110,7 @@ function onItemClick(key: string) {
                     <PdfBuildState :builds="session.builds" :shown="m.shown.value" />
                 </template>
                 <template #toolbar-actions>
-                    <TouchHint :text="pdfTab.comments ? t('mobile.pdf.commentsOn') : t('mobile.pdf.commentsOff')" side="bottom">
+                    <TooltipHint :text="pdfTab.comments ? t('mobile.pdf.commentsOn') : t('mobile.pdf.commentsOff')" side="bottom">
                         <button
                             type="button"
                             class="flex size-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -122,7 +122,7 @@ function onItemClick(key: string) {
                         >
                             <MessageSquare v-if="pdfTab.comments" class="size-5" /><MessageSquareOff v-else class="size-5" />
                         </button>
-                    </TouchHint>
+                    </TooltipHint>
                 </template>
                 <template #selection-actions="{ selection, close }">
                     <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => drafts.fromSelection(k, selection, close)" />

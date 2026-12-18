@@ -82,3 +82,21 @@ test("screenshots of Literature, the reader, Chat, Verify and Files", async ({ a
     await visit(`/p/${id}/history`, "history", 1500);
     await visit(`/p/${id}/share`, "share", 1500);
 });
+
+test("screenshots of the project list, a row menu and the settings", async ({ api, authedPage: page }) => {
+    const shot = (name: string) => page.screenshot({ path: path.join(SHOTS_DIR!, `${name}.png`) });
+    const { id } = await compiledProject(api, "Phone shots 3");
+    await apiComment(api, id, "main.tex", INTRO, "A comment for the list.");
+    await page.goto("/");
+    await expect(page.locator("[data-project]").first()).toBeVisible();
+    await page.waitForTimeout(800);
+    await shot("projects");
+    await page.locator("[data-project]").first().locator("[data-row-main]").evaluate((el) => el.scrollIntoView());
+    await page.locator("[data-testid=project-row-menu]").first().tap();
+    await page.waitForTimeout(500);
+    await shot("projects-row-menu");
+    await page.goto("/?settings=appearance");
+    await expect(sheet(page)).toBeVisible();
+    await page.waitForTimeout(600);
+    await shot("settings");
+});

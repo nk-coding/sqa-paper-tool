@@ -132,7 +132,7 @@ function updated(source: SourceBrief) {
                             v-if="b.section !== null && selecting"
                             variant="ghost"
                             size="icon-xs"
-                            class="ml-1 align-middle opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            class="ml-1 align-middle opacity-0 group-hover:opacity-100 phone:opacity-100 focus-visible:opacity-100"
                             :tooltip="t('sources.web.citeSection', { n: b.section })"
                             :data-web-cite-section="b.section"
                             @click="choose(passageSelector('sec', b.section))"

@@ -5,6 +5,7 @@
  * upstream, lost). Over the row's end on hover, or once Tab reaches them: copy the address and, for
  * editors, a new version of an upload, the confidential flag (not for project files) and remove.
  */
+import RowActionsToggle from "@/components/mobile/RowActionsToggle.vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
@@ -59,6 +60,7 @@ function picked(e: Event) {
         <span class="relative z-10 flex shrink-0 items-center pt-px group-hover:invisible group-has-[[data-row-actions]_:focus-visible]:invisible">
             <SourcePills :source="source" />
         </span>
+        <RowActionsToggle />
         <!-- Overlaid on the row's end like the paper rows' actions (never re-wraps the name). -->
         <span
             class="pointer-events-none absolute top-1 right-2 z-10 hidden rounded-md bg-background opacity-0 group-focus-within:flex group-hover:pointer-events-auto group-hover:flex group-hover:opacity-100 has-[:focus-visible]:opacity-100"

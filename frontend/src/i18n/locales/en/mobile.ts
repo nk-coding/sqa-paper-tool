@@ -67,5 +67,10 @@ export default {
         missing: "This file is not in the project.",
         binary: "This file cannot be shown here.",
     },
+    projects: {
+        search: "Search projects",
+        unread: "{n} unread | {n} unread | {n} unread",
+    },
+    rowActions: "Actions",
     desktopOnly: "This is done on a larger screen.",
 };

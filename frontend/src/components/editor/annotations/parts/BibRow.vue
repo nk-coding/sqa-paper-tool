@@ -30,7 +30,7 @@ const meta = computed(() => [authors.value, props.entry.year].filter(Boolean).jo
             <p class="truncate text-muted-foreground">{{ entry.title || entry.paper_ref || "—" }}</p>
             <p v-if="meta || entry.bib_path" class="truncate text-[11px] text-muted-foreground">{{ [meta, entry.bib_path].filter(Boolean).join(" · ") }}</p>
         </div>
-        <TooltipButton variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100" :tooltip="t('annotations.refs.copyCite')" @click="emit('copy')"><Copy /></TooltipButton>
-        <TooltipButton v-if="canInsert" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100" :tooltip="t('annotations.refs.insertCite')" @click="emit('insert')"><CornerDownLeft /></TooltipButton>
+        <TooltipButton variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100 phone:opacity-100" :tooltip="t('annotations.refs.copyCite')" @click="emit('copy')"><Copy /></TooltipButton>
+        <TooltipButton v-if="canInsert" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100 phone:opacity-100" :tooltip="t('annotations.refs.insertCite')" @click="emit('insert')"><CornerDownLeft /></TooltipButton>
     </li>
 </template>

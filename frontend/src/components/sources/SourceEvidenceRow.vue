@@ -31,6 +31,6 @@ const changed = computed(() => sourceEvidenceChanged(props.evidence));
             <p v-if="evidence.text" class="line-clamp-3 font-mono text-[11px] leading-snug whitespace-pre-wrap">{{ evidence.text }}</p>
         </button>
         <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('sources.evidence.open')" @click="emit('open')"><Paperclip /></TooltipButton>
-        <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" :tooltip="t('annotations.claims.removeEvidence')" @click="emit('remove')"><Trash2 /></TooltipButton>
+        <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100 phone:opacity-100 focus-visible:opacity-100" :tooltip="t('annotations.claims.removeEvidence')" @click="emit('remove')"><Trash2 /></TooltipButton>
     </li>
 </template>

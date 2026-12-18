@@ -107,7 +107,7 @@ function indent(item: Item & { level?: number }) {
                             <p v-if="k === 'equations' && item.data?.latex" class="font-mono text-[11px] text-muted-foreground">{{ item.data.latex }}</p>
                         </button>
                         <span v-if="item.locator" class="shrink-0 text-[11px] text-muted-foreground tabular-nums">{{ t("library.paper.page", { page: item.locator.page }) }}</span>
-                        <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('library.paper.copyAddress')" class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" @click="copy(item)">
+                        <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('library.paper.copyAddress')" class="opacity-0 group-hover:opacity-100 phone:opacity-100 focus-visible:opacity-100" @click="copy(item)">
                             <Copy class="size-3.5" />
                         </TooltipButton>
                     </li>

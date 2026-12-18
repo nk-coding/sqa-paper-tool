@@ -40,7 +40,7 @@ const cropUrl = () => store.api().papers.imageUrl(props.paperId!, props.itemKey)
             <p v-if="text" class="line-clamp-3 leading-snug">{{ text }}</p>
         </button>
         <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.openInReader')" @click="emit('open')"><BookOpen /></TooltipButton>
-        <TooltipButton v-if="canEdit && mode === 'evidence'" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100" :tooltip="t('annotations.claims.removeEvidence')" @click="emit('remove')"><Trash2 /></TooltipButton>
+        <TooltipButton v-if="canEdit && mode === 'evidence'" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100 phone:opacity-100" :tooltip="t('annotations.claims.removeEvidence')" @click="emit('remove')"><Trash2 /></TooltipButton>
         <TooltipButton v-if="canEdit && mode === 'candidate'" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.addEvidence')" @click="emit('add')"><Plus /></TooltipButton>
     </li>
 </template>

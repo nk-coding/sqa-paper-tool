@@ -21,6 +21,7 @@ import { relatedState } from "@/lib/relatedApi";
 import type { ProjectPaper } from "@/types";
 import MetaParts from "./MetaParts.vue";
 import RelatedStatePill from "./RelatedStatePill.vue";
+import RowActionsToggle from "@/components/mobile/RowActionsToggle.vue";
 
 const props = defineProps<{ paper: ProjectPaper; to: RouteLocationRaw; canEdit: boolean; active?: boolean; busy?: boolean }>();
 const emit = defineEmits<{
@@ -145,6 +146,7 @@ function picked(e: Event) {
                     </TooltipButton>
                 </span>
             </span>
+            <RowActionsToggle />
             <input v-if="canEdit" ref="picker" type="file" accept="application/pdf,.pdf" class="hidden" @change="picked" />
         </div>
     </div>

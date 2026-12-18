@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Row actions of a project in the list: "Tags…" (the user's own tags, a popover at the menu button),
- * copy (owner, ADR 3 §7), archive / restore (editors), delete with confirm (owner).
+ * copy (owner, ADR 3 §7), archive / restore (editors), delete with confirm (owner). `open()` opens the
+ * menu from elsewhere (a long press on the row, ADR 7 §2).
  */
 import { nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -25,6 +26,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 const confirmDelete = ref(false);
+const menuOpen = ref(false);
 const tagsOpen = ref(false);
 const trigger = ref<{ $el: HTMLElement } | null>(null);
 const canArchive = () => props.project.role === "owner" || props.project.role === "editor";
@@ -37,6 +39,7 @@ async function openTags() {
 function menuClosed(event: Event) {
     if (tagsOpen.value) event.preventDefault();
 }
+defineExpose({ open: () => (menuOpen.value = true) });
 function tagsClosed(event: Event) {
     event.preventDefault();
     trigger.value?.$el?.focus?.();
@@ -45,7 +48,7 @@ function tagsClosed(event: Event) {
 
 <template>
     <Popover v-model:open="tagsOpen">
-        <DropdownMenu>
+        <DropdownMenu v-model:open="menuOpen">
             <PopoverAnchor as-child>
                 <DropdownMenuTrigger as-child>
                     <TooltipButton ref="trigger" variant="ghost" size="icon-sm" align="end" :tooltip="t('editor.projects.actions')" data-testid="project-row-menu">

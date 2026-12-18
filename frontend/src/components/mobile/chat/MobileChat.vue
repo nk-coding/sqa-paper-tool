@@ -5,6 +5,7 @@
  * top bar's button. A citation opens its evidence sheet; an edit the agent proposed opens in the review
  * item sheet (accept or reject there). Same state and actions as the desktop's (useProjectChat).
  */
+import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -21,7 +22,6 @@ import type { SuggestionLink } from "@/components/chat/suggestions";
 import { useProjectChat } from "@/components/chat/useProjectChat";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import MobileTopBar from "../MobileTopBar.vue";
-import TouchHint from "../TouchHint.vue";
 import CitationSheet from "./CitationSheet.vue";
 
 const { t } = useI18n();
@@ -54,11 +54,11 @@ function startNew() {
     <div class="flex min-h-0 flex-1 flex-col" data-mobile-screen="chat">
         <MobileTopBar :title="chat.current?.title || t('chat.title')" :subtitle="chat.current ? scopeLine : ''">
             <template #action>
-                <TouchHint :text="t('mobile.chat.chats')" side="bottom">
+                <TooltipHint :text="t('mobile.chat.chats')" side="bottom">
                     <button type="button" class="flex size-11 shrink-0 items-center justify-center rounded-md" :aria-label="t('mobile.chat.chats')" data-mobile-chats @click="listOpen = true">
                         <MessagesSquare class="size-5" />
                     </button>
-                </TouchHint>
+                </TooltipHint>
             </template>
         </MobileTopBar>
         <div class="sheet mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">

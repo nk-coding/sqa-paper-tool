@@ -1,7 +1,7 @@
 /**
- * A press held still for {@link LONG_PRESS_MS} (ADR 7 §2): the tap equivalent of a hover. The mobile
- * shell shows a control's name on it (tooltips, `TouchHint.vue`) and opens a row's "…" menu with it
- * (never the only way there). The click that ends a long press is swallowed, so the control does not
+ * A press held still for {@link LONG_PRESS_MS} (ADR 7 §2): the tap equivalent of a hover. On a phone
+ * every tooltip shows on it (ui/tooltip/TooltipTrigger.vue) and a row's "…" menu opens with it (never
+ * the only way there). The click that ends a long press is swallowed, so the control does not
  * also act; the browser's own long-press menu is kept away while it is armed.
  */
 import { onBeforeUnmount, type Ref } from "vue";

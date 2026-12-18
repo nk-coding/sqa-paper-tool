@@ -6,6 +6,7 @@
  * (search hits, citations, agent links) opens the item in either view. Share-link guests read no paper,
  * as on the desktop.
  */
+import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -23,7 +24,6 @@ import { useChatStore } from "@/stores/chat";
 import { usePdfStore } from "@/stores/pdf";
 import type { OutlineEntry, TextBlock } from "@/types";
 import MobileTopBar from "../MobileTopBar.vue";
-import TouchHint from "../TouchHint.vue";
 import PaperText from "./PaperText.vue";
 import { evidenceMarks, placeFloats, type EvidenceMark, type FloatBlock } from "./readerText";
 
@@ -106,11 +106,11 @@ function ask() {
     <div class="flex min-h-0 flex-1 flex-col" data-mobile-screen="paper">
         <MobileTopBar :title="paper ? paperTitle(paper) : t('shell.project.related')" :subtitle="meta" :back="ctx.to('related')" :back-label="t('mobile.top.back')">
             <template v-if="ready && !ctx.guest" #action>
-                <TouchHint :text="t('mobile.reader.outline')" side="bottom">
+                <TooltipHint :text="t('mobile.reader.outline')" side="bottom">
                     <button type="button" class="flex size-11 shrink-0 items-center justify-center rounded-md" :aria-label="t('mobile.reader.outline')" data-reader-outline @click="outlineOpen = true">
                         <ListTree class="size-5" />
                     </button>
-                </TouchHint>
+                </TooltipHint>
             </template>
         </MobileTopBar>
         <div class="sheet mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">

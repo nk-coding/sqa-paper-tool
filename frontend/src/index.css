@@ -430,6 +430,14 @@
     min-width: 44px;
 }
 
+/* A list row's hover actions on a phone, shown by its "…" or a long press (RowActionsToggle.vue,
+   ADR 7 §2). Unlayered: it outranks the utilities that hide them until hover. */
+.phone [data-row][data-actions-open] [data-row-actions] {
+    display: flex;
+    opacity: 1;
+    pointer-events: auto;
+}
+
 @layer components {
     /* A surface as a physical thing: a sheet of --background lying on the
        desk. Every content surface of the shell is one — the workbench

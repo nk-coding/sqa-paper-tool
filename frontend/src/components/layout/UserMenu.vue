@@ -5,7 +5,6 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 import { LogOut } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { TooltipButton } from "@/components/ui/button";
@@ -14,22 +13,12 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/stores/auth";
+import { initialsOf, useSignOut } from "./account";
 
 const { t } = useI18n();
 const auth = useAuthStore();
-const router = useRouter();
-
-const initials = computed(() => {
-    const name = auth.me?.display_name?.trim() || auth.me?.username || "?";
-    const parts = name.split(/\s+/).filter((p) => /^\p{L}/u.test(p));
-    const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2);
-    return letters.toUpperCase();
-});
-
-async function logout() {
-    await auth.logout();
-    await router.push({ name: "login" });
-}
+const initials = computed(() => initialsOf(auth.me));
+const logout = useSignOut();
 </script>
 
 <template>

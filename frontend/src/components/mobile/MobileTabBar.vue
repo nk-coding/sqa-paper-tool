@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
  * The bottom tab bar of a project on a phone (ADR 7 §1, tabs.ts): icons only, like the rail — each tab
- * names itself to screen readers (aria-label) and shows its name on a long press (TouchHint), never
- * as text. A 48 px target per tab, the active one marked by its background only; an unread badge on
+ * names itself to screen readers (aria-label) and shows its name on a long press (its tooltip,
+ * ui/tooltip/TooltipTrigger.vue), never as text. A 48 px target per tab, the active one marked by its background only; an unread badge on
  * Review. More opens its sheet instead of a route. On the desk, above the safe area.
  */
+import { TooltipHint } from "@/components/ui/tooltip";
 import { useI18n } from "vue-i18n";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
-import TouchHint from "./TouchHint.vue";
 import type { MobileTab, TabDef } from "./tabs";
 
 const props = defineProps<{
@@ -38,7 +38,7 @@ const look = (on: boolean) => [
         :aria-label="t('mobile.tabs.label')"
         data-mobile-tabs
     >
-        <TouchHint v-for="tab in tabs" :key="tab.id" :text="name(tab)">
+        <TooltipHint v-for="tab in tabs" :key="tab.id" :text="name(tab)">
             <button
                 v-if="tab.id === 'more'"
                 type="button"
@@ -69,6 +69,6 @@ const look = (on: boolean) => [
                     >{{ reviewUnread > 99 ? "99+" : reviewUnread }}</span>
                 </a>
             </RouterLink>
-        </TouchHint>
+        </TooltipHint>
     </nav>
 </template>
