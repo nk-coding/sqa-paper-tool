@@ -146,6 +146,9 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   `overflow-auto` box (incl. popover lists) gets it from the one `ScrollThumbLayer` in `App.vue`,
   no opt-in; Monaco draws its own bar in the same look (10 px, `--border` slider).
   `scrollbar-none` = no bar at all (tab strips, rail).
+- **Bars fit** (`components/layout/bar/`, docs/develop/architecture.md "Bars that fit"): a top bar
+  or panel header stays one line at any width; its controls are `BarItem`/`BarAction` with a
+  priority, a compact form and a menu form for "…" — never `flex-wrap` or fixed widths in a bar.
 - **One stacking scale** (`--z-*` in `index.css`, `lib/layers.ts`, docs/develop/architecture.md
   "Stacking"): raised < sticky < scroll-thumb < panel < dialog < popover < tooltip < toast, used as
   `z-(--z-<layer>)`; each drawn scroll thumb stacks at its box's surface, so tooltips and popovers

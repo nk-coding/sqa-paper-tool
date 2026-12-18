@@ -179,6 +179,7 @@ export default {
         newDrawio: "Neues draw.io-Diagramm",
         diagramName: "Name des Diagramms, z. B. architektur",
         upload: "Hierher hochladen",
+        uploadFiles: "Dateien hochladen",
         uploadHint: "Dateien hochladen (eine .zip wird entpackt; Dateien lassen sich auch auf den Baum ziehen)",
         copyPath: "Pfad kopieren",
         download: "Herunterladen",

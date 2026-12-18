@@ -8,7 +8,10 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
-import { ArrowLeft, Download, Pencil, Save, Trash2, X } from "@lucide/vue";
+import { ArrowLeft, Download, Pencil, Save, Share2, Trash2, X } from "@lucide/vue";
+import { BarAction, BarItem } from "@/components/layout/bar";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { TooltipHint } from "@/components/ui/tooltip";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
@@ -107,39 +110,36 @@ const EXPORTS: { format: ExportFormat; label: string }[] = [
 <template>
     <div class="flex h-full min-h-0 w-full flex-col" data-project-report>
         <WorkbenchBar>
-            <RouterLink
-                :to="ctx.to('chat', report?.chat_id ? { chatId: report.chat_id } : {})"
-                class="flex shrink-0 items-center gap-1 rounded-md text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-                <ArrowLeft class="size-4" />{{ t("chat.title") }}
-            </RouterLink>
-            <template v-if="report">
-                <span class="h-4 w-px bg-seam" aria-hidden="true" />
-                <p class="max-w-[40vw] truncate text-sm font-medium">{{ report.title }}</p>
-            </template>
-            <div v-if="report" class="ml-auto flex items-center gap-2">
-                <label v-if="own" class="flex items-center gap-1.5 text-xs">
-                    {{ t("reports.shareAll") }}
-                    <Switch :model-value="report.shared_all" @update:model-value="setShared" />
-                </label>
-                <TooltipButton
-                    v-for="e in EXPORTS"
-                    :key="e.format"
-                    variant="ghost"
-                    size="sm"
-                    side="bottom"
-                    class="h-7 gap-1 text-xs"
-                    :tooltip="t('reports.export.hint')"
-                    @click="download(e.format)"
+            <BarItem :priority="95">
+                <RouterLink
+                    :to="ctx.to('chat', report?.chat_id ? { chatId: report.chat_id } : {})"
+                    class="flex items-center gap-1 rounded-md text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                    <Download class="size-3.5" />{{ t(e.label) }}
-                </TooltipButton>
-                <TooltipButton v-if="own && !editing" variant="ghost" size="icon-sm" class="size-7" side="bottom" :tooltip="t('reports.edit')" @click="edit">
-                    <Pencil class="size-4" />
-                </TooltipButton>
-                <TooltipButton v-if="own" variant="ghost" size="icon-sm" class="size-7" side="bottom" :tooltip="t('shell.common.delete')" @click="remove">
-                    <Trash2 class="size-4" />
-                </TooltipButton>
+                    <ArrowLeft class="size-4" />{{ t("chat.title") }}
+                </RouterLink>
+            </BarItem>
+            <BarItem v-if="report" :priority="90" :flex="112" class="gap-2">
+                <span class="h-4 w-px shrink-0 bg-seam" aria-hidden="true" />
+                <p class="max-w-[40vw] min-w-0 truncate text-sm font-medium">{{ report.title }}</p>
+            </BarItem>
+            <div v-if="report" class="ml-auto flex shrink-0 items-center gap-2">
+                <BarItem v-if="own" v-slot="{ compact }" :priority="60" compact>
+                    <TooltipHint :text="compact ? t('reports.shareAll') : null" side="bottom">
+                        <label class="flex items-center gap-1.5 text-xs">
+                            <Share2 v-if="compact" class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                            <span :class="compact && 'sr-only'">{{ t("reports.shareAll") }}</span>
+                            <Switch :model-value="report.shared_all" @update:model-value="setShared" />
+                        </label>
+                    </TooltipHint>
+                </BarItem>
+                <BarItem v-for="e in EXPORTS" :key="e.format" :priority="40">
+                    <TooltipButton variant="ghost" size="sm" side="bottom" class="h-7 gap-1 text-xs" :tooltip="t('reports.export.hint')" @click="download(e.format)">
+                        <Download class="size-3.5" />{{ t(e.label) }}
+                    </TooltipButton>
+                    <template #menu><DropdownMenuItem @select="download(e.format)"><Download />{{ t(e.label) }}</DropdownMenuItem></template>
+                </BarItem>
+                <BarAction v-if="own && !editing" :icon="Pencil" :label="t('reports.edit')" :priority="70" class="size-7" @click="edit" />
+                <BarAction v-if="own" :icon="Trash2" :label="t('shell.common.delete')" :priority="45" class="size-7" @click="remove" />
             </div>
         </WorkbenchBar>
 

@@ -7,11 +7,13 @@
  * reader under Related work. Without a chat the composer is there right away
  * (`ChatStart`); the first message creates the chat and opens it.
  */
+import { BarAction, BarItem } from "@/components/layout/bar";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { FilePlus2, MessageSquarePlus } from "@lucide/vue";
-import { Button, TooltipButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AskPanel from "@/components/chat/AskPanel.vue";
@@ -166,30 +168,31 @@ const presetPapers = computed(() => (typeof route.query.papers === "string" ? ro
 <template>
     <div class="flex h-full min-h-0 w-full flex-col" data-project-chat>
         <WorkbenchBar :chat-toggle="false">
-            <h1 class="shrink-0 text-sm font-semibold">{{ t("chat.title") }}</h1>
-            <div v-if="chat.current" class="flex min-w-0 items-center gap-2">
-                <span class="h-4 w-px bg-seam" aria-hidden="true" />
+            <BarItem :priority="30" hideable><h1 class="text-sm font-semibold">{{ t("chat.title") }}</h1></BarItem>
+            <BarItem v-if="chat.current" :priority="90" :flex="112" class="gap-2">
+                <span class="h-4 w-px shrink-0 bg-seam" aria-hidden="true" />
                 <div class="min-w-0">
                     <p class="max-w-[36vw] truncate text-sm leading-tight font-medium">{{ chat.current.title || t("chat.list.untitled") }}</p>
                     <p class="truncate text-[11px] leading-tight text-muted-foreground">{{ scopeLine }}</p>
                 </div>
-            </div>
-            <div class="ml-auto flex items-center gap-2">
-                <TooltipButton
+            </BarItem>
+            <div class="ml-auto flex shrink-0 items-center gap-2">
+                <BarAction
                     v-if="chat.current"
-                    variant="ghost"
-                    size="icon-sm"
+                    :icon="FilePlus2"
+                    :label="t('chat.saveReport')"
                     class="size-7"
-                    side="bottom"
-                    :tooltip="t('chat.saveReport')"
                     :disabled="!chat.turns.some((x) => x.answer) || chat.streaming"
                     @click="saveReport"
-                >
-                    <FilePlus2 class="size-4" />
-                </TooltipButton>
-                <Button v-if="chatId" size="sm" variant="outline" class="h-7 text-xs" data-chat-new @click="newChat">
-                    <MessageSquarePlus class="size-3.5" />{{ t("chat.new") }}
-                </Button>
+                />
+                <BarItem v-if="chatId" :priority="60" compact>
+                    <template #default="{ compact }">
+                        <Button size="sm" variant="outline" class="h-7 text-xs" :aria-label="compact ? t('chat.new') : undefined" data-chat-new @click="newChat">
+                            <MessageSquarePlus class="size-3.5" /><template v-if="!compact">{{ t("chat.new") }}</template>
+                        </Button>
+                    </template>
+                    <template #menu><DropdownMenuItem @select="newChat"><MessageSquarePlus />{{ t("chat.new") }}</DropdownMenuItem></template>
+                </BarItem>
             </div>
         </WorkbenchBar>
 

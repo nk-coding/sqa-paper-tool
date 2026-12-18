@@ -15,6 +15,7 @@ export default {
         settings: "Project settings",
         titleHint: "{title} — project settings",
     },
+    bar: { more: "More" },
     find: {
         placeholder: "Find in this view …",
         prev: "Previous hit (Shift+Enter)",

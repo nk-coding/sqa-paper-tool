@@ -13,6 +13,8 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { Braces, Check, Lock, Quote } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { BarItem } from "@/components/layout/bar";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Switch } from "@/components/ui/switch";
 import { TooltipHint } from "@/components/ui/tooltip";
@@ -125,34 +127,52 @@ async function cite() {
         <WorkbenchBar>
             <!-- No "back to Literature" link: the side panel is the paper list (ShowListButton brings
                  it back when folded), so a link to the overview only took the reader away. -->
-            <ShowListButton />
+            <BarItem :priority="95"><ShowListButton /></BarItem>
             <template v-if="paper">
-                <div class="min-w-0">
-                    <p class="truncate text-sm leading-tight font-medium">{{ paperTitle(paper) }}</p>
-                    <p class="truncate text-[11px] leading-tight text-muted-foreground">
-                        <MetaParts :parts="[{ text: authorShort(paper.authors) }, { text: paper.year }, { text: paper.ref, mono: true }, { text: paper.key, mono: true }]" />
-                    </p>
-                </div>
-                <RelatedStatePill :state="paper.state" />
+                <BarItem :priority="90" :flex="112">
+                    <div class="min-w-0">
+                        <p class="truncate text-sm leading-tight font-medium">{{ paperTitle(paper) }}</p>
+                        <p class="truncate text-[11px] leading-tight text-muted-foreground">
+                            <MetaParts :parts="[{ text: authorShort(paper.authors) }, { text: paper.year }, { text: paper.ref, mono: true }, { text: paper.key, mono: true }]" />
+                        </p>
+                    </div>
+                </BarItem>
+                <BarItem :priority="20" hideable><RelatedStatePill :state="paper.state" /></BarItem>
             </template>
             <div v-if="paper" class="ml-auto flex shrink-0 items-center gap-3">
-                <TooltipHint v-if="ctx.canEdit.value" :text="paper.confidential_locked ? t('library.unflag.locked') : t('library.row.confidentialHint')">
-                    <label class="flex items-center gap-1.5 text-xs">
-                        <Lock class="size-3.5 text-muted-foreground" />{{ t("library.row.confidential") }}
-                        <Switch :model-value="paper.confidential" :disabled="paper.confidential_locked" @update:model-value="setConfidential" />
-                    </label>
-                </TooltipHint>
-                <TooltipHint :text="t('library.bibtex.actionHint')">
-                    <Button size="sm" variant="outline" class="h-7 text-xs" data-paper-bibtex-open @click="bibtexOpen = true">
-                        <Braces class="size-3.5" />{{ t("library.bibtex.action") }}
-                    </Button>
-                </TooltipHint>
-                <TooltipHint v-if="paper.key && !ctx.guest" :text="t('library.paper.citeHint', { cite: `\\cite{${paper.key}}` })">
-                    <Button size="sm" variant="outline" class="h-7 text-xs" data-cite @click="cite">
-                        <Check v-if="cited" class="size-3.5" /><Quote v-else class="size-3.5" />
-                        {{ cited ? t(`library.paper.${cited}`) : t("library.paper.cite") }}
-                    </Button>
-                </TooltipHint>
+                <BarItem v-if="ctx.canEdit.value" v-slot="{ compact }" :priority="60" compact>
+                    <TooltipHint :text="paper.confidential_locked ? t('library.unflag.locked') : t('library.row.confidentialHint')">
+                        <label class="flex items-center gap-1.5 text-xs">
+                            <Lock class="size-3.5 text-muted-foreground" /><span :class="compact && 'sr-only'">{{ t("library.row.confidential") }}</span>
+                            <Switch :model-value="paper.confidential" :disabled="paper.confidential_locked" @update:model-value="setConfidential" />
+                        </label>
+                    </TooltipHint>
+                </BarItem>
+                <BarItem :priority="50" compact>
+                    <template #default="{ compact }">
+                        <TooltipHint :text="t('library.bibtex.actionHint')">
+                            <Button size="sm" variant="outline" class="h-7 text-xs" :aria-label="compact ? t('library.bibtex.action') : undefined" data-paper-bibtex-open @click="bibtexOpen = true">
+                                <Braces class="size-3.5" /><template v-if="!compact">{{ t("library.bibtex.action") }}</template>
+                            </Button>
+                        </TooltipHint>
+                    </template>
+                    <template #menu>
+                        <DropdownMenuItem @select="bibtexOpen = true"><Braces />{{ t("library.bibtex.action") }}</DropdownMenuItem>
+                    </template>
+                </BarItem>
+                <BarItem v-if="paper.key && !ctx.guest" :priority="70" compact>
+                    <template #default="{ compact }">
+                        <TooltipHint :text="t('library.paper.citeHint', { cite: `\\cite{${paper.key}}` })">
+                            <Button size="sm" variant="outline" class="h-7 text-xs" :aria-label="compact ? t('library.paper.cite') : undefined" data-cite @click="cite">
+                                <Check v-if="cited" class="size-3.5" /><Quote v-else class="size-3.5" />
+                                <template v-if="!compact">{{ cited ? t(`library.paper.${cited}`) : t("library.paper.cite") }}</template>
+                            </Button>
+                        </TooltipHint>
+                    </template>
+                    <template #menu>
+                        <DropdownMenuItem @select="cite"><Quote />{{ t("library.paper.cite") }}</DropdownMenuItem>
+                    </template>
+                </BarItem>
             </div>
         </WorkbenchBar>
         <PaperBibtexDialog v-model:open="bibtexOpen" :paper-id="paper?.id ?? null" />

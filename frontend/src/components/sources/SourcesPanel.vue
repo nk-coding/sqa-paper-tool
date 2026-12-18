@@ -10,6 +10,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import FileDrop from "@/components/common/FileDrop.vue";
+import { BarItem } from "@/components/layout/bar";
 import PanelHeader from "@/components/editor/shell/PanelHeader.vue";
 import { Input } from "@/components/ui/input";
 import { useRowListKeys } from "@/lib/rowList";
@@ -54,7 +55,7 @@ async function remove(s: SourceBrief) {
 <template>
     <FileDrop :label="t('sources.add.drop')" :disabled="!ctx.canEdit.value" any-file class="flex h-full min-h-0 flex-col" data-sources-panel @files="actions.upload">
         <PanelHeader :title="t('shell.project.sources')">
-            <span class="mr-1 text-[11px] text-muted-foreground tabular-nums">{{ count }}</span>
+            <BarItem :priority="10" hideable><span class="mr-1 text-[11px] text-muted-foreground tabular-nums">{{ count }}</span></BarItem>
             <AddSourceMenu
                 v-if="ctx.canEdit.value"
                 :kinds="store.kinds"

@@ -164,6 +164,29 @@ item's text as it was when the item first rendered, so a select whose item label
 count such as "All statuses (23)", loaded after the first render) renders the trigger's label itself:
 `<SelectValue>{{ label }}</SelectValue>` (`selectTriggersRenderLabelsThatChangeThemselves.test.ts`).
 
+**Bars that fit** (`components/layout/bar/`, `lib/barFit.ts`). The top bars (`WorkbenchBar` and every
+view's bar in it, `AppHeader`) and the side panels' headers (`PanelHeader`) are *fitting bars*: one
+line at any width, nothing wraps, spills or overlaps. A bar calls `useFittingBar(el)`; its content
+declares itself as `BarItem`s with a priority (higher stays longer), optionally a compact form (the
+default slot gets `{ compact }`, so the content stays mounted: Compile without its word, the build
+status as its counts, the layout switch as icons with tooltips, Verify's filter tabs as one select,
+BibTeX/Cite as icons), optionally a menu form (`#menu`, shown in the bar's "…", `BarMore`) and `flex`
+(a title that truncates down to that many px). `BarAction` is the common case: an icon button in the
+bar, a menu item in "…". Room is made lowest priority first, each item compact before it leaves
+(`barSteps`); an item without a menu form leaves only when it is `hideable` (information such as who
+else is here, a state pill). The bar measures its content's natural width (direct children; a
+`data-bar-group` row counted by its children; `data-bar-min` items at their minimum or whole text)
+against its content box (`clientWidth` minus padding, so the transparent borders `v-titlebar-inset`
+adds beside the installed app's window controls count as taken) and takes a step while the content
+is wider, gives the last one back once the room also holds what that step saved (measured when it
+was taken). In `WorkbenchBar` everything that may shrink sits in one `flex-auto min-w-0` group, so
+only the `flex` items truncate; "…" and the chat toggle keep the right end. Bars whose content is
+fixed and known (the PDF toolbar, the review margin's filter bar, the Problems head) fold by
+container queries instead. Guards: `aBarMakesRoomLowestPriorityFirstCompactBeforeHidden.test.ts`,
+`aTopBarKeepsOneLineByFoldingItsLeastImportantItems.test.ts` (measured widths),
+`top-bars-stay-one-line-at-every-window-width.spec.ts` (700–1400 px: no bar spills, no item outside
+its bar or overlapping another).
+
 **Find in page** (`components/common/find/`). Monaco and the PDF reader search themselves; every
 other viewer with text wraps its content in `Findable`: the web link's text layer, an HTML
 artefact's Elements list, a report, the paper reader's structure panel. Ctrl/Cmd+F opens the shared

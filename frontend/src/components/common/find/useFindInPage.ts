@@ -45,6 +45,34 @@ function rangesOf(root: HTMLElement, query: string): Range[] {
     });
 }
 
+/** Draws `ranges` (the `current`-th, 1-based, as the current one) and scrolls the current one into
+ *  view; `clear` takes them away again, leaving other scopes' ranges. */
+function painter() {
+    return {
+        paint(ranges: readonly Range[], current: number) {
+            const h = highlights();
+            const now = ranges[current - 1];
+            if (h) {
+                for (const r of ranges) h.all.add(r);
+                h.current.clear();
+                if (now) h.current.add(now);
+            } else if (now) {
+                window.getSelection()?.removeAllRanges();
+                window.getSelection()?.addRange(now);
+            }
+            const el = now?.startContainer.parentElement;
+            if (el) scrollIntoContainer(el, { block: "center" });
+        },
+        clear(ranges: readonly Range[]) {
+            const h = highlights();
+            if (h) for (const r of ranges) {
+                h.all.delete(r);
+                h.current.delete(r);
+            }
+        },
+    };
+}
+
 /**
  * Find in page for a viewer that is neither Monaco nor the PDF reader (both search themselves):
  * Ctrl/Cmd+F while the viewer has the keyboard opens the bar, matches are drawn with the CSS Custom
@@ -61,27 +89,10 @@ export function useFindInPage(root: Ref<HTMLElement | null>, active: () => boole
     let ranges: Range[] = [];
     const owns = useKeyboardOwner(root, active);
 
-    function paint() {
-        const h = highlights();
-        const now = ranges[current.value - 1];
-        if (h) {
-            for (const r of ranges) h.all.add(r);
-            h.current.clear();
-            if (now) h.current.add(now);
-        } else if (now) {
-            window.getSelection()?.removeAllRanges();
-            window.getSelection()?.addRange(now);
-        }
-        const el = now?.startContainer.parentElement;
-        if (el) scrollIntoContainer(el, { block: "center" });
-    }
-
+    const draw = painter();
+    const paint = () => draw.paint(ranges, current.value);
     function unpaint() {
-        const h = highlights();
-        if (h) for (const r of ranges) {
-            h.all.delete(r);
-            h.current.delete(r);
-        }
+        draw.clear(ranges);
         ranges = [];
     }
 

@@ -93,6 +93,11 @@ of the project open; they spread apart on hover and the hint names the files the
 layout switch, the review margin toggle and downloads. A running build and a build newer than the
 PDF shown are also shown at the left end of the PDF's own bar.
 
+In a narrow window every top bar and panel header stays one line, folding its least important
+items first: presence goes, then downloads, track changes and *First error* move into a **…** menu
+at the bar's end, then the build status, the layout switch and *Compile* shrink to icons; the
+project name shortens with an ellipsis. Widen the window and they come back.
+
 The columns, all resizable and remembered per project:
 
 - the **side panel** of the rail (Files + Outline, Search, Git & history, Share & members),

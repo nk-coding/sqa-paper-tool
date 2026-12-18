@@ -3,7 +3,7 @@
  * Compile button (Ctrl/Cmd+S, Ctrl/Cmd+Enter) with a menu: the compile target (the main file or another
  * root document, a choice of this browser), the word count of that target (a dialog, ADR 5 §7), and
  * for editors auto-compile and the way to the project settings (engine, main file, spell check —
- * shared by all members).
+ * shared by all members). `compact`: the button without its label (a narrow top bar).
  */
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -19,6 +19,7 @@ import type { CompileTarget } from "@/lib/writing/types";
 import { useSession } from "./inject";
 import WordCountDialog from "./WordCountDialog.vue";
 
+defineProps<{ compact?: boolean }>();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -51,10 +52,16 @@ function openSettings() {
 <template>
     <div class="flex items-center">
         <TooltipHint :text="t('editor.build.compileHint', { keys: shortcut })" side="bottom">
-            <Button size="sm" class="h-7 rounded-r-none text-xs" :disabled="builds.compiling.value" @click="ctx.compile()">
+            <Button
+                size="sm"
+                class="h-7 rounded-r-none text-xs"
+                :disabled="builds.compiling.value"
+                :aria-label="compact ? t('editor.build.compile') : undefined"
+                @click="ctx.compile()"
+            >
                 <LoaderCircle v-if="builds.compiling.value" class="size-3.5 animate-spin" />
                 <Play v-else class="size-3.5" />
-                {{ builds.compiling.value ? t("editor.build.compiling") : t("editor.build.compile") }}
+                <template v-if="!compact">{{ builds.compiling.value ? t("editor.build.compiling") : t("editor.build.compile") }}</template>
             </Button>
         </TooltipHint>
         <DropdownMenu @update:open="loadTargets">

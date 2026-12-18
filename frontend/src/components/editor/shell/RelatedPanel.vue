@@ -16,6 +16,7 @@ import ReusePrompt from "@/components/related/ReusePrompt.vue";
 import { useAddPaper } from "@/components/related/useAddPaper";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
 import { importedEntries, type BibtexImportCounts } from "@/lib/relatedApi";
+import { BarItem } from "@/components/layout/bar";
 import PanelHeader from "./PanelHeader.vue";
 
 const { t } = useI18n();
@@ -36,7 +37,7 @@ function imported(counts: BibtexImportCounts) {
 <template>
     <FileDrop :label="t('library.add.drop')" :disabled="!ctx.canEdit.value" class="flex h-full min-h-0 flex-col" data-related-panel @files="adder.addFiles">
         <PanelHeader :title="t('shell.project.related')">
-            <span class="mr-1 text-[11px] text-muted-foreground tabular-nums">{{ count }}</span>
+            <BarItem :priority="10" hideable><span class="mr-1 text-[11px] text-muted-foreground tabular-nums">{{ count }}</span></BarItem>
         </PanelHeader>
         <div v-if="ctx.canEdit.value" class="shrink-0 space-y-1 px-2 pt-2" data-related-panel-add>
             <AddPaperBar :busy="adder.busy.value" @add="addText" @files="adder.addFiles" @bibtex="bibtexOpen = true" />

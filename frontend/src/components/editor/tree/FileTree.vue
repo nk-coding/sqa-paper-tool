@@ -12,7 +12,7 @@
 import { computed, provide, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { FilePlus, FolderPlus, Shapes, Upload, Workflow } from "@lucide/vue";
-import { TooltipButton } from "@/components/ui/button";
+import { BarAction } from "@/components/layout/bar";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { useSession } from "../shell/inject";
 import PanelHeader from "../shell/PanelHeader.vue";
@@ -60,21 +60,11 @@ function onDragLeave(e: DragEvent): void {
     <div class="flex h-full min-h-0 flex-col">
         <PanelHeader :title="t('editor.tree.title')">
             <template v-if="canEdit">
-                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newFile')" @click="tree.act('newFile', null)">
-                    <FilePlus class="size-4" />
-                </TooltipButton>
-                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newHylimo')" @click="tree.act('newHylimo', null)">
-                    <Shapes class="size-4" />
-                </TooltipButton>
-                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newDrawio')" @click="tree.act('newDrawio', null)">
-                    <Workflow class="size-4" />
-                </TooltipButton>
-                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.newFolder')" @click="tree.act('newFolder', null)">
-                    <FolderPlus class="size-4" />
-                </TooltipButton>
-                <TooltipButton variant="ghost" size="icon-sm" side="bottom" :tooltip="t('editor.tree.uploadHint')" @click="requestUpload('')">
-                    <Upload class="size-4" />
-                </TooltipButton>
+                <BarAction :icon="FilePlus" :label="t('editor.tree.newFile')" :priority="60" @click="tree.act('newFile', null)" />
+                <BarAction :icon="Shapes" :label="t('editor.tree.newHylimo')" :priority="40" @click="tree.act('newHylimo', null)" />
+                <BarAction :icon="Workflow" :label="t('editor.tree.newDrawio')" :priority="40" @click="tree.act('newDrawio', null)" />
+                <BarAction :icon="FolderPlus" :label="t('editor.tree.newFolder')" :priority="50" @click="tree.act('newFolder', null)" />
+                <BarAction :icon="Upload" :label="t('editor.tree.uploadFiles')" :tooltip="t('editor.tree.uploadHint')" :priority="45" @click="requestUpload('')" />
             </template>
         </PanelHeader>
         <p v-if="actions.error.value" class="px-3 py-1 text-xs text-destructive">

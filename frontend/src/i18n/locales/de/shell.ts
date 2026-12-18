@@ -15,6 +15,7 @@ export default {
         settings: "Projekteinstellungen",
         titleHint: "{title} — Projekteinstellungen",
     },
+    bar: { more: "Mehr" },
     find: {
         placeholder: "In dieser Ansicht suchen …",
         prev: "Vorheriger Treffer (Umschalt+Enter)",

@@ -16,7 +16,8 @@ import { useEventListener } from "@vueuse/core";
 import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Layers, Link2, Plus, SkipForward, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BarItem } from "@/components/layout/bar";
+import VerifyFilterSwitch from "@/components/verify/VerifyFilterSwitch.vue";
 import Segmented from "@/components/editor/shell/Segmented.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
@@ -37,7 +38,7 @@ import { useValidationGroups } from "@/components/verify/groups/useValidationGro
 import { useProjectShell } from "@/components/layout/projectShell";
 import { citeCommand } from "@/lib/annotations/display";
 import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/review";
-import { isSourceEvidence, VERIFY_FILTERS, type Evidence } from "@/lib/annotations/types";
+import { isSourceEvidence, type Evidence } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import { useDeepLink } from "@/lib/notifications/deepLink";
 import type { Item, Paper } from "@/types";
@@ -126,20 +127,16 @@ function attached(address: string) {
 <template>
     <div class="flex h-full min-h-0 w-full flex-col" data-verify-view>
         <WorkbenchBar>
-            <span class="shrink-0 text-sm font-medium">{{ t("annotations.verify.title") }}</span>
-            <Tabs v-model="q.filter.value" class="min-w-0 shrink">
-                <TabsList class="h-7 max-w-full justify-start overflow-x-auto scrollbar-none">
-                    <TabsTrigger v-for="f in VERIFY_FILTERS" :key="f" :value="f" class="text-xs" :data-verify-filter="f">
-                        {{ t(`annotations.verify.filter.${f}`) }}<span class="ml-1 text-muted-foreground tabular-nums">{{ q.counts.value?.[f] ?? 0 }}</span>
-                    </TabsTrigger>
-                </TabsList>
-            </Tabs>
-            <div class="ml-auto flex shrink-0 items-center gap-2 pl-3" data-verify-progress>
+            <BarItem :priority="30" hideable><span class="text-sm font-medium">{{ t("annotations.verify.title") }}</span></BarItem>
+            <BarItem v-slot="{ compact }" :priority="80" compact>
+                <VerifyFilterSwitch v-model="q.filter.value" :counts="q.counts.value" :compact="compact" />
+            </BarItem>
+            <BarItem v-slot="{ compact }" :priority="60" compact hideable class="ml-auto gap-2 pl-3" data-verify-progress>
                 <span class="text-xs tabular-nums">{{ t("annotations.verify.progress", { done: q.done.value.done, total: q.done.value.total }) }}</span>
-                <span class="h-1.5 w-24 overflow-hidden rounded-full bg-muted" role="progressbar" :aria-valuenow="q.done.value.pct" aria-valuemin="0" aria-valuemax="100">
+                <span v-if="!compact" class="h-1.5 w-24 overflow-hidden rounded-full bg-muted" role="progressbar" :aria-valuenow="q.done.value.pct" aria-valuemin="0" aria-valuemax="100">
                     <span class="block h-full rounded-full bg-house-in" :style="{ width: `${q.done.value.pct}%` }" />
                 </span>
-            </div>
+            </BarItem>
         </WorkbenchBar>
         <div class="sheet flex min-h-0 flex-1 overflow-hidden">
             <p v-if="q.loading.value" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>

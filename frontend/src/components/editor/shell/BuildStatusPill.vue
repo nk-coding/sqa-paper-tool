@@ -3,6 +3,7 @@
 import BuildStatusBadge from "./BuildStatusBadge.vue";
 import { useSession } from "./inject";
 
+defineProps<{ compact?: boolean }>();
 const session = useSession();
 </script>
 
@@ -12,6 +13,7 @@ const session = useSession();
         :compiling="session.builds.compiling.value"
         :error="session.builds.error.value"
         interactive
+        :compact="compact"
         @open="session.problemsOpen.value = true"
     />
 </template>

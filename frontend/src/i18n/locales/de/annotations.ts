@@ -188,6 +188,7 @@ export default {
         empty: "Mit diesem Filter gibt es nichts zu prüfen.",
         noClaims: "Noch keine Aussagen. Agenten und Personen verknüpfen Sätze mit Belegen; sie erscheinen hier.",
         progress: "{done} von {total} geprüft",
+        filterLabel: "Welche Aussagen",
         filter: {
             open: "Zu prüfen", unverified: "Ungeprüft", changed: "Geändert", orphaned: "Text gelöscht", rejected: "Abgelehnt", verified: "Geprüft",
             disagrees: "Prüfer widerspricht", unsupported: "Ohne Beleg", all: "Alle",

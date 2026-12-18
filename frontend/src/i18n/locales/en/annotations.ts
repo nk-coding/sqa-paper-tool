@@ -188,6 +188,7 @@ export default {
         empty: "Nothing to verify with this filter.",
         noClaims: "No claims yet. Agents and people link sentences to evidence; they show up here.",
         progress: "{done} of {total} verified",
+        filterLabel: "Which claims",
         filter: {
             open: "To verify", unverified: "Unverified", changed: "Changed", orphaned: "Text deleted", rejected: "Rejected", verified: "Verified",
             disagrees: "Checker disagrees", unsupported: "Unsupported", all: "All",

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Status of a build with its error/warning counts, as a pill. `interactive`: a button that emits
- * `open` (the editor opens its Problems panel); otherwise a plain pill (the PDF window).
+ * `open` (the editor opens its Problems panel); otherwise a plain pill (the PDF window). `compact`:
+ * a finished build shows only its counts in its colour (the word is in the hint).
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -10,7 +11,7 @@ import { countsOf } from "@/lib/writing/diagnostics";
 import type { Build } from "@/lib/writing/types";
 import SeverityCounts from "../problems/SeverityCounts.vue";
 
-const props = defineProps<{ build: Build | null; compiling: boolean; error: string | null; interactive?: boolean }>();
+const props = defineProps<{ build: Build | null; compiling: boolean; error: string | null; interactive?: boolean; compact?: boolean }>();
 const emit = defineEmits<{ open: [] }>();
 const { t } = useI18n();
 const counts = computed(() => countsOf(props.build));
@@ -24,7 +25,11 @@ const tone = computed(() => {
         default: return "bg-destructive/15 text-destructive";
     }
 });
-const hint = computed(() => props.error ?? (props.interactive ? t("editor.build.openProblems") : null));
+const shortForm = computed(() => props.compact && !!props.build && status.value !== "running");
+const hint = computed(() => {
+    const word = shortForm.value ? `${t(`editor.build.status.${status.value}`)} · ` : "";
+    return props.error ?? (props.interactive ? word + t("editor.build.openProblems") : shortForm.value ? word.slice(0, -3) : null);
+});
 </script>
 
 <template>
@@ -37,7 +42,7 @@ const hint = computed(() => props.error ?? (props.interactive ? t("editor.build.
             data-build-status
             @click="interactive && emit('open')"
         >
-            <span>{{ t(`editor.build.status.${status}`) }}</span>
+            <span :class="shortForm && 'sr-only'">{{ t(`editor.build.status.${status}`) }}</span>
             <SeverityCounts v-if="build && status !== 'running'" :counts="{ errors: counts.errors, warnings: counts.warnings }" class="font-normal" />
         </component>
     </TooltipHint>

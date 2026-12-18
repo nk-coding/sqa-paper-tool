@@ -6,6 +6,7 @@
  * address: drag it into the editor or onto a claim card, copy it, or *Link to claim…*. Editors write a
  * note on its head (saved debounced) and flip the confidential flag; guests read open sources.
  */
+import { BarItem } from "@/components/layout/bar";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import ShowListButton from "@/components/related/ShowListButton.vue";
@@ -69,28 +70,30 @@ function saved(row: SourceBrief) {
 <template>
     <div class="flex h-full min-h-0 w-full flex-col" data-source-view>
         <WorkbenchBar>
-            <ShowListButton :label="t('sources.showList')" />
+            <BarItem :priority="95"><ShowListButton :label="t('sources.showList')" /></BarItem>
             <template v-if="detail">
-                <component :is="kindIcon(detail.kind)" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div class="min-w-0">
-                    <p class="truncate text-sm leading-tight font-medium" data-source-name>{{ detail.name }}</p>
-                    <p class="truncate text-[11px] leading-tight text-muted-foreground">
-                        <MetaParts :parts="[{ text: detail.key, mono: true }, { text: detail.path, mono: true }, { text: t(`sources.origin.${detail.origin}`) }]" />
-                    </p>
-                </div>
-                <SourcePills :source="detail" :only="['confidential', 'changed', 'lost']" />
-                <SourceVersionBar
-                    v-if="shown"
-                    class="ml-auto"
-                    :source="detail"
-                    :shown="shown"
-                    :compare="compare"
-                    :can-edit="ctx.canEdit.value"
-                    @version="onVersion"
-                    @compare="onCompare"
-                    @download="download"
-                    @confidential="setConfidential"
-                />
+                <BarItem :priority="90" :flex="112" class="gap-2">
+                    <component :is="kindIcon(detail.kind)" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <div class="min-w-0">
+                        <p class="truncate text-sm leading-tight font-medium" data-source-name>{{ detail.name }}</p>
+                        <p class="truncate text-[11px] leading-tight text-muted-foreground">
+                            <MetaParts :parts="[{ text: detail.key, mono: true }, { text: detail.path, mono: true }, { text: t(`sources.origin.${detail.origin}`) }]" />
+                        </p>
+                    </div>
+                </BarItem>
+                <BarItem :priority="20" hideable><SourcePills :source="detail" :only="['confidential', 'changed', 'lost']" /></BarItem>
+                <BarItem v-if="shown" :priority="70" class="ml-auto">
+                    <SourceVersionBar
+                        :source="detail"
+                        :shown="shown"
+                        :compare="compare"
+                        :can-edit="ctx.canEdit.value"
+                        @version="onVersion"
+                        @compare="onCompare"
+                        @download="download"
+                        @confidential="setConfidential"
+                    />
+                </BarItem>
             </template>
         </WorkbenchBar>
         <p v-if="error" class="px-3 pb-1 text-xs text-destructive">{{ error }}</p>
