@@ -219,6 +219,13 @@ share-link guests do not see the reader). Items of confidential papers can be dr
 like any other; they never reach agent tokens or guests. Agents do the same with the
 [`cite_item` tool](../agents/mcp).
 
+## Reading the PDF
+
+**Ctrl+wheel** or a **pinch** (trackpad or touch) zooms around the place under the pointer, so
+what you point at stays under the pointer. The zoom buttons in the PDF's bar, *Fit width* and
+**Ctrl+plus** / **Ctrl+minus** / **Ctrl+0** (after a click into the PDF) keep the middle of the
+view in place. The same holds in the PDF window, the literature reader and Verify.
+
 ## SyncTeX: between source and PDF
 
 - **Source → PDF**: press **Ctrl+Alt+Enter** (Cmd+Alt+Enter on a Mac) or click the small `›` in

@@ -3,7 +3,8 @@
  * One PDF (thesis or Stellungnahme): a window of mounted pages around the view
  * (the rest are boxes of the right size, see pageWindow.ts), each rendered
  * lazily with a text layer,
- * fit-width by default, zoom (buttons, Ctrl+wheel, pinch), page input,
+ * fit-width by default, zoom (buttons, Ctrl+plus/minus/0, Ctrl+wheel, pinch: around the pointer, see
+ * usePdfZoom.ts), page input,
  * Ctrl/Cmd+F search, current-page tracking into the pdf store, citation focus
  * (jump + highlight the quote), and quoting a selection into the chat.
  *
@@ -32,6 +33,7 @@ import { CONTEXT_DRAG_MIME, useSelectionDrag, type SelectedPassage } from "./sel
 import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
 import { usePageWindow } from "./usePageWindow";
 import { usePdfDocument } from "./usePdfDocument";
+import { usePdfZoom } from "./usePdfZoom";
 
 const props = defineProps<{
     /** Key of the document in the pdf store (the paper id). */
@@ -174,14 +176,19 @@ function refit() {
     if (fitted && root && root.clientWidth && root.clientWidth !== fittedTo) fitWidth();
 }
 
+/** The toolbar's and the keys' zoom: the place at the centre of the view stays there. */
 function zoomIn() {
     fitted = false;
-    pdf.zoomIn();
+    void zoom.around(null, pdf.zoomIn);
 }
 
 function zoomOut() {
     fitted = false;
-    pdf.zoomOut();
+    void zoom.around(null, pdf.zoomOut);
+}
+
+function fitWidthAtCentre() {
+    void zoom.around(null, fitWidth);
 }
 
 useResizeObserver(scrollRoot, () => {
@@ -189,52 +196,15 @@ useResizeObserver(scrollRoot, () => {
     pages.follow(scrollRoot.value);
 });
 
-// ---- Zoom via pointer: Ctrl+wheel and trackpad/touch pinch -----------------
-let pendingScale = 0;
-let wheelRaf = 0;
-function onWheel(e: WheelEvent) {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    fitted = false;
-    pendingScale = (pendingScale || pdf.scale.value) * Math.exp(-e.deltaY * 0.01);
-    if (wheelRaf) return;
-    wheelRaf = requestAnimationFrame(() => {
-        wheelRaf = 0;
-        pdf.setScale(pendingScale);
-        pendingScale = 0;
-    });
-}
-useEventListener(viewportHost, "wheel", onWheel, { passive: false });
-
-let pinchDist = 0;
-let pinchScale = 1;
-function touchDist(list: TouchList): number {
-    return Math.hypot(list[0].clientX - list[1].clientX, list[0].clientY - list[1].clientY);
-}
-useEventListener(
-    viewportHost,
-    "touchstart",
-    (e: TouchEvent) => {
-        if (e.touches.length === 2) {
-            pinchDist = touchDist(e.touches);
-            pinchScale = pdf.scale.value;
-        }
-    },
-    { passive: false },
-);
-useEventListener(
-    viewportHost,
-    "touchmove",
-    (e: TouchEvent) => {
-        if (e.touches.length !== 2 || !pinchDist) return;
-        e.preventDefault();
-        fitted = false;
-        pdf.setScale((pinchScale * touchDist(e.touches)) / pinchDist);
-    },
-    { passive: false },
-);
-useEventListener(viewportHost, "touchend", (e: TouchEvent) => {
-    if (e.touches.length < 2) pinchDist = 0;
+// ---- Zoom around the pointer or the view's centre (usePdfZoom.ts) ---------
+const zoom = usePdfZoom({
+    host: viewportHost,
+    scroller: scrollRoot,
+    scale: pdf.scale,
+    setScale: pdf.setScale,
+    tops: () => pages.tops.value,
+    pageEl,
+    chosen: () => (fitted = false),
 });
 
 // ---- Document lifecycle & focus (citation clicks) ---------------------------
@@ -479,6 +449,14 @@ onKeyStroke("f", (e) => {
     e.preventDefault();
     openSearch();
 });
+// Ctrl/Cmd + plus / minus / 0: zoom in, out, fit the width (the browser's own page zoom stays outside the viewer).
+onKeyStroke(["+", "=", "-", "0"], (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !ownsKeyboard()) return;
+    e.preventDefault();
+    if (e.key === "-") zoomOut();
+    else if (e.key === "0") fitWidthAtCentre();
+    else zoomIn();
+});
 // n / N (and F3 / Shift+F3): next / previous hit while reading, search open.
 onKeyStroke(["n", "N", "F3"], (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -649,7 +627,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
             @go-page="goPage"
             @zoom-in="zoomIn"
             @zoom-out="zoomOut"
-            @fit-width="fitWidth"
+            @fit-width="fitWidthAtCentre"
             @toggle-search="toggleSearch"
         >
             <template #status><slot name="toolbar-status" /></template>

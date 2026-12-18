@@ -213,6 +213,16 @@ one gap around it (`PAGE_GAP`, the column's padding too): a fitted page has one 
 document opens with page 1 one gap below the toolbar (scroll 0), and a page jump keeps one gap above
 its page instead of aligning the page's edge flush with the toolbar.
 
+**Zoom** (`usePdfZoom.ts`, `zoomAnchor.ts`). Every zoom keeps a place of the document where it is on
+screen: Ctrl+wheel, a trackpad pinch (Chrome and Firefox send it as Ctrl+wheel, Safari as gesture
+events) and a two-finger touch pinch the place under the pointer (the fingers' midpoint), the
+toolbar's buttons, *Fit width* and Ctrl+plus/minus/0 (while the viewer has the keyboard) the centre
+of the view. The place is held as a share of its page's box, not of the whole column: the gaps
+between pages do not grow with the zoom and narrow pages are centred, so a share of the column
+drifted by a gap per page above. After the zoom the column is laid out again (next tick) and the
+scroller is moved so the place is back under the pointer. Wheel steps are gathered per frame.
+Guard: `zoomingKeepsThePlaceUnderThePointerWhereItIs.test.ts`.
+
 **Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected margin item
 or Verify sentence and a citation's evidence are brought into view in two steps that repeat until
 they settle: the page is jumped to (its box exists even when it is not mounted), then the mark is
