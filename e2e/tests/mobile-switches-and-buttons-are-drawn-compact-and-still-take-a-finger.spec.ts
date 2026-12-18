@@ -6,8 +6,8 @@ import type { Locator, Page } from "@playwright/test";
  * Guard (ADR 7 §2, docs/develop/architecture.md "Mobile shell"): a phone draws its controls at their
  * compact desktop size — a segmented switch is a 28 px band, small buttons and the select 28–32 px, in
  * 44 px bands — while each still takes a finger over 44 × 44 px (the `.phone` hit area, index.css). The
- * owner found them drawn huge: "the top buttons in the claims are too large", and the lone "open only"
- * button "is weird".
+ * owner found them drawn huge: "the top buttons in the claims are too large", the lone "open only"
+ * button "is weird", and a line only saying "x papers" above the literature.
  */
 test.describe.configure({ timeout: 300_000 });
 
@@ -48,6 +48,11 @@ test("the phone's switches, filters and claim buttons are drawn compact and keep
     await expectSlim(page, tabs.locator(".."), [tabs], "claim switch");
     const actions = page.locator("[data-verify-actions]");
     await expectSlim(page, actions, await actions.locator("button").all(), "claim actions");
+
+    await page.goto(`/p/${id}/related`);
+    await expect(page.locator("[data-related-sidebar] [data-row-main]")).toHaveCount(1);
+    await expect(page.locator("[data-mobile-subtitle]")).toHaveText("1 paper");
+    await expect(page.locator("[data-mobile-screen=related] [data-panel-header]")).toHaveCount(0);
 
     await page.goto(`/p/${id}/related/${paper.id}`);
     const bar = page.locator("[data-reader-bar]");

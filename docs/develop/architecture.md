@@ -335,6 +335,9 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   read-only with line numbers and find (no Monaco on a phone), a PDF in the same `PdfViewer` as the
   PDF tab (`touch`, pinch zoom, find), an image as a picture, anything else with its download. All
   of them come from the file's `raw` route, so no endpoint is new.
+- **Literature.** The desktop panel across the screen (`RelatedPanel`); its paper count moves into
+  the top bar's subtitle (`MobileScreen`), as Verify shows its progress there, and the panel band,
+  left without actions on a phone, is not drawn (`PanelHeader`).
 - **Projects.** `MobileProjectsHeader` adds a search, the tag chips and an "Archived" chip.
   `ProjectRow` becomes two lines with an unread pill. Its menu opens from "…" or a long-press.
 
@@ -391,7 +394,8 @@ Guards:
   control (so a clipped or covered hit area fails, whatever the drawn size).
   `mobile-switches-and-buttons-are-drawn-compact-and-still-take-a-finger.spec.ts` checks that the
   switches, the Verify filter, the claim's buttons and the reader bar are drawn at most 32 px high in
-  bands of at most 48 px, and that "open only" sits in the Review band.
+  bands of at most 48 px, that "open only" sits in the Review band, and that the Literature count is
+  the subtitle.
 
 ## Installed app
 
