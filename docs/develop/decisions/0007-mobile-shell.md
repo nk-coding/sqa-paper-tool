@@ -43,10 +43,12 @@ an overflow menu (built separately, before this ADR).
 - **Bottom tab bar** (inside a project): slim like the reference app Note's bottom navigation, a 48 px
   bar above the safe area with 20 px icons, each tab a 44 px target; the active one marked by a small
   pill behind its icon (its background only, the rail's rule); an unread badge on Review. Hidden only
-  while the on-screen keyboard is up: a tap into a text field, or a visual viewport shrunk by a
-  keyboard's height. A field focused by code (the chat's composer) brings no keyboard on a phone and
-  keeps the bar; the chat does not focus its composer on a phone. (Revised 2026-12-18 after the owner
-  tried it: the first bar was 56 px with 24 px icons and "huge", and the Chat tab hid it.)
+  while the on-screen keyboard is up: a text field has the focus and the screen has lost a keyboard's
+  height (the visual viewport or the window shrank). A tap into a field that brings no keyboard (phone
+  emulation in a desktop browser, a hardware keyboard) and a field focused by code keep the bar; the chat
+  does not focus its composer on a phone. (Revised 2026-12-18 after the owner tried it: the first bar
+  was 56 px with 24 px icons and "huge", the Chat tab hid it, and then tapping the chat's text box
+  still did.)
 - **More** opens a sheet: Sources, Verify claims, Files (read-only), Git & history, Share & members,
   Project settings, Settings, Account.
 - **Outside a project** (project list, settings): no tab bar.

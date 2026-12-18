@@ -1,6 +1,6 @@
 import { test, expect, uniq, apiProject, apiClaimOn } from "../fixtures";
 import { API_URL, WEB_URL } from "../ports";
-import { INTRO, MAIN, SECOND, apiComment, sheet, tab } from "../mobile";
+import { INTRO, MAIN, SECOND, apiComment, onScreenKeyboard, sheet, tab } from "../mobile";
 
 /**
  * ADR 7 §3/§5 on a phone: the Review tab lists comments and suggestions by default (claims behind
@@ -38,6 +38,7 @@ test("the Review tab lists what waits, and a reply in the thread sheet mentions 
         await expect(thread).toContainText("Which islands exactly?");
         const reply = thread.getByPlaceholder("Reply");
         await reply.tap();
+        await onScreenKeyboard(page, true);
         await expect(page.locator("[data-mobile-tabs]")).toBeHidden();
         await reply.pressSequentially("@ben");
         await page.locator(`[data-mention-option="${name}"]`).tap();

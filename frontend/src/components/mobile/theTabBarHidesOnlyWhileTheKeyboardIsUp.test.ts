@@ -4,11 +4,11 @@ import { defineComponent, h, nextTick, type Ref } from "vue";
 import { KEYBOARD_SETTLE_MS, useKeyboardOpen } from "./keyboard";
 
 /**
- * ADR 7 §1: the tab bar steps aside only while the on-screen keyboard is up. A tap into a text field
- * brings it up; a field focused by code (the chat focusing its composer when it opens) does not, so the
- * bar stays. Where the visual viewport tells, it decides: shrunk by a keyboard's height means up, back to
- * full height (Android's back key) means down although the field keeps the focus. Checkboxes take no
- * text and never count.
+ * ADR 7 §1: the tab bar steps aside only while the on-screen keyboard is up, and the keyboard shows only
+ * as height taken off the screen: the visual viewport shrinks (Safari, Chrome on Android) or the window
+ * does (browsers that resize the page). A tap into a text field without that (a desktop browser's phone
+ * emulation, a hardware keyboard: the owner's "the bar still disappears" when tapping the chat's text box)
+ * keeps the bar, and so does a field focused by code. Checkboxes take no text and never count.
  */
 let wrapper: VueWrapper | null = null;
 let open: Ref<boolean>;
@@ -22,7 +22,13 @@ class FakeViewport extends EventTarget {
     }
 }
 
-function start() {
+function windowHeight(height: number) {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
+    window.dispatchEvent(new Event("resize"));
+}
+
+function start(vv: FakeViewport | null) {
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: vv ?? undefined });
     wrapper = mount(defineComponent({
         setup() {
             open = useKeyboardOpen();
@@ -48,42 +54,47 @@ afterEach(() => {
 });
 
 describe("the tab bar hides only while the keyboard is up", () => {
-    it("counts a tap into a text field, not a field focused by code", async () => {
-        start();
-        el("field").focus();
-        await nextTick();
-        expect(open.value).toBe(false);
-        el("field").blur();
-        vi.advanceTimersByTime(KEYBOARD_SETTLE_MS);
+    it("keeps the bar for a tap into a text field that brings no keyboard", async () => {
+        start(new FakeViewport());
         tap("field");
         await nextTick();
+        vi.advanceTimersByTime(KEYBOARD_SETTLE_MS);
+        expect(open.value).toBe(false);
+    });
+
+    it("hides it while the visual viewport is a keyboard's height lower, and brings it back when it is not", () => {
+        const vv = new FakeViewport();
+        start(vv);
+        tap("field");
+        vv.set(500);
         expect(open.value).toBe(true);
+        vv.set(844); // Android's back key: the keyboard goes down, the field keeps the focus
+        expect(open.value).toBe(false);
+        vv.set(790); // the browser's bars, no keyboard
+        expect(open.value).toBe(false);
+    });
+
+    it("counts a browser that shrinks the whole window for the keyboard", () => {
+        start(null);
+        el("field").focus();
+        windowHeight(480);
+        expect(open.value).toBe(true);
+        windowHeight(844);
+        expect(open.value).toBe(false);
     });
 
     it("never counts a checkbox, and comes back a moment after the field lost the focus", async () => {
-        start();
+        const vv = new FakeViewport();
+        start(vv);
         tap("check");
+        vv.set(500);
         await nextTick();
         expect(open.value).toBe(false);
         tap("field");
+        expect(open.value).toBe(true);
         tap("send");
-        await nextTick();
         expect(open.value).toBe(true);
         vi.advanceTimersByTime(KEYBOARD_SETTLE_MS);
-        expect(open.value).toBe(false);
-    });
-
-    it("follows the visual viewport where it tells: up for a field focused by code, down after the back key", async () => {
-        const vv = new FakeViewport();
-        Object.defineProperty(window, "visualViewport", { configurable: true, value: vv });
-        start();
-        el("field").focus();
-        expect(open.value).toBe(false);
-        vv.set(500);
-        expect(open.value).toBe(true);
-        vv.set(844);
-        expect(open.value).toBe(false);
-        vv.set(800); // the browser's bars, no keyboard
         expect(open.value).toBe(false);
     });
 });

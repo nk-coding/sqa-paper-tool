@@ -270,15 +270,18 @@ shows the review margin.
   marks the active tab (its background only). Icons only, with an `aria-label`; the name shows as a
   tooltip on long-press. Review carries the unread badge.
 - **Keyboard** (`keyboard.ts`): the bar hides only while the on-screen keyboard is up. No browser
-  fires an event for the keyboard, so it counts two signs while a text field has the focus: the user
-  tapped into that field, or the visual viewport is a keyboard's height (`KEYBOARD_MIN_PX`) lower than
-  the window. Once the viewport has shown the keyboard it alone decides, so Android's back key (keyboard
-  down, focus kept) brings the bar back. Focus set by code does not count: it brings no keyboard on a
-  phone, and hiding the bar then only took the navigation away (the Chat tab focused its composer on
-  open; `ChatStart` no longer does on a phone). Checkboxes and buttons take no text. The bar comes
-  back `KEYBOARD_SETTLE_MS` after the field lost the focus, so a tap on a send button under the field
-  lands before the bar moves the layout. Guards: `theTabBarHidesOnlyWhileTheKeyboardIsUp.test.ts`,
-  `mobile-the-tab-bar-is-slim-and-stays-while-the-chat-opens.spec.ts`.
+  fires an event for the keyboard; every one takes its height off the screen, either from the visual
+  viewport (Safari, Chrome on Android) or from the whole window (browsers that resize the page). So the
+  keyboard counts as up while a text field has the focus and the visible height is a keyboard's height
+  (`KEYBOARD_MIN_PX`) below the tallest the window has been at its width (browser bars coming and going
+  take less; a turn starts over). A tap into a text field alone does not count: in a desktop browser's
+  phone emulation, with a mouse in a narrow window or with a hardware keyboard no keyboard comes, and
+  until 2026-12-18 the bar vanished the moment the user tapped the chat's composer ("the bottom panel
+  still immediately disappears"). Focus set by code and checkboxes or buttons do not count either. The
+  bar comes back `KEYBOARD_SETTLE_MS` after the field lost the focus, so a tap on a send button under
+  the field lands before the bar moves the layout. Guards: `theTabBarHidesOnlyWhileTheKeyboardIsUp.test.ts`,
+  `mobile-the-tab-bar-is-slim-and-stays-while-the-chat-opens.spec.ts` (the spec raises the keyboard by
+  taking the height off the window, `onScreenKeyboard` in `e2e/mobile.ts`).
 - **More** (`MoreSheet`, rows from `SheetRows`) holds Sources, Verify claims, Files, Git & history,
   Share & members, project settings and settings.
 

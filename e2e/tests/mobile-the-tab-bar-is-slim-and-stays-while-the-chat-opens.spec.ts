@@ -1,11 +1,12 @@
 import { test, expect, uniq, apiProject } from "../fixtures";
-import { MAIN, tab } from "../mobile";
+import { MAIN, onScreenKeyboard, tab } from "../mobile";
 
 /**
  * ADR 7 §1 on a phone: the bottom tab bar is slim (like Note's: about 48 px above the safe area, 20 px
  * icons) while every tab still takes a finger (44 px). Opening the Chat tab keeps it: the composer is
- * not focused on its own (no keyboard pops up), so the bar stays; it steps aside only once the user
- * taps into a text field.
+ * not focused on its own. Tapping the composer keeps it too as long as no on-screen keyboard comes up (a
+ * desktop browser's phone emulation, a hardware keyboard: the owner's "the bar still disappears"); it
+ * steps aside only while the keyboard takes its height off the screen, and comes back when it is gone.
  */
 test("the tab bar is slim: about 48 px high with 20 px icons, every tab still 44 px", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("PhoneBar"), { "main.tex": MAIN });
@@ -23,7 +24,7 @@ test("the tab bar is slim: about 48 px high with 20 px icons, every tab still 44
     }
 });
 
-test("the tab bar stays while the chat opens, and steps aside once the composer is tapped", async ({ api, authedPage: page }) => {
+test("the tab bar stays while the chat opens and its composer is tapped, and steps aside only for the keyboard", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("PhoneBarChat"), { "main.tex": MAIN });
     await page.goto(`/p/${id}`);
     const bar = page.locator("[data-mobile-tabs]");
@@ -39,5 +40,12 @@ test("the tab bar stays while the chat opens, and steps aside once the composer 
 
     await composer.tap();
     await expect(composer).toBeFocused();
+    await page.waitForTimeout(500);
+    await expect(bar).toBeVisible();
+
+    await onScreenKeyboard(page, true);
     await expect(bar).toBeHidden();
+    await onScreenKeyboard(page, false);
+    await expect(bar).toBeVisible();
+    await expect(composer).toBeFocused();
 });

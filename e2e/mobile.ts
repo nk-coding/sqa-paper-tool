@@ -46,6 +46,14 @@ export function tab(page: Page, id: string) {
     return page.locator(`[data-mobile-tabs] [data-mobile-tab="${id}"]`);
 }
 
+/**
+ * The on-screen keyboard as the phone shows it: the window loses a keyboard's height (Playwright has no
+ * keyboard; keyboard.ts reads the height taken off the screen). `up = false` gives the height back.
+ */
+export async function onScreenKeyboard(page: Page, up: boolean): Promise<void> {
+    await page.setViewportSize({ width: 390, height: up ? 500 : 844 });
+}
+
 /** The words `text` on a page of the PDF tab. */
 export function pdfWords(page: Page, text: string) {
     return page.getByTestId("mobile-pdf").locator("[data-page] span", { hasText: text }).first();

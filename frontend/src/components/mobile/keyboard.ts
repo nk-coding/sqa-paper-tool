@@ -1,23 +1,23 @@
 /**
  * Whether the on-screen keyboard is up (ADR 7 §1: the tab bar hides then, and only then). Browsers fire
- * no event for the keyboard itself, so two signs count, both only while a text field has the focus:
+ * no event for the keyboard itself; what they all do is take its height off the screen: the visual
+ * viewport shrinks (Safari, Chrome on Android), or the whole window does (browsers that resize the page
+ * for the keyboard). So the keyboard counts as up while a text field has the focus AND the visible height
+ * is a keyboard's height (`KEYBOARD_MIN_PX`) below the tallest this window has been at its width.
  *
- * - the user tapped into that field (a tap into a text field always brings the keyboard up), or
- * - the visual viewport shrank by a keyboard's height (`visualViewport`; the keyboard came up for a
- *   field focused by code, or it went down again while the field kept the focus: Android's back key).
- *
- * A field focused by code alone (a view that focuses its composer on open) does not count: on a phone
- * that brings no keyboard, so hiding the bar would only take the navigation away. A checkbox or button
- * takes no text and never counts. After a blur the keyboard counts as closed only a moment later: the
- * tap that took the focus away (a send button below the field) must land before the bar comes back and
- * moves what is under the finger.
+ * A tap into a text field alone does not count (until 2026-12-18 it did): it brings no keyboard in a
+ * desktop browser's phone emulation, with a mouse in a narrow window, or with a hardware keyboard, and
+ * there the bar vanished the moment the user tapped the chat's composer. Neither does a field focused by
+ * code, nor a checkbox or button (they take no text). After a blur the keyboard counts as closed only a
+ * moment later: the tap that took the focus away (a send button below the field) must land before the bar
+ * comes back and moves what is under the finger.
  */
 import { ref, type Ref } from "vue";
 import { useEventListener } from "@vueuse/core";
 
 /** How long after a blur the keyboard still counts as open. */
 export const KEYBOARD_SETTLE_MS = 300;
-/** A visual viewport this much lower than the window has a keyboard below it (browser bars are less). */
+/** A keyboard takes at least this much height off the screen (browser bars coming and going take less). */
 export const KEYBOARD_MIN_PX = 120;
 
 const NO_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
@@ -27,43 +27,36 @@ export function takesText(el: Element | null): el is HTMLElement {
     if (!el) return false;
     if (el.tagName === "TEXTAREA") return true;
     if (el.tagName === "INPUT") return !NO_TEXT.has((el as HTMLInputElement).type);
-    return (el as HTMLElement).isContentEditable;
+    return (el as HTMLElement).isContentEditable === true;
 }
 
-/** Whether the visual viewport leaves a keyboard's height of the window uncovered (null: cannot tell). */
-function viewportShowsKeyboard(): boolean | null {
+/** The height the user sees, in layout px (a pinch zoom changes the viewport's size, not this). */
+function visibleHeight(): number {
     const vv = window.visualViewport;
-    if (!vv) return null;
-    return window.innerHeight - vv.height * vv.scale > KEYBOARD_MIN_PX;
+    return vv ? vv.height * vv.scale : window.innerHeight;
 }
 
 export function useKeyboardOpen(): Ref<boolean> {
     const open = ref(false);
-    /** The text field the last touch or click landed in. */
-    let tapped: Element | null = null;
-    /** The viewport showed the keyboard while the current field had the focus. */
-    let seen = false;
+    /** The tallest the window has been at `width`: the screen without a keyboard (a turn starts over). */
+    let width = window.innerWidth;
+    let full = 0;
     const check = () => {
-        const el = document.activeElement;
-        if (!takesText(el)) {
-            seen = false;
-            return void (open.value = false);
+        if (window.innerWidth !== width) {
+            width = window.innerWidth;
+            full = 0;
         }
-        const shown = viewportShowsKeyboard();
-        if (shown) seen = true;
-        // Once the viewport has shown the keyboard it alone tells; before, the tap does.
-        open.value = shown || (!seen && !!tapped && (tapped === el || tapped.contains(el) || el.contains(tapped)));
+        const seen = visibleHeight();
+        full = Math.max(full, window.innerHeight, seen);
+        open.value = takesText(document.activeElement) && full - seen > KEYBOARD_MIN_PX;
     };
-    useEventListener(document, "pointerdown", (e: PointerEvent) => {
-        const target = e.target instanceof Element ? e.target : null;
-        const field = target?.closest("textarea, input, [contenteditable]") ?? null;
-        tapped = takesText(field) ? field : null;
-    }, { capture: true, passive: true });
-    // Into a text field: at once. Anywhere else (a send button takes the focus on Android) and after a
-    // blur: once the tap is done, and the focus may have moved on to another field by then.
+    check();
+    // Into a text field: at once (the keyboard may already be up). Anywhere else and after a blur: once
+    // the tap is done.
     const settle = () => void setTimeout(check, KEYBOARD_SETTLE_MS);
     useEventListener(document, "focusin", () => (takesText(document.activeElement) ? check() : settle()));
     useEventListener(document, "focusout", settle);
-    if (typeof window !== "undefined" && window.visualViewport) useEventListener(window.visualViewport, "resize", check);
+    useEventListener(window, "resize", check);
+    if (window.visualViewport) useEventListener(window.visualViewport, "resize", check);
     return open;
 }
