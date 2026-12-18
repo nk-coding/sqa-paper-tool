@@ -330,10 +330,16 @@ Projects, are pill tabs in its slim header (`AdminTabs.vue`); the rail item is "
 The first visit downloads the entry chunk and the chunks of the page it opens; everything heavy
 (Monaco, pdf.js and its worker, KaTeX, the LaTeX parser worker, markdown, the chat) is loaded
 lazily by the routes and components that need it. Every later visit starts from the browser,
-like HyLiMo: a Workbox service worker (`vite-plugin-pwa`, `generateSW`, options in
-`frontend/vite.config.ts`) precaches the app shell and every hashed chunk, worker and font of
-the build once the page has loaded, so a reload and the next visit come from the cache and the
+like HyLiMo: a Workbox service worker (`vite-plugin-pwa`, `injectManifest`, source
+`frontend/src/sw/sw.ts`, options in `frontend/vite.config.ts`) precaches every hashed chunk, worker
+and font of the build once the page has loaded, so the next visit loads them from the cache and the
 shell even opens offline.
+
+- **Page loads ask the server first** (`frontend/src/pwa/freshPage.ts`): a navigation gets the
+  server's `index.html` (a 304 when unchanged, nginx sends it `no-cache`), so the first load after a
+  deploy is already the new version and nobody is asked to reload. The precached `index.html` answers
+  only when the server cannot: offline, or a 5xx while it restarts. Everything `index.html` loads has
+  a content hash in its name, so serving it from the cache can never mix versions.
 
 - **Not the diagram editor.** HyLiMo's editor chunk and its language-server worker (≈ 7 MB
   together, [HyLiMo diagrams](./hylimo#bundle)) are left out of the precache (`globIgnores`):
@@ -343,13 +349,13 @@ shell even opens offline.
 - **Only build output is cached.** There is no runtime caching: `/api`, `/mcp` and `/git`
   are never answered from the cache and never routed to `index.html`, so data, login,
   SSE, websockets, PDFs, compile output and git always go to the server. Every SPA route,
-  including a guest's `/s/<token>`, gets the cached `index.html`.
+  including a guest's `/s/<token>`, gets `index.html` (from the server, the cache only as above).
 - **Updates** (`registerType: "autoUpdate"`, `skipWaiting`, `clientsClaim`,
-  `cleanupOutdatedCaches`): the worker checks for a new build on every load, installs it in
-  the background and takes over at once. Unlike HyLiMo the page is not reloaded on its own
-  (half-typed input would be lost); a small notice at the bottom right offers *Reload*
-  (`frontend/src/pwa/`). If the old page needs a lazy chunk that the deploy removed, it
-  reloads itself once.
+  `cleanupOutdatedCaches`): the browser checks `sw.js` on every load; a new worker installs in the
+  background and takes over at once. There is no "new version, reload" notice (removed 2026-12-18:
+  page loads ask the server first, so the next load is new anyway), and an open page is never
+  reloaded under the user's hands (half-typed input would be lost). If an open page of the old
+  version needs a lazy chunk that the deploy removed, it reloads itself once (`frontend/src/pwa/`).
 - **HTTP caching** (`infra/nginx/default.conf.template`): `/assets/*` carries a content hash and is
   `immutable` for a year; `index.html`, `sw.js`, the manifest and the icons are `no-cache`
   (revalidated on every load, a 304 if unchanged). nginx gzips the build output, never

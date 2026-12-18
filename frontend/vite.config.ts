@@ -4,7 +4,6 @@ import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
-import { BACKEND_PATHS, DRAWIO_PATHS } from "./src/pwa/backendPaths.ts";
 import { APP_FRAME_POLICY, OWN_POLICY_PREFIXES } from "./src/lib/security/framePolicy.ts";
 
 /**
@@ -24,17 +23,20 @@ function appFramePolicy(): Plugin {
 }
 
 /**
- * Service worker (Workbox generateSW, as HyLiMo does): precaches the app shell and every hashed
- * chunk (Monaco, pdf.js, KaTeX fonts, workers), so a repeat visit starts from the cache and the
- * shell works offline. Only build output is cached: the backend prefixes are never routed to
- * index.html and there is no runtime caching, so API, auth, SSE, websockets, PDFs and git always go
- * to the network. Registration and the update notice: src/pwa/; docs/develop/deployment.md.
+ * Service worker (vite-plugin-pwa `injectManifest`, source src/sw/sw.ts): page loads ask the server
+ * first, so a deploy is loaded at once without a reload notice; every hashed chunk (Monaco, pdf.js,
+ * KaTeX fonts, workers) is precached, so a repeat visit starts from the cache and the shell works
+ * offline. Backend paths are never answered by the worker. Registration: src/pwa/;
+ * docs/develop/deployment.md.
  */
 const pwaOptions: Partial<VitePWAOptions> = {
+    strategies: "injectManifest",
+    srcDir: "src/sw",
+    filename: "sw.ts",
     registerType: "autoUpdate",
     injectRegister: false,
     manifest: false, // public/site.webmanifest, linked from index.html
-    workbox: {
+    injectManifest: {
         globPatterns: ["**/*.{js,mjs,css,html,woff2,ttf,svg,png,ico,webmanifest}"],
         // KaTeX also ships .woff/.ttf fallbacks every current browser skips (woff2 is enough).
         // HyLiMo (diagram editor ~2.5 MB, its language server worker ~4.8 MB) loads with the first
@@ -42,14 +44,6 @@ const pwaOptions: Partial<VitePWAOptions> = {
         // drawio/: the self-hosted draw.io web app (public/drawio, docs/develop/drawio.md), ~70 MB.
         globIgnores: ["**/KaTeX_*.{woff,ttf}", "**/HylimoEditor-*.{js,css}", "**/server.worker-*.js", "drawio/**"],
         maximumFileSizeToCacheInBytes: 10 * 1024 ** 2, // Monaco's chunk is several MB
-        // Relative: resolved against the service worker's own URL, i.e. under the app's path prefix.
-        navigateFallback: "index.html",
-        // Backend paths; the SPA routes (including the guest link /s/:token) do get index.html.
-        navigateFallbackDenylist: [BACKEND_PATHS, DRAWIO_PATHS],
-        cleanupOutdatedCaches: true,
-        skipWaiting: true,
-        clientsClaim: true,
-        runtimeCaching: [],
     },
 };
 

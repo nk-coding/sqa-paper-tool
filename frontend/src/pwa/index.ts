@@ -1,35 +1,18 @@
 /// <reference types="vite-plugin-pwa/client" />
 /**
- * The service worker of production builds (vite-plugin-pwa / Workbox, options in vite.config.ts;
- * rationale in docs/develop/deployment.md). Imported once from main.ts.
+ * The service worker of production builds (source src/sw/sw.ts, options in vite.config.ts; rationale
+ * in docs/develop/deployment.md). Imported once from main.ts.
  *
- * As in HyLiMo: `autoUpdate` — a new deploy installs in the background, takes over at once and
- * drops the old precache. Unlike HyLiMo the page is not reloaded under the user's hands (an editor
- * with open dialogs and half-typed chat input); a small toast offers the reload instead. Should the
- * old page then need a lazy chunk that is gone (the deploy replaced it on the server, the new
- * worker dropped it from the cache), the page reloads itself, once: the same happens after a
- * deploy without a service worker.
+ * Page loads ask the server first, so the next load after a deploy is the new version: there is no
+ * "reload" notice, and an open page is never reloaded under the user's hands (`onNeedReload` does
+ * nothing). Should an open page of the old version need a lazy chunk that is gone (the deploy replaced
+ * it on the server, the new worker dropped it from the cache), it reloads itself, once: the same
+ * happens after a deploy without a service worker.
  */
-import { createApp } from "vue";
 import { registerSW } from "virtual:pwa-register";
 import { router } from "@/router";
-import UpdateToast from "./UpdateToast.vue";
 
 const RELOADED_AT = "sqa.pwa.reloadedAt";
-
-function showUpdateToast(): void {
-    if (document.getElementById("pwa-update")) return;
-    const host = Object.assign(document.createElement("div"), { id: "pwa-update" });
-    document.body.append(host);
-    const toast = createApp(UpdateToast, {
-        onReload: () => window.location.reload(),
-        onDismiss: () => {
-            toast.unmount();
-            host.remove();
-        },
-    });
-    toast.mount(host);
-}
 
 /** Loads `url` in full, unless that already happened in the last 10 s (no reload loop). */
 function reloadOnce(url: string): boolean {
@@ -46,7 +29,7 @@ const isChunkError = (err: unknown) =>
 function setupPwa(): void {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
     // Registers on window load, so the precache download does not compete with the entry chunk.
-    registerSW({ onNeedReload: showUpdateToast });
+    registerSW({ onNeedReload: () => {} });
     window.addEventListener("vite:preloadError", (event) => {
         if (reloadOnce(window.location.href)) event.preventDefault();
     });
