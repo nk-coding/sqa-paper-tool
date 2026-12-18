@@ -34,6 +34,7 @@ import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
 import { usePageWindow } from "./usePageWindow";
 import { usePdfDocument } from "./usePdfDocument";
 import { usePdfZoom } from "./usePdfZoom";
+import { resolveDest, type DestPlace, type LinkTarget } from "./pdfLinks";
 
 const props = defineProps<{
     /** Key of the document in the pdf store (the paper id). */
@@ -408,6 +409,24 @@ function goPage(n: number) {
     jumpTo(n);
 }
 
+// ---- Links into the document (pdfLinks.ts) ----------------------------------
+/** A clicked link into the document: its destination at the top of the view, one gap above it. */
+async function followLink(target: LinkTarget) {
+    const doc = pdf.doc.value;
+    if (!doc || target.kind !== "dest") return;
+    const place = await resolveDest(doc, target.dest);
+    if (place && pdf.doc.value === doc) goToPlace(place);
+}
+
+function goToPlace({ page, top }: DestPlace) {
+    const root = scrollRoot.value;
+    if (!root) return;
+    readerMoves(); // the reader's own move: a pending reveal stops
+    const y = pages.tops.value[page - 1] + (top ?? 0) * pdf.scale.value - PAGE_GAP;
+    root.scrollTo({ top: Math.max(0, y) });
+    currentPage.value = page;
+}
+
 // ---- In-document search -----------------------------------------------------
 const searchOpen = ref(false);
 const searchBar = ref<InstanceType<typeof PdfSearchBar> | null>(null);
@@ -676,6 +695,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
                                     @size="(size) => pdf.notePageSize(n, size)"
                                     @item-hover="(key) => emit('itemHover', key)"
                                     @item-click="(key) => emit('itemClick', key)"
+                                    @link="followLink"
                                 />
                                 <!-- A page outside the window: its box only (same size, same look). -->
                                 <div

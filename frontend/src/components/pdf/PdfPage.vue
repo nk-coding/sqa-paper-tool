@@ -18,6 +18,8 @@ import { pageBox } from "./pageWindow";
 import { findMatches, joinTextItems, matchItemRanges } from "./pdfSearch";
 import { useTextLayerSelecting } from "./textLayerEnd";
 import type { PageSize } from "./usePdfDocument";
+import PdfLinkLayer from "./PdfLinkLayer.vue";
+import type { LinkTarget, PdfLink } from "./pdfLinks";
 
 const props = defineProps<{
     doc: PDFDocumentProxy;
@@ -53,7 +55,15 @@ const props = defineProps<{
 
 /** The page's own box at scale 1, once its proxy is here: the viewer keeps it for the box that
  *  stands in for the page while it is not mounted (pageWindow.ts). */
-const emit = defineEmits<{ size: [size: PageSize]; itemHover: [key: string | null]; itemClick: [key: string] }>();
+const emit = defineEmits<{
+    size: [size: PageSize];
+    itemHover: [key: string | null];
+    itemClick: [key: string];
+    /** A link into the document was clicked (PdfLinkLayer). */
+    link: [target: LinkTarget];
+    /** The link under the pointer and its box on screen, or null. */
+    linkHover: [link: PdfLink | null, box: DOMRect | null];
+}>();
 
 const rootEl = ref<HTMLElement | null>(null);
 const canvasEl = ref<HTMLCanvasElement | null>(null);
@@ -523,6 +533,7 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
             <div ref="textLayerEl" class="pdf-text-layer" />
             <div ref="highlightEl" class="pointer-events-none absolute inset-0" />
         </div>
+        <PdfLinkLayer :page="page" @follow="(t) => emit('link', t)" @hover="(l, b) => emit('linkHover', l, b)" />
     </div>
 </template>
 

@@ -226,6 +226,9 @@ what you point at stays under the pointer. The zoom buttons in the PDF's bar, *F
 **Ctrl+plus** / **Ctrl+minus** / **Ctrl+0** (after a click into the PDF) keep the middle of the
 view in place. The same holds in the PDF window, the literature reader and Verify.
 
+**Links** work as in a PDF reader: a citation, a `\ref`, an entry of the table of contents (with
+`hyperref`) scrolls the PDF to its target; a web address (`\url`, `\href`) opens in a new tab.
+
 ## SyncTeX: between source and PDF
 
 - **Source → PDF**: press **Ctrl+Alt+Enter** (Cmd+Alt+Enter on a Mac) or click the small `›` in

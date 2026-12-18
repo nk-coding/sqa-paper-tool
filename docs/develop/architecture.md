@@ -213,16 +213,6 @@ one gap around it (`PAGE_GAP`, the column's padding too): a fitted page has one 
 document opens with page 1 one gap below the toolbar (scroll 0), and a page jump keeps one gap above
 its page instead of aligning the page's edge flush with the toolbar.
 
-**Zoom** (`usePdfZoom.ts`, `zoomAnchor.ts`). Every zoom keeps a place of the document where it is on
-screen: Ctrl+wheel, a trackpad pinch (Chrome and Firefox send it as Ctrl+wheel, Safari as gesture
-events) and a two-finger touch pinch the place under the pointer (the fingers' midpoint), the
-toolbar's buttons, *Fit width* and Ctrl+plus/minus/0 (while the viewer has the keyboard) the centre
-of the view. The place is held as a share of its page's box, not of the whole column: the gaps
-between pages do not grow with the zoom and narrow pages are centred, so a share of the column
-drifted by a gap per page above. After the zoom the column is laid out again (next tick) and the
-scroller is moved so the place is back under the pointer. Wheel steps are gathered per frame.
-Guard: `zoomingKeepsThePlaceUnderThePointerWhereItIs.test.ts`.
-
 **Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected margin item
 or Verify sentence and a citation's evidence are brought into view in two steps that repeat until
 they settle: the page is jumped to (its box exists even when it is not mounted), then the mark is
@@ -274,3 +264,28 @@ Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.
 `marginCardsOutsideTheBandAreNotRenderedButTheFocusedOneIs.test.ts`; e2e
 `long-pdfs-margins-and-queues-render-only-what-is-in-view.spec.ts` (counts, not timings: bounded
 page components for a 400-page PDF, bounded margin DOM, a later page's mark in view in Verify).
+
+## Zoom and links
+
+**Zoom** (`usePdfZoom.ts`, `zoomAnchor.ts`). Every zoom keeps a place of the document where it is on
+screen: Ctrl+wheel, a trackpad pinch (Chrome and Firefox send it as Ctrl+wheel, Safari as gesture
+events) and a two-finger touch pinch the place under the pointer (the fingers' midpoint), the
+toolbar's buttons, *Fit width* and Ctrl+plus/minus/0 (while the viewer has the keyboard) the centre
+of the view. The place is held as a share of its page's box, not of the whole column: the gaps
+between pages do not grow with the zoom and narrow pages are centred, so a share of the column
+drifted by a gap per page above. After the zoom the column is laid out again (next tick) and the
+scroller is moved so the place is back under the pointer. Wheel steps are gathered per frame.
+Guard: `zoomingKeepsThePlaceUnderThePointerWhereItIs.test.ts`.
+
+**Links** (`pdfLinks.ts`, `PdfLinkLayer.vue`). The viewer drew no annotations at all, so the
+links hyperref puts into the manuscript (citations, `\ref`, the table of contents, `\url`) and
+those of a paper's PDF were dead text. Each mounted page reads its link annotations once
+(`getAnnotations`) and draws them as boxes over the text layer, placed as shares of the page so
+they follow every zoom without a relayout. A web address (only `http:`, `https:`, `mailto:`) is a
+real link into a new tab (`noopener noreferrer`); a link into the document (a named destination
+such as `cite.knuth84` or `section.2`, or an explicit one) is resolved to its page and top
+(`resolveDest`: `/XYZ`, `/FitH`, `/FitBH`, `/FitR`; whole-page kinds mean the page's top) and the
+viewer scrolls it to the top of the view, one page gap above it. Following a link is the reader's
+own move (a pending reveal stops). A click on a link does not reach a review item's mark under it.
+Guard: `aPdfLinkScrollsToItsDestinationOrOpensItsAddress.test.ts`; e2e
+`writing-pdf-links-lead-to-their-destination-and-citations-show-their-paper.spec.ts`.

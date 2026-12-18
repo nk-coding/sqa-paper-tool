@@ -80,6 +80,8 @@ figures, tables, equations, references, processing). Rows of the structure jump 
 place; the copy button puts the agent address (`arxiv:2401.01234#fig:3`) on the clipboard.
 **Cite** inserts `\cite{key}` at the cursor of the open editor, or copies it when no editor
 is open. The reader is for project members; share-link guests see the list only.
+Links in the paper's PDF work: one into the paper (a citation, a figure, a section) scrolls there,
+a web address opens in a new tab. Ctrl+wheel or a pinch zooms around the pointer.
 
 **BibTeX** (in the reader's header, or the braces icon when you hover a row of the list) shows the
 paper's BibTeX entry as `sqa-refs.bib` holds it, to copy; editors change it there, the key
