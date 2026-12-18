@@ -727,6 +727,22 @@ over the static text (what the checker judges).
 - `views/project/VerifyView.vue` (rail section `verify`, `components/verify/*`): queue, sentence in
   context, evidence with `PdfViewer` (focus via the pdf store's `openAt` with the evidence locator),
   keyboard (`keyAction`).
+- **Comments in Verify's manuscript PDF.** The sentence's *PDF* view (`SentencePane`) offers on a text
+  selection what the editor's PDF offers (`PdfDraftActions`: comment, and for editors link claim and
+  suggest edit; `rightsOf(role)`). `useVerifyPdfDrafts` places the selection in the LaTeX source with
+  the editor's code (`useSelectionDrafts.locateDraft` + `draftOn`: SyncTeX or the build's positions,
+  then the selected words in the text) but without opening the editor: the file's text is the open
+  editor's (with Yjs sticky positions) or the server's current version (`rawUrl`, offsets; the
+  server anchors offsets against the same text). The draft is the annotations store's ordinary
+  `draft`, started without opening the review margin (`startDraft(d, false)`), and its form
+  (`DraftCard`, the margin's own) opens in the Verify view under the sentence (`[data-verify-draft]`,
+  focused). Why there and not in the margin: the margin belongs to the editor, which Verify does not
+  show; switching away would lose the claim being verified, while the card keeps the claim, its
+  evidence and the PDF in view. Saving creates the thread, claim or suggestion through the same API
+  as in the editor (agents have the same: `add_comment`, `link_evidence`, `propose_edit`;
+  parity rows unchanged); a new claim joins the queue by its `claims` event (guards
+  `aCommentOnTheVerifyPdfIsDraftedBesideTheClaimNotInTheEditor.test.ts`, e2e
+  `verify-a-comment-on-the-manuscript-pdf-is-written-beside-the-claim.spec.ts`).
 - Editor: `annotations/editor/decorations.ts` adds per claim line a glyph-margin mark
   `annot-vmark is-<state>` (lucide icon as CSS mask, colour from `markerLook`; several claims on a
   line show the most urgent) and the hover (trusted markdown with `command:` links to

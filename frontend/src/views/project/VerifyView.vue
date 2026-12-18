@@ -9,7 +9,7 @@
  * group. Above the queue the group bar (ADR 2 §11): the group switch, "group by group" with header
  * rows (sign off, export), "Groups…"; Ctrl/⌘- and Shift-click select several claims for G.
  */
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useEventListener } from "@vueuse/core";
@@ -21,6 +21,7 @@ import VerifyFilterSwitch from "@/components/verify/VerifyFilterSwitch.vue";
 import Segmented from "@/components/editor/shell/Segmented.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
+import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
 import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
 import { reattachInEditor } from "@/components/editor/annotations/reattachInEditor";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
@@ -67,6 +68,22 @@ const claim = computed(() => (q.current.value?.type === "claim" ? q.current.valu
 /** A claim whose sentence was deleted is re-attached, not verified or rejected. */
 const decidable = computed(() => !!claim.value && canDecide(claim.value));
 const sentenceView = useSentenceView();
+const sentencePane = ref<InstanceType<typeof SentencePane> | null>(null);
+const pdfNotice = ref<string | null>(null);
+
+/** A selection in the manuscript PDF could not be placed in the source: say why, for a moment. */
+function notice(key: string) {
+    pdfNotice.value = t(key);
+    window.setTimeout(() => (pdfNotice.value = null), 3000);
+}
+
+/** A comment, claim or suggestion drafted on the PDF: its form opens under the sentence, focused. */
+async function drafted() {
+    await nextTick();
+    const card = document.querySelector<HTMLElement>("[data-verify-draft]");
+    card?.scrollIntoView({ block: "nearest" });
+    card?.querySelector<HTMLElement>("textarea, input")?.focus();
+}
 const VIEWS = computed(() => [
     { value: "latex" as const, label: t("annotations.verify.view.latex") },
     { value: "pdf" as const, label: t("annotations.verify.view.pdf") },
@@ -189,14 +206,17 @@ function attached(address: string) {
                                 <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
                                 <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
                             </div>
-                            <SentencePane :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" />
+                            <SentencePane ref="sentencePane" :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" @notice="notice" @drafted="drafted" />
+                            <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
+                                <DraftCard :draft="sentencePane.draft" :a="a" />
+                            </div>
                             <p v-if="claim" class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                                 <GroupPill :name="g.currentGroup.value?.name ?? null" class="font-sans" />
                                 <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
                             </p>
                             <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
                             <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
-                            <p v-if="q.error.value || a.notice.value" class="text-xs text-destructive">{{ q.error.value || a.notice.value }}</p>
+                            <p v-if="q.error.value || a.notice.value || pdfNotice" class="text-xs text-destructive">{{ q.error.value || a.notice.value || pdfNotice }}</p>
                         </div>
                         <div v-if="canReview" class="flex shrink-0 flex-wrap items-center gap-1.5 bg-panel-header px-2 py-1.5" data-verify-actions>
                             <Button v-if="claim && !decidable" size="xs" variant="outline" :disabled="q.busy.value || !a.rights.value.claim" data-verify-action="reattach" @click="reattach()"><Link2 />{{ t("annotations.anchor.reattach") }}</Button>

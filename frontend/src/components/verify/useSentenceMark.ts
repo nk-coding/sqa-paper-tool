@@ -55,5 +55,5 @@ export function useSentenceMark(item: Ref<VerifyItem | null>, view: Ref<Sentence
         loadSyncTex,
         { url: () => positionsUrl.value },
     );
-    return { pdfUrl, mark: followed.mark, state: followed.state };
+    return { pdfUrl, synctexUrl, positionsUrl, session, mark: followed.mark, state: followed.state };
 }

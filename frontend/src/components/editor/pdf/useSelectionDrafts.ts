@@ -12,14 +12,23 @@ import { computed, shallowRef, toRaw, type Ref } from "vue";
 import type { PdfPlace } from "@/lib/annotations/pdfPlaces";
 import type { PdfSelection } from "@/components/pdf/selection";
 import { rightsOf } from "@/lib/annotations/roles";
-import { useAnnotationsStore, type DraftKind } from "@/lib/annotations/store";
+import type { ProjectRole } from "../context";
+import { useAnnotationsStore, type Draft, type DraftKind } from "@/lib/annotations/store";
 import { loadPositions } from "@/lib/positions/load";
 import { inverseSearch, type PdfSyncObject } from "@/lib/synctex";
 import { relRange } from "../annotations/editor/rel";
+import type * as Y from "yjs";
+import type { EditorFile } from "@/lib/writing/types";
 import type { EditorSession } from "../shell/session";
 import { lineStart, locateSelection, sentenceBefore } from "./selectionSource";
 
 const KINDS: DraftKind[] = ["comment", "claim", "suggest"];
+
+/** The draft kinds a role may start on a selection (the selection menu's actions). */
+export function draftKinds(role: ProjectRole | null | undefined): DraftKind[] {
+    const rights = rightsOf(role);
+    return KINDS.filter((k) => rights[k]);
+}
 /** Half a line of text (PDF points): a selection's start is the middle of its first line. */
 const HALF_LINE_PT = 5;
 
@@ -41,6 +50,44 @@ async function guessStart(sync: PdfSyncObject, positionsUrl: string | null, sel:
     return hit ? { path: hit.input, line: hit.line, col: 0 } : null;
 }
 
+/** A source file as a draft is placed in it: its text (and the editor's Yjs text, when it is open). */
+export interface DraftSource {
+    file: EditorFile;
+    text: string;
+    ytext: Y.Text | null;
+}
+
+/**
+ * Where a PDF selection is in the source: the file `open` gives for the path the build names, and the
+ * selected words found in its text; else the notice key (`editor.pdf.*`) why not. Shared by the editor's
+ * PDF and the Verify view's (components/verify/useVerifyPdfDrafts.ts).
+ */
+export async function locateDraft<S extends DraftSource>(
+    kind: DraftKind,
+    sel: PdfSelection,
+    build: { syncTex: () => Promise<PdfSyncObject>; positionsUrl: string | null },
+    open: (path: string) => Promise<S | null>,
+): Promise<{ src: S; start: number; end: number } | string> {
+    let sync: PdfSyncObject;
+    try {
+        sync = await build.syncTex();
+    } catch {
+        return "editor.pdf.noSynctex";
+    }
+    const guess = await guessStart(sync, build.positionsUrl, sel);
+    const src = guess ? await open(guess.path) : null;
+    if (!guess || !src) return "editor.pdf.notFound";
+    if (kind === "suggest" && src.file.generated) return "editor.pdf.generatedFile";
+    const range = locateSelection(src.text, sel.text, lineStart(src.text, guess.line) + guess.col);
+    return range ? { src, start: range.start, end: range.end } : "editor.pdf.selectionNotFound";
+}
+
+/** The draft of `kind` on a located passage (anchored by Yjs positions when the editor has the file). */
+export function draftOn(kind: DraftKind, at: { src: DraftSource; start: number; end: number }): Draft {
+    const { src, start, end } = at;
+    return { kind, range: relRange(src.ytext, src.file.id, start, end), quote: src.text.slice(start, end), path: src.file.path };
+}
+
 export function useSelectionDrafts(opts: {
     session: Pick<EditorSession, "ctx" | "openSource">;
     syncTex: () => Promise<PdfSyncObject>;
@@ -51,10 +98,7 @@ export function useSelectionDrafts(opts: {
 }) {
     const annotations = useAnnotationsStore();
     /** The draft kinds the role allows (as the editor's selection menu). */
-    const kinds = computed(() => {
-        const rights = rightsOf(opts.session.ctx.role.value);
-        return KINDS.filter((k) => rights[k]);
-    });
+    const kinds = computed(() => draftKinds(opts.session.ctx.role.value));
     /** The draft made here for the rail, and where its selection began in the PDF. */
     const made = shallowRef<{ draft: object; place: PdfPlace } | null>(null);
     /** Where the rail puts the draft card: while the store's draft is the one made here. */
@@ -64,26 +108,15 @@ export function useSelectionDrafts(opts: {
     });
 
     async function start(kind: DraftKind, sel: PdfSelection): Promise<void> {
-        let sync: PdfSyncObject;
-        try {
-            sync = await opts.syncTex();
-        } catch {
-            return opts.flash("editor.pdf.noSynctex");
-        }
-        const guess = await guessStart(sync, opts.positionsUrl.value, sel);
         const rail = !!opts.inRail?.() && !!sel.start;
-        const src = guess ? await opts.session.openSource(guess.path, { background: rail }) : null;
-        if (!guess || !src) return opts.flash("editor.pdf.notFound");
-        if (kind === "suggest" && src.file.generated) return opts.flash("editor.pdf.generatedFile");
-        const range = locateSelection(src.text, sel.text, lineStart(src.text, guess.line) + guess.col);
-        if (!range) return opts.flash("editor.pdf.selectionNotFound");
-        const draft = {
-            kind, range: relRange(src.ytext, src.file.id, range.start, range.end), quote: src.text.slice(range.start, range.end), path: src.file.path,
-        };
+        const found = await locateDraft(kind, sel, { syncTex: opts.syncTex, positionsUrl: opts.positionsUrl.value },
+            (path) => opts.session.openSource(path, { background: rail }));
+        if (typeof found === "string") return opts.flash(found);
+        const draft = draftOn(kind, found);
         annotations.startDraft(draft);
         const at = sel.start;
         made.value = rail && at ? { draft, place: { page: at.page, top: Math.max(0, at.y - HALF_LINE_PT), x: at.x, exact: true } } : null;
-        src.show(range.start, range.end);
+        found.src.show(found.start, found.end);
     }
 
     return { kinds, start, draftPlace };

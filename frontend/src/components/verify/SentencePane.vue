@@ -2,19 +2,35 @@
 import { computed, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import type { PdfSelection } from "@/components/pdf/selection";
+import PdfDraftActions from "@/components/editor/pdf/PdfDraftActions.vue";
 import { highlightLines } from "@/lib/annotations/review";
+import type { DraftKind } from "@/lib/annotations/store";
 import type { VerifyItem } from "@/lib/annotations/types";
 import { useSentenceMark, type SentenceView } from "./useSentenceMark";
+import { useVerifyPdfDrafts } from "./useVerifyPdfDrafts";
 
 /**
  * The sentence in its source: a few lines around it, the sentence marked, file and line on top. In
  * the "pdf" view the compiled manuscript instead, at the sentence, its words marked (claim tone);
- * without a PDF or SyncTeX for it, the source with a short hint.
+ * without a PDF or SyncTeX for it, the source with a short hint. A text selection in that PDF offers
+ * comment / link claim / suggest edit as in the editor's PDF (useVerifyPdfDrafts); the form opens in
+ * the Verify view (`drafts.draft`, shown by VerifyView), notices go to `notice`.
  */
 const props = defineProps<{ item: VerifyItem; view: SentenceView; projectId: string }>();
+const emit = defineEmits<{ notice: [key: string]; drafted: [] }>();
 const { t } = useI18n();
 const lines = computed(() => (props.item.context ? highlightLines(props.item.context, props.item.anchor.quote) : []));
-const { pdfUrl, mark, state } = useSentenceMark(toRef(props, "item"), toRef(props, "view"));
+const { pdfUrl, synctexUrl, positionsUrl, session, mark, state } = useSentenceMark(toRef(props, "item"), toRef(props, "view"));
+const drafts = useVerifyPdfDrafts({ session, synctexUrl, positionsUrl, flash: (key) => emit("notice", key) });
+
+async function pick(kind: DraftKind, selection: () => PdfSelection | null, close: () => void) {
+    const sel = selection();
+    close();
+    if (sel && (await drafts.start(kind, sel))) emit("drafted");
+}
+
+defineExpose({ draft: drafts.draft });
 const showPdf = computed(() => props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none");
 </script>
 
@@ -25,7 +41,11 @@ const showPdf = computed(() => props.view === "pdf" && !!pdfUrl.value && !!mark.
             <span class="font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
         </p>
         <div v-if="showPdf" class="flex h-[min(62vh,36rem)] min-h-64 flex-col overflow-hidden rounded-md" data-verify-sentence-pdf>
-            <PdfViewer :kind="`project:${projectId}:verify`" :url="pdfUrl" :active="true" :mark="mark" keep-view />
+            <PdfViewer :kind="`project:${projectId}:verify`" :url="pdfUrl" :active="true" :mark="mark" keep-view>
+                <template #selection-actions="{ selection, close }">
+                    <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => pick(k, selection, close)" />
+                </template>
+            </PdfViewer>
         </div>
         <template v-else>
             <p v-if="view === 'pdf' && state === 'none'" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t("annotations.verify.view.noPdf") }}</p>

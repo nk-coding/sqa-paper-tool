@@ -72,6 +72,9 @@ are included).
   *LaTeX | PDF* in the pane's header shows the sentence in the compiled manuscript instead, its
   words marked, and follows the queue as you walk it; the choice is remembered in this browser.
   Without a build that has a PDF and SyncTeX data for the sentence, the source is shown with a hint.
+  Select words in that PDF to **comment** on them (editors may also *Link claim* or *Suggest edit*),
+  as in the editor's PDF: the form opens right under the sentence, so you stay on the claim; the
+  comment is anchored on the LaTeX source of the words and shows in the editor's review margin.
 - **Right**: the evidence — paper, item, page, who linked it — and the PDF page of the selected
   item with the passage highlighted. A [source](./sources) span shows in its viewer instead, the span
   marked; one a newer version changed shows as a diff. Evidence marked *lost* cites a sentence that a

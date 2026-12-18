@@ -158,10 +158,12 @@ export const useAnnotationsStore = defineStore("annotations", () => {
         focus.value = null;
     }
 
-    function startDraft(d: Draft): void {
+    /** A new item on a selection; `inMargin`: the review margin opens to show its form (the Verify view
+     *  shows the form itself). */
+    function startDraft(d: Draft, inMargin = true): void {
         cancelReattach();
         draft.value = d;
-        reviewMargin.setOpen(true);
+        if (inMargin) reviewMargin.setOpen(true);
     }
 
     /** An editor reports where it draws its file's annotations now (only once its text is synced), and
