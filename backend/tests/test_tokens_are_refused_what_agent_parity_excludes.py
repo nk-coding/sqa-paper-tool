@@ -10,17 +10,20 @@ from sqa_papers import db
 WRITE = ("read", "register", "projects:read", "projects:write")
 
 
-def test_a_token_cannot_archive_or_delete_its_project(app):
+def test_a_token_cannot_archive_delete_or_auto_archive_its_project(app):
     owner, _ = signed_in(app)
     pid = project_of(owner)
     agent, _ = agent_client(app, owner, scopes=WRITE, project_id=pid)
 
     refused = agent.patch(f"/api/projects/{pid}", json={"archived": True})
     assert refused.status_code == 403, refused.text
+    assert agent.patch(f"/api/projects/{pid}", json={"auto_archive_days": 30}).status_code == 403
+    assert agent.patch(f"/api/projects/{pid}", json={"auto_archive_days": None}).status_code == 403
     assert agent.delete(f"/api/projects/{pid}").status_code == 403
     with db.connection() as conn:
-        row = conn.execute("SELECT archived FROM projects WHERE id = %s", (pid,)).fetchone()
-    assert row["archived"] is False
+        row = conn.execute("SELECT archived, auto_archive_days FROM projects WHERE id = %s",
+                           (pid,)).fetchone()
+    assert row["archived"] is False and row["auto_archive_days"] is None
     assert agent.patch(f"/api/projects/{pid}", json={"title": "Renamed by the agent"}).status_code == 200
     assert owner.patch(f"/api/projects/{pid}", json={"archived": True}).status_code == 200
 

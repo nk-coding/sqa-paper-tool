@@ -35,6 +35,15 @@ to fold it. The list remembers the selection, the grouping and folded groups in 
 tags* (the tags button in the header) renames, recolours and deletes tags; deleting a tag removes it
 from its projects, nothing else. When you leave a project, your tags on it go too.
 
+**Automatic archiving.** The owner can let a project archive itself: *Project settings → Archive and
+delete → Archive automatically*, then the number of days without activity (180 to start, 14 to
+3650). It is off for every project until the owner switches it on. Activity is what people and
+agents do in the project: editing text and files, comments, suggestions, claims and their reviews,
+sign-offs, chats, new papers and sources; opening, reading and compiling do not count. The settings
+show the date the project will be archived unless there is activity, and the project list shows
+*archives in N days* during the last two weeks. Anyone who may archive can restore the project
+(row menu or settings); it then gets the full number of days again before it is archived anew.
+
 **Make a copy** (row menu, or *Make a copy* in the project settings; owners only) creates a new project
 that belongs to you alone: all files with their current text (binaries too), main file, engine and
 settings, the project's papers (with their *confidential* flag) and citation keys, the

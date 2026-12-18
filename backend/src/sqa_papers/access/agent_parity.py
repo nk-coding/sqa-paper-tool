@@ -66,10 +66,12 @@ ROWS: tuple[Row, ...] = (
        "One-time setup a person does when creating the project; PATCH {manuscript: true, template} "
        "with projects:write works for agents that need it.",
        routes=["PATCH /"], scope="projects:write"),
-    _r("project.archive", "Project", NO, "Archive or delete the project",
-       "The project's lifecycle is its people's decision; a token must not remove the project it works in.",
+    _r("project.archive", "Project", NO,
+       "Archive or delete the project; archive it automatically after days without activity (owner)",
+       "The project's lifecycle is its people's decision; a token must not remove the project it works in "
+       "nor set it to archive itself (PATCH archived / auto_archive_days are refused to tokens).",
        routes=["DELETE /", "PATCH /"],
-       guard=f"{EXCLUSION_GUARD}::test_a_token_cannot_archive_or_delete_its_project"),
+       guard=f"{EXCLUSION_GUARD}::test_a_token_cannot_archive_delete_or_auto_archive_its_project"),
     _r("project.review_rule", "Project", NO, "Choose the review rule (four-eyes) in project settings",
        "The owner decides how independent verification and sign-off must be; a token must not loosen it.",
        routes=["PUT /review-rule"]),

@@ -4,7 +4,7 @@
  * Manuscript (engine, main file, auto-compile, spell check — or adding one), Review (the four-eyes
  * rule, owner only), Agent tokens (create with the secret shown once, list, revoke, call log; owners
  * also the lifetime excerpt budgets of confidential papers, ExcerptBudgets), Archive and delete
- * (editors). Opened by the
+ * (editors; archiving automatically after days without activity: the owner). Opened by the
  * gear of the project rail over the current section, addressed by `?projectSettings=<section>`
  * (dialogQuery.ts). Lives inside the project shell (needs PROJECT_SHELL); never for guests.
  */

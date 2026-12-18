@@ -3,7 +3,9 @@
 - ``sessions.purge_expired``: expired sign-in sessions are deleted;
 - ``collect_blobs``: blobs no row references any more are deleted from the blob store;
 - ``collect_repositories``: git repositories of deleted projects are removed, the others get
-  ``git gc --auto`` (``gc.auto`` is 0 in the repositories so requests never trigger it).
+  ``git gc --auto`` (``gc.auto`` is 0 in the repositories so requests never trigger it);
+- ``projects.auto_archive.run``: projects whose owner switched on automatic archiving are archived once
+  they were quiet for the chosen number of days (an event tells open clients, the log names them).
 
 **Blob garbage collection is safe against concurrent writers by a grace period**: only a blob whose
 file is older than ``BLOB_GC_GRACE_HOURS`` is a candidate, and ``blobs.put`` refreshes the file's
@@ -136,10 +138,17 @@ def _purge_sessions() -> None:
     sessions.purge_expired()
 
 
+def _auto_archive() -> int:
+    from .projects import auto_archive
+
+    return auto_archive.run()
+
+
 TASKS: tuple[tuple[str, Callable[[], object]], ...] = (
     ("purge expired sessions", _purge_sessions),
     ("blob garbage collection", collect_blobs),
     ("git repositories", collect_repositories),
+    ("automatic archiving", _auto_archive),
 )
 
 

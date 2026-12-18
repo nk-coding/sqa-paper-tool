@@ -71,7 +71,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
   `find_source_for_pdf` answer both directions from the build's `output.synctex.gz` (a port of the
   browser's parser).
 - **Owner things stay with people**: members and invitations, share links, tokens and their call
-  log, archiving, deleting and copying the project. Accepting or declining an invitation
+  log, archiving (by hand or automatically), deleting and copying the project. Accepting or declining an invitation
   (`/api/invitations`, outside any project) is the invitee's own decision and session-only. The internal chat and its reports are not for tokens (uncapped,
   confidential text); an external agent is its own agent.
 - **A person's own list stays theirs.** Personal project tags (`/api/me/tags`,
@@ -99,7 +99,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Open the project (title, role, manuscript, git URL) | tool | projects:read | `get_project` | Starting point of every session. |
 | Project | Project settings: title, description, spell language, track changes for everyone | tool | projects:write | `update_project_settings` | Editor-level settings of the text. |
 | Project | Add a manuscript (template) to a literature-only project | REST only | projects:write | – | One-time setup a person does when creating the project; PATCH {manuscript: true, template} with projects:write works for agents that need it. |
-| Project | Archive or delete the project | excluded | – | – | The project's lifecycle is its people's decision; a token must not remove the project it works in. |
+| Project | Archive or delete the project; archive it automatically after days without activity (owner) | excluded | – | – | The project's lifecycle is its people's decision; a token must not remove the project it works in nor set it to archive itself (PATCH archived / auto_archive_days are refused to tokens). |
 | Project | Choose the review rule (four-eyes) in project settings | excluded | – | – | The owner decides how independent verification and sign-off must be; a token must not loosen it. |
 | Project | Copy the project (owners) | excluded | – | – | Creates a project outside the token's one project; people copy only projects they own (ADR 3 §7). |
 | Project | Recent confidentiality changes (owners) | excluded | – | – | The owner's oversight of who flipped the confidential flag; tokens cannot flip it. |

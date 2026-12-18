@@ -10,13 +10,14 @@ import unicodedata
 from psycopg.types.json import Jsonb
 
 from ..builds.auto import SOURCES_CHANGED
+from . import auto_archive
 from .errors import Conflict, Invalid, NotFound
 from .paths import is_safe_main, normalise
 from .tags import TAGS_OF_MEMBER_SQL
 
 ROLES = ("viewer", "commenter", "editor", "owner")
 ENGINES = ("pdflatex", "xelatex", "lualatex")
-PATCHABLE = ("title", "description", "main_path", "engine", "settings", "archived")
+PATCHABLE = ("title", "description", "main_path", "engine", "settings", "archived", "auto_archive_days")
 MAX_TITLE = 200
 MAX_DESCRIPTION = 2000
 SPELL_LANGS = ("off", "en", "de")
@@ -27,7 +28,8 @@ CANDIDATE_LIMIT = 10
 _PROJECT_COLS = (
     "p.id, p.slug, p.title, p.description, p.manuscript, p.owner_id, p.main_path, p.engine, p.settings,"
     " p.archived, p.git_head, p.review_rule,"
-    " p.dirty_at, p.created_at, p.updated_at, u.display_name AS owner_name, u.username AS owner_username"
+    " p.dirty_at, p.created_at, p.updated_at, u.display_name AS owner_name, u.username AS owner_username,"
+    f" p.auto_archive_days, p.auto_archived_at, {auto_archive.DUE_AT_COLUMN}"
 )
 
 
@@ -58,6 +60,9 @@ def to_api(row: dict, role: str | None = None) -> dict:
         "archived": row["archived"], "git_head": row.get("git_head"),
         "dirty": row.get("dirty_at") is not None, "review_rule": row.get("review_rule") or "relaxed",
         "created_at": row["created_at"], "updated_at": row["updated_at"],
+        # Automatic archiving (projects/auto_archive.py): days (None = off), when it is due, when it happened.
+        "auto_archive_days": row.get("auto_archive_days"), "auto_archive_at": row.get("auto_archive_at"),
+        "auto_archived_at": row.get("auto_archived_at"),
     }
     if role is not None:
         out["role"] = role
@@ -99,6 +104,11 @@ def get_project(conn, project_id: str) -> dict | None:
         f"SELECT {_PROJECT_COLS} FROM projects p JOIN users u ON u.id = p.owner_id WHERE p.id = %s",
         (project_id,),
     ).fetchone()
+
+
+def project_exists(conn, project_id: str) -> bool:
+    """Cheap existence check for the access gate (the full row computes the automatic-archiving date)."""
+    return conn.execute("SELECT 1 FROM projects WHERE id = %s", (project_id,)).fetchone() is not None
 
 
 def require_project(conn, project_id: str) -> dict:
@@ -161,7 +171,26 @@ def _check_patch(fields: dict) -> dict:
         clean["settings"] = _check_settings(clean["settings"])
     if "archived" in clean:
         clean["archived"] = bool(clean["archived"])
+    if "auto_archive_days" in clean:
+        clean["auto_archive_days"] = _check_auto_archive_days(clean["auto_archive_days"])
     return clean
+
+
+def _check_auto_archive_days(days) -> int | None:
+    """None switches automatic archiving off; otherwise whole days in ``MIN_DAYS..MAX_DAYS``."""
+    lo, hi = auto_archive.MIN_DAYS, auto_archive.MAX_DAYS
+    if days is not None and (isinstance(days, bool) or not isinstance(days, int) or not lo <= days <= hi):
+        raise Invalid(f"auto_archive_days must be {lo}–{hi} days or null (off)")
+    return days
+
+
+def _lifecycle_sets(clean: dict) -> str:
+    """Archiving by hand clears the automatic mark; restoring or changing the setting restarts the quiet
+    period (the baseline of ``auto_archive``), so a restored project is not archived again at once."""
+    sets = ", auto_archived_at = NULL" if "archived" in clean else ""
+    if "auto_archive_days" in clean or clean.get("archived") is False:
+        sets += ", auto_archive_baseline = now()"
+    return sets
 
 
 def update_project(conn, project_id: str, fields: dict) -> dict:
@@ -178,6 +207,7 @@ def update_project(conn, project_id: str, fields: dict) -> dict:
         # A new main file or engine changes the build; switching auto-compile on asks for one.
         if {"main_path", "engine"} & clean.keys() or (settings or {}).get("auto_compile") is True:
             sets += f", {SOURCES_CHANGED}"
+        sets += _lifecycle_sets(clean)
         conn.execute(f"UPDATE projects SET {sets}, updated_at = now() WHERE id = %s",
                      (*clean.values(), project_id))
     return require_project(conn, project_id)

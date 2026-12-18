@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/** Project settings, last part: archive / restore (editors) and delete with a confirm (owner). */
+/** Project settings, last part: archive / restore (editors), archive automatically (owner, AutoArchiveSettings)
+ *  and delete with a confirm (owner). */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useProjectShell } from "@/components/layout/projectShell";
 import { errorText } from "@/lib/api";
 import { projectsApi } from "@/lib/writing/api";
+import AutoArchiveSettings from "./AutoArchiveSettings.vue";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -45,6 +47,7 @@ async function remove() {
                 <Button v-if="project.archived" variant="outline" size="sm" @click="setArchived(false)"><ArchiveRestore />{{ t("editor.projects.restore") }}</Button>
                 <Button v-else variant="outline" size="sm" @click="setArchived(true)"><Archive />{{ t("editor.projects.archive") }}</Button>
             </li>
+            <AutoArchiveSettings />
             <li v-if="shell.role.value === 'owner'" class="flex items-center gap-3 px-3 py-2">
                 <p class="min-w-0 flex-1 text-xs text-muted-foreground">{{ t("editor.projects.deleteText", { title: project.title }) }}</p>
                 <Button variant="outline" size="sm" class="text-destructive" @click="confirmDelete = true"><Trash2 />{{ t("shell.common.delete") }}</Button>

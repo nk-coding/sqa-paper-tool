@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 
 from ... import db
 from ...chat.sse import SSE_HEADERS
-from ...projects import access, copying, events, invitations, share, store, textdocs
+from ...projects import access, auto_archive, copying, events, invitations, share, store, textdocs
 from ...projects.access import ProjectViewer, project_viewer
 from ...projects.errors import ProjectError
 from ...ydocs import presence
@@ -55,6 +55,8 @@ class ProjectPatch(BaseModel):
     engine: Literal["pdflatex", "xelatex", "lualatex"] | None = None
     settings: dict[str, Any] | None = None
     archived: bool | None = None
+    # Owner only, never tokens; null switches it off (projects/auto_archive.py).
+    auto_archive_days: int | None = Field(default=None, ge=auto_archive.MIN_DAYS, le=auto_archive.MAX_DAYS)
 
 
 class MemberBody(BaseModel):
@@ -97,12 +99,20 @@ def get_project(project_id: UUID, viewer: ProjectViewer = Depends(VIEWER)) -> di
     return out
 
 
+def _check_lifecycle(viewer: ProjectViewer, fields: dict) -> None:
+    """The project's lifecycle is its people's (docs/develop/agent-parity.md): tokens neither archive nor
+    set automatic archiving; automatic archiving is the owner's alone."""
+    if viewer.token_id and {"archived", "auto_archive_days"} & fields.keys():
+        raise api_error(403, "agent tokens cannot archive a project or set automatic archiving", "forbidden")
+    if "auto_archive_days" in fields and viewer.role != "owner":
+        raise api_error(403, "only the owner sets automatic archiving", "forbidden")
+
+
 @router.patch("/{project_id}")
 def patch_project(project_id: UUID, body: ProjectPatch,
                   viewer: ProjectViewer = Depends(EDITOR)) -> dict:
     fields = body.model_dump(exclude_unset=True)
-    if viewer.token_id and "archived" in fields:  # docs/develop/agent-parity.md: people decide that
-        raise api_error(403, "agent tokens cannot archive a project", "forbidden")
+    _check_lifecycle(viewer, fields)
     manuscript, template = fields.pop("manuscript", None), fields.pop("template", None)
     try:
         with db.connection() as conn:

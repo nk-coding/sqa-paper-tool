@@ -161,6 +161,45 @@ browser per user (`lib/projectTags.ts`). Guards: `test_personal_project_tags_are
 `test_tagging_a_project_requires_membership.py`, `aProjectShowsUnderEachOfItsTagsAndTheFilterNeedsEveryTag.test.ts`,
 `theProjectListFiltersAndGroupsByTheUsersOwnTags.test.ts`.
 
+## Automatic archiving
+
+Archiving by hand stays as it was (`projects.archived`, editors, PATCH; refused to tokens). On top,
+the **owner** can let a project archive itself after a number of days without activity
+(`032_auto_archive.sql`, `projects/auto_archive.py`; project settings → *Archive and delete*):
+`projects.auto_archive_days` (NULL = off, the default for every project including existing ones;
+14–3650, the switch starts at 180). Only the owner changes it (`PATCH {auto_archive_days}`; editors
+and share-link guests get 403), agent tokens never ([agent parity](./agent-parity), row
+`project.archive`).
+
+**Activity** (`LAST_ACTIVITY_SQL`) is what people and their agents do in the project, read from where it
+is already recorded, not from a new counter: `projects.updated_at` (bumped by every text edit through
+ydocs, file-tree changes, settings and papers added; *not* by comments, claims or builds), comments
+(written, edited) and resolved threads, suggestions (made, revised, decided), claims (`created_at`,
+`last_edited_at`, `reviewed_at`, `deleted_at` — not `claims.updated_at` or `projects.claims_changed_at`,
+which the background checker and evidence follow-up also bump), validation-group sign-offs, project
+chats and new sources. Not activity: builds (auto-compile follows edits anyway), git snapshots,
+background checks and re-analysis, and opening or reading the project.
+
+**Baseline** (`auto_archive_baseline`): set when the setting changes and when someone restores the
+project. The project is due at `greatest(last activity, baseline) + auto_archive_days`, so a
+project the worker archived and someone restored gets a full quiet period again instead of being
+archived at the next hourly run although its last activity is old. The project row carries
+`auto_archive_at` (that date; NULL when off or archived) and `auto_archived_at` (set by the worker,
+cleared by archiving or restoring by hand): settings show "will be archived on … unless there is
+activity" or "archived automatically on …", the project list a muted "archives in N days" pill from
+14 days before (`lib/autoArchive.ts`).
+
+The worker's hourly housekeeping (`auto_archive.run`) archives what is due in one `UPDATE`,
+publishes a `project` event (`{"fields": ["archived"], "automatic": true}`) so open clients reload,
+and logs each project. **Hook for warnings**: `auto_archive.due_soon(conn, within_days)` lists the
+projects with automatic archiving on that are due within that many days (id, title, owner, days, due
+date); the notifications feature (ADR 6) is meant to call it to warn before archiving — no mail or
+chat message is sent today. Guards: `test_automatic_archiving_waits_for_the_quiet_period.py`,
+`test_a_restored_project_is_not_archived_again_at_once.py`,
+`test_only_the_owner_sets_automatic_archiving.py`,
+`test_tokens_are_refused_what_agent_parity_excludes.py`, `onlyTheOwnerSwitchesAutomaticArchivingOn.test.ts`,
+`aProjectWarnsTwoWeeksBeforeItIsArchivedAutomatically.test.ts`.
+
 ## Model usage
 
 `028_llm_usage.sql`: `llm_usage` has one row per completed model request (`at`, `project_id`,
@@ -210,6 +249,8 @@ documents, binaries are read from the blob store in chunks (`materialize.files(l
   `test_unreferenced_blobs_and_expired_sessions_are_collected_by_the_worker.py`);
 - git repositories of deleted projects (older than the grace period) are removed; the others get
   `git gc --auto` (requests never trigger gc, `gc.auto` is 0 in the repository config).
+- projects whose owner switched on automatic archiving are archived once they were quiet long
+  enough ([Automatic archiving](#automatic-archiving)).
 
 Build outputs are kept for every build (they stay referenced); retention of old builds is not
 implemented yet.

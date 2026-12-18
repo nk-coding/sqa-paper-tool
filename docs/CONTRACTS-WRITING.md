@@ -154,13 +154,15 @@ collections or keys change. `writing.sidecar` as above. Suggestion accept applie
 ## REST routes (all JSON, errors `{"detail", "code"}`; every route gated)
 
 A projects:
-- `GET /api/projects` → `[{id, slug, title, role, owner:{id,display_name}, updated_at, archived, tags}]` (`tags`: the
-  caller's personal tags `[{id, name, colour}]`, nobody else's)
+- `GET /api/projects` → `[{id, slug, title, role, owner:{id,display_name}, updated_at, archived, tags,
+  auto_archive_days, auto_archive_at, auto_archived_at}]` (`tags`: the caller's personal tags `[{id, name, colour}]`,
+  nobody else's; `auto_archive_*`: automatic archiving, docs/develop/data-model.md)
 - Personal tags, session only, outside the project prefix: `GET|POST /api/me/tags` (`{name, colour}`, colour
   `grey|blue|green|amber|red|violet`) · `PATCH|DELETE /api/me/tags/{id}` · `PUT /api/me/projects/{id}/tags`
   `{tag_ids}` (members only, else 404) → the project's tags (docs/develop/data-model.md)
 - `POST /api/projects` `{title, template?: "article"|"ieee"|"acm"|"lncs"|"beamer"|"thesis"|"empty"}` → project · `GET|PATCH|DELETE /api/projects/{id}`
-  (PATCH: `title, main_path, engine, settings, archived`; owner/editor; DELETE owner). `settings` merges key by key
+  (PATCH: `title, main_path, engine, settings, archived`; owner/editor; `auto_archive_days` 14–3650 or null = off:
+  owner only, never tokens; DELETE owner). `settings` merges key by key
   (null removes a key); typed keys: `auto_compile` bool (absent = on), `spell_lang` `"off"|"en"|"de"`, `spell_words` list of
   ≤ 5000 words of ≤ 64 characters (the project dictionary; not counted in the 4 KB of the other settings)
 - `POST /api/projects/{id}/spellcheck` `{lang: "en"|"de", words: [≤ 2000 words ≤ 64 chars], suggest?: true}` (viewer+,

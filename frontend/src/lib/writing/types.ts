@@ -26,6 +26,12 @@ export interface ProjectSummary {
     manuscript?: boolean;
     /** The requesting user's personal tags (only in the project list; lib/projectTags.ts). */
     tags?: ProjectTag[];
+    /** Automatic archiving (lib/autoArchive.ts): days without activity, null = off (the owner sets it). */
+    auto_archive_days?: number | null;
+    /** When it will be archived unless there is activity; null when off or archived. */
+    auto_archive_at?: string | null;
+    /** When the worker archived it (cleared by archiving or restoring by hand). */
+    auto_archived_at?: string | null;
 }
 
 export type SpellLang = "off" | "en" | "de";
@@ -60,7 +66,7 @@ export interface Project extends ProjectSummary {
     created_at?: string;
 }
 
-export type ProjectPatch = Partial<Pick<Project, "title" | "main_path" | "engine" | "archived">> & {
+export type ProjectPatch = Partial<Pick<Project, "title" | "main_path" | "engine" | "archived" | "auto_archive_days">> & {
     settings?: { [K in keyof ProjectSettings]?: ProjectSettings[K] | null };
     /** `{manuscript: true, template}` adds a manuscript to a related-work-only project. */
     manuscript?: boolean;

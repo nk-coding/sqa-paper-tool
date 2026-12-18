@@ -42,7 +42,7 @@ from ..auth.deps import bearer_token
 from ..auth.models import Principal, User, current_principal_var, current_user_var
 from ..config import settings
 from . import textdocs
-from .registry import ROLES, get_project, member_role, role_rank
+from .registry import ROLES, member_role, project_exists, role_rank
 from .share import resolve_share_token  # noqa: F401 - part of this module's contract
 
 log = logging.getLogger(__name__)
@@ -168,7 +168,7 @@ def _a_members_name(conn, project_id: str, name: str) -> bool:
 
 def resolve(conn, project_id: str, creds: Credentials) -> tuple[ProjectViewer, Principal | None]:
     """The viewer for these credentials or ``AccessDenied`` (no role check yet)."""
-    if get_project(conn, project_id) is None:
+    if not project_exists(conn, project_id):
         raise _not_found() if (creds.bearer or creds.session or creds.share) else _unauthenticated()
     if creds.bearer:
         return _via_token(conn, project_id, creds.bearer)
