@@ -2,7 +2,8 @@
 
 Status: accepted (2026-12-18). The layout was proposed as clickable mockups (a Design canvas, private
 to the product owner: https://claude.ai/artifact/XvYj5xBQx74cqchXSqqzvj); the owner answered its open
-questions the same day ("Decided by the user"). Not built yet.
+questions the same day ("Decided by the user"). **All three phases are built** (2026-12-18); how it
+works is described in docs/develop/architecture.md, "Mobile shell".
 
 ## Context
 

@@ -233,6 +233,115 @@ over the dialog, a select's options over the select, still under the next layer)
 (the scale is complete and ordered, the overlay kit uses it, no raw z-index at or above the
 scroll-thumb layer).
 
+## Mobile shell
+
+Below 768 px the app uses a shell of its own (ADR 7, `components/mobile/`); tablets and small
+laptops keep the desktop shell. One `matchMedia('(max-width: 767.98px)')` in `lib/viewport.ts`
+(`useViewport()`, a shared read-only `phone` ref) decides. While it matches, `<html>` carries the
+class `phone`, so the `phone:` Tailwind variant (`index.css`) also reaches sheets and menus portalled
+to the body. Routes, stores, API calls and deep links (`?thread=`, `?claim=`, `?item=`) are the same
+in both shells. Only the shell and some screens differ; panel *contents* are shared, so a feature
+lands in both: the thread card, the claim controls, chat turns, the PDF viewer, Literature and
+Sources lists.
+
+**Shell.** `ProjectWorkbench` hands a project to `MobileWorkbench` on a phone. It provides the same
+`EditorSession`, editor context and project shell (`createProjectShell`) as the desktop workbench,
+so the stores and deep-link handling run unchanged. Each project route shows one screen:
+
+- A phone screen of its own (`SCREENS`): PDF, Review, the paper reader, Chat, Verify, Files.
+- Otherwise `MobileScreen`: a top bar over the desktop panel (`PANELS`: Literature, Sources,
+  Git & history, Share) or the route's own view.
+
+`tabs.ts` maps routes to the five tabs (PDF · Review · Literature · Chat · More). It also redirects
+what a phone cannot show:
+
+- `/p/:id` opens the PDF tab, or Literature when the project has no manuscript.
+- A notification's `files?thread=` opens the PDF tab with the thread's sheet.
+- Search opens the PDF tab.
+
+Review is a new child route (`review`); the desktop shell treats it like the project's own address and
+shows the review margin.
+
+- **Top bar** (`MobileTopBar`, 52 px plus the safe area): back (up one level or to the project
+  list), title and subtitle, the bell (`MobileBell`), and one context action. Outside a project the
+  project list puts the logo and the account (`MobileAccount`) in its place.
+- **Tab bar** (`MobileTabBar`): icons only, with an `aria-label`. The name shows as a tooltip on
+  long-press. The active tab is marked by its background, and Review carries the unread badge.
+  The bar hides while a text field has the focus (`keyboard.ts`). It comes back
+  `KEYBOARD_SETTLE_MS` after the blur, so a tap on a send button under the field lands before the
+  bar moves the layout.
+- **More** (`MoreSheet`, rows from `SheetRows`) holds Sources, Verify claims, Files, Git & history,
+  Share & members, project settings and settings.
+
+**Sheets** (`ui/sheet`). Threads, review items, citations, figures, menus, the page's review items,
+chats and the account open in one bottom sheet on reka Dialog. It has:
+
+- a drag handle; swipe down to close (`sheetDrag.ts`);
+- a focus trap that gives the focus back on close;
+- safe-area insets and the `motion-sheet` role;
+- `full` for full-height sheets.
+
+A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project settings
+(`SettingsFrame`) open as full sheets with their sections as a scrolling pill strip.
+
+**Screens.**
+
+- **PDF.** `MobilePdfTab` shows the latest build full width (pinch zoom from `usePdfZoom`). Below a
+  touch selection the viewer shows its menu: Comment · Claim · Suggest. A draft opens in a sheet.
+  The draft reads the source from the server (`readSource.ts`) because no editor is mounted. Faint
+  marks follow the Review filter, and tapping one opens its thread. A chip "N on this page" lists
+  that page's items in a sheet.
+- **Review.** `ReviewTab` lists what waits, in reading order (`reviewList.ts`). Its filter is
+  Comments & suggestions (default) · Claims · All, plus "open only". A row opens `ReviewItemSheet`
+  with the margin's card body.
+- **Literature reader.** `MobilePaperReader` shows **Text** (default) or **PDF**. Text comes from
+  `GET /api/projects/{pid}/papers/{paper_id}/text` (members only; `access/items.reading_text`).
+  It returns the analysis's sections, paragraphs with their sentences, figures, tables and equations
+  in reading order, without the references. `PaperText` reflows them:
+  - Every sentence keeps its `data-text-key`, so `?item=` scrolls to it.
+  - Figures and tables are placed by page (`readerText.placeFloats`) and open full screen.
+  - Sentences that a claim cites get numbered evidence pills (`evidenceMarks`).
+  - "Ask the agent" starts a chat scoped to the paper.
+- **Chat.** `MobileChat` and the desktop `ProjectChatView` share their logic (`useProjectChat`).
+  Chats and reports sit behind a button in a sheet, and a citation opens `CitationSheet`. The
+  composer has a send button on phones.
+- **Verify.** `MobileVerify` shares the queue and history (`useVerifyQueue`, `useVerifyHistory`).
+  A tapped claim opens its screen on top (`?open=1`). `MobileClaim` has the tabs Claim · Evidence ·
+  PDF and the verdicts in its footer. Validation groups, adding evidence and re-attaching stay on
+  the desktop.
+- **Files.** `MobileFiles` is a flat list. A file opens read-only with line numbers and find; there
+  is no Monaco on a phone.
+- **Projects.** `MobileProjectsHeader` adds a search, the tag chips and an "Archived" chip.
+  `ProjectRow` becomes two lines with an unread pill. Its menu opens from "…" or a long-press.
+
+**Touch.** Every control on a phone is at least 44 × 44 px: an unlayered `.phone` rule in
+`index.css` grows the box while the icon stays as drawn. Three things keep their own size:
+
+- switches and checkboxes, whose 44 px row is the target;
+- targets inside running text (`data-inline-target`: citation chips, evidence pills), so a line
+  keeps its height;
+- the PDF's page layers.
+
+Hover-only affordances get a tap equivalent:
+
+- Every reka tooltip opens on long-press on a phone (`ui/tooltip/TooltipTrigger.vue`,
+  `lib/longPress.ts`).
+- A row's hover actions are revealed by a "…" button or a long-press on the row
+  (`RowActionsToggle`, `data-actions-open`).
+- Hover-only buttons elsewhere are shown (`phone:opacity-100`).
+
+Guards:
+
+- `aProjectOpensInTheMobileShellBelow768Px.test.ts`
+- `theTabBarShowsIconsOnlyAndNamesEachTabForScreenReaders.test.ts`
+- `aSheetTakesTheFocusKeepsItInsideAndGivesItBack.test.ts`
+- `theReviewTabListsWhatWaitsInReadingOrder.test.ts`
+- `aPaperReadAsTextPlacesFiguresByPageAndNumbersItsEvidence.test.ts`
+- `test_a_phone_reads_a_paper_as_text_with_its_sentence_keys.py`
+- the Playwright `phone` project (390 × 844, touch), which runs only the `mobile-*` specs. Among them
+  is `mobile-every-screen-fits-the-phone-and-every-target-takes-a-finger.spec.ts`: on every screen
+  and sheet, no horizontal overflow, nothing outside the viewport and no control under 44 px.
+
 ## Installed app
 
 The app can be installed from Chromium-based browsers (`frontend/public/site.webmanifest`, the

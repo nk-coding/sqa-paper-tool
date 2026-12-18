@@ -140,6 +140,13 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   bars. Segmented switches (`Segmented.vue`) stay segmented.
 - **Back/forward** (`NavHistoryButtons`, `ArrowLeft`/`ArrowRight`) at the left of the project top bar before its name; one per-project history, API `useNavHistory()` (docs/develop/navigation-history.md).
 - Hints are reka tooltips, never a native `title`.
+- **Mobile shell** (ADR 7, docs/develop/architecture.md "Mobile shell"): below 768 px
+  (`useViewport`, `html.phone`, the `phone:` variant) a project has a bottom tab bar PDF · Review ·
+  Literature · Chat · More instead of the rail, icons only, names on long-press. Threads, menus,
+  citations and settings open as `ui/sheet` bottom sheets (a dialog layer). Phone screens reuse the
+  desktop panel contents and routes. Every control is at least 44 px and every hover affordance has a
+  tap equivalent (guard `mobile-every-screen-fits-the-phone-and-every-target-takes-a-finger.spec.ts`).
+  Source editing stays desktop-only.
 - **No OS scrollbar anywhere** (hidden globally in `index.css`); every scroller shows the
   mpa-corpus bar (10 px track, `--border` thumb, fades in on hover/scroll, draggable). reka
   `ScrollArea` and `ScrollThumb` (textareas, PDF reader) draw it themselves; every other
