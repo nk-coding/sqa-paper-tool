@@ -268,6 +268,22 @@
     }
 }
 
+/* The one stacking scale (docs/develop/architecture.md, "Stacking"; lib/layers.ts). Utilities use
+   it as `z-(--z-tooltip)`; a raw z-index stays below `--z-scroll-thumb` and only orders siblings
+   inside one component. Dialogs sit under popovers and tooltips because a dialog opens selects,
+   menus and tooltips of its own. Scroll thumbs are drawn at their box's level (`thumbZ`): page
+   boxes at `--z-scroll-thumb`, a box inside a dialog or popover just above that surface. */
+:root {
+    --z-raised: 10;
+    --z-sticky: 20;
+    --z-scroll-thumb: 30;
+    --z-panel: 40;
+    --z-dialog: 50;
+    --z-popover: 60;
+    --z-tooltip: 70;
+    --z-toast: 80;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

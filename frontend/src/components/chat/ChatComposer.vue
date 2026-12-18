@@ -99,7 +99,7 @@ defineExpose({ focus: () => field.value?.focus(), setText });
     <div class="relative">
         <ul
             v-if="mention && matches.length"
-            class="absolute bottom-full left-0 z-20 mb-1 w-full divide-y divide-border overflow-hidden rounded-md border bg-popover text-xs shadow-md"
+            class="absolute bottom-full left-0 z-(--z-popover) mb-1 w-full divide-y divide-border overflow-hidden rounded-md border bg-popover text-xs shadow-md"
         >
             <li v-for="(p, i) in matches" :key="p.id">
                 <button

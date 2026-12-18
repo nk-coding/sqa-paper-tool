@@ -28,7 +28,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       v-bind="{ ...$attrs, ...forwarded }"
       :class="
         cn(
-          'bg-popover text-popover-foreground motion-anchored z-50 min-w-[9rem] max-h-(--reka-context-menu-content-available-height) overflow-y-auto overflow-x-hidden rounded-md border p-1 shadow-md origin-(--reka-context-menu-content-transform-origin) outline-hidden',
+          'bg-popover text-popover-foreground motion-anchored z-(--z-popover) min-w-[9rem] max-h-(--reka-context-menu-content-available-height) overflow-y-auto overflow-x-hidden rounded-md border p-1 shadow-md origin-(--reka-context-menu-content-transform-origin) outline-hidden',
           props.class,
         )
       "

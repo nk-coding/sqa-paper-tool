@@ -24,11 +24,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     <TooltipContent
       data-slot="tooltip-content"
       v-bind="{ ...forwarded, ...$attrs }"
-      :class="cn('bg-foreground text-background motion-hint z-50 w-fit rounded-md px-3 py-1.5 text-xs text-balance origin-(--reka-tooltip-content-transform-origin)', props.class)"
+      :class="cn('bg-foreground text-background motion-hint z-(--z-tooltip) w-fit rounded-md px-3 py-1.5 text-xs text-balance origin-(--reka-tooltip-content-transform-origin)', props.class)"
     >
       <slot />
 
-      <TooltipArrow class="bg-foreground fill-foreground z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-xs" />
+      <TooltipArrow class="bg-foreground fill-foreground size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-xs" />
     </TooltipContent>
   </TooltipPortal>
 </template>

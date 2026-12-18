@@ -164,6 +164,33 @@ item's text as it was when the item first rendered, so a select whose item label
 count such as "All statuses (23)", loaded after the first render) renders the trigger's label itself:
 `<SelectValue>{{ label }}</SelectValue>` (`selectTriggersRenderLabelsThatChangeThemselves.test.ts`).
 
+**Stacking: one scale** (`index.css` `--z-*`, `lib/layers.ts`). Every z-index that decides what
+floats over what comes from one ordered list, used as `z-(--z-<layer>)`:
+
+| Layer | Value | What |
+|---|---|---|
+| `raised` | 10 | a part lifted over its siblings inside one component (focused margin card, row overlay) |
+| `sticky` | 20 | sticky headers of a scroller, margin resize handle |
+| `scroll-thumb` | 30 | drawn scrollbars of page boxes (`ScrollThumbLayer`) |
+| `panel` | 40 | side panels that overlay the content (drawers) |
+| `dialog` | 50 | modal dialogs and their veil |
+| `popover` | 60 | popovers, menus, select lists, floating toolbars (editor selection menu, PDF selection popover, chat mention list) |
+| `tooltip` | 70 | hints (reka tooltips, the LaTeX math preview) |
+| `toast` | 80 | notices that outlive the page under them |
+
+Dialogs sit under popovers and tooltips because a dialog opens selects, menus and tooltips of its
+own. The `ScrollThumbLayer` used to be one fixed overlay at z 100, above everything, so a tooltip
+next to a scrolling list (the Literature panel's row actions) was drawn under the list's thumb. Now
+the layer has no box of its own (`display: contents`) and each bar is a fixed element with its own
+z-index, `thumbZ(surfaceZ(box))`: the z-index of the box's outermost positioned ancestor that sets
+one (the surface it sits on, e.g. reka's popper wrapper or a dialog); page boxes get
+`--z-scroll-thumb`, a box on a surface at or above that layer gets surface + 1 (a dialog's list
+over the dialog, a select's options over the select, still under the next layer). A raw z-index
+(`z-10`, `z-index: 2`) is fine for ordering siblings inside one component and must stay below
+`--z-scroll-thumb`. Guard: `theStackingScaleKeepsTooltipsAndPopoversAboveScrollThumbs.test.ts`
+(the scale is complete and ordered, the overlay kit uses it, no raw z-index at or above the
+scroll-thumb layer).
+
 ## Installed app
 
 The app can be installed from Chromium-based browsers (`frontend/public/site.webmanifest`, the

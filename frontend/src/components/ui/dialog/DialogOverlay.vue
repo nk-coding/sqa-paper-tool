@@ -14,7 +14,7 @@ const delegatedProps = reactiveOmit(props, "class")
   <DialogOverlay
     data-slot="dialog-overlay"
     v-bind="delegatedProps"
-    :class="cn('motion-veil fixed inset-0 z-50 bg-black/80', props.class)"
+    :class="cn('motion-veil fixed inset-0 z-(--z-dialog) bg-black/80', props.class)"
   >
     <slot />
   </DialogOverlay>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, shallowRef } from "vue";
 import { useEventListener } from "@vueuse/core";
+import { layerZ, surfaceZ, thumbZ } from "@/lib/layers";
 import { TRACK_PX, scrollAxes, thumbGeometry, type ThumbGeometry } from "@/lib/scrollThumb";
 
 /**
@@ -16,6 +17,9 @@ import { TRACK_PX, scrollAxes, thumbGeometry, type ThumbGeometry } from "@/lib/s
  *
  * Fixed-position, so it never joins the box's layout or its children; clipped
  * to the box's scrolling ancestors so a bar never shows outside its box.
+ * Each bar stacks at its box's level (`thumbZ`, lib/layers.ts), not above
+ * everything: a page box's bar sits under every popover, tooltip and dialog,
+ * a dialog's or popover's own list gets its bar just above that surface.
  */
 
 /** reka's `scrollHideDelay`: the bar lingers this long after the pointer left. */
@@ -26,6 +30,8 @@ const FLASH_MS = 900;
 interface Bar {
     el: HTMLElement;
     shown: boolean;
+    /** The bar's z-index: the stacking level of the surface its box sits on. */
+    z: number;
     /** The clip box (the box ∩ its clipping ancestors), viewport px. */
     clip: { left: number; top: number; width: number; height: number };
     /** The box's padding box relative to `clip`. */
@@ -81,6 +87,7 @@ function measureBar(el: HTMLElement, shown: boolean): Bar | null {
     return {
         el,
         shown,
+        z: thumbZ(surfaceZ(el), layerZ("scroll-thumb")),
         clip,
         box,
         y: axes.y ? thumbGeometry(el.clientHeight, el.scrollHeight, el.scrollTop) : null,
@@ -216,13 +223,15 @@ function trackStyle(bar: Bar, axis: "x" | "y") {
 </script>
 
 <template>
-    <div ref="layer" data-slot="scroll-thumb-layer" class="pointer-events-none fixed inset-0 z-[100]" aria-hidden="true">
+    <!-- No box of its own (`contents`): a fixed wrapper would be one stacking context for every bar. -->
+    <div ref="layer" data-slot="scroll-thumb-layer" class="pointer-events-none contents" aria-hidden="true">
         <div
             v-for="bar in bars"
             :key="keyOf(bar.el)"
-            class="absolute overflow-hidden transition-opacity"
+            class="fixed overflow-hidden transition-opacity"
             :class="bar.shown ? 'opacity-100' : 'opacity-0'"
             :style="{
+                zIndex: bar.z,
                 left: `${bar.clip.left}px`,
                 top: `${bar.clip.top}px`,
                 width: `${bar.clip.width}px`,

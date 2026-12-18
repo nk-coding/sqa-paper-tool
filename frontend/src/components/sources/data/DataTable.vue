@@ -145,7 +145,7 @@ function setPage(p: number) {
             @blur="focused = false"
         >
             <div class="min-w-max">
-                <div class="sticky top-0 z-10 grid h-6 bg-panel-header font-sans font-medium" :style="grid" role="row">
+                <div class="sticky top-0 z-(--z-sticky) grid h-6 bg-panel-header font-sans font-medium" :style="grid" role="row">
                     <span class="sticky left-0 z-10 bg-panel-header" role="columnheader" />
                     <span
                         v-for="(h, c) in header"

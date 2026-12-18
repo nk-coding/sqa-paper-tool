@@ -7,6 +7,7 @@
  * (`suspended`) the menu stays closed: the selection is the new passage. Owner: M3.
  */
 import type * as Monaco from "monaco-editor";
+import { zVar } from "@/lib/layers";
 import type { AnnotationRights } from "@/lib/annotations/roles";
 import type { DraftKind } from "@/lib/annotations/store";
 import type { MonacoApi } from "@/components/editor/monaco/types";
@@ -45,7 +46,7 @@ export function selectionMenu(monaco: MonacoApi, editor: Monaco.editor.IStandalo
     dom.dataset.side = "top";
     dom.setAttribute("role", "toolbar");
     // Overflowing the editor it would sit under the review margin (later in the DOM).
-    dom.style.zIndex = "50";
+    dom.style.zIndex = zVar("popover");
     let at: Monaco.IPosition | null = null;
     let shown = false;
     const id = `annot-menu-${++nextId}`;

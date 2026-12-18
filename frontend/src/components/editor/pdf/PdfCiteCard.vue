@@ -34,7 +34,7 @@ const place = computed(() => {
                 v-if="card"
                 data-pdf-cite-card
                 :data-side="place.side"
-                class="motion-anchored fixed z-50 flex max-w-88 flex-col gap-2 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md"
+                class="motion-anchored fixed z-(--z-popover) flex max-w-88 flex-col gap-2 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md"
                 :style="place.style"
                 @pointerenter="emit('enter')"
                 @pointerleave="emit('leave')"

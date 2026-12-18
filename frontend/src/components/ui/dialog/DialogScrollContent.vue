@@ -27,12 +27,12 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 <template>
   <DialogPortal>
     <DialogOverlay
-      class="motion-veil fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80"
+      class="motion-veil fixed inset-0 z-(--z-dialog) grid place-items-center overflow-y-auto bg-black/80"
     >
       <DialogContent
         :class="
           cn(
-            'motion-panel relative z-50 grid w-full max-w-lg my-8 gap-4 border border-border bg-background p-6 shadow-lg sm:rounded-lg md:w-full',
+            'motion-panel relative z-(--z-dialog) grid w-full max-w-lg my-8 gap-4 border border-border bg-background p-6 shadow-lg sm:rounded-lg md:w-full',
             props.class,
           )
         "

@@ -43,7 +43,7 @@ function onCopy() {
     <div
         data-selection-popover
         :data-side="side"
-        class="motion-anchored absolute z-20 flex items-center gap-0.5 rounded-md border bg-popover p-0.5 text-popover-foreground shadow-md"
+        class="motion-anchored absolute z-(--z-popover) flex items-center gap-0.5 rounded-md border bg-popover p-0.5 text-popover-foreground shadow-md"
         :style="{ left: `${x}px`, top: `${y}px` }"
         @mousedown.prevent
         @pointerdown.stop

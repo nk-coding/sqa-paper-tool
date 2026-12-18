@@ -105,7 +105,7 @@ const tone = (r: DiffRow) => (r.op === "added" ? "src-row-added" : r.op === "rem
             </p>
             <div ref="scroller" class="relative min-h-0 flex-1 overflow-auto border-t border-border font-mono text-[11px]" role="grid" :aria-label="t('sources.data.diff.label')">
                 <div class="min-w-max">
-                    <div class="sticky top-0 z-10 grid h-6 bg-panel-header font-sans font-medium" :style="grid" role="row">
+                    <div class="sticky top-0 z-(--z-sticky) grid h-6 bg-panel-header font-sans font-medium" :style="grid" role="row">
                         <span class="pr-1.5 text-right leading-6 text-muted-foreground" role="columnheader">{{ t("sources.data.diff.old") }}</span>
                         <span class="pr-1.5 text-right leading-6 text-muted-foreground" role="columnheader">{{ t("sources.data.diff.new") }}</span>
                         <span v-for="(h, c) in header" :key="c" class="truncate border-l border-border px-1.5 leading-6" role="columnheader">{{ h || `#${c + 1}` }}</span>

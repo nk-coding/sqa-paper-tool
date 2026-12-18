@@ -40,7 +40,7 @@ function key(e: KeyboardEvent) {
         :aria-valuemin="MARGIN_WIDTH.min"
         :aria-valuemax="MARGIN_WIDTH.max"
         :data-dragging="drag ? '' : undefined"
-        class="group absolute inset-y-0 -left-1 z-30 w-2 cursor-col-resize touch-none outline-none"
+        class="group absolute inset-y-0 -left-1 z-(--z-sticky) w-2 cursor-col-resize touch-none outline-none"
         data-testid="margin-resize"
         @pointerdown="down"
         @pointermove="move"

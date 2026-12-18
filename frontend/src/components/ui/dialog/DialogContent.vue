@@ -36,7 +36,7 @@ const { t } = useI18n()
       v-bind="{ ...$attrs, ...forwarded }"
       :class="
         cn(
-          'bg-background motion-panel fixed top-[50%] left-[50%] z-50 grid w-full grid-cols-[minmax(0,1fr)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg sm:max-w-lg',
+          'bg-background motion-panel fixed top-[50%] left-[50%] z-(--z-dialog) grid w-full grid-cols-[minmax(0,1fr)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg sm:max-w-lg',
           props.class,
         )"
     >

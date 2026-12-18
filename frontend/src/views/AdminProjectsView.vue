@@ -70,7 +70,7 @@ onMounted(async () => {
         <p v-if="error" class="px-3 py-2 text-xs text-destructive">{{ error }}</p>
         <div v-else-if="data" class="min-h-0 flex-1 overflow-auto">
             <div class="min-w-[64rem]">
-                <div :class="[GRID, 'sticky top-0 z-10 border-b bg-panel-header py-1 text-xs text-muted-foreground']">
+                <div :class="[GRID, 'sticky top-0 z-(--z-sticky) border-b bg-panel-header py-1 text-xs text-muted-foreground']">
                     <span class="self-center">{{ t("settings.admin.usage.project") }}</span>
                     <Button
                         v-for="key in SORT_KEYS"

@@ -146,6 +146,11 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   `overflow-auto` box (incl. popover lists) gets it from the one `ScrollThumbLayer` in `App.vue`,
   no opt-in; Monaco draws its own bar in the same look (10 px, `--border` slider).
   `scrollbar-none` = no bar at all (tab strips, rail).
+- **One stacking scale** (`--z-*` in `index.css`, `lib/layers.ts`, docs/develop/architecture.md
+  "Stacking"): raised < sticky < scroll-thumb < panel < dialog < popover < tooltip < toast, used as
+  `z-(--z-<layer>)`; each drawn scroll thumb stacks at its box's surface, so tooltips and popovers
+  are always above page thumbs. Raw z-index only below `--z-scroll-thumb`
+  (`theStackingScaleKeepsTooltipsAndPopoversAboveScrollThumbs.test.ts`).
 - **No plain browser form controls**: selects, numbers, checkboxes, radios, text fields come from
   `components/ui` (`Select`, `NumberInput`, `Checkbox`, `Switch`, `RadioGroup`, `Input`, `Textarea`);
   the only native `<input>` is the hidden file picker (`noPlainBrowserFormControlsOutsideTheUiKit.test.ts`).
