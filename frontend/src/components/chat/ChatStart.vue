@@ -3,12 +3,14 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ChatScope } from "@/lib/chatApi";
 import { relatedState } from "@/lib/relatedApi";
+import { useViewport } from "@/lib/viewport";
 import type { ProjectPaper } from "@/types";
 import ChatComposer from "./ChatComposer.vue";
 import ChatScopePicker from "./ChatScopePicker.vue";
 
 /**
- * The chat view without an open chat (ChatGPT-like): the composer, focused, with the scope as an
+ * The chat view without an open chat (ChatGPT-like): the composer, focused (not on a phone: the
+ * keyboard would cover the view and the tab bar step aside before anything is asked), with the scope as an
  * optional pill under it (all papers unless some are picked; `presetPapers` from `?papers=`).
  * The first message starts the chat: `start` carries the text and the scope, the view creates.
  */
@@ -24,7 +26,8 @@ const ready = computed(() => props.papers.filter((p) => relatedState(p.state) ==
 const named = computed(() => (picked.value.length ? props.papers.filter((p) => picked.value.includes(p.id)) : props.papers));
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
-onMounted(() => composer.value?.focus());
+const { phone } = useViewport();
+onMounted(() => phone.value || composer.value?.focus());
 
 function start(text: string) {
     emit("start", text, picked.value.length ? { paper_ids: [...picked.value] } : {});

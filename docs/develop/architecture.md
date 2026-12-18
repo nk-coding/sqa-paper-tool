@@ -265,11 +265,20 @@ shows the review margin.
 - **Top bar** (`MobileTopBar`, 52 px plus the safe area): back (up one level or to the project
   list), title and subtitle, the bell (`MobileBell`), and one context action. Outside a project the
   project list puts the logo and the account (`MobileAccount`) in its place.
-- **Tab bar** (`MobileTabBar`): icons only, with an `aria-label`. The name shows as a tooltip on
-  long-press. The active tab is marked by its background, and Review carries the unread badge.
-  The bar hides while a text field has the focus (`keyboard.ts`). It comes back
-  `KEYBOARD_SETTLE_MS` after the blur, so a tap on a send button under the field lands before the
-  bar moves the layout.
+- **Tab bar** (`MobileTabBar`): slim, modelled on Note's bottom navigation: a 48 px bar above the
+  safe area, 20 px icons, each tab a transparent 44 px target with a small pill behind the icon that
+  marks the active tab (its background only). Icons only, with an `aria-label`; the name shows as a
+  tooltip on long-press. Review carries the unread badge.
+- **Keyboard** (`keyboard.ts`): the bar hides only while the on-screen keyboard is up. No browser
+  fires an event for the keyboard, so it counts two signs while a text field has the focus: the user
+  tapped into that field, or the visual viewport is a keyboard's height (`KEYBOARD_MIN_PX`) lower than
+  the window. Once the viewport has shown the keyboard it alone decides, so Android's back key (keyboard
+  down, focus kept) brings the bar back. Focus set by code does not count: it brings no keyboard on a
+  phone, and hiding the bar then only took the navigation away (the Chat tab focused its composer on
+  open; `ChatStart` no longer does on a phone). Checkboxes and buttons take no text. The bar comes
+  back `KEYBOARD_SETTLE_MS` after the field lost the focus, so a tap on a send button under the field
+  lands before the bar moves the layout. Guards: `theTabBarHidesOnlyWhileTheKeyboardIsUp.test.ts`,
+  `mobile-the-tab-bar-is-slim-and-stays-while-the-chat-opens.spec.ts`.
 - **More** (`MoreSheet`, rows from `SheetRows`) holds Sources, Verify claims, Files, Git & history,
   Share & members, project settings and settings.
 

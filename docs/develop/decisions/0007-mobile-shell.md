@@ -40,9 +40,13 @@ an overflow menu (built separately, before this ADR).
 - **Top bar** (52 px): back (to the project list, or up one level), title and subtitle (file, build),
   the notification bell (ADR 6), and at most one context action. Nothing else; no overflow of
   desktop controls into it.
-- **Bottom tab bar** (inside a project): five 48 px icon targets, the active one marked by its
-  background only (the rail's rule); an unread badge on Review. Hidden while the on-screen keyboard is
-  open.
+- **Bottom tab bar** (inside a project): slim like the reference app Note's bottom navigation, a 48 px
+  bar above the safe area with 20 px icons, each tab a 44 px target; the active one marked by a small
+  pill behind its icon (its background only, the rail's rule); an unread badge on Review. Hidden only
+  while the on-screen keyboard is up: a tap into a text field, or a visual viewport shrunk by a
+  keyboard's height. A field focused by code (the chat's composer) brings no keyboard on a phone and
+  keeps the bar; the chat does not focus its composer on a phone. (Revised 2026-12-18 after the owner
+  tried it: the first bar was 56 px with 24 px icons and "huge", and the Chat tab hid it.)
 - **More** opens a sheet: Sources, Verify claims, Files (read-only), Git & history, Share & members,
   Project settings, Settings, Account.
 - **Outside a project** (project list, settings): no tab bar.
