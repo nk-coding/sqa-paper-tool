@@ -62,6 +62,13 @@ export interface Item {
     section_key?: string | null;
 }
 
+/** One block of a paper read as text (`GET …/papers/{id}/text`, the phone reader's Text view, ADR 7 §3). */
+export type TextBlock =
+    | { kind: "section"; key: string; label: string | null; text: string; level: number; page: number | null }
+    | { kind: "paragraph"; key: string | null; page: number | null; sentences: { key: string; text: string }[] }
+    | { kind: "figure" | "table"; key: string; label: string | null; caption: string; page: number | null }
+    | { kind: "equation"; key: string; label: string | null; text: string; page: number | null };
+
 export interface OutlineEntry extends Item {
     level?: number;
 }

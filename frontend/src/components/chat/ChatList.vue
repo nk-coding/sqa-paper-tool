@@ -35,7 +35,7 @@ useRowListKeys(list);
                 <TooltipButton
                     variant="ghost"
                     size="icon-sm"
-                    class="mr-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    class="mr-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 phone:opacity-100"
                     :tooltip="t('chat.list.delete')"
                     @click="emit('remove', c.id)"
                 >

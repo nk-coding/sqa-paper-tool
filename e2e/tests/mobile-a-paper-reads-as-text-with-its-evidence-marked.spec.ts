@@ -1,0 +1,37 @@
+import { test, expect, uniq, apiProject, readySamplePaper } from "../fixtures";
+import { CLAIM_MAIN, apiClaimOnSample, sheet, tab } from "../mobile";
+
+/**
+ * ADR 7 §3/§5 on a phone: the Literature tab lists the papers; a paper opens as Text (the extracted
+ * structure reflowed) with the sentence a claim cites marked, its pill opening the claim; PDF is the
+ * other view; "Ask the agent about this paper" starts a chat scoped to it.
+ */
+test.describe.configure({ timeout: 300_000 });
+
+test("a paper reads as text with its cited sentence marked, and the agent can be asked about it", async ({ api, authedPage: page }) => {
+    const { id } = await apiProject(api, uniq("PhoneReader"), { "main.tex": CLAIM_MAIN });
+    const paper = await readySamplePaper(api, id);
+    const { key } = await apiClaimOnSample(api, id, paper.id);
+
+    await page.goto(`/p/${id}`);
+    await tab(page, "literature").tap();
+    await expect(page).toHaveURL(new RegExp(`/p/${id}/related$`));
+    await page.locator("[data-related-sidebar] [data-row-main]").first().tap();
+    await expect(page).toHaveURL(new RegExp(`/p/${id}/related/${paper.id}$`));
+
+    await expect(page.locator("[data-reader-mode]").getByRole("radio", { name: "Text" })).toHaveAttribute("aria-checked", "true");
+    const text = page.locator("[data-paper-text]");
+    await expect(text).toContainText("dominant sequence transduction models", { timeout: 30_000 });
+    const cited = text.locator(`[data-text-key="${key}"]`);
+    await expect(cited).toHaveAttribute("data-evidence", "true");
+    await text.locator("[data-evidence-pill]").first().tap();
+    await expect(sheet(page).locator("[data-sheet-title]")).toHaveText("Claim · main.tex");
+    await page.keyboard.press("Escape");
+
+    await page.locator("[data-reader-mode]").getByRole("radio", { name: "PDF" }).tap();
+    await expect(page.locator("[data-page] canvas").first()).toBeVisible({ timeout: 30_000 });
+
+    await page.locator("[data-reader-ask]").tap();
+    await expect(page).toHaveURL(new RegExp(`/p/${id}/chat\\?papers=${paper.id}$`));
+    await expect(page.locator("[data-chat-start]")).toBeVisible();
+});

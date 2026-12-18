@@ -14,6 +14,7 @@ export default {
         placeholder: "Fragen Sie zu den Papern … (# nennt ein Paper)",
         hint: "Enter sendet · Umschalt+Enter neue Zeile · # nennt ein Paper",
         stop: "Antwort anhalten",
+        send: "Senden",
     },
     ask: { send: "Antworten senden", skipped: "(übersprungen)", typeBelow: "Antworten Sie im Eingabefeld unten." },
     list: {

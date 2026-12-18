@@ -42,5 +42,30 @@ export default {
         newSuggestion: "Änderungsvorschlag",
         showInPdf: "Im PDF zeigen",
     },
+    reader: {
+        text: "Text",
+        pdf: "PDF",
+        view: "Ansicht",
+        outline: "Gliederung",
+        notReady: "Dieses Paper ist noch nicht analysiert: Sein Text erscheint hier, sobald es so weit ist.",
+        ask: "Den Agenten zu diesem Paper fragen",
+        evidence: "Beleg E{n}: Claim öffnen",
+        enlarge: "{label} vergrößern",
+        tapToEnlarge: "zum Vergrößern tippen",
+    },
+    chat: {
+        chats: "Chats",
+    },
+    verify: {
+        claim: "Claim",
+        show: "Zeigen",
+        backToQueue: "Zurück zur Liste",
+    },
+    files: {
+        readOnly: "Auf dem Telefon nur lesbar: Dateien werden auf einem größeren Bildschirm bearbeitet.",
+        find: "In der Datei suchen",
+        missing: "Diese Datei ist nicht im Projekt.",
+        binary: "Diese Datei kann hier nicht angezeigt werden.",
+    },
     desktopOnly: "Das geht auf einem größeren Bildschirm.",
 };

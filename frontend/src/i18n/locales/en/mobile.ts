@@ -42,5 +42,30 @@ export default {
         newSuggestion: "Suggested edit",
         showInPdf: "Show in the PDF",
     },
+    reader: {
+        text: "Text",
+        pdf: "PDF",
+        view: "View",
+        outline: "Outline",
+        notReady: "This paper is not analysed yet: its text shows here once it is.",
+        ask: "Ask the agent about this paper",
+        evidence: "Evidence E{n}: open its claim",
+        enlarge: "Enlarge {label}",
+        tapToEnlarge: "tap to enlarge",
+    },
+    chat: {
+        chats: "Chats",
+    },
+    verify: {
+        claim: "Claim",
+        show: "Show",
+        backToQueue: "Back to the queue",
+    },
+    files: {
+        readOnly: "Read-only on a phone: files are edited on a larger screen.",
+        find: "Find in the file",
+        missing: "This file is not in the project.",
+        binary: "This file cannot be shown here.",
+    },
     desktopOnly: "This is done on a larger screen.",
 };

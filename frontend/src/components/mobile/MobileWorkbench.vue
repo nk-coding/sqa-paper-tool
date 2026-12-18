@@ -48,6 +48,10 @@ reviewMargin.bind(s.ctx.projectId);
 const SCREENS: Partial<Record<Screen, Component>> = {
     home: defineAsyncComponent(() => import("./pdf/MobilePdfTab.vue")),
     review: defineAsyncComponent(() => import("./review/ReviewTab.vue")),
+    paper: defineAsyncComponent(() => import("./literature/MobilePaperReader.vue")),
+    chat: defineAsyncComponent(() => import("./chat/MobileChat.vue")),
+    verify: defineAsyncComponent(() => import("./verify/MobileVerify.vue")),
+    files: defineAsyncComponent(() => import("./files/MobileFiles.vue")),
 };
 
 const viewer = computed<Viewer>(() => ({ guest, manuscript: s.manuscript.value }));

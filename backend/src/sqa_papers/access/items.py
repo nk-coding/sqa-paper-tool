@@ -82,6 +82,40 @@ def list_items(conn, file_id: str, kind: str) -> list[dict]:
     return out
 
 
+_READING_KINDS = ["section", "paragraph", "sentence", "figure", "table", "equation"]
+
+
+def reading_text(conn, file_id: str) -> list[dict]:
+    """The paper as text to read on a phone (ADR 7 §3, the Literature reader's Text view): headings,
+    paragraphs with their sentences (keys kept, so cited evidence can be marked), figures and tables
+    with their captions and display equations, in the analysis's order. References are left out (the
+    outline lists them); the page of each block lets the reader place floats."""
+    rows = conn.execute(
+        "SELECT id, kind, key, label, text, locator->'page' AS page, data FROM items "
+        "WHERE file_id = %s AND kind = ANY(%s) AND key <> 'sec:references' ORDER BY ordinal",
+        (file_id, _READING_KINDS),
+    ).fetchall()
+    caps = _captions(conn, file_id, [r["id"] for r in rows if r["kind"] in ("figure", "table")])
+    blocks: list[dict] = []
+    for r in rows:
+        if r["kind"] == "sentence":
+            if not blocks or blocks[-1]["kind"] != "paragraph":
+                blocks.append({"kind": "paragraph", "key": None, "page": r["page"], "sentences": []})
+            blocks[-1]["sentences"].append({"key": r["key"], "text": r["text"] or ""})
+            continue
+        block = {"kind": r["kind"], "key": r["key"], "label": r["label"], "page": r["page"]}
+        if r["kind"] == "section":
+            block |= {"text": r["text"] or r["label"] or "", "level": section_level(r["key"])}
+        elif r["kind"] == "paragraph":
+            block["sentences"] = []
+        elif r["kind"] == "equation":
+            block["text"] = (r["data"] or {}).get("latex") or r["text"] or ""
+        else:
+            block["caption"] = caps.get(r["id"]) or (r["data"] or {}).get("caption") or ""
+        blocks.append(block)
+    return blocks
+
+
 def get_item(conn, file_id: str, key: str) -> dict:
     row = conn.execute(
         f"SELECT {_ITEM_COLS} FROM items WHERE file_id = %s AND key = %s", (file_id, key)

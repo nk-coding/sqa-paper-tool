@@ -8,7 +8,7 @@ import { ApiError, apiUrl, normaliseStructure, type RawStructure } from "@/lib/a
 import { shareQuery, writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { PaperBibtex } from "@/components/related/bibtexEntry";
 import type {
-    AddedPaper, BibtexPreviewRow, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState,
+    AddedPaper, BibtexPreviewRow, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState, TextBlock,
 } from "@/types";
 
 const enc = encodeURIComponent;
@@ -138,6 +138,8 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
         structure: (paperId: string) =>
             req<RawStructure>(`${papers}/${enc(paperId)}/structure`).then(normaliseStructure),
         item: (paperId: string, key: string) => req<Item>(`${papers}/${enc(paperId)}/items/${enc(key)}`),
+        /** The paper as reflowed text (the phone reader's Text view; members only). */
+        text: (paperId: string) => req<{ blocks: TextBlock[] }>(`${papers}/${enc(paperId)}/text`).then((r) => r.blocks),
         search: (paperId: string, q: string) =>
             req<{ hits: Item[] }>(`${papers}/${enc(paperId)}/search`, { query: { q } }).then((r) => r.hits),
         /** URL of the PDF itself (Range-capable) — hand it to pdf.js. */

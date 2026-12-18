@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Square } from "@lucide/vue";
+import { SendHorizontal, Square } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import type { Paper } from "@/types";
 import { paperTitle } from "@/lib/paper";
 import { fitToContent } from "@/lib/autoGrow";
+import { useViewport } from "@/lib/viewport";
 
 /**
  * The message field: Enter sends, Shift+Enter breaks the line, no send button
- * (mpa). `#` opens a list of the chat's papers; picking one inserts its ref
+ * (mpa) — except on a phone (ADR 7), whose keyboard may have no Enter that sends. `#` opens a list of the chat's papers; picking one inserts its ref
  * (`#arxiv:2401.01234`), which the agent reads as "this paper".
  */
 const props = defineProps<{ papers: Paper[]; busy?: boolean; disabled?: boolean; compact?: boolean }>();
 const emit = defineEmits<{ send: [text: string]; stop: []; focus: [] }>();
 const { t } = useI18n();
+const { phone } = useViewport();
 
 const text = ref("");
 const field = ref<HTMLTextAreaElement | null>(null);
@@ -128,7 +130,10 @@ defineExpose({ focus: () => field.value?.focus(), setText });
             <TooltipButton v-if="busy" variant="ghost" size="icon-sm" :tooltip="t('chat.composer.stop')" @click="emit('stop')">
                 <Square class="size-3.5 fill-current" />
             </TooltipButton>
+            <TooltipButton v-else-if="phone" variant="ghost" size="icon-sm" :tooltip="t('chat.composer.send')" :disabled="disabled || !text.trim()" data-chat-send @mousedown.prevent @click="submit">
+                <SendHorizontal class="size-4" />
+            </TooltipButton>
         </div>
-        <p v-if="!compact" class="mt-1 text-[11px] text-muted-foreground">{{ t("chat.composer.hint") }}</p>
+        <p v-if="!compact && !phone" class="mt-1 text-[11px] text-muted-foreground">{{ t("chat.composer.hint") }}</p>
     </div>
 </template>

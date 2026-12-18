@@ -2,7 +2,8 @@
 /**
  * A phone screen without a mobile view of its own: its top bar (back up one level, or to the projects)
  * over the desktop's view of the route (the default slot, a RouterView) or, for a section whose desktop
- * home is a side panel (Files, Git & history, Share & members), that panel across the screen.
+ * home is a side panel (the Literature and Sources lists, Git & history, Share & members), that panel
+ * across the screen (its header shows only its actions there, PanelHeader).
  */
 import { computed, defineAsyncComponent, type Component } from "vue";
 import { useI18n } from "vue-i18n";
@@ -15,7 +16,8 @@ const { t } = useI18n();
 const shell = useProjectShell();
 
 const PANELS: Partial<Record<MobileScreen, Component>> = {
-    files: defineAsyncComponent(() => import("@/components/editor/shell/FilesPanel.vue")),
+    related: defineAsyncComponent(() => import("@/components/editor/shell/RelatedPanel.vue")),
+    sources: defineAsyncComponent(() => import("@/components/sources/SourcesPanel.vue")),
     history: defineAsyncComponent(() => import("@/components/editor/history/HistoryPanel.vue")),
     share: defineAsyncComponent(() => import("@/components/editor/share/SharePanel.vue")),
 };

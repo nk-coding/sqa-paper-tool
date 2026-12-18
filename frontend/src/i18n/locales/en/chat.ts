@@ -14,6 +14,7 @@ export default {
         placeholder: "Ask about the papers … (# to name a paper)",
         hint: "Enter sends · Shift+Enter new line · # names a paper",
         stop: "Stop the answer",
+        send: "Send",
     },
     ask: { send: "Send answers", skipped: "(skipped)", typeBelow: "Answer in the message field below." },
     list: {

@@ -290,6 +290,17 @@ def structure(paper_id: UUID, viewer: ProjectViewer = Depends(MEMBER)) -> dict:
     return jsonable(body)
 
 
+@router.get("/papers/{paper_id}/text")
+def reading_text(paper_id: UUID, viewer: ProjectViewer = Depends(MEMBER)) -> dict:
+    """The paper as reflowed text (the phone reader's Text view, ADR 7 §3); members only, like the reader."""
+    with db.connection() as conn:
+        paper, file_id = _open(conn, viewer, paper_id)
+        if not file_id or paper["state"] != "ready":
+            raise api_error(409, "paper has no analysed file", "not_ready")
+        blocks = items.reading_text(conn, file_id)
+    return jsonable({"paper_id": paper["id"], "file_id": file_id, "blocks": blocks})
+
+
 @router.get("/papers/{paper_id}/items/{key}")
 def item(paper_id: UUID, key: str, viewer: ProjectViewer = Depends(MEMBER)) -> dict:
     with db.connection() as conn:

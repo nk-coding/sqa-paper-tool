@@ -68,3 +68,23 @@ export async function selectInPdf(page: Page, text: string): Promise<void> {
 export function sheet(page: Page) {
     return page.locator("[data-sheet][data-state='open']");
 }
+
+export const CLAIMED = "The Transformer relies entirely on attention to draw global dependencies.";
+export const CLAIM_MAIN = ["\\documentclass{article}", "\\begin{document}", CLAIMED, "\\end{document}", ""].join("\n");
+
+/**
+ * A claim on `CLAIMED` in `main.tex` citing the first sentence the sample paper's search finds for
+ * "attention"; returns the claim id and the cited item key.
+ */
+export async function apiClaimOnSample(api: APIRequestContext, projectId: string, paperId: string): Promise<{ claim: string; key: string }> {
+    const files: { id: string; path: string }[] = await (await api.get(`/api/projects/${projectId}/files`)).json();
+    const main = files.find((f) => f.path === "main.tex")!;
+    const hits: { key: string }[] = (await (await api.get(`/api/projects/${projectId}/papers/${paperId}/search`, { params: { q: "attention" } })).json()).hits;
+    const key = hits.find((h) => h.key.startsWith("s:"))!.key;
+    const start = CLAIM_MAIN.indexOf(CLAIMED);
+    const res = await api.post(`/api/projects/${projectId}/claims`, {
+        data: { file_id: main.id, start, end: start + CLAIMED.length, evidence: [{ paper: paperId, item_key: key }] },
+    });
+    expect(res.ok(), `claim failed: ${res.status()} ${await res.text()}`).toBeTruthy();
+    return { claim: (await res.json()).id, key };
+}

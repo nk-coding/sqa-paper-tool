@@ -119,6 +119,8 @@ function rehypeCitations(citations?: CitationConfig) {
                             type: "button",
                             className: ["citation"],
                             dataCitation: String(no),
+                            // A target inside running text: touch keeps the line's height (index.css).
+                            dataInlineTarget: "",
                             ...(title ? { ariaLabel: title } : {}),
                         },
                         children: [{ type: "text", value: label }],

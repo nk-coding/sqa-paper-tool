@@ -9,9 +9,8 @@
  */
 import { BarAction, BarItem } from "@/components/layout/bar";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
 import { FilePlus2, MessageSquarePlus } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
@@ -23,25 +22,14 @@ import ChatStart from "@/components/chat/ChatStart.vue";
 import ReportList from "@/components/chat/ReportList.vue";
 import SourcesColumn from "@/components/chat/SourcesColumn.vue";
 import TurnView from "@/components/chat/TurnView.vue";
-import { verdictsByNo } from "@/components/chat/reduce";
 import { useCitedReader } from "@/components/chat/useCitedReader";
 import { useOpenSuggestion } from "@/components/chat/suggestions";
+import { useProjectChat } from "@/components/chat/useProjectChat";
 import ReaderColumn from "@/components/related/ReaderColumn.vue";
-import { useRelatedPapers } from "@/components/related/useRelatedPapers";
-import { errorText } from "@/lib/api";
-import { reportApi, type ChatScope } from "@/lib/chatApi";
-import type { Report, Verdict } from "@/lib/chatTypes";
-import { useChatStore } from "@/stores/chat";
-import { useSettingsStore } from "@/stores/settings";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 
 const props = defineProps<{ chatId?: string; projectId?: string }>();
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
-const chat = useChatStore();
-const settings = useSettingsStore();
-const { ctx, store } = useRelatedPapers();
 const reader = useCitedReader();
 const openSuggestion = useOpenSuggestion();
 
@@ -50,119 +38,30 @@ const COLUMNS_SAVE_ID = "sqa-papers-chat-columns";
 
 const chatId = computed(() => props.chatId || null);
 const leftTab = ref<"sources" | "chats" | "reports">("chats");
-const starting = ref(false);
-const notice = ref<string | null>(null);
-const reports = ref<Report[]>([]);
-const scroller = ref<HTMLElement | null>(null);
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
+const scroller = ref<HTMLElement | null>(null);
 const starter = ref<InstanceType<typeof ChatStart> | null>(null);
-
-async function loadLists() {
-    const pid = ctx.projectId.value;
-    if (!pid) return;
-    chat.useProject(pid);
-    await chat.loadList();
-    reports.value = await reportApi(pid).list().catch(() => []);
-}
-watch(ctx.projectId, loadLists);
-onMounted(loadLists);
-
-watch(chatId, async (id) => {
-    reader.reset();
-    if (ctx.projectId.value) chat.useProject(ctx.projectId.value);
-    // `chat` alone shows the chat the dock has open (the same store), else the start composer.
-    if (!id && chat.current && !route.query.papers) return void router.replace(ctx.to("chat", { chatId: chat.current.id }));
-    if (!id) return chat.reset();
-    await chat.open(id);
-    leftTab.value = chat.sources.length ? "sources" : "chats";
-    scrollDown();
-    composer.value?.focus();
-}, { immediate: true });
-
-/** The papers `#` can name: the chat's picked papers, or all of the project's. */
-const scopePapers = computed(() => {
-    const ids = chat.current?.paper_ids ?? [];
-    return ids.length ? store.papers.filter((p) => ids.includes(p.id)) : store.papers;
-});
-
-const verdicts = computed(() => {
-    const all = new Map<number, Verdict>();
-    for (const turn of chat.turns) for (const [n, v] of verdictsByNo(turn)) all.set(n, v);
-    return all;
+const {
+    chat, store, starting, notice, reports, scopePapers, verdicts, scopeLine, presetPapers,
+    startChat, newChat, send, removeChat, saveReport,
+} = useProjectChat(chatId, {
+    scroller,
+    starter,
+    left: () => reader.reset(),
+    opened: () => {
+        leftTab.value = chat.sources.length ? "sources" : "chats";
+        composer.value?.focus();
+    },
 });
 
 watch(() => chat.sources.length, (n, prev) => {
     if (n && !prev) leftTab.value = "sources";
 });
-watch(() => chat.turns[chat.turns.length - 1]?.answer, () => scrollDown());
-
-function scrollDown() {
-    void nextTick(() => {
-        const el = scroller.value;
-        if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
-    });
-}
 
 function openCite(no: number) {
     const src = chat.sourceByNo.get(no);
     if (src) reader.openSource(src);
 }
-
-/** The first message: create the chat in `scope`, open it, then send (the text comes back on failure). */
-async function startChat(text: string, scope: ChatScope) {
-    starting.value = true;
-    notice.value = null;
-    try {
-        const c = await chat.create({ ...scope, lang: settings.language });
-        await chat.open(c.id);
-        await router.push(ctx.to("chat", { chatId: c.id }));
-    } catch (err) {
-        notice.value = errorText(err);
-        void starter.value?.setText(text);
-        return;
-    } finally {
-        starting.value = false;
-    }
-    await send(text);
-}
-
-/** Back to the start composer (the store forgets the open chat, so `chat` does not reopen it). */
-function newChat() {
-    chat.reset();
-    void router.push(ctx.to("chat"));
-}
-
-async function send(text: string, answers?: Record<string, string | string[] | null>) {
-    scrollDown();
-    await chat.send(text, { lang: settings.language, ...(answers ? { answers } : {}) });
-}
-
-async function removeChat(id: string) {
-    if (!window.confirm(t("chat.list.confirmDelete"))) return;
-    await chat.remove(id);
-    if (chatId.value === id) await router.push(ctx.to("chat"));
-}
-
-/** Save the last answer as a report (its sources come along). */
-async function saveReport() {
-    const c = chat.current;
-    const last = [...chat.turns].reverse().find((x) => x.answer);
-    if (!c || !last || !ctx.projectId.value) return;
-    try {
-        const rep = await reportApi(ctx.projectId.value).create({
-            title: c.title || last.user_text.slice(0, 80), markdown: last.answer, chat_id: c.id,
-        });
-        await router.push(ctx.to("report", { reportId: rep.id }));
-    } catch (err) {
-        notice.value = errorText(err);
-    }
-}
-
-const scopeLine = computed(() => {
-    const ids = chat.current?.paper_ids ?? [];
-    return ids.length ? t("chat.scope.ofPapers", ids.length) : t("chat.scope.ofProject", { n: store.papers.length });
-});
-const presetPapers = computed(() => (typeof route.query.papers === "string" ? route.query.papers.split(",") : []));
 </script>
 
 <template>
