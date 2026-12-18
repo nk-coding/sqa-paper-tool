@@ -8,7 +8,7 @@ import type { PdfMark } from "@/components/pdf/mark";
 import type { PagePoint, PdfSelection } from "@/components/pdf/selection";
 import type { DraftKind } from "@/lib/annotations/store";
 import {
-    EditorsSeen, HEARTBEAT_MS, openPdfChannel, peerId, type EditorHello, type PdfChannel, type PdfReveal, type PdfWindowMessage,
+    EditorsSeen, PageLife, openPdfChannel, peerId, type EditorHello, type PdfChannel, type PdfReveal, type PdfWindowMessage,
 } from "@/lib/writing/pdfWindow";
 
 export interface PdfWindowLinkOptions {
@@ -38,7 +38,7 @@ export class PdfWindowLink {
     private readonly seen = new EditorsSeen();
     /** Bumped on every message and heartbeat: `markFor` depends on the clock too. */
     private readonly tick = ref(0);
-    private readonly stop: () => void;
+    private readonly life: PageLife;
 
     constructor(opts: PdfWindowLinkOptions) {
         this.opts = opts;
@@ -46,28 +46,17 @@ export class PdfWindowLink {
         this.channel = opts.channel === undefined ? openPdfChannel(opts.projectId) : opts.channel;
         this.supported = !!this.channel;
         this.channel?.listen((msg) => this.receive(msg));
-        this.stop = this.listen();
+        this.life = new PageLife({
+            hello: () => this.channel?.post({ type: "window", id: this.id, hidden: document.hidden, page: this.opts.page() }),
+            goodbye: () => this.goodbye(false),
+            beat: () => this.refresh(),
+        }, !!this.channel);
         this.hello();
     }
 
-    /** Heartbeat, visibility and goodbye; returns the function that stops them. */
-    private listen(): () => void {
-        const hello = () => this.hello();
-        const goodbye = () => this.goodbye(false);
-        const timer = this.channel ? window.setInterval(() => (this.hello(), this.refresh()), HEARTBEAT_MS) : 0;
-        window.addEventListener("pagehide", goodbye);
-        document.addEventListener("visibilitychange", hello);
-        return () => {
-            window.clearInterval(timer);
-            window.removeEventListener("pagehide", goodbye);
-            document.removeEventListener("visibilitychange", hello);
-            goodbye();
-        };
-    }
-
-    /** Hello, also whenever the reader's page changed (the editor's pane takes over there). */
+    /** Hello, also whenever the reader's page changed (the editor's pane takes over there); silent once gone. */
     hello(): void {
-        this.channel?.post({ type: "window", id: this.id, hidden: document.hidden, page: this.opts.page() });
+        this.life.hello();
     }
 
     private goodbye(now: boolean): void {
@@ -128,7 +117,7 @@ export class PdfWindowLink {
     }
 
     dispose(): void {
-        this.stop();
+        this.life.stop();
         this.channel?.close();
     }
 }

@@ -76,6 +76,9 @@ minutes). A goodbye counts after 1.5 s, so a reloaded window says hello again be
 comes back and nothing flickers; a window asking for the editor (`now`) and *Show here* count at
 once. *Show here* dismisses the window ids it knows, so a late heartbeat of a closing window does
 not detach the PDF again. A window just opened counts as open for 15 s before its first hello.
+After its goodbye a page says nothing more (`PageLife`): a closing page fires `visibilitychange`
+(hidden) after `pagehide`, and a hello then would count it as a hidden page for 75 s, so the editor
+would take the PDF back only after a minute. A page the back/forward cache restores speaks again.
 
 **Several editor tabs.** Every editor tab detaches its pane while a window is open and takes it
 back on *Show here* from any of them. The window addresses double-clicks and drafts to one tab

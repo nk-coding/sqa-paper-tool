@@ -9,7 +9,7 @@ import type { PdfMark } from "@/components/pdf/mark";
 import type { PagePoint, PdfSelection } from "@/components/pdf/selection";
 import type { DraftKind } from "@/lib/annotations/store";
 import {
-    HEARTBEAT_MS, WindowsSeen, openPdfChannel, peerId, windowName, type PdfChannel, type PdfReveal, type PdfWindowMessage,
+    PageLife, WindowsSeen, openPdfChannel, peerId, windowName, type PdfChannel, type PdfReveal, type PdfWindowMessage,
 } from "@/lib/writing/pdfWindow";
 
 /** What the PDF pane answers for the window. */
@@ -53,6 +53,7 @@ export class PdfWindowEditor {
     private focusedAt = 0;
     private popup: Window | null = null;
     private lastMark: PdfWindowMessage | null = null;
+    private readonly life: PageLife;
     private readonly stop: () => void;
 
     /** A PDF window of the project is open (or being opened): the PDF pane gives way. */
@@ -65,28 +66,25 @@ export class PdfWindowEditor {
         this.supported = !!this.channel;
         this.focusedAt = document.hasFocus() ? this.now() : 0;
         this.channel?.listen((msg) => this.receive(msg));
+        this.life = new PageLife({
+            hello: () => this.hello(),
+            goodbye: () => this.channel?.post({ type: "editor-gone", id: this.id }),
+            beat: () => this.refresh(),
+        }, !!this.channel);
         this.stop = this.listen(opts.focusTarget ?? window);
         this.announce();
     }
 
-    /** Heartbeat, focus, visibility and goodbye; returns the function that stops them. */
+    /** Focus (the window talks to the tab focused last); returns the function that stops it and the page's life. */
     private listen(focusTarget: EventTarget): () => void {
         const focused = () => {
             this.focusedAt = this.now();
             this.announce();
         };
-        const announce = () => this.announce();
-        const goodbye = () => this.channel?.post({ type: "editor-gone", id: this.id });
-        const timer = this.channel ? window.setInterval(() => (this.announce(), this.refresh()), HEARTBEAT_MS) : 0;
         focusTarget.addEventListener("focus", focused);
-        document.addEventListener("visibilitychange", announce);
-        window.addEventListener("pagehide", goodbye);
         return () => {
-            window.clearInterval(timer);
             focusTarget.removeEventListener("focus", focused);
-            document.removeEventListener("visibilitychange", announce);
-            window.removeEventListener("pagehide", goodbye);
-            goodbye();
+            this.life.stop();
         };
     }
 
@@ -104,8 +102,12 @@ export class PdfWindowEditor {
         this.refresh();
     }
 
-    /** Say hello (again): also when the draft kinds changed with the role. */
+    /** Say hello (again): also when the draft kinds changed with the role; silent once the tab is gone. */
     announce(): void {
+        this.life.hello();
+    }
+
+    private hello(): void {
         const h = this.handlers;
         this.channel?.post({
             type: "editor",

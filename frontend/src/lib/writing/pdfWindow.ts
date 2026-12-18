@@ -215,6 +215,60 @@ export function openPdfChannel(projectId: string, make = (name: string) => new B
     };
 }
 
+/** What a page does over its life on the channel. */
+export interface PageCalls {
+    hello(): void;
+    goodbye(): void;
+    /** Every heartbeat, after the hello (also while leaving: bookkeeping only). */
+    beat(): void;
+}
+
+/**
+ * A page's life on the channel: hello on every heartbeat and visibility change, goodbye on `pagehide`,
+ * and silence after the goodbye. A closing page fires `visibilitychange` (hidden) after `pagehide`;
+ * a hello then would count the page as a hidden one for {@link ALIVE_HIDDEN_MS}, so the editor would
+ * take the PDF back only after a minute. A page restored from the back/forward cache speaks again.
+ */
+export class PageLife {
+    private leaving = false;
+    private readonly calls: PageCalls;
+    private readonly stopAll: () => void;
+
+    constructor(calls: PageCalls, heartbeat: boolean) {
+        this.calls = calls;
+        const say = () => this.hello();
+        const leave = () => this.leave();
+        const back = (e: PageTransitionEvent) => e.persisted && ((this.leaving = false), this.hello());
+        const timer = heartbeat ? window.setInterval(() => (this.hello(), calls.beat()), HEARTBEAT_MS) : 0;
+        document.addEventListener("visibilitychange", say);
+        window.addEventListener("pagehide", leave);
+        window.addEventListener("pageshow", back);
+        this.stopAll = () => {
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", say);
+            window.removeEventListener("pagehide", leave);
+            window.removeEventListener("pageshow", back);
+        };
+    }
+
+    /** Hello, unless the page has said goodbye. */
+    hello(): void {
+        if (!this.leaving) this.calls.hello();
+    }
+
+    private leave(): void {
+        if (this.leaving) return;
+        this.leaving = true;
+        this.calls.goodbye();
+    }
+
+    /** Stop the heartbeat and listeners, and say goodbye (once). */
+    stop(): void {
+        this.stopAll();
+        this.leave();
+    }
+}
+
 /** An id for one page's side of the channel (randomUUID needs a secure context). */
 export function peerId(): string {
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
