@@ -15,6 +15,14 @@ export default {
         settings: "Projekteinstellungen",
         titleHint: "{title} — Projekteinstellungen",
     },
+    find: {
+        placeholder: "In dieser Ansicht suchen …",
+        prev: "Vorheriger Treffer (Umschalt+Enter)",
+        next: "Nächster Treffer (Enter)",
+        close: "Suche schließen (Esc)",
+        none: "Keine Treffer",
+        indexing: "Text wird gelesen …",
+    },
     menu: { open: "Konto", signedInAs: "Angemeldet als", logout: "Abmelden" },
     role: { admin: "Admin", member: "Mitglied" },
     common: {

@@ -28,6 +28,12 @@ list** brings it back.
 
 Share-link guests see the open sources, read-only; confidential ones are hidden from them.
 
+**Find in a source** with Ctrl+F (⌘F on a Mac) once you clicked into it: text, code, notes and logs
+search with the editor's own find; a web link's text and an HTML artefact's *Elements* list get the
+find bar on top (Enter / Shift+Enter or F3 / Shift+F3 step through the hits, Esc closes). The page
+inside an HTML artefact's frame is searched by the browser's own find when you clicked into the frame.
+Tables and JSON trees are not searched yet: they load their rows as you scroll.
+
 ## Adding sources
 
 Editors add sources with **+** in the panel header:

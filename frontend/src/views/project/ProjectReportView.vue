@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import Findable from "@/components/common/find/Findable.vue";
 import AnswerBody from "@/components/chat/AnswerBody.vue";
 import SourcesColumn from "@/components/chat/SourcesColumn.vue";
 import { useCitedReader } from "@/components/chat/useCitedReader";
@@ -155,11 +156,13 @@ const EXPORTS: { format: ExportFormat; label: string }[] = [
                         <Button size="sm" variant="outline" @click="editing = false"><X class="size-3.5" />{{ t("shell.common.cancel") }}</Button>
                     </div>
                 </div>
-                <div v-else class="min-h-0 flex-1 overflow-y-auto">
-                    <div class="mx-auto max-w-3xl px-6 py-5">
-                        <AnswerBody :text="report.markdown" :sources="sourceMap" @cite="openCite" />
+                <Findable v-else class="min-h-0 flex-1">
+                    <div class="min-h-0 flex-1 overflow-y-auto">
+                        <div class="mx-auto max-w-3xl px-6 py-5">
+                            <AnswerBody :text="report.markdown" :sources="sourceMap" @cite="openCite" />
+                        </div>
                     </div>
-                </div>
+                </Findable>
             </ResizablePanel>
             <ResizableHandle gap />
             <ResizablePanel id="sources" :order="2" :default-size="reader.readerPaper.value ? 22 : 30" :min-size="16" class="sheet flex min-h-0 flex-col overflow-hidden">

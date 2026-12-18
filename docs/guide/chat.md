@@ -23,6 +23,6 @@ The workbench has three columns:
 report: Markdown whose `[Source n]` markers stay linked to the cited places. The author
 edits it, shares it with the project and deletes it; everyone who can read it exports it as
 Markdown, BibTeX (the cited papers) or LaTeX (`.tex` with `\cite` keys plus `.bib`).
-Reports open from the *Reports* tab of the chat.
+Reports open from the *Reports* tab of the chat; Ctrl+F (⌘F) in an open report finds in its text.
 
 See [Verifying citations](./verifying-citations) for how the check works.

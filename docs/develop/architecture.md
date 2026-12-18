@@ -164,6 +164,25 @@ item's text as it was when the item first rendered, so a select whose item label
 count such as "All statuses (23)", loaded after the first render) renders the trigger's label itself:
 `<SelectValue>{{ label }}</SelectValue>` (`selectTriggersRenderLabelsThatChangeThemselves.test.ts`).
 
+**Find in page** (`components/common/find/`). Monaco and the PDF reader search themselves; every
+other viewer with text wraps its content in `Findable`: the web link's text layer, an HTML
+artefact's Elements list, a report, the paper reader's structure panel. Ctrl/Cmd+F opens the shared
+`FindBar` (the PDF reader's `PdfSearchBar` is the same bar plus its no-text-layer note) only while the
+scope has the keyboard (`useKeyboardOwner`, shared with the PDF reader: focus inside, or the last click
+inside and focus on the page; the scope is `tabindex="-1"` so a click on its text focuses it), so
+Ctrl+F in the editor, the chat or elsewhere stays theirs, and an inner scope wins over an outer one
+(`defaultPrevented`). Matches are searched in the scope's text nodes joined (`lib/findText.ts`), so a
+hit may run across a web page's sentence spans; case is ignored, the query is literal. They are drawn
+with the CSS Custom Highlight API (`::highlight(find-match)`, `::highlight(find-current)` in
+`index.css`, amber like Monaco's find), which leaves the DOM that Vue owns untouched; without the
+API the current hit becomes the page's selection. Text that changes under an open bar (a layer that
+loads, a re-render) is searched again, the position kept. Not searched: the HTML artefact's frame
+(the frame is sandboxed without same origin and nothing comes back from it, `HtmlArtefactViewer.vue`;
+the browser's own find reaches into it once it has focus), CSV tables and JSON trees (rows load in
+blocks as they scroll and the tree opens lazily: a search there needs the server, not the DOM).
+Guards: `ctrlFFindsInsideAViewerAndLeavesTheRestOfThePageAlone.test.ts`,
+`findTextMatchesAcrossInlineElementsIgnoringCase.test.ts`.
+
 **Stacking: one scale** (`index.css` `--z-*`, `lib/layers.ts`). Every z-index that decides what
 floats over what comes from one ordered list, used as `z-(--z-<layer>)`:
 

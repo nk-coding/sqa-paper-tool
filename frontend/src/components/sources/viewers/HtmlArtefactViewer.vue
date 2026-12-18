@@ -10,6 +10,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RotateCcw, ShieldAlert, ShieldCheck } from "@lucide/vue";
+import Findable from "@/components/common/find/Findable.vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/api";
@@ -100,15 +101,18 @@ function choose(key: string) {
                         <ShieldAlert class="size-4 shrink-0" aria-hidden="true" />{{ t("sources.html.unsafe") }}
                     </div>
                 </div>
-                <ArtefactElementList
-                    class="min-h-0 shrink-0"
-                    :class="mode === 'pick' ? 'flex-1 border-t border-border/60' : 'w-80 max-w-[45%] border-l border-border/60'"
-                    :elements="doc.elements"
-                    :truncated="doc.elements_truncated"
-                    :chosen="chosen"
-                    :read-only="mode === 'focus'"
-                    @choose="choose"
-                />
+                <!-- The frame's page cannot be searched from here (nothing comes back from it); Ctrl/Cmd+F
+                     inside the frame is the browser's. The Elements list, its static text, can. -->
+                <Findable class="min-h-0 shrink-0" :class="mode === 'pick' ? 'flex-1 border-t border-border/60' : 'w-80 max-w-[45%] border-l border-border/60'">
+                    <ArtefactElementList
+                        class="min-h-0 flex-1"
+                        :elements="doc.elements"
+                        :truncated="doc.elements_truncated"
+                        :chosen="chosen"
+                        :read-only="mode === 'focus'"
+                        @choose="choose"
+                    />
+                </Findable>
             </div>
         </template>
     </div>

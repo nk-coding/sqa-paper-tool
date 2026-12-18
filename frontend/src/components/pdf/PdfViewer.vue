@@ -21,6 +21,7 @@ import { scrollIntoContainer } from "@/lib/utils";
 import { usePdfStore } from "@/stores/pdf";
 import PdfPage from "./PdfPage.vue";
 import PdfSearchBar from "./PdfSearchBar.vue";
+import { isEditable, useKeyboardOwner } from "@/components/common/find/keyboardOwner";
 import PdfToolbar from "./PdfToolbar.vue";
 import ScrollThumb from "./ScrollThumb.vue";
 import SelectionPopover from "./SelectionPopover.vue";
@@ -456,23 +457,8 @@ function closeSearch() {
     pdf.query.value = "";
 }
 
-/** Whether the keyboard is this viewer's: the last click was inside it, or
- *  focus is inside it. Ctrl+F from the chat or the editor stays theirs. */
-let interactedInside = false;
-useEventListener(document, "pointerdown", (e: PointerEvent) => {
-    interactedInside = !!rootEl.value?.contains(e.target as Node);
-});
-function ownsKeyboard(): boolean {
-    if (!props.active || !rootEl.value) return false;
-    const el = document.activeElement;
-    if (el && el !== document.body && rootEl.value.contains(el)) return true;
-    return interactedInside && (!el || el === document.body);
-}
-function isEditable(el: Element | null): boolean {
-    if (!el) return false;
-    const tag = el.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el as HTMLElement).isContentEditable;
-}
+/** Whether the keyboard is this viewer's: Ctrl+F from the chat or the editor stays theirs. */
+const ownsKeyboard = useKeyboardOwner(rootEl, () => !!props.active);
 
 onKeyStroke("f", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;

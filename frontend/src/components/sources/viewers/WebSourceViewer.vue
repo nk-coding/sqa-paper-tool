@@ -5,10 +5,12 @@
  * header carries the URL, the fetch date and state and *Refetch*. Selecting text cites the sentences it
  * touches (`s:a-b`), a click on a paragraph cites it (`p:n`), a heading's button its section (`sec:n`);
  * the cited passage is marked and, when it comes from outside (Verify, a link), scrolled into view.
+ * Ctrl/Cmd+F finds in the text (`Findable`).
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Hash } from "@lucide/vue";
+import Findable from "@/components/common/find/Findable.vue";
 import { TooltipButton } from "@/components/ui/button";
 import { errorText } from "@/lib/api";
 import type { SourceBrief } from "@/lib/sources/types";
@@ -100,44 +102,46 @@ function updated(source: SourceBrief) {
         <p v-if="error" class="p-3 text-xs text-destructive">{{ error }}</p>
         <p v-else-if="!data" class="p-3 text-xs text-muted-foreground">{{ t("shell.common.loading") }}</p>
         <p v-else-if="!blocks.length" class="p-3 text-xs text-muted-foreground" data-web-empty>{{ t("sources.web.empty") }}</p>
-        <div v-else class="min-h-0 flex-1 overflow-auto">
-            <article
-                ref="article"
-                class="mx-auto max-w-[44rem] px-6 py-4 text-sm leading-relaxed"
-                :class="selecting && 'cursor-text'"
-                :aria-label="source.name"
-                data-web-text
-                @mouseup="onMouseup"
-            >
-                <component
-                    :is="tagOf(b)"
-                    v-for="b in blocks"
-                    :key="b.no"
-                    class="group relative -mx-2 rounded-sm px-2 break-words whitespace-pre-wrap"
-                    :class="[b.level ? `${HEADING[b.level]} mt-5 mb-2 leading-snug` : 'my-2', marks.blocks.has(b.no) && 'bg-accent-blue/12 shadow-[inset_3px_0_0_var(--accent-blue)]']"
-                    :data-block="b.no"
-                    :data-cited="marks.blocks.has(b.no) || undefined"
+        <Findable v-else class="min-h-0 flex-1">
+            <div class="min-h-0 flex-1 overflow-auto">
+                <article
+                    ref="article"
+                    class="mx-auto max-w-[44rem] px-6 py-4 text-sm leading-relaxed"
+                    :class="selecting && 'cursor-text'"
+                    :aria-label="source.name"
+                    data-web-text
+                    @mouseup="onMouseup"
                 >
-                    <span
-                        v-for="(piece, i) in b.pieces"
-                        :key="i"
-                        :data-s="piece.no ?? undefined"
-                        :class="piece.no !== null && marks.sentences.has(piece.no) && 'rounded-sm bg-accent-blue/20'"
-                        :data-cited="(piece.no !== null && marks.sentences.has(piece.no)) || undefined"
-                    >{{ piece.text }}</span>
-                    <TooltipButton
-                        v-if="b.section !== null && selecting"
-                        variant="ghost"
-                        size="icon-xs"
-                        class="ml-1 align-middle opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        :tooltip="t('sources.web.citeSection', { n: b.section })"
-                        :data-web-cite-section="b.section"
-                        @click="choose(passageSelector('sec', b.section))"
+                    <component
+                        :is="tagOf(b)"
+                        v-for="b in blocks"
+                        :key="b.no"
+                        class="group relative -mx-2 rounded-sm px-2 break-words whitespace-pre-wrap"
+                        :class="[b.level ? `${HEADING[b.level]} mt-5 mb-2 leading-snug` : 'my-2', marks.blocks.has(b.no) && 'bg-accent-blue/12 shadow-[inset_3px_0_0_var(--accent-blue)]']"
+                        :data-block="b.no"
+                        :data-cited="marks.blocks.has(b.no) || undefined"
                     >
-                        <Hash class="size-3" />
-                    </TooltipButton>
-                </component>
-            </article>
-        </div>
+                        <span
+                            v-for="(piece, i) in b.pieces"
+                            :key="i"
+                            :data-s="piece.no ?? undefined"
+                            :class="piece.no !== null && marks.sentences.has(piece.no) && 'rounded-sm bg-accent-blue/20'"
+                            :data-cited="(piece.no !== null && marks.sentences.has(piece.no)) || undefined"
+                        >{{ piece.text }}</span>
+                        <TooltipButton
+                            v-if="b.section !== null && selecting"
+                            variant="ghost"
+                            size="icon-xs"
+                            class="ml-1 align-middle opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            :tooltip="t('sources.web.citeSection', { n: b.section })"
+                            :data-web-cite-section="b.section"
+                            @click="choose(passageSelector('sec', b.section))"
+                        >
+                            <Hash class="size-3" />
+                        </TooltipButton>
+                    </component>
+                </article>
+            </div>
+        </Findable>
     </div>
 </template>

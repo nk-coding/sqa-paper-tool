@@ -10,6 +10,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Copy } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
+import Findable from "@/components/common/find/Findable.vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { copyText, itemAddress } from "@/lib/paper";
 import { useRowListKeys } from "@/lib/rowList";
@@ -76,72 +77,75 @@ function indent(item: Item & { level?: number }) {
             {{ t("library.paper.partial") }}
         </p>
 
-        <TabsContent v-for="k in TABS" :key="k" :value="k" class="min-h-0 flex-1 overflow-auto">
-            <p v-if="structure && !lists[k].length" class="p-3 text-xs text-muted-foreground">{{ t("library.paper.emptyTab") }}</p>
-            <ul class="divide-y">
-                <li
-                    v-for="item in lists[k]"
-                    :key="item.key"
-                    class="group row-focus flex items-start gap-2 py-1.5 pr-2"
-                    :class="draggable(k) && 'cursor-grab active:cursor-grabbing'"
-                    :style="k === 'outline' ? indent(item) : { paddingLeft: '0.75rem' }"
-                    :draggable="draggable(k) ? 'true' : undefined"
-                    :data-item-key="item.key"
-                    data-row
-                    @dragstart="dragItem($event, item)"
-                >
-                    <button type="button" class="min-w-0 flex-1 text-left" :disabled="!item.locator" data-row-main @click="open(item)">
-                        <img
-                            v-if="k === 'figures' || k === 'tables'"
-                            :src="imageUrl(item.key)"
-                            alt=""
-                            draggable="false"
-                            loading="lazy"
-                            class="mb-1 max-h-32 rounded border bg-white object-contain"
-                        />
-                        <p class="text-xs font-medium">{{ item.label || item.key }}</p>
-                        <p v-if="k !== 'outline' && item.text" class="line-clamp-3 text-xs text-muted-foreground">{{ item.text }}</p>
-                        <p v-if="k === 'equations' && item.data?.latex" class="font-mono text-[11px] text-muted-foreground">{{ item.data.latex }}</p>
-                    </button>
-                    <span v-if="item.locator" class="shrink-0 text-[11px] text-muted-foreground tabular-nums">{{ t("library.paper.page", { page: item.locator.page }) }}</span>
-                    <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('library.paper.copyAddress')" class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" @click="copy(item)">
-                        <Copy class="size-3.5" />
-                    </TooltipButton>
-                </li>
-            </ul>
-        </TabsContent>
+        <!-- Ctrl/Cmd+F finds in the open tab's rows. -->
+        <Findable class="min-h-0 flex-1">
+            <TabsContent v-for="k in TABS" :key="k" :value="k" class="min-h-0 flex-1 overflow-auto">
+                <p v-if="structure && !lists[k].length" class="p-3 text-xs text-muted-foreground">{{ t("library.paper.emptyTab") }}</p>
+                <ul class="divide-y">
+                    <li
+                        v-for="item in lists[k]"
+                        :key="item.key"
+                        class="group row-focus flex items-start gap-2 py-1.5 pr-2"
+                        :class="draggable(k) && 'cursor-grab active:cursor-grabbing'"
+                        :style="k === 'outline' ? indent(item) : { paddingLeft: '0.75rem' }"
+                        :draggable="draggable(k) ? 'true' : undefined"
+                        :data-item-key="item.key"
+                        data-row
+                        @dragstart="dragItem($event, item)"
+                    >
+                        <button type="button" class="min-w-0 flex-1 text-left" :disabled="!item.locator" data-row-main @click="open(item)">
+                            <img
+                                v-if="k === 'figures' || k === 'tables'"
+                                :src="imageUrl(item.key)"
+                                alt=""
+                                draggable="false"
+                                loading="lazy"
+                                class="mb-1 max-h-32 rounded border bg-white object-contain"
+                            />
+                            <p class="text-xs font-medium">{{ item.label || item.key }}</p>
+                            <p v-if="k !== 'outline' && item.text" class="line-clamp-3 text-xs text-muted-foreground">{{ item.text }}</p>
+                            <p v-if="k === 'equations' && item.data?.latex" class="font-mono text-[11px] text-muted-foreground">{{ item.data.latex }}</p>
+                        </button>
+                        <span v-if="item.locator" class="shrink-0 text-[11px] text-muted-foreground tabular-nums">{{ t("library.paper.page", { page: item.locator.page }) }}</span>
+                        <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('library.paper.copyAddress')" class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" @click="copy(item)">
+                            <Copy class="size-3.5" />
+                        </TooltipButton>
+                    </li>
+                </ul>
+            </TabsContent>
 
-        <TabsContent value="processing" class="min-h-0 flex-1 overflow-auto p-3 text-xs">
-            <dl v-if="structure?.processing" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                <dt class="text-muted-foreground">{{ t("library.paper.processing.status") }}</dt>
-                <dd>{{ structure.processing.status }}</dd>
-                <template v-if="structure.processing.processed_at">
-                    <dt class="text-muted-foreground">{{ t("library.paper.processing.processedAt") }}</dt>
-                    <dd>{{ structure.processing.processed_at }}</dd>
-                </template>
-                <template v-if="structure.processing.error">
-                    <dt class="text-muted-foreground">{{ t("library.paper.processing.error") }}</dt>
-                    <dd class="text-destructive">{{ structure.processing.error }}</dd>
-                </template>
-                <template v-if="embedding">
-                    <dt class="text-muted-foreground">{{ t("library.paper.processing.searchable") }}</dt>
-                    <dd :class="embedding.embedded < embedding.total && 'text-accent-amber'">
-                        {{ t("library.paper.processing.searchableCount", { n: embedding.embedded, total: embedding.total }) }}
-                    </dd>
-                </template>
-                <template v-for="s in structure.processing.steps ?? []" :key="s.name">
-                    <dt class="text-muted-foreground">{{ s.name }}</dt>
-                    <dd>{{ s.status }}</dd>
-                </template>
-                <template v-if="warnings.length">
-                    <dt class="text-muted-foreground">{{ t("library.paper.processing.warnings") }}</dt>
-                    <dd>
-                        <ul class="space-y-0.5">
-                            <li v-for="(w, i) in warnings" :key="i" class="text-muted-foreground">{{ w }}</li>
-                        </ul>
-                    </dd>
-                </template>
-            </dl>
-        </TabsContent>
+            <TabsContent value="processing" class="min-h-0 flex-1 overflow-auto p-3 text-xs">
+                <dl v-if="structure?.processing" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt class="text-muted-foreground">{{ t("library.paper.processing.status") }}</dt>
+                    <dd>{{ structure.processing.status }}</dd>
+                    <template v-if="structure.processing.processed_at">
+                        <dt class="text-muted-foreground">{{ t("library.paper.processing.processedAt") }}</dt>
+                        <dd>{{ structure.processing.processed_at }}</dd>
+                    </template>
+                    <template v-if="structure.processing.error">
+                        <dt class="text-muted-foreground">{{ t("library.paper.processing.error") }}</dt>
+                        <dd class="text-destructive">{{ structure.processing.error }}</dd>
+                    </template>
+                    <template v-if="embedding">
+                        <dt class="text-muted-foreground">{{ t("library.paper.processing.searchable") }}</dt>
+                        <dd :class="embedding.embedded < embedding.total && 'text-accent-amber'">
+                            {{ t("library.paper.processing.searchableCount", { n: embedding.embedded, total: embedding.total }) }}
+                        </dd>
+                    </template>
+                    <template v-for="s in structure.processing.steps ?? []" :key="s.name">
+                        <dt class="text-muted-foreground">{{ s.name }}</dt>
+                        <dd>{{ s.status }}</dd>
+                    </template>
+                    <template v-if="warnings.length">
+                        <dt class="text-muted-foreground">{{ t("library.paper.processing.warnings") }}</dt>
+                        <dd>
+                            <ul class="space-y-0.5">
+                                <li v-for="(w, i) in warnings" :key="i" class="text-muted-foreground">{{ w }}</li>
+                            </ul>
+                        </dd>
+                    </template>
+                </dl>
+            </TabsContent>
+        </Findable>
     </Tabs>
 </template>

@@ -551,3 +551,12 @@
 .pdf-mark.pdf-mark-cursor {
     --pdf-mark-tone: var(--muted-foreground);
 }
+
+/* Find in page (components/common/find): every match and the current one, in the amber of Monaco's
+   find (theme.ts: editor.findMatch*), drawn by the CSS Custom Highlight API without touching the DOM. */
+::highlight(find-match) {
+    background-color: color-mix(in oklch, var(--accent-amber) 28%, transparent);
+}
+::highlight(find-current) {
+    background-color: color-mix(in oklch, var(--accent-amber) 60%, transparent);
+}

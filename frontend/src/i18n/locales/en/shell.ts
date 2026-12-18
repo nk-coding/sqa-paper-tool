@@ -15,6 +15,14 @@ export default {
         settings: "Project settings",
         titleHint: "{title} — project settings",
     },
+    find: {
+        placeholder: "Find in this view …",
+        prev: "Previous hit (Shift+Enter)",
+        next: "Next hit (Enter)",
+        close: "Close search (Esc)",
+        none: "No hits",
+        indexing: "Reading the text …",
+    },
     menu: { open: "Account", signedInAs: "Signed in as", logout: "Sign out" },
     role: { admin: "Admin", member: "Member" },
     common: {

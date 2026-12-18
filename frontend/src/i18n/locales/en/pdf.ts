@@ -81,11 +81,6 @@ export default {
 
     search: {
         placeholder: "Search in document …",
-        prev: "Previous hit (Shift+Enter)",
-        next: "Next hit (Enter)",
-        close: "Close search (Esc)",
-        none: "No hits",
-        indexing: "Reading the text …",
         noTextLayer:
             "This PDF has no text layer (a scan without OCR) — search and highlights find nothing in it.",
     },

@@ -81,11 +81,6 @@ export default {
 
     search: {
         placeholder: "Im Dokument suchen …",
-        prev: "Vorheriger Treffer (Umschalt+Enter)",
-        next: "Nächster Treffer (Enter)",
-        close: "Suche schließen (Esc)",
-        none: "Keine Treffer",
-        indexing: "Text wird gelesen …",
         noTextLayer:
             "Dieses PDF hat keinen Textlayer (Scan ohne OCR) — Suche und Markierungen finden darin nichts.",
     },
