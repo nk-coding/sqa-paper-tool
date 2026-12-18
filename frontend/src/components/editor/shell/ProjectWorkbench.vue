@@ -30,6 +30,7 @@ import ProjectTitle from "./ProjectTitle.vue";
 import RightPanelToggle from "./RightPanelToggle.vue";
 import SidePanel from "./SidePanel.vue";
 import { SASH_BELOW_BAR, SHELL_PAD, WORKBENCH_BAR } from "./bar";
+import { vTitlebarInset } from "@/components/layout/windowControls";
 import { useCollapsiblePanel } from "./collapsible";
 import { EDITOR_SESSION } from "./inject";
 import { useRightPanel } from "./rightPanel";
@@ -163,7 +164,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
                     @collapse="sideChanged"
                     @expand="sideChanged"
                 >
-                    <div :class="WORKBENCH_BAR"><NavHistoryButtons /><ProjectTitle /></div>
+                    <div v-titlebar-inset :class="WORKBENCH_BAR"><NavHistoryButtons /><ProjectTitle /></div>
                     <div class="sheet flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="side-panel">
                         <SidePanel v-if="panelSection" :section="panelSection" />
                     </div>
@@ -190,7 +191,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
                     @collapse="rightChanged"
                     @expand="rightChanged"
                 >
-                    <div :class="[WORKBENCH_BAR, 'justify-end']"><RightPanelToggle /></div>
+                    <div v-titlebar-inset :class="[WORKBENCH_BAR, 'justify-end']"><RightPanelToggle /></div>
                     <div class="sheet flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="right-panel">
                         <ChatDock v-if="dockMounted" />
                     </div>

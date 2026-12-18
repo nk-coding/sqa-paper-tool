@@ -9,13 +9,14 @@ import { useProjectShell } from "@/components/layout/projectShell";
 import ProjectTitle from "./ProjectTitle.vue";
 import RightPanelToggle from "./RightPanelToggle.vue";
 import { WORKBENCH_BAR } from "./bar";
+import { vTitlebarInset } from "@/components/layout/windowControls";
 
 withDefaults(defineProps<{ chatToggle?: boolean }>(), { chatToggle: true });
 const shell = useProjectShell();
 </script>
 
 <template>
-    <div :class="WORKBENCH_BAR" data-workbench-bar>
+    <div v-titlebar-inset :class="WORKBENCH_BAR" data-workbench-bar>
         <template v-if="shell && !shell.sidePanelShown.value">
             <NavHistoryButtons />
             <ProjectTitle class="max-w-[16rem] shrink-0" />

@@ -123,8 +123,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   The logo is drawn only by `AppLogo`.
 - **No product name in the UI** (2026-12-11): the mark alone (teal #14b8a6 → blue #3b6cf6
   squircle, LaTeX braces around an anchored point) in rail, login, favicon; tab titles are the
-  area name. "SQA Paper Tool" stays the internal/repo name. The mark's gradient is the only
-  gradient allowed.
+  area name. "SQA Paper Tool" stays the internal/repo name; the installed app (manifest) is called
+  "SQA Paper" (2026-12-18). The mark's gradient is the only gradient allowed.
 - Lists are rows with dividers, never card grids. Slim headers. Pills for badges. Lucide
   outline icons. No gradients, heavy shadows, emojis.
 - **List rows** (VS Code lists): focus = 1 px inset ring in `--ring` over the full row (`row-focus`

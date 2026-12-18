@@ -19,7 +19,7 @@ import {
  * rail with 4 px padding, every item — top and bottom, the logo and the account included — a 40 px
  * square with its icon centred.
  */
-export const RAIL_NAV = "flex h-full w-12 shrink-0 flex-col items-stretch gap-1 bg-desk p-1";
+export const RAIL_NAV = "flex h-full w-12 shrink-0 flex-col items-stretch gap-1 bg-desk px-1 pt-[var(--shell-top)] pb-1";
 export const RAIL_BUTTON = "mx-auto size-10 shrink-0";
 export const RAIL_LIST = "scrollbar-none flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto";
 export const RAIL_FOOT = "flex flex-col items-center gap-1";

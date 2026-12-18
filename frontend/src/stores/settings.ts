@@ -17,6 +17,9 @@ export type Theme = "light" | "dark";
  * - Language is persisted via `useStorage` and mirrored into the i18n instance.
  *   It is the UI language; a project's Gutachten language is `project.lang`.
  */
+/** `--desk` of each theme as hex (oklch 0.967 / 0.07, index.css), for `<meta name="theme-color">`. */
+export const DESK_COLOR: Record<Theme, string> = { light: "#f3f4f6", dark: "#000104" };
+
 export const useSettingsStore = defineStore("settings", () => {
     const preferredDark = usePreferredDark();
     const theme = useStorage<Theme>(STORAGE_KEYS.theme, preferredDark.value ? "dark" : "light");
@@ -26,6 +29,8 @@ export const useSettingsStore = defineStore("settings", () => {
 
     watchEffect(() => {
         document.documentElement.classList.toggle("dark", theme.value === "dark");
+        // The installed app's title bar takes the desk's colour (--desk, index.css).
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", DESK_COLOR[theme.value]);
     });
 
     const language = useStorage<AppLocale>(STORAGE_KEYS.language, DEFAULT_LOCALE);

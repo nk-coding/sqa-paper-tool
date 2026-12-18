@@ -246,6 +246,28 @@
     --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+/* The shell's top row (layout/topBar.ts): 36 px under 4 px of padding. In the installed app with
+ * Window Controls Overlay the row is the window's title bar: as tall as the OS's buttons, no padding
+ * above, draggable except for its controls; the bars keep clear of the buttons (layout/windowControls.ts). */
+:root {
+    --top-row: 2.25rem;
+    --shell-top: 0.25rem;
+}
+@media (display-mode: window-controls-overlay) {
+    :root {
+        --top-row: max(2rem, env(titlebar-area-height, 2.25rem));
+        --shell-top: 0px;
+    }
+    .titlebar-drag {
+        -webkit-app-region: drag;
+        app-region: drag;
+    }
+    .titlebar-drag :is(a, button, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [tabindex]) {
+        -webkit-app-region: no-drag;
+        app-region: no-drag;
+    }
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

@@ -11,6 +11,7 @@ import { RouterLink, useRoute, type RouteLocationRaw } from "vue-router";
 import { areaOf, defaultSection } from "./nav";
 import { useProjectShell } from "./projectShell";
 import { TOP_BAR } from "./topBar";
+import { vTitlebarInset } from "./windowControls";
 
 defineProps<{ note?: string }>();
 
@@ -29,7 +30,7 @@ const crumb = computed<{ label: string; to: RouteLocationRaw; here: boolean } | 
 </script>
 
 <template>
-    <header :class="[TOP_BAR, 'gap-3 px-2']">
+    <header v-titlebar-inset :class="[TOP_BAR, 'gap-3 px-2']">
         <template v-if="crumb">
             <h1 v-if="crumb.here" class="shrink-0 text-sm font-semibold">{{ crumb.label }}</h1>
             <RouterLink

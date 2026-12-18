@@ -164,6 +164,30 @@ item's text as it was when the item first rendered, so a select whose item label
 count such as "All statuses (23)", loaded after the first render) renders the trigger's label itself:
 `<SelectValue>{{ label }}</SelectValue>` (`selectTriggersRenderLabelsThatChangeThemselves.test.ts`).
 
+## Installed app
+
+The app can be installed from Chromium-based browsers (`frontend/public/site.webmanifest`, the
+service worker in `frontend/src/sw/sw.ts`). The installed app is called **SQA Paper** (the OS's app
+name; inside the app the no-product-name rule still holds) and asks for **Window Controls Overlay**
+(`display_override`, falling back to a standalone window): the OS's window buttons sit in our own
+top row instead of a separate title bar.
+
+- **The top row is the title bar.** `--top-row` (36 px) and `--shell-top` (the 4 px above it) in
+  `index.css` become the OS title bar's height and 0 under `@media (display-mode:
+  window-controls-overlay)`; `TOP_BAR`, `SHELL_PAD`, the rails and `RailLogo` use the variables, so
+  outside the installed app nothing changes.
+- **Dragging.** The top bars and the logo's cell carry `titlebar-drag` (`app-region: drag`); their
+  links, buttons and inputs stay clickable (`no-drag`).
+- **Clear of the buttons** (`components/layout/windowControls.ts`). The top row is several bars (one
+  per workbench column), so each bar carries `v-titlebar-inset`: it measures where the bar is and adds
+  a transparent border at the end that would run under the buttons (Windows and Linux: the right;
+  macOS: the left). On macOS the rail's logo moves right of the buttons (`logoShift`); its cell stays a
+  drag area under them. The geometry follows `windowControlsOverlay`'s `geometrychange`; the user
+  can still switch the overlay off from the window's menu (then it is a standalone window).
+- **Colours.** `theme_color`, `background_color` and `<meta name="theme-color">` are the desk's colour,
+  and the meta follows the light/dark choice (`DESK_COLOR` in `stores/settings.ts`), so the window
+  frame and the splash match the app instead of the logo's blue.
+
 ## Long PDFs and margins
 
 A 400-page PDF, a file with 300 comments or a queue of 1000 claims must not cost more than what is
