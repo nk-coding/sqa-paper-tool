@@ -2,6 +2,9 @@
 /**
  * A drop target for PDF files around its slot. Emits `files` with the PDFs
  * dropped (others are ignored; `anyFile`: every file); shows a veil with `label` while dragging.
+ * Every drop target fills a `.sheet`, so the veil takes the sheet's inner corner (its radius less
+ * the 1 px edge); inheriting would find the square wrapper and the sheet's clip would cut the
+ * dashed corners off.
  */
 import { computed, ref } from "vue";
 import { isPdfFile } from "@/components/pdf/upload";
@@ -33,7 +36,7 @@ function onDrop(e: DragEvent) {
         <slot />
         <div
             v-if="dragging && !disabled"
-            class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[inherit] border-2 border-dashed border-accent-blue bg-background/80 text-sm font-medium text-accent-blue-ink"
+            class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[calc(var(--radius-lg)-1px)] border-2 border-dashed border-accent-blue bg-background/80 text-sm font-medium text-accent-blue-ink"
         >
             {{ label }}
         </div>
