@@ -27,6 +27,49 @@ the secret pepper, the Keycloak issuer and client secret (`oidc.*`,
 `ingress.host` it needs `config.publicBaseUrl` and serves a catch-all rule (access by IP). In Helm, `DATABASE_URL` is built from the Postgres
 password, which must therefore be URL-safe.
 
+## Notifications by mail and Rocket.Chat
+
+Both ship **switched off**: the in-app bell works without them ([Notifications](./notifications), ADR 6).
+Switching one on is setting its server and credentials; nothing else changes. Only the **worker** sends
+(the API queues), so only the worker needs the credentials and the egress.
+
+| variable | meaning |
+|---|---|
+| `NOTIFY_MAIL_ENABLED` | `true` switches mail on (default `false`) |
+| `SMTP_HOST`, `SMTP_PORT` | the relay (default port 587) |
+| `SMTP_TLS` | `starttls` (default), `ssl` (implicit TLS, usually port 465) or `none` (a relay on a trusted network only); certificates are checked against the system store |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | login (none when the username is empty); `SMTP_PASSWORD_FILE` reads the password from a file |
+| `NOTIFY_MAIL_FROM` | sender, e.g. `Papers <papers@example.org>` |
+| `NOTIFY_ROCKETCHAT_ENABLED` | `true` switches Rocket.Chat on (default `false`) |
+| `ROCKETCHAT_URL` | the server, e.g. `https://chat.example.org` |
+| `ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN` | the bot account's user id and personal access token (`_FILE` variant for the token) |
+
+**Rocket.Chat bot**: create a bot user (role `bot`), sign in as it once, create a personal access
+token (Account → Personal Access Tokens, without two-factor) and note the user id shown with it. The bot
+needs to open direct messages (`im.create`) and post (`chat.postMessage`); it reads nothing.
+
+A channel switched on without its server counts as unavailable in production (the account section says
+*not enabled on this server*); with `APP_ENV` development or test it sends through the log transport
+(the worker's log), which is how `scripts/dev.sh` can try the pipeline without a mail server. The mail
+**sender's domain** should allow the relay (SPF/DKIM), or mails land in spam; every mail carries
+`List-Unsubscribe` with a one-click link (`/api/notify/unsubscribe`, the only public notification route).
+
+**docker-compose** reads them from `.env`; its `backend` service blanks the credentials, so only the
+`worker` container holds them.
+
+**Helm** (`notifications.*` in `values.yaml`): `mail.enabled`, `mail.smtpHost`, `mail.smtpPort`,
+`mail.smtpTls`, `mail.from`, `rocketchat.enabled`, `rocketchat.url` go into the ConfigMap (the API reads
+the switches to tell the UI what is available). The credentials go into a **Secret of their own**,
+`<release>-notify` (`notifications.secret.*`, or `notifications.secret.existingSecret` with the keys
+`SMTP_USERNAME`, `SMTP_PASSWORD`, `ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN`), mounted into the
+**worker container only**; with `worker.mode=sidecar` that container runs in the app pod, which the install
+notes say. The chart refuses mail without relay and sender, Rocket.Chat without an https URL or the bot's
+credentials. The chart sets no egress policy on the app or worker pods; in a namespace whose egress is
+default-deny, `notifications.egress.enabled=true` with `notifications.egress.cidrs` (the relay's and the
+chat server's addresses) and `notifications.egress.ports` adds a NetworkPolicy that lets the pod running
+the worker reach them. Leave it off otherwise: a policy that selects a pod for egress restricts all of
+that pod's other egress too. `scripts/check-chart.sh` checks that only the worker gets the Secret.
+
 ## The compile service on Kubernetes
 
 The chart deploys the compile service ([Compile service](./compile#the-service-compiler)) as its own

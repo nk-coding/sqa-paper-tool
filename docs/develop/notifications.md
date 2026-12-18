@@ -207,8 +207,27 @@ count across projects), control characters stripped, at most 120 characters.
 
 ## Transports
 
-`notify/transports.py`: `send(address, Message)` returns or raises. A channel is *available* when its
-switch is on and it has a way out: its server once configured, otherwise with `APP_ENV`
-development/test the **log transport**, which logs the message and keeps the last 200 in memory
-(`transports.SENT`, what the tests read). In production a channel switched on without a server stays
-unavailable.
+`notify/transports.py`: `send(address, Message)` returns or raises `TransportError` (retried with
+backoff). A channel is *available* when its switch is on and it has a way out: its **server** when the
+operator named one (`SMTP_HOST`, `ROCKETCHAT_URL`: non-secret, so the API can tell the account section
+too), otherwise, with `APP_ENV` development or test, the **log transport**, which logs the message and
+keeps the last 200 in memory (`transports.SENT`, what the tests read). In production a channel switched
+on without a server stays unavailable. Configuration and the Helm chart: [Deployment](./deployment#notifications-by-mail-and-rocket-chat).
+
+- **Mail** (`notify/smtp.py`, stdlib `smtplib` + `email.message.EmailMessage`): STARTTLS (default),
+  implicit TLS or none, certificates checked against the system store; login only with
+  `SMTP_USERNAME`. Headers are built by `EmailMessage`, whose policy refuses a line break in a header:
+  nothing typed can add one (the subject is also cleaned by `render`). Every notification mail has a
+  plain-text and an HTML part, `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
+  (RFC 8058), `Auto-Submitted: auto-generated`. Guard `test_mail_goes_out_by_smtp_with_a_one_click_unsubscribe.py`
+  against an in-process SMTP server (`tests/notify_fakes.py`).
+- **Rocket.Chat** (`notify/rocketchat.py`, `httpx`): the bot's personal access token in `X-User-Id` /
+  `X-Auth-Token`; `POST /api/v1/im.create {username}` opens the direct room, `POST
+  /api/v1/chat.postMessage {roomId, text}` posts the escaped Markdown. Redirects are not followed; an
+  error names the call and the server's error code, never the token. Guard
+  `test_rocketchat_messages_go_to_the_persons_direct_room.py` against an in-process REST server.
+- **Only the worker sends**, so only the worker needs the credentials (`SMTP_PASSWORD`,
+  `ROCKETCHAT_BOT_TOKEN`, each also as `_FILE`); in the Helm chart they are a Secret of their own mounted
+  into the worker container only (`test_notification_credentials_reach_only_the_worker.py`,
+  `scripts/check-chart.sh`). Hosts come from operator configuration only: no user-controlled egress.
+- No new dependency: stdlib and `httpx` (already used), Apache-compatible.

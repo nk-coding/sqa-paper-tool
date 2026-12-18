@@ -250,4 +250,19 @@ refuses "an unknown compiler.sandbox" $ok --set compiler.sandbox=gvisor
 refuses "compiler.sandbox none" $ok --set compiler.sandbox=none
 refuses "build pods in the release namespace" $ok --set compiler.k8s.jobsNamespace.name=default
 refuses "a malformed compiler.k8s.imageDigest" $ok --set compiler.k8s.imageDigest=latest
-echo "chart renders; compiler sandboxes k8s and bwrap render as specified, none is refused; fail-closed guards hold"
+# Notifications (ADR 6 §8): off by default; switched on, the credentials Secret goes to the worker only.
+helm template papers "$chart" $ok > "$out"
+grep -q 'NOTIFY_MAIL_ENABLED: "false"' "$out" || fail "mail notifications are not off by default"
+grep -q 'NOTIFY_ROCKETCHAT_ENABLED: "false"' "$out" || fail "Rocket.Chat notifications are not off by default"
+if grep -q 'name: papers-sqa-paper-tool-notify$' "$out"; then fail "a notify Secret without notifications"; fi
+notify="--set notifications.mail.enabled=true --set notifications.mail.smtpHost=relay.example.invalid --set notifications.mail.from=papers@example.invalid --set notifications.rocketchat.enabled=true --set notifications.rocketchat.url=https://chat.example.invalid --set notifications.secret.rocketchatBotUserId=bot --set notifications.secret.rocketchatBotToken=tok"
+for mode in "" "--set worker.mode=deployment --set persistence.accessMode=ReadWriteMany"; do
+  helm template papers "$chart" $ok $notify $mode > "$out"
+  [ "$(grep -c 'name: papers-sqa-paper-tool-notify$' "$out")" = 2 ] || fail "the notify Secret is not referenced by exactly the worker"
+  holders="$(awk '/^ *- name: [a-z-]+$/ { c = $3 } ref && /name: papers-sqa-paper-tool-notify$/ { print c } { ref = /- secretRef:$/ }' "$out")"
+  [ "$holders" = worker ] || fail "the notify Secret goes to: $holders (only the worker sends)"
+done
+refuses "mail notifications without a relay" $ok --set notifications.mail.enabled=true
+refuses "Rocket.Chat notifications without the bot's token" $ok --set notifications.rocketchat.enabled=true --set notifications.rocketchat.url=https://chat.example.invalid
+refuses "notification egress without addresses" $ok $notify --set notifications.egress.enabled=true
+echo "chart renders; compiler sandboxes k8s and bwrap render as specified, none is refused; notifications stay with the worker; fail-closed guards hold"

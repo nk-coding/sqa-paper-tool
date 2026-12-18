@@ -3,8 +3,9 @@ which returns or raises :class:`TransportError`.
 
 A channel is *available* when the operator switched it on (``NOTIFY_MAIL_ENABLED``,
 ``NOTIFY_ROCKETCHAT_ENABLED``, both off by default) and it has a way out: its server when one is
-configured, otherwise, with ``APP_ENV`` development or test, the ``log`` transport, which writes the
-message to the log and keeps it in :data:`SENT` (the transport of development and the tests). Only the
+configured (``SMTP_HOST`` → ``smtp.py``, ``ROCKETCHAT_URL`` → ``rocketchat.py``), otherwise, with
+``APP_ENV`` development or test, the ``log`` transport, which writes the message to the log and keeps
+it in :data:`SENT` (the transport of development and the tests). Only the
 worker sends; the API only asks :func:`available` to tell the account section what this server offers.
 """
 
@@ -60,9 +61,23 @@ def enabled(channel: str) -> bool:
     return {"mail": s.notify_mail_enabled, "rocketchat": s.notify_rocketchat_enabled}.get(channel, False)
 
 
+def configured(channel: str) -> bool:
+    """The operator named a server (non-secret settings, so the API can tell too; the credentials are
+    the worker's)."""
+    s = config.settings
+    return bool(s.smtp_host) if channel == "mail" else bool(s.rocketchat_url)
+
+
 def _server(channel: str) -> Transport | None:
-    """The configured server's transport (phase 3), None without one."""
-    return None
+    if not configured(channel):
+        return None
+    if channel == "mail":
+        from .smtp import SmtpTransport
+
+        return SmtpTransport()
+    from .rocketchat import RocketChatTransport
+
+    return RocketChatTransport()
 
 
 def for_channel(channel: str) -> Transport | None:

@@ -1,0 +1,29 @@
+{{- /*
+Notifications (ADR 6 §8): for namespaces with default-deny egress only, the pod that runs the worker
+(the app pod with worker.mode=sidecar) may reach the SMTP relay and the Rocket.Chat server. Off by
+default: without a default-deny this policy would restrict that pod's other egress.
+*/ -}}
+{{- if and (include "papers.notifyEnabled" .) .Values.notifications.egress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "papers.fullname" . }}-notify-egress
+  labels:
+    {{- include "papers.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "papers.selectorLabels" (dict "root" . "component" (ternary "worker" "app" (eq .Values.worker.mode "deployment"))) | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- range .Values.notifications.egress.cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        {{- range .Values.notifications.egress.ports }}
+        - protocol: TCP
+          port: {{ . | int }}
+        {{- end }}
+{{- end }}

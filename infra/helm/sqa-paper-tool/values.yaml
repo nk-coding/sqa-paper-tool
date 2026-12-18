@@ -257,6 +257,39 @@ worker:
     requests: { cpu: "1", memory: 2Gi }
     limits: { memory: 6Gi }
 
+# Notifications by mail and Rocket.Chat (ADR 6, docs/develop/notifications.md). Both ship switched
+# off: the in-app bell works without them. Switching one on is setting its server here and its
+# credentials below. Only the worker sends; its credentials sit in a Secret of their own that is
+# mounted into the worker container only (with worker.mode=sidecar that container runs in the app pod).
+notifications:
+  mail:
+    enabled: false
+    smtpHost: ""               # required when enabled: the institute's relay
+    smtpPort: "587"
+    smtpTls: starttls          # starttls | ssl (implicit TLS, usually 465) | none (trusted relay only)
+    from: ""                   # required when enabled, e.g. "Papers <papers@example.org>"
+  rocketchat:
+    enabled: false
+    url: ""                    # required when enabled: https://chat.example.org
+  secret:
+    # create=true renders <release>-notify from the values below; otherwise name an existing Secret
+    # with the keys SMTP_USERNAME, SMTP_PASSWORD, ROCKETCHAT_BOT_USER_ID, ROCKETCHAT_BOT_TOKEN (unused
+    # keys may be empty). Rocket.Chat: a bot account's user id and personal access token.
+    create: true
+    existingSecret: ""
+    smtpUsername: ""           # empty = no SMTP login
+    smtpPassword: ""
+    rocketchatBotUserId: ""
+    rocketchatBotToken: ""
+  # Only for namespaces whose egress is already default-deny: an extra NetworkPolicy that lets the pod
+  # running the worker reach these addresses on these ports. Leave it off otherwise: a policy that
+  # selects a pod with policyTypes Egress makes everything else that pod reaches (database, LLM proxy,
+  # GROBID, metadata lookups) depend on further policies.
+  egress:
+    enabled: false
+    cidrs: []                  # the SMTP relay's and the Rocket.Chat server's addresses, e.g. [192.0.2.25/32]
+    ports: [587, 465, 443]
+
 persistence:
   # PDF blobs, figure/table crops, build outputs and the project git repositories (DATA_DIR=/data,
   # repositories under /data/git): back this volume up.

@@ -2,7 +2,9 @@
 
 Status: accepted (2026-12-18). The choices in "Decided by the user" were made that day, and the user
 accepted the whole record the same day, with one change: external messages **do** carry the text
-(decision 7, §7). Built in three phases (§ Phases).
+(decision 7, §7). **All three phases are built** (2026-12-18); mail and Rocket.Chat ship switched off.
+How it works is described in docs/develop/notifications.md, its operation in docs/develop/deployment.md
+("Notifications by mail and Rocket.Chat") and its use in docs/guide/notifications.md.
 
 ## Context
 

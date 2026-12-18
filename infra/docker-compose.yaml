@@ -120,6 +120,15 @@ services:
   backend:
     <<: *backend
     command: ["serve"]
+    environment:
+      <<: *backend-env
+      # Only the worker sends notifications (ADR 6 §8): the API never holds their credentials.
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      SMTP_PASSWORD_FILE: ""
+      ROCKETCHAT_BOT_USER_ID: ""
+      ROCKETCHAT_BOT_TOKEN: ""
+      ROCKETCHAT_BOT_TOKEN_FILE: ""
     depends_on:
       migrate:
         condition: service_completed_successfully

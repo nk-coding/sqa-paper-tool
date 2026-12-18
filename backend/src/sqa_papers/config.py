@@ -152,6 +152,15 @@ class Settings:
     # Notifications (ADR 6, docs/develop/notifications.md): external channels, both off by default.
     notify_mail_enabled: bool
     notify_rocketchat_enabled: bool
+    smtp_host: str                # the relay; empty = no mail server (only the log transport in dev/test)
+    smtp_port: int
+    smtp_tls: str                 # starttls | ssl | none
+    smtp_username: str            # empty = no login
+    smtp_password: str
+    notify_mail_from: str
+    rocketchat_url: str           # empty = no Rocket.Chat server
+    rocketchat_bot_user_id: str
+    rocketchat_bot_token: str
 
     @property
     def insecure_http_allowed(self) -> bool:
@@ -245,8 +254,18 @@ def _quota_settings() -> dict:
 
 
 def _notify_settings() -> dict:
+    """Notifications (ADR 6 §8): switches and servers for everyone, credentials needed by the worker only."""
     return {"notify_mail_enabled": _bool("NOTIFY_MAIL_ENABLED", False),
-            "notify_rocketchat_enabled": _bool("NOTIFY_ROCKETCHAT_ENABLED", False)}
+            "notify_rocketchat_enabled": _bool("NOTIFY_ROCKETCHAT_ENABLED", False),
+            "smtp_host": _env("SMTP_HOST").strip(),
+            "smtp_port": _int("SMTP_PORT", 587),
+            "smtp_tls": _env("SMTP_TLS", "starttls").strip().lower() or "starttls",
+            "smtp_username": _env("SMTP_USERNAME").strip(),
+            "smtp_password": _secret("SMTP_PASSWORD"),
+            "notify_mail_from": _env("NOTIFY_MAIL_FROM").strip(),
+            "rocketchat_url": _env("ROCKETCHAT_URL").strip().rstrip("/"),
+            "rocketchat_bot_user_id": _env("ROCKETCHAT_BOT_USER_ID").strip(),
+            "rocketchat_bot_token": _secret("ROCKETCHAT_BOT_TOKEN").strip()}
 
 
 def _patterns(name: str) -> tuple[str, ...]:
@@ -323,6 +342,19 @@ def transport_problems(s: Settings) -> list[str]:
         problems.append("PUBLIC_BASE_URL must not carry a query or fragment")
     if s.oidc_enabled:
         problems += _oidc_problems(s, insecure)
+    return problems + _notify_problems(s)
+
+
+def _notify_problems(s: Settings) -> list[str]:
+    """A switched-on channel with a server must name it completely (the worker would only fail later)."""
+    problems = []
+    if s.smtp_tls not in ("starttls", "ssl", "none"):
+        problems.append(f"SMTP_TLS must be starttls, ssl or none, not {s.smtp_tls!r}")
+    if s.notify_mail_enabled and s.smtp_host and not s.notify_mail_from:
+        problems.append("NOTIFY_MAIL_FROM is required when mail notifications have an SMTP_HOST")
+    if s.notify_rocketchat_enabled and s.rocketchat_url and not s.rocketchat_url.lower().startswith(
+            ("https://", "http://")):
+        problems.append("ROCKETCHAT_URL must be an absolute http(s) URL")
     return problems
 
 

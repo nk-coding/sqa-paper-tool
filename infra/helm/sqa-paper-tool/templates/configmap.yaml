@@ -54,6 +54,14 @@ data:
   PDF_POSITIONS: {{ .Values.config.pdfPositions | quote }}
   PDF_POSITIONS_MAX_MARKERS: {{ .Values.config.pdfPositionsMaxMarkers | quote }}
   GIT_SNAPSHOT_IDLE: {{ .Values.config.gitSnapshotIdle | quote }}
+  # Notifications (ADR 6): switches and servers; the credentials are in the worker-only notify Secret.
+  NOTIFY_MAIL_ENABLED: {{ .Values.notifications.mail.enabled | toString | quote }}
+  SMTP_HOST: {{ .Values.notifications.mail.smtpHost | quote }}
+  SMTP_PORT: {{ .Values.notifications.mail.smtpPort | quote }}
+  SMTP_TLS: {{ .Values.notifications.mail.smtpTls | quote }}
+  NOTIFY_MAIL_FROM: {{ .Values.notifications.mail.from | quote }}
+  NOTIFY_ROCKETCHAT_ENABLED: {{ .Values.notifications.rocketchat.enabled | toString | quote }}
+  ROCKETCHAT_URL: {{ .Values.notifications.rocketchat.url | quote }}
   PROJECT_MAX_MB: {{ .Values.config.projectMaxMb | quote }}
   PROJECT_MAX_FILES: {{ .Values.config.projectMaxFiles | quote }}
   GIT_REPO_MAX_MB: {{ .Values.config.gitRepoMaxMb | quote }}

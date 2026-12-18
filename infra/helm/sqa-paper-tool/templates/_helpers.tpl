@@ -40,6 +40,38 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 {{- end -}}
 
+{{/* Notifications (ADR 6): is any external channel on, and the worker-only Secret with its credentials. */}}
+{{- define "papers.notifyEnabled" -}}
+{{- if or .Values.notifications.mail.enabled .Values.notifications.rocketchat.enabled -}}true{{- end -}}
+{{- end -}}
+
+{{- define "papers.notifySecretName" -}}
+{{- if .Values.notifications.secret.create -}}
+{{- printf "%s-notify" (include "papers.fullname" .) -}}
+{{- else -}}
+{{- required "notifications.secret.existingSecret is required when notifications.secret.create=false" .Values.notifications.secret.existingSecret -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "papers.validateNotifications" -}}
+{{- $n := .Values.notifications -}}
+{{- if and $n.mail.enabled (or (not $n.mail.smtpHost) (not $n.mail.from)) -}}
+{{- fail "notifications.mail.enabled needs notifications.mail.smtpHost and notifications.mail.from" -}}
+{{- end -}}
+{{- if not (has $n.mail.smtpTls (list "starttls" "ssl" "none")) -}}
+{{- fail (printf "notifications.mail.smtpTls must be starttls, ssl or none, not %q" $n.mail.smtpTls) -}}
+{{- end -}}
+{{- if and $n.rocketchat.enabled (not (hasPrefix "https://" $n.rocketchat.url)) -}}
+{{- fail "notifications.rocketchat.enabled needs notifications.rocketchat.url (https://…)" -}}
+{{- end -}}
+{{- if and $n.rocketchat.enabled $n.secret.create (or (not $n.secret.rocketchatBotUserId) (not $n.secret.rocketchatBotToken)) -}}
+{{- fail "notifications.rocketchat.enabled needs notifications.secret.rocketchatBotUserId and rocketchatBotToken (or an existingSecret)" -}}
+{{- end -}}
+{{- if and $n.egress.enabled (not $n.egress.cidrs) -}}
+{{- fail "notifications.egress.enabled needs notifications.egress.cidrs (the relay's and the chat server's addresses)" -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "papers.claimName" -}}
 {{- .Values.persistence.existingClaim | default (printf "%s-data" (include "papers.fullname" .)) -}}
 {{- end -}}
@@ -104,6 +136,7 @@ app.kubernetes.io/component: {{ .component }}
 {{/* Fail closed: no render without the secrets a shared install needs. */}}
 {{- define "papers.validate" -}}
 {{- include "papers.validateBasePath" . -}}
+{{- include "papers.validateNotifications" . -}}
 {{- include "papers.validateAuth" . -}}
 {{- if .Values.secret.create -}}
 {{- if not .Values.secret.secretPepper -}}
@@ -173,6 +206,11 @@ capabilities:
   args: ["worker"]
   envFrom:
     {{- include "papers.envFrom" . | nindent 4 }}
+    {{- if include "papers.notifyEnabled" . }}
+    # Notification credentials: only the worker sends, so only this container gets them (ADR 6 §8).
+    - secretRef:
+        name: {{ include "papers.notifySecretName" . }}
+    {{- end }}
   env:
     {{- include "papers.env" . | nindent 4 }}
   securityContext:

@@ -34,6 +34,20 @@ Agent tokens are created inside a project (project settings → Agent tokens).
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 {{- end }}
 
+{{- if include "papers.notifyEnabled" . }}
+
+Notifications: {{ ternary "mail" "" .Values.notifications.mail.enabled }}{{ if and .Values.notifications.mail.enabled .Values.notifications.rocketchat.enabled }} and {{ end }}{{ ternary "Rocket.Chat" "" .Values.notifications.rocketchat.enabled }} switched on; only the worker sends.
+  Credentials: Secret {{ include "papers.notifySecretName" . }}, mounted into the worker container only
+  {{- if eq .Values.worker.mode "sidecar" }} (worker.mode=sidecar: that container runs in the app pod, so the app pod holds them){{ end }}.
+{{- if not .Values.notifications.egress.enabled }}
+  The worker needs egress to {{ .Values.notifications.mail.smtpHost | default "-" }}:{{ .Values.notifications.mail.smtpPort }} / {{ .Values.notifications.rocketchat.url | default "-" }}; with a default-deny egress
+  policy in this namespace set notifications.egress.enabled=true and notifications.egress.cidrs.
+{{- end }}
+{{- else }}
+
+Notifications: in the app only (mail and Rocket.Chat are off; see notifications.* in values.yaml).
+{{- end }}
+
 Worker mode: {{ .Values.worker.mode }}. GROBID: {{ ternary "bundled" "disabled (set GROBID_URL via config.extraEnv)" .Values.grobid.enabled }}.
 Database: {{ ternary "bundled pgvector StatefulSet" "external (DATABASE_URL from the secret)" .Values.postgres.enabled }}.
 {{- if .Values.compiler.enabled }}

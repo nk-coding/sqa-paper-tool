@@ -22,6 +22,7 @@ spec:
         # envFrom is read only at container start: roll the pod when the config changes.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/notify-secret: {{ include (print $.Template.BasePath "/notify-secret.yaml") . | sha256sum }}
     spec:
       automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
