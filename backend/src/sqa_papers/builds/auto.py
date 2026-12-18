@@ -1,12 +1,24 @@
 """Automatic builds: the server compiles a project after its sources change, without a browser.
 
 Writers of compilable sources (``ydocs.store.append``, ``projects.registry.touch``, main file or
-engine changes) set ``SOURCES_CHANGED`` on the project row: ``sources_changed_at = now()`` and,
-unless a build is already pending, ``autobuild_since = now()``. The worker (``worker_hook``) runs
-``PARALLEL`` threads that claim due projects and compile them through ``service.compile``:
+engine changes) mark the project row with ``sources_changed(urgent)``: ``sources_changed_at = now()``
+and, unless a build is already pending, ``autobuild_since = now()``. A change that is finished in
+one go is **urgent** and makes the build due at once (``autobuild_since = '-infinity'``): a
+structural change (an upload, a diagram's exported PDF, a new, moved or deleted file), a new main
+file or engine, and a text edit of at least ``BIG_EDIT`` characters (a paste, a cut block, an
+inserted snippet, an agent's replacement). Typing waits for a short quiet period instead. A live
+edit of a diagram source (``DIAGRAM_SOURCE``) marks nothing: the editing browser exports its PDF a
+moment later, and that upload builds at once (agents' and pushed diagram edits do mark, so the
+``build`` event lets a browser's sweep export them). The
+worker (``worker_hook``) runs ``PARALLEL`` threads that claim due projects and compile them through
+``service.compile``:
 
-- due = pending and quiet for ``DEBOUNCE`` seconds, or pending for ``MAX_DELAY`` seconds (so
-  continuous typing still yields a build now and then);
+- due = urgent, or pending and quiet for ``DEBOUNCE`` seconds, or pending for ``MAX_DELAY`` seconds
+  (so continuous typing still yields a build every few seconds);
+- the threads do not poll: a trigger on ``projects`` sends ``NOTIFY autobuild`` whenever a change
+  marks a project pending, one ``LISTEN`` connection per process wakes them (``_Waker``), and
+  between notifications each sleeps until the next pending project falls due (``IDLE_POLL`` at
+  most, in case the listener is down);
 - the claim clears ``autobuild_since`` in one ``UPDATE … FOR UPDATE SKIP LOCKED`` statement, so
   with several worker processes each pending project is claimed once; changes after the claim
   mark it pending again;
@@ -35,18 +47,42 @@ from __future__ import annotations
 import logging
 import threading
 
+import psycopg
+
 from .. import db
 from ..config import settings
 
 log = logging.getLogger(__name__)
 
-DEBOUNCE = 3.0     # seconds without source changes before the automatic build starts
-MAX_DELAY = 30.0   # seconds a pending change waits at most, even while typing continues
-POLL = 1.0         # seconds between looks for due projects when nothing is due
+DEBOUNCE = 1.0     # seconds without source changes before the automatic build starts
+MAX_DELAY = 8.0    # seconds a pending change waits at most, even while typing continues
+BIG_EDIT = 12      # characters inserted plus deleted that make a text edit urgent (a paste, a block)
+IDLE_POLL = 5.0    # seconds a builder sleeps at most without a notification
 PARALLEL = 2       # auto-build threads per worker process (compiler default: 2 runs at a time)
 ACTIVE_HOURS = 24  # a compile target other than the main file is built automatically this long
+CHANNEL = "autobuild"  # NOTIFY channel of the trigger in migration 036
 
-SOURCES_CHANGED = "sources_changed_at = now(), autobuild_since = coalesce(autobuild_since, now())"
+# Diagram sources: TeX reads only their exported PDF, which the browser editing them uploads itself.
+DIAGRAM_SOURCE = r"\.(hyl|drawio)$"
+
+
+def sources_changed(urgent: bool, unless: str | None = None) -> str:
+    """The ``SET`` fragment for a change of the sources; an urgent one makes the build due at once.
+    ``unless``: an SQL condition under which the row is left unmarked."""
+    since = "'-infinity'" if urgent else "coalesce(autobuild_since, now())"
+    if unless is None:
+        return f"sources_changed_at = now(), autobuild_since = {since}"
+    return (f"sources_changed_at = CASE WHEN {unless} THEN sources_changed_at ELSE now() END,"
+            f" autobuild_since = CASE WHEN {unless} THEN autobuild_since ELSE {since} END")
+
+
+SOURCES_CHANGED = sources_changed(False)
+SOURCES_CHANGED_NOW = sources_changed(True)
+
+
+def is_big_edit(inserted: int, deleted: int) -> bool:
+    """A text edit finished in one go (paste, cut, snippet) rather than typing."""
+    return inserted + deleted >= BIG_EDIT
 SETTLED = ("success", "failed", "timeout", "refused")
 
 _CLAIM_SQL = """
@@ -60,11 +96,18 @@ WHERE p.id = (
 RETURNING p.id, p.manuscript, p.settings, p.main_path, now() AS claimed_at
 """
 
+_NEXT_DUE_SQL = """
+SELECT extract(epoch FROM due - now()) AS wait FROM (
+    SELECT min(least(sources_changed_at + make_interval(secs => %(debounce)s),
+                     autobuild_since + make_interval(secs => %(max_delay)s))) AS due
+    FROM projects WHERE autobuild_since IS NOT NULL) pending
+"""
+
 _STALE_SQL = """
 WITH last AS (SELECT status, started_at, finished_at FROM project_builds
               WHERE project_id = %(p)s AND main_path = %(m)s ORDER BY number DESC LIMIT 1),
      t AS (SELECT settled_at FROM project_build_targets WHERE project_id = %(p)s AND main_path = %(m)s)
-UPDATE projects p SET autobuild_since = now() - make_interval(secs => %(max_delay)s)
+UPDATE projects p SET autobuild_since = '-infinity'
 WHERE p.id = %(p)s AND p.manuscript AND coalesce(p.settings->>'auto_compile', 'true') <> 'false'
   AND coalesce(p.sources_changed_at, 'infinity'::timestamptz) > greatest(
         coalesce((SELECT settled_at FROM t), '-infinity'::timestamptz),
@@ -132,7 +175,7 @@ def request_if_stale(conn, project_id: str, main_path: str | None = None) -> boo
         return False
     requested(conn, project_id, target)
     cur = conn.execute(_STALE_SQL, {
-        "p": str(project_id), "m": target, "max_delay": MAX_DELAY,
+        "p": str(project_id), "m": target,
         "cooldown": service.VIEWER_MIN_INTERVAL, "stale": settings.compile_timeout + 120,
     })
     return cur.rowcount > 0
@@ -188,27 +231,87 @@ def run_due() -> int:
     return built
 
 
-def _loop(stop: threading.Event) -> None:
+def next_due_in() -> float | None:
+    """Seconds until the next pending project falls due (0 if one is due), None if none is pending."""
+    with db.connection() as conn:
+        row = conn.execute(_NEXT_DUE_SQL, {"debounce": DEBOUNCE, "max_delay": MAX_DELAY}).fetchone()
+    if row["wait"] is None:  # nothing pending ('-infinity' - now() is -infinity: due)
+        return None
+    return max(0.0, float(row["wait"]))
+
+
+class _Waker:
+    """Wakes every builder of the process when a notification arrives. A builder takes the
+    generation before it looks for due projects, so a notification during that look is not lost."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._generation = 0
+
+    def generation(self) -> int:
+        with self._cond:
+            return self._generation
+
+    def ring(self) -> None:
+        with self._cond:
+            self._generation += 1
+            self._cond.notify_all()
+
+    def wait(self, generation: int, timeout: float) -> bool:
+        """Until the generation moves past ``generation`` or ``timeout`` s passed; True if woken."""
+        with self._cond:
+            return self._cond.wait_for(lambda: self._generation != generation, timeout)
+
+
+_waker = _Waker()
+
+
+def _listen(stop: threading.Event) -> None:
+    """Ring the waker for every ``NOTIFY autobuild``; reconnect after a failure."""
     while not stop.is_set():
         try:
+            with psycopg.connect(settings.database_url, autocommit=True, connect_timeout=5) as conn:
+                conn.execute(f"LISTEN {CHANNEL}")
+                _waker.ring()  # changes made while nobody listened
+                while not stop.is_set():
+                    for _ in conn.notifies(timeout=IDLE_POLL):
+                        _waker.ring()
+        except psycopg.Error:
+            log.warning("LISTEN %s failed; builders fall back to polling", CHANNEL, exc_info=True)
+            stop.wait(IDLE_POLL)
+
+
+def _loop(stop: threading.Event) -> None:
+    while not stop.is_set():
+        generation = _waker.generation()
+        try:
             run_due()
+            wait = next_due_in()
         except Exception:  # noqa: BLE001 - a DB or compiler hiccup must not end the loop
             log.exception("automatic build loop failed")
-        stop.wait(POLL)
+            wait = IDLE_POLL
+        # A due project that could not be claimed (locked by a writer just now): look again soon.
+        _waker.wait(generation, IDLE_POLL if wait is None else min(IDLE_POLL, max(wait, 0.05)))
 
 
 _threads: list[threading.Thread] = []
 _threads_lock = threading.Lock()
 
 
+def _spawn(target, stop: threading.Event, name: str) -> threading.Thread:
+    thread = threading.Thread(target=target, args=(stop,), name=name, daemon=True)
+    thread.start()
+    _threads.append(thread)
+    return thread
+
+
 def start(stop: threading.Event | None = None) -> list[threading.Thread]:
-    """Start the auto-build threads once per process."""
+    """Start the listener and the auto-build threads once per process."""
     stop = stop or threading.Event()
     with _threads_lock:
         _threads[:] = [t for t in _threads if t.is_alive()]
-        while len(_threads) < PARALLEL:
-            thread = threading.Thread(target=_loop, args=(stop,), name=f"autobuild-{len(_threads)}",
-                                      daemon=True)
-            thread.start()
-            _threads.append(thread)
+        if not any(t.name == "autobuild-listen" for t in _threads):
+            _spawn(_listen, stop, "autobuild-listen")
+        while sum(t.name != "autobuild-listen" for t in _threads) < PARALLEL:
+            _spawn(_loop, stop, f"autobuild-{len(_threads)}")
         return list(_threads)

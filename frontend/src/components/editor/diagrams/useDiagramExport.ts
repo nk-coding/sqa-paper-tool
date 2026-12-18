@@ -21,8 +21,9 @@ export interface ExportableDiagram {
     renderPdf: RenderPdf;
 }
 
-/** Quiet time after this browser's last edit before the PDF is written. */
-const AUTO_EXPORT_MS = 2000;
+/** Quiet time after this browser's last edit before the PDF is written: short, because the server
+ *  builds the document the moment the PDF arrives (backend `builds/auto.py`). */
+const AUTO_EXPORT_MS = 1000;
 
 export function useDiagramExport(file: Ref<EditorFile>, diagram: Readonly<Ref<ExportableDiagram | null>>, readOnly: Ref<boolean>) {
     const session = useSession();
@@ -44,6 +45,8 @@ export function useDiagramExport(file: Ref<EditorFile>, diagram: Readonly<Ref<Ex
         } finally {
             busy.value = false;
         }
+        // An edit made while this export ran found it busy: export again for it.
+        if (d.ytext.toString() !== text && !readOnly.value) void exportNow();
     }
 
     /** Makes the source declare `value` as its target. */

@@ -13,7 +13,7 @@ side: [Diagrams](../guide/writing-diagrams).
 | `lib/diagrams/exportTarget.ts` | pure: the export target (`ExportTarget`), its rules (`pdfBeside`, `isValidExportTarget`, `resolveExportTarget`), the header-line codec for line-comment languages (`lineCommentTarget`), staleness of a PDF (`isExportStale`) |
 | `lib/diagrams/formats.ts` | the registry: `DIAGRAM_FORMATS`, `diagramFormatOf(path)`, `diagramFormatById`, `exportTargetOf`, `exportTargetEdit` |
 | `components/editor/diagrams/export.ts` | render → upload to the target (`writeDiagramPdf`), outcomes, and each format's renderer for a diagram that is not open (`HEADLESS`, lazily imported) |
-| `…/diagrams/useDiagramExport.ts` | one open diagram: target from the live Y.Text, export button, export 2 s after this browser's own edits |
+| `…/diagrams/useDiagramExport.ts` | one open diagram: target from the live Y.Text, export button, export 1 s after this browser's own edits |
 | `…/diagrams/DiagramExportBar.vue` | the bar above a diagram: target field (`Input`), status, a slot for the editor's own controls, "write the PDF now" |
 | `…/diagrams/editorEdit.ts` | `applyThroughEditor`: an edit applied through the Monaco editor, so it is collaborative and undoable |
 | `…/diagrams/sweep.ts` | the shell's pass that re-renders PDFs older than their source |
@@ -51,9 +51,12 @@ member's browser has the project open. For agents writing the PDF is excluded
 ## When it is written
 
 - **Export button** in the diagram bar, any time.
-- **After this browser's own edits**: 2 s after the last local change (a Y.Text transaction with
-  `local`), if the text differs from the last export. Collaborators' changes are exported by their
-  own browsers.
+- **After this browser's own edits**: 1 s after the last local change (a Y.Text transaction with
+  `local`), if the text differs from the last export; an edit made while an export runs is exported
+  right after it. Collaborators' changes are exported by their own browsers. The server does not
+  build for a live edit of a diagram source (TeX reads only the PDF); the PDF's upload builds at
+  once ([Automatic builds](./compile#automatic-builds)), so a finished diagram change is in the
+  document about 1 s plus render and compile time after the last edit.
 - **Sweep** (`sweep.ts`, shell): on opening the project, after `files` and `build` events (the
   server builds after every change, an agent's edit or a push too) and before a compile started in
   the browser, every diagram whose PDF is missing or older than the source (`updated_at` of both,

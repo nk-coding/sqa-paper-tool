@@ -68,13 +68,34 @@ early. Code: `builds/auto.py`, started by the worker (`builds/worker_hook.py`, `
 threads per worker process).
 
 - **Marking.** Every writer of compilable sources sets `projects.sources_changed_at = now()` and,
-  unless a build is already pending, `projects.autobuild_since = now()` (`auto.SOURCES_CHANGED`,
+  unless a build is already pending, `projects.autobuild_since = now()` (`auto.sources_changed`,
   migration 012): the Yjs append (`ydocs/store.py`, so live edits, git push merges and token
   agents alike), `projects.registry.touch` (file create, upload, move, delete, template files) and
   a project update of main file or engine (or switching `auto_compile` on).
-- **Debounce.** A pending project is due when its sources have been quiet for `DEBOUNCE` (3 s), or
-  when its oldest unbuilt change is `MAX_DELAY` (30 s) old, so continuous typing still yields a
-  build every 30 s. The worker threads look every second.
+- **Finished changes build at once.** A change that is complete in one go marks the project *urgent*
+  (`autobuild_since = '-infinity'`, `auto.SOURCES_CHANGED_NOW`), so its build starts as soon as a
+  builder wakes: every structural change (`touch`: an upload, a diagram's exported PDF, a new, moved
+  or deleted file), a new main file or engine, and a text edit of at least `BIG_EDIT` (12)
+  characters inserted plus deleted (`auto.is_big_edit`): a paste, a cut block, an inserted snippet,
+  an agent's replacement. The live room measures each client update by the `Y.Text` delta it
+  produced (`Room._on_edit`); `ydocs.service` by its edit list.
+- **Diagram sources wait for their PDF.** A live edit (the editor's room) of a `.hyl` or `.drawio`
+  file marks nothing (`auto.DIAGRAM_SOURCE`): TeX reads only the exported PDF, which that browser
+  uploads 1 s later, and a build started for the source alone would make the PDF's build wait
+  for it. Agents' and pushed diagram edits still mark the project, so the `build` event makes a
+  browser's diagram sweep export them ([Diagrams](./diagrams#when-it-is-written)).
+- **Typing waits briefly.** Other edits are due when the sources have been quiet for `DEBOUNCE`
+  (1 s), or when the oldest unbuilt change is `MAX_DELAY` (8 s) old, so continuous typing still
+  yields a build every 8 s. Why not shorter: a build started mid-word is not cancelled, and the next
+  one waits for it (one build per project at a time), so a premature build delays the useful one;
+  1 s is past the usual pause between keystrokes but well inside the pause at the end of a phrase.
+  The cost is more builds than the former 3 s / 30 s, most of them reused or quick on the warm
+  compiler.
+- **No polling.** A trigger (migration 036) sends `NOTIFY autobuild` whenever a change leaves a
+  project pending; one `LISTEN` connection per worker process (`auto._listen`) wakes all builder
+  threads (`_Waker`). Between notifications a builder sleeps until the next pending project falls
+  due (`auto.next_due_in`), at most `IDLE_POLL` (5 s) in case the listener is down. An urgent change
+  is therefore built within milliseconds of its commit; typing within `DEBOUNCE` of the last key.
 - **Claim.** One `UPDATE projects … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1)` clears
   `autobuild_since` and returns the project, so with several worker processes each pending project
   is claimed once; a change after the claim marks it again. Projects without a manuscript or with

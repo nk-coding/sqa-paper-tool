@@ -2,8 +2,9 @@
  * Builds of a project: the latest build (with diagnostics), the latest one with a PDF, compiling
  * on request, and following builds started elsewhere (project events).
  *
- * Automatic builds after edits are made by the server (backend `builds/auto.py`, ~3 s after the
- * last change of anyone, the switch is the project setting `auto_compile`), not by the browser:
+ * Automatic builds after edits are made by the server (backend `builds/auto.py`: at once after a
+ * finished change such as a paste, an upload or a diagram export, ~1 s after the last keystroke;
+ * the switch is the project setting `auto_compile`), not by the browser:
  * one place decides, so two open browsers never compile the same change twice, and pushes,
  * agent edits or a closed tab still get their PDF. Its `build` events set `lastBuild` to the
  * running build, which is what the status pill shows as "Compiling". Opening the project reads the

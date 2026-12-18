@@ -41,6 +41,7 @@ import psycopg
 from pycrdt import Awareness
 
 from .. import db
+from ..builds import auto
 from ..config import settings
 from . import identity, presence, protocol, relay, store
 from .model import Actor
@@ -141,6 +142,7 @@ class Room:
         self.own_ids: dict[int, None] = {}
         self.unload_handle: asyncio.TimerHandle | None = None
         self._changes: list[bytes] = []
+        self._edited = [0, 0]  # characters inserted, deleted by the update being applied
         self.awareness = Awareness(self.doc)
         self.awareness.set_local_state(None)  # the server itself is not a peer
 
@@ -149,6 +151,7 @@ class Room:
         for update in updates:
             self.doc.apply_update(update)
         self.doc.observe(lambda event: self._on_change(event.update))
+        self.text.observe(self._on_edit)
         self.awareness.observe(self._on_awareness)
         self.ready.set()
 
@@ -156,6 +159,11 @@ class Room:
     def _on_change(self, update: bytes) -> None:
         self._changes.append(update)
         self.broadcast(protocol.sync_update(update))
+
+    def _on_edit(self, event: Any) -> None:
+        for op in event.delta:
+            self._edited[0] += len(op.get("insert") or "")
+            self._edited[1] += op.get("delete") or 0
 
     def _drain(self) -> list[bytes]:
         changes, self._changes = self._changes, []
@@ -249,9 +257,11 @@ class Room:
         if not client.can_write or update == EMPTY_UPDATE:
             return
         self._drain()
+        self._edited = [0, 0]
         _decoding(self.doc.apply_update, update)  # all or nothing: a decode error changes nothing
+        urgent = auto.is_big_edit(*self._edited)  # a paste or a cut block builds at once, typing waits
         for change in self._drain():  # only what was new to the room
-            update_id = await asyncio.to_thread(_append, self.file_id, change, client.actor)
+            update_id = await asyncio.to_thread(_append, self.file_id, change, client.actor, urgent)
             self._remember(update_id)
 
     def _remember(self, update_id: int) -> None:
@@ -305,9 +315,9 @@ def _load_updates(file_id: str) -> tuple[list[bytes], int]:
         return store.load_updates(conn, file_id)
 
 
-def _append(file_id: str, update: bytes, actor: Actor) -> int:
+def _append(file_id: str, update: bytes, actor: Actor, urgent: bool = False) -> int:
     with db.connection() as conn:
-        return store.append(conn, file_id, update, actor)
+        return store.append(conn, file_id, update, actor, urgent, live=True)
 
 
 def _fetch(update_id: int) -> bytes | None:

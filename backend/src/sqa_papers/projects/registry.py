@@ -9,7 +9,7 @@ import unicodedata
 
 from psycopg.types.json import Jsonb
 
-from ..builds.auto import SOURCES_CHANGED
+from ..builds.auto import SOURCES_CHANGED_NOW
 from . import auto_archive
 from .errors import Conflict, Invalid, NotFound
 from .paths import is_safe_main, normalise
@@ -206,7 +206,7 @@ def update_project(conn, project_id: str, fields: dict) -> dict:
         sets = ", ".join(f"{k} = %s" for k in clean)
         # A new main file or engine changes the build; switching auto-compile on asks for one.
         if {"main_path", "engine"} & clean.keys() or (settings or {}).get("auto_compile") is True:
-            sets += f", {SOURCES_CHANGED}"
+            sets += f", {SOURCES_CHANGED_NOW}"
         sets += _lifecycle_sets(clean)
         conn.execute(f"UPDATE projects SET {sets}, updated_at = now() WHERE id = %s",
                      (*clean.values(), project_id))
@@ -219,10 +219,10 @@ def delete_project(conn, project_id: str) -> None:
 
 def touch(conn, project_id: str, dirty: bool = True) -> None:
     """Structural change: bump ``updated_at`` and mark the live state dirty for the git snapshot and
-    the automatic build (``builds.auto``)."""
+    the automatic build (``builds.auto``), which starts at once: the change is complete."""
     if dirty:
         conn.execute("UPDATE projects SET dirty_at = coalesce(dirty_at, now()), updated_at = now(),"
-                     f" {SOURCES_CHANGED} WHERE id = %s", (project_id,))
+                     f" {SOURCES_CHANGED_NOW} WHERE id = %s", (project_id,))
     else:
         conn.execute("UPDATE projects SET updated_at = now() WHERE id = %s", (project_id,))
 

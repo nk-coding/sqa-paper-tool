@@ -14,6 +14,7 @@ from __future__ import annotations
 import psycopg
 from diff_match_patch import diff_match_patch
 
+from ..builds import auto
 from . import store
 from .model import Actor
 from .text import apply_edits as _apply_to_text
@@ -66,7 +67,9 @@ def _write(conn: psycopg.Connection, file_id: str, doc, text, edits: list[Edit],
     update = capture(doc, lambda: _apply_to_text(text, edits)) if edits else None
     if update is None:
         return None
-    return store.append(conn, file_id, update, actor)
+    deleted = sum(end - start for start, end, _ in edits)
+    urgent = auto.is_big_edit(sum(len(inserted) for _, _, inserted in edits), deleted)
+    return store.append(conn, file_id, update, actor, urgent)
 
 
 def replace_text(conn: psycopg.Connection, file_id: str, new_text: str, actor: Actor) -> int | None:

@@ -19,7 +19,7 @@ import logging
 
 import psycopg
 
-from ..builds.auto import SOURCES_CHANGED
+from ..builds.auto import DIAGRAM_SOURCE, sources_changed
 from .model import Actor
 from .text import load_doc
 
@@ -29,19 +29,29 @@ COMPACT_AFTER = 200  # updates since the last snapshot
 
 _LOCK_KEY = "hashtextextended(%s::text, 7)"
 
-_APPEND_SQL = f"""
-WITH ins AS (
-    INSERT INTO ydoc_updates (file_id, update, origin, user_id, token_id, share_link_id)
-    VALUES (%(file_id)s, %(update)s, %(origin)s, %(user_id)s, %(token_id)s, %(share_link_id)s)
-    RETURNING id, file_id
-), f AS (
-    UPDATE project_files SET updated_at = now() WHERE id = %(file_id)s RETURNING project_id
-), p AS (
-    UPDATE projects SET dirty_at = coalesce(dirty_at, now()), updated_at = now(), {SOURCES_CHANGED}
-    WHERE id = (SELECT project_id FROM f)
-)
-SELECT id, pg_notify('ydoc', file_id::text || ':' || id::text) FROM ins
-"""
+
+# A diagram source edited live: its browser exports the PDF, whose upload starts the build.
+_EXPORTED = f"%(live)s AND (SELECT path FROM f) ~ '{DIAGRAM_SOURCE}'"
+
+
+def _append_sql(urgent: bool) -> str:
+    return f"""
+    WITH ins AS (
+        INSERT INTO ydoc_updates (file_id, update, origin, user_id, token_id, share_link_id)
+        VALUES (%(file_id)s, %(update)s, %(origin)s, %(user_id)s, %(token_id)s, %(share_link_id)s)
+        RETURNING id, file_id
+    ), f AS (
+        UPDATE project_files SET updated_at = now() WHERE id = %(file_id)s RETURNING project_id, path
+    ), p AS (
+        UPDATE projects
+        SET dirty_at = coalesce(dirty_at, now()), updated_at = now(), {sources_changed(urgent, _EXPORTED)}
+        WHERE id = (SELECT project_id FROM f)
+    )
+    SELECT id, pg_notify('ydoc', file_id::text || ':' || id::text) FROM ins
+    """
+
+
+_APPEND_SQL = {urgent: _append_sql(urgent) for urgent in (False, True)}
 
 _LOAD_SQL = """
 SELECT 0 AS part, state AS data, upto_update_id AS id FROM ydoc_snapshots WHERE file_id = %(f)s
@@ -53,12 +63,15 @@ ORDER BY part, id
 """
 
 
-def append(conn: psycopg.Connection, file_id: str, update: bytes, actor: Actor) -> int:
-    """Store one update; returns its id. Compacts the file's log when it grew long."""
+def append(conn: psycopg.Connection, file_id: str, update: bytes, actor: Actor, urgent: bool = False,
+           live: bool = False) -> int:
+    """Store one update; returns its id. Compacts the file's log when it grew long. ``urgent``: the
+    edit was finished in one go (``builds.auto.is_big_edit``), so the automatic build starts at once;
+    ``live``: it came from an editor's room, so a diagram source's edit waits for its exported PDF."""
     conn.execute(f"SELECT pg_advisory_xact_lock_shared({_LOCK_KEY})", (str(file_id),))
-    row = conn.execute(_APPEND_SQL, {
+    row = conn.execute(_APPEND_SQL[urgent], {
         "file_id": file_id, "update": update, "origin": actor.origin, "user_id": actor.user_id,
-        "token_id": actor.token_id, "share_link_id": actor.share_link_id,
+        "token_id": actor.token_id, "share_link_id": actor.share_link_id, "live": live,
     }).fetchone()
     if pending_count(conn, file_id) > COMPACT_AFTER:
         compact(conn, file_id)

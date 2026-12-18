@@ -1,6 +1,8 @@
 """Guards for automatic builds (``builds.auto``, docs/develop/compile.md "Automatic builds"): a change
-of a project's sources produces a build on the server without any client, debounced (a burst of
-edits gives one build, continuous edits still build after the maximum delay); unchanged sources,
+of a project's sources produces a build on the server without any client; typing is debounced (a
+burst of keystrokes gives one build, continuous typing still builds after the maximum delay), while
+finished changes build at once (guarded in
+``test_builds_a_finished_change_builds_at_once_and_typing_waits_briefly``); unchanged sources,
 ``auto_compile: false`` and projects without a manuscript produce none; opening a stale project
 (reading its build list, view links included) makes the build due at once, a fresh one triggers
 nothing; parallel auto-builders (threads here, processes in production) claim a project once. The
@@ -110,26 +112,36 @@ def test_a_project_without_manuscript_produces_no_build(app, live_text, compiles
     assert _run(pid) == 0 and compiles == [] and _builds(pid) == []
 
 
+def _start_typing(user, pid: str, owner) -> None:
+    """Replace the template (a big edit: built at once), so the next one-character edits are typing."""
+    _edit(user, pid, owner, "typing\n")
+    assert _run(pid) == 1
+
+
 def test_a_burst_of_edits_yields_one_build(app, live_text, compiles):
     owner, user, project = owner_with_project(app)
     pid = project["id"]
-    for i in range(5):
-        _edit(user, pid, owner, f"version {i}\n")
+    _start_typing(user, pid, owner)
+    compiles.clear()
+    for i in range(1, 6):
+        _edit(user, pid, owner, "typing" + "x" * i + "\n")
         assert _run(pid) == 0  # still typing
         time.sleep(QUIET / 3)
     time.sleep(QUIET + 0.1)
     assert _run(pid) == 1 and compiles == [pid]
-    assert _run(pid) == 0 and len(_builds(pid)) == 1
+    assert _run(pid) == 0 and len(_builds(pid)) == 2  # the settled start, then one for the burst
 
 
 def test_continuous_edits_still_build_after_the_maximum_delay(app, live_text, compiles, monkeypatch):
     owner, user, project = owner_with_project(app)
     pid = project["id"]
+    _start_typing(user, pid, owner)
+    compiles.clear()
     monkeypatch.setattr(auto, "MAX_DELAY", 2 * QUIET)
     deadline = time.monotonic() + 6 * QUIET
-    i = 0
+    i = 1
     while not compiles and time.monotonic() < deadline:
-        _edit(user, pid, owner, f"typing {i}\n")
+        _edit(user, pid, owner, "typing" + "x" * i + "\n")
         _run(pid)
         i += 1
         time.sleep(QUIET / 4)  # never quiet for the debounce
