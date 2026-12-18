@@ -7,6 +7,11 @@ metadata, and nothing tells whether another project has the paper. An uploaded P
 the project's own row (a new one, or the one named by ``paper_id``); identifiers found in it are only
 suggestions. Only its analysis is reused when the same bytes were analysed before
 (:mod:`.ingest.handlers`). "Wanted" = a project paper without a ready PDF.
+
+The flag at the start (:func:`starts_confidential`, docs/develop/ingest.md): a member's paper added by
+identifier starts open, an uploaded PDF without a confirmed public identifier confidential, and a paper
+an agent token adds (``by_agent``) confidential unless the agent uploads its PDF itself
+(:func:`settle_awaited_pdf`). Only members flip it later (:func:`set_confidential`).
 """
 
 from __future__ import annotations
@@ -124,24 +129,32 @@ def lookup(conn, project_id: str, *, identifier: str = "", sha256: str = "") -> 
 
 
 def link(conn, project_id: str, paper_id: str, *, user_id: str | None, source: str,
-         confidential: bool = False, note: str = "", bibtex_key: str | None = None,
+         confidential: bool = False, by_agent: bool = False, note: str = "", bibtex_key: str | None = None,
          entry: dict | None = None) -> bool:
-    """Hold ``paper_id`` in the project (True if newly linked); BibTeX data of a re-import is refreshed."""
+    """Hold ``paper_id`` in the project (True if newly linked); BibTeX data of a re-import is refreshed.
+    A new link made by an agent token (``by_agent``) is confidential; without a PDF yet it awaits the
+    agent's (:func:`settle_awaited_pdf`). An existing link keeps its flag."""
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}")
+    awaits = by_agent and not _has_pdf(conn, paper_id)
     row = conn.execute(
-        """INSERT INTO project_papers (project_id, paper_id, added_by, source, confidential, note,
-                                       bibtex_key, entry)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """INSERT INTO project_papers (project_id, paper_id, added_by, source, confidential, awaits_agent_pdf,
+                                       note, bibtex_key, entry)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
            ON CONFLICT (project_id, paper_id) DO UPDATE
            SET bibtex_key = coalesce(EXCLUDED.bibtex_key, project_papers.bibtex_key),
                entry = coalesce(EXCLUDED.entry, project_papers.entry)
            RETURNING (xmax = 0) AS inserted""",
-        (str(project_id), str(paper_id), user_id, source, confidential, note or "", bibtex_key,
-         Jsonb(entry) if entry is not None else None),
+        (str(project_id), str(paper_id), user_id, source, confidential or by_agent, awaits, note or "",
+         bibtex_key, Jsonb(entry) if entry is not None else None),
     ).fetchone()
     conn.execute("UPDATE projects SET updated_at = now() WHERE id = %s", (str(project_id),))
     return bool(row["inserted"])
+
+
+def _has_pdf(conn, paper_id: str) -> bool:
+    row = conn.execute("SELECT current_file_id FROM papers WHERE id = %s", (str(paper_id),)).fetchone()
+    return bool(row and row["current_file_id"])
 
 
 def store_paper(conn, project_id: str, raw: str, *, user_id: str | None,
@@ -162,48 +175,55 @@ def store_paper(conn, project_id: str, raw: str, *, user_id: str | None,
 
 
 def add(conn, project_id: str, raw: str, *, user_id: str | None, title: str = "",
-        source: str = "search", note: str = "") -> Added:
-    """Add a paper by DOI / arXiv id / internal id / title (agents: ``source='agent'``)."""
+        source: str = "search", note: str = "", by_agent: bool = False) -> Added:
+    """Add a paper by DOI / arXiv id / internal id / title (agent tokens: ``by_agent``, confidential)."""
     paper, created = store_paper(conn, project_id, raw, user_id=user_id, title=title)
-    return _hold(conn, project_id, paper, created, user_id=user_id, source=source, note=note)
+    return _hold(conn, project_id, paper, created, user_id=user_id, source=source, note=note,
+                 by_agent=by_agent)
 
 
-def add_by_sha(conn, project_id: str, sha256: str, *, user_id: str | None) -> Added | None:
+def add_by_sha(conn, project_id: str, sha256: str, *, user_id: str | None, by_agent: bool = False,
+               uploaded: bool = False) -> Added | None:
     """The project's own paper whose PDF has this hash (a repeated upload); None otherwise. A hash
-    alone never links another project's paper: the bytes have to be uploaded."""
+    alone never links another project's paper: the bytes have to be uploaded. A new link follows the
+    upload rule when the bytes were ``uploaded``, else the rule for the adder."""
     for pid in papers.own_by_sha256(conn, project_id, sha256.strip().lower()):
-        return _hold(conn, project_id, papers.get(conn, pid), False, user_id=user_id, source="upload")
+        paper = papers.get(conn, pid)
+        return _hold(conn, project_id, paper, False, user_id=user_id, source="upload",
+                     confidential=uploaded and starts_confidential(paper), by_agent=by_agent and not uploaded)
     return None
 
 
 def starts_confidential(paper: dict) -> bool:
-    """Decision 2026-12-11 (docs/PLAN.md §10): a paper added by a public identifier starts
-    non-confidential; an uploaded PDF without a confirmed public identifier (DOI, arXiv id the
-    project entered) starts confidential, so an unpublished manuscript is never handed whole to agent
-    tokens by default. Identifiers found inside a PDF are not confirmed (ADR 3 §2). Editors toggle it."""
+    """The upload rule. Decision 2026-12-11 (docs/PLAN.md §10): an uploaded PDF without a confirmed public
+    identifier (DOI, arXiv id the project entered) starts confidential, so an unpublished manuscript is
+    never handed whole to agent tokens by default. Identifiers found inside a PDF are not confirmed (ADR 3
+    §2). A member's paper added by identifier starts open, an agent token's confidential (2026-12-18,
+    :func:`link`). Members toggle it."""
     return not (paper.get("doi") or paper.get("arxiv_id"))
 
 
 def _hold(conn, project_id: str, paper: dict, created: bool, *, user_id: str | None, source: str,
-          note: str = "", confidential: bool = False, **bib: Any) -> Added:
+          note: str = "", confidential: bool = False, by_agent: bool = False, **bib: Any) -> Added:
     pid = str(paper["id"])
     inserted = link(conn, project_id, pid, user_id=user_id, source=source, note=note,
-                    confidential=confidential, **bib)
+                    confidential=confidential, by_agent=by_agent, **bib)
     return Added(get_for(conn, project_id, pid), reused=False, created=created, already=not inserted)
 
 
 # ── upload ────────────────────────────────────────────────────────────────────────────
 
 
-def upload(conn, project_id: str, data: bytes, *, user_id: str | None, paper_id: str | None = None) -> dict:
+def upload(conn, project_id: str, data: bytes, *, user_id: str | None, paper_id: str | None = None,
+           by_agent: bool = False) -> dict:
     """Add a PDF: with ``paper_id`` it becomes that project paper's PDF; otherwise the same bytes
     uploaded here before give that paper back, else a new confidential row of this project is made
     (identifiers and title found in the file only fill it, as suggestions). Ingest is queued for new
-    files; it reuses the analysis of identical bytes (ADR 3 §2)."""
+    files; it reuses the analysis of identical bytes (ADR 3 §2). ``by_agent``: an agent token uploads."""
     pdf = papers.store_pdf(data)
     if paper_id:
-        return _upload_to(conn, project_id, str(paper_id), pdf, user_id)
-    again = add_by_sha(conn, project_id, pdf.sha, user_id=user_id)
+        return _upload_to(conn, project_id, str(paper_id), pdf, user_id, by_agent)
+    again = add_by_sha(conn, project_id, pdf.sha, user_id=user_id, uploaded=True)
     if again is not None:
         return _upload_result(again, duplicate=True)
     found, title = papers.pdf_hints(pdf.path)
@@ -214,11 +234,13 @@ def upload(conn, project_id: str, data: bytes, *, user_id: str | None, paper_id:
     return _upload_result(added, duplicate=result.duplicate, file_id=result.file_id)
 
 
-def _upload_to(conn, project_id: str, paper_id: str, pdf: papers.StoredPdf, user_id: str | None) -> dict:
+def _upload_to(conn, project_id: str, paper_id: str, pdf: papers.StoredPdf, user_id: str | None,
+               by_agent: bool) -> dict:
     """The PDF of a project paper (e.g. a wanted one); the row is the project's own."""
     if project_paper(conn, project_id, paper_id) is None:
         raise papers.PaperError("unknown paper")
     result = papers.attach_file(conn, paper_id, pdf, user_id=user_id)
+    settle_awaited_pdf(conn, project_id, paper_id, by_agent=by_agent)
     row = get_for(conn, project_id, paper_id)
     return {**row, "file_id": result.file_id, "duplicate": result.duplicate, "reused": False,
             "created": False}
@@ -229,6 +251,20 @@ def _upload_result(added: Added, *, duplicate: bool, file_id: str | None = None)
     current = str(row["current_file_id"]) if row.get("current_file_id") else None
     return {**row, "file_id": file_id or current,
             "duplicate": duplicate, "reused": added.reused, "created": added.created}
+
+
+def settle_awaited_pdf(conn, project_id: str, paper_id: str, *, by_agent: bool) -> None:
+    """The first PDF of a paper an agent token added without one (``awaits_agent_pdf``): uploaded by an
+    agent token, the upload rule sets the flag (:func:`starts_confidential`: open with the DOI/arXiv id
+    entered when it was added), as if it had come in one step; uploaded by a member it stays confidential
+    (often a licensed copy) until a member flips it. Any other paper keeps its flag."""
+    row = conn.execute(
+        "UPDATE project_papers SET awaits_agent_pdf = false WHERE project_id = %s AND paper_id = %s"
+        " AND awaits_agent_pdf RETURNING confidential_locked", (str(project_id), str(paper_id))).fetchone()
+    if row is None or not by_agent or row["confidential_locked"]:
+        return
+    conn.execute("UPDATE project_papers SET confidential = %s WHERE project_id = %s AND paper_id = %s",
+                 (starts_confidential(papers.get(conn, paper_id)), str(project_id), str(paper_id)))
 
 
 # ── change / remove ───────────────────────────────────────────────────────────────────
@@ -261,6 +297,8 @@ def set_confidential(conn, project_id: str, paper_id: str, user_id: str | None, 
         (str(project_id), str(paper_id))).fetchone()
     if row is None or user_id is None:
         return False
+    conn.execute("UPDATE project_papers SET awaits_agent_pdf = false WHERE project_id = %s AND paper_id = %s",
+                 (str(project_id), str(paper_id)))  # a person decided: no agent upload changes it any more
     if not confidentiality.check(row["confidential"], confidential, locked=row["confidential_locked"],
                                  confirm=confirm):
         return False

@@ -100,7 +100,8 @@ after changes and fix every error get_project_diagnostics reports. Never mark cl
 - **Open papers whole, confidential ones in excerpts** (decision 2026-12-11). Papers the project
   holds openly (e.g. public arXiv papers) the agent may read whole: `get_paper_text`,
   `get_paper_pdf`, uncapped excerpts. Papers marked **confidential** (unpublished or under review;
-  a PDF uploaded without DOI/arXiv id starts that way) come only as excerpts of at most
+  a PDF uploaded without DOI/arXiv id starts that way, and so does a paper the agent registers or
+  imports without uploading its PDF itself) come only as excerpts of at most
   `EXTERNAL_MAX_SENTENCES` (10) sentences / `EXTERNAL_MAX_CHARS` (4000) characters, counted against a
   per-user, per-paper budget of `EXTERNAL_BUDGET_CHARS_PER_PAPER` (20000) characters in 24 h, and
   never as PDF or full text: the platform guarantees they never leave in whole. `sqa-refs.bib` read

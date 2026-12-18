@@ -2,14 +2,15 @@
 confidential flag, upload a paper's PDF, import BibTeX, notes, removal. Changes need the ``register``
 scope and the editor role (REORG §3). Tokens see confidential project papers (decision 2026-12-11) but
 never flip that flag; an uploaded PDF without a public identifier starts confidential
-(``project_papers.starts_confidential``)."""
+(``project_papers.starts_confidential``), and so does a paper a token adds without uploading its PDF
+(2026-12-18, ``project_papers.settle_awaited_pdf``)."""
 
 from __future__ import annotations
 
 from ... import bibtex, papers, project_papers
 from ..common import AccessError, Viewer, jsonable
 from ..resolve import get_paper, state_hint
-from ..visibility import hides_confidential
+from ..visibility import hides_confidential, is_token
 from . import limits
 from .common import Result, decode_b64, project, result, tool
 
@@ -50,8 +51,9 @@ def _visible(conn, viewer: Viewer, who, paper_id) -> dict | None:
 
 @tool("upload_paper_pdf", "register",
       "Upload a paper's PDF as base64 (at most 25 MB): with `paper` it becomes that project paper's PDF "
-      "(e.g. one registered without PDF), else the PDF is matched by DOI/arXiv id/title or added as a "
-      "new paper. Analysis runs in the background; poll paper_status.")
+      "(e.g. one you registered without PDF: it then opens if it has its DOI/arXiv id), else the same "
+      "bytes give their paper back or a new confidential paper is added (identifiers in the file are only "
+      "suggestions). Analysis runs in the background; poll paper_status.")
 def upload_paper_pdf(conn, viewer: Viewer, content_base64: str, paper: str | None = None) -> Result:
     _row_, who = project(conn, viewer, "editor", manuscript=False)
     data = decode_b64(content_base64)
@@ -59,7 +61,8 @@ def upload_paper_pdf(conn, viewer: Viewer, content_base64: str, paper: str | Non
         limits.check_uploads(conn, viewer.user_id, logged_already=False)
     target = str(get_paper(conn, viewer, paper)["id"]) if paper else None
     try:
-        out = project_papers.upload(conn, who.project_id, data, user_id=viewer.user_id, paper_id=target)
+        out = project_papers.upload(conn, who.project_id, data, user_id=viewer.user_id, paper_id=target,
+                                    by_agent=is_token(viewer))
     except papers.PaperError as exc:
         raise AccessError(str(exc), "invalid", 415 if "PDF" in str(exc) else 404) from exc
     _regenerate(conn, who.project_id)
@@ -71,13 +74,15 @@ def upload_paper_pdf(conn, viewer: Viewer, content_base64: str, paper: str | Non
 
 @tool("import_bibtex", "register",
       "Import BibTeX entries into the project's literature: matched papers are linked (keeping the "
-      "entry's key), new ones registered without PDF; ambiguous entries are skipped. Counts.")
+      "entry's key), new ones registered without PDF and confidential until you upload their PDF; "
+      "ambiguous entries are skipped. Counts.")
 def import_bibtex(conn, viewer: Viewer, text: str) -> Result:
     _row_, who = project(conn, viewer, "editor", manuscript=False)
     if len(str(text or "").encode("utf-8", "ignore")) > bibtex.MAX_BIBTEX_BYTES:
         raise AccessError("BibTeX text is too large", "too_large", 413)
     try:
-        counts = bibtex.commit(conn, who.project_id, str(text or ""), user_id=viewer.user_id)
+        counts = bibtex.commit(conn, who.project_id, str(text or ""), user_id=viewer.user_id,
+                               by_agent=is_token(viewer))
     except bibtex.BibtexError as exc:
         raise AccessError(str(exc), "invalid", 422) from exc
     _regenerate(conn, who.project_id)
@@ -127,5 +132,5 @@ def assign_citation_key(conn, viewer: Viewer, paper: str, key: str | None = None
     except AccessError:
         paper_id, identifier = None, paper
     out = refs.add(conn, who.project_id, user_id=viewer.user_id, paper_id=paper_id, identifier=identifier,
-                   key=key, external=hides_confidential(viewer))
+                   key=key, external=hides_confidential(viewer), by_agent=is_token(viewer))
     return result(who, out)

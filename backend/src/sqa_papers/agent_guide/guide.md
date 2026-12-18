@@ -61,7 +61,8 @@ try again.
   non-confidentially (e.g. a public arXiv paper) can be read whole: `get_paper_text` (every item in
   reading order, paginated) and `get_paper_pdf`, and the excerpt tools are not capped for it. A paper
   marked **confidential** in the project (`confidential: true` in `list_project_papers`; uploaded PDFs
-  without a DOI/arXiv id start that way) is reachable only as excerpts: text answers carry at most
+  without a DOI/arXiv id start that way, and so do papers you add without uploading their PDF yourself,
+  see "The project's literature") is reachable only as excerpts: text answers carry at most
   `EXTERNAL_MAX_SENTENCES` sentences and `EXTERNAL_MAX_CHARS` characters (`truncated: true` when cut)
   and count against a per-user (all their tokens), per-paper 24 h budget
   (`EXTERNAL_BUDGET_CHARS_PER_PAPER`) and, over all time, at most a quarter of the paper's text (the
@@ -108,7 +109,7 @@ try again.
 |---|---|---|---|
 | `get_agent_guide` | any | – | this guide (`guide`, Markdown) and its REST `url` |
 | `find_paper` | read | `query`, `limit` | the project's papers (ref, title, authors, year, state, link) |
-| `register_paper` | register | `identifier` | adds the paper to the project: paper, `created`, hint |
+| `register_paper` | register | `identifier` | adds the paper to the project (confidential until you upload its PDF yourself): paper, `created`, hint |
 | `paper_status` | read | `paper` | state, hint (`missing_layers`, `note` for a partial analysis) |
 | `paper_overview` | read | `paper` | metadata, abstract, outline, item counts (`missing_layers`, `note`) |
 | `list_figures` / `list_tables` / `list_equations` | read | `paper` | key, label, caption/LaTeX, page |
@@ -338,13 +339,21 @@ Literature tools see all of the project's papers (`confidential` marks the ones 
 capped excerpts); only members flip that flag. Adding and changing needs the `register` scope and
 the editor role.
 
+**A paper you add starts confidential unless you upload its PDF yourself.** `register_paper`,
+`import_bibtex` and `assign_citation_key` with a DOI/arXiv id add papers without PDF; they start
+confidential, because a PDF a member uploads for them later (often a licensed copy) must not reach
+agents whole by default. If you can get the PDF, upload it with `upload_paper_pdf(paper=…)`: then
+the upload rule decides, so a paper you registered by DOI or arXiv id opens (read it whole), one
+registered by title only stays confidential. A PDF a member uploads keeps the paper confidential until
+a member opens it, and a member's decision is never changed by a later upload of yours.
+
 | Tool | Scope | Arguments | Returns |
 |---|---|---|---|
 | `get_paper_text` | read | `paper`, `start`, `limit` | a non-confidential paper's full text: every item (sections, sentences, figures, tables, equations, references) in reading order with key, page, address; `next_start` continues |
 | `get_paper_pdf` | read | `paper` | a non-confidential paper's PDF, base64 (≤ 50 MB); also `GET <base>/api/v1/agent/paper.pdf?paper=…` |
 | `list_project_papers` | read | `state`, `q` | the literature: ref, title, authors, year, state (`registered` = PDF missing), BibTeX key, note, claim count |
-| `upload_paper_pdf` | register | `content_base64`, `paper` | the PDF of a project paper (`paper`), or a new/matched paper; analysis runs in the background (`paper_status`) |
-| `import_bibtex` | register | `text` | links matched papers, registers new ones (without PDF), skips ambiguous ones; counts |
+| `upload_paper_pdf` | register | `content_base64`, `paper` | the PDF of a project paper (`paper`; one you added without PDF opens if it has its DOI/arXiv id), or a new paper (confidential) or the one with the same bytes; analysis runs in the background (`paper_status`) |
+| `import_bibtex` | register | `text` | links matched papers, registers new ones (without PDF, confidential), skips ambiguous ones; counts |
 | `set_paper_note` | register | `paper`, `note` | the project's note on a paper |
 | `remove_project_paper` | register | `paper` | removes the paper from the project (its key stays reserved) |
 | `list_unresolved_citations` | projects:read | – | `\cite` keys no .bib file defines, with their sites (path, line) |

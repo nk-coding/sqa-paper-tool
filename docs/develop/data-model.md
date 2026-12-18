@@ -63,7 +63,8 @@ projects' versions name the same blob by its hash.
 ## Projects hold the papers, audit
 
 People see papers only through
-`project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `confidential_locked`, `note`,
+`project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `confidential_locked`,
+`awaits_agent_pdf`, `note`,
 imported BibTeX `bibtex_key`/`entry`): a member sees the papers of their projects, agent tokens
 (`api_tokens.project_id`) all papers of their project (confidential ones only as capped excerpts)
 and share-link guests only the non-confidential ones (`sqa_papers.access.visibility`).
@@ -106,6 +107,11 @@ allowances such as a share link's compiles ([Accounts → Share links](./auth#sh
 invariants). Only people with the editor role flip them, never agent tokens or share-link guests
 (`projects/confidentiality.py`, ADR 3 §3):
 
+- **The start value** depends on how the paper entered ([Ingest](./ingest#the-confidential-flag-at-the-start)):
+  open when a member adds it by identifier, confidential for an upload without a confirmed DOI/arXiv id
+  and for a paper an agent token adds without its PDF. `awaits_agent_pdf`
+  (`035_agent_added_papers_await_their_pdf.sql`) marks the latter until its first PDF: the agent's own
+  upload applies the upload rule, a member's keeps it confidential; a person's flip clears the mark.
 - **Un-flagging is confirmed.** `PATCH …/papers/{id}` and `PATCH …/sources/{source}` with
   `confidential: false` answer 409 `confirm_required` unless the body also says `confirm: true`; the
   browser asks first and names what then sees it (git clones and pushes, project zips, share-link

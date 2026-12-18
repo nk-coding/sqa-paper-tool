@@ -166,13 +166,16 @@ ROWS: tuple[Row, ...] = (
        tools=["list_project_papers", "find_paper", "paper_status"],
        routes=["GET /papers", "GET /papers/{paper_id}"]),
     _r("lit.add", "Literature", TOOL, "Add by DOI, arXiv id or title",
-       "The project's own row from the public metadata lookup (ADR 3 §2); only identifiers leave the house.",
+       "The project's own row from the public metadata lookup (ADR 3 §2); only identifiers leave the house. "
+       "Starts confidential unless the agent uploads its PDF itself ([Ingest](./ingest#the-confidential-flag-"
+       "at-the-start)).",
        tools=["register_paper"], routes=["POST /papers", "POST /papers/lookup"]),
     _r("lit.upload", "Literature", TOOL, "Upload a paper's PDF",
        "Rate-limited per user; a PDF starts confidential unless the project entered its DOI/arXiv id.",
        tools=["upload_paper_pdf"], routes=["POST /papers/upload"]),
     _r("lit.bibtex", "Literature", TOOL, "Import BibTeX",
-       "Ambiguous entries are skipped (a person resolves them in the dialog).",
+       "Ambiguous entries are skipped (a person resolves them in the dialog). Newly held papers start "
+       "confidential, as with `register_paper`.",
        tools=["import_bibtex"], routes=["POST /papers/bibtex/preview", "POST /papers/bibtex/import"]),
     _r("lit.note", "Literature", TOOL, "Note on a paper", "Project text, not paper text.",
        tools=["set_paper_note"], routes=["PATCH /papers/{paper_id}"]),

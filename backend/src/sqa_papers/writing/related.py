@@ -41,10 +41,12 @@ def held(conn, project_id: str, identifier: str, *, external: bool = False) -> d
 
 
 def add_by_identifier(conn, project_id: str, identifier: str, *, user_id: str | None, source: str,
-                      external: bool = False, regenerate: bool = True) -> tuple[dict, bool]:
+                      external: bool = False, regenerate: bool = True,
+                      by_agent: bool = False) -> tuple[dict, bool]:
     """``(paper, added)`` for a DOI/arXiv id/title: the project's own paper, else a newly held one (no
-    PDF yet = missing in Related work). External callers never reach a paper the project holds
-    confidentially; nothing tells whether or where the paper exists elsewhere."""
+    PDF yet = missing in Related work; added by an agent token, ``by_agent``: confidential). External
+    callers never reach a paper the project holds confidentially; nothing tells whether or where the
+    paper exists elsewhere."""
     from .. import project_papers
     from . import refs
 
@@ -57,7 +59,8 @@ def add_by_identifier(conn, project_id: str, identifier: str, *, user_id: str | 
             raise AccessError(f"Paper {raw!r} not found", "not_found", 404)
         return mine, False
     try:
-        added = project_papers.add(conn, str(project_id), raw, user_id=user_id, source=source)
+        added = project_papers.add(conn, str(project_id), raw, user_id=user_id, source=source,
+                                   by_agent=by_agent)
     except papers.PaperError as exc:
         raise AccessError(str(exc), "bad_identifier", 400) from exc
     if regenerate:

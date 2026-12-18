@@ -39,7 +39,7 @@ def add_to_bib(body: BibAdd, who: Who = Depends(EDITOR)) -> dict:
     with access_errors(), db.connection() as conn:
         return refs.add(conn, who.project_id, user_id=who.user_id,
                         paper_id=str(body.paper_id) if body.paper_id else None, identifier=body.identifier,
-                        key=body.key, external=who.is_external)
+                        key=body.key, external=who.is_external, by_agent=bool(who.token_id))
 
 
 @router.get("/bib/unresolved")

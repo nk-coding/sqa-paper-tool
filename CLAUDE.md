@@ -41,7 +41,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   token call is written to `audit_log`. Share-link guests never see confidential papers; git clones,
   zips and `sqa-refs.bib` stay without them (the compiled PDF/log may cite them, deliberately). An
   uploaded PDF without a confirmed public identifier starts confidential (identifiers found inside
-  the PDF are only suggestions); only members flip the flag.
+  the PDF are only suggestions), and so does a paper an agent token adds without uploading its PDF
+  itself; only members flip the flag.
 - **Each project owns its paper rows** (ADR 3 §2, `papers.project_id`, triggers in migration 020): no
   write from one project changes what another sees; only the analysis of byte-identical files is
   reused across projects (copied by sha256).

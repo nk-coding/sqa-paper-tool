@@ -93,7 +93,10 @@ tokens: non-confidential project papers; share-link guests: never), `access.budg
   deliberate (the manuscript is the project's own output). Git clones, zip downloads and
   `sqa-refs.bib` read as a file stay the external view without them.
 - New uploads: `project_papers.starts_confidential` — a PDF without a public identifier (DOI,
-  arXiv id) starts confidential; papers added by identifier start open. Tokens never flip the flag.
+  arXiv id) starts confidential; papers a member adds by identifier start open, papers a token adds
+  without uploading their PDF itself confidential (a member's later upload keeps them so; the token's
+  own upload applies the upload rule: [Ingest](./ingest#the-confidential-flag-at-the-start)). Tokens
+  never flip the flag.
 - Every call writes an `audit_log` row with its `project_id`, visible to the token owner (the
   token's call log in the project settings) and administrators. See [Audit](#audit).
 

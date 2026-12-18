@@ -91,13 +91,14 @@ def add_paper(body: AddBody, viewer: ProjectViewer = Depends(EDITOR)) -> dict:
     try:
         with db.connection() as conn:
             if body.sha256:
-                added = project_papers.add_by_sha(conn, viewer.project_id, body.sha256, user_id=_uid(viewer))
+                added = project_papers.add_by_sha(conn, viewer.project_id, body.sha256, user_id=_uid(viewer),
+                                                  by_agent=bool(viewer.token_id))
                 if added is None:
                     raise api_error(404, "no paper of this project has this PDF; upload it instead")
             elif body.identifier.strip() or body.title.strip():
                 added = project_papers.add(conn, viewer.project_id, body.identifier.strip() or body.title,
                                            user_id=_uid(viewer), title=body.title, source=source,
-                                           note=body.note)
+                                           note=body.note, by_agent=bool(viewer.token_id))
             else:
                 raise api_error(422, "send identifier, title or sha256")
             _changed(conn, viewer.project_id)
@@ -128,9 +129,10 @@ async def _read_limited(file: UploadFile) -> bytes:
     return bytes(buf)
 
 
-def _upload(project_id: str, data: bytes, user_id: str | None, paper_id: str | None) -> dict:
+def _upload(project_id: str, data: bytes, user_id: str | None, paper_id: str | None, by_agent: bool) -> dict:
     with db.connection() as conn:
-        row = project_papers.upload(conn, project_id, data, user_id=user_id, paper_id=paper_id)
+        row = project_papers.upload(conn, project_id, data, user_id=user_id, paper_id=paper_id,
+                                    by_agent=by_agent)
         _changed(conn, project_id)
     return jsonable(row)
 
@@ -142,7 +144,7 @@ async def upload(file: Annotated[UploadFile, File()], paper_id: Annotated[UUID |
     data = await _read_limited(file)
     try:
         return await run_in_threadpool(_upload, viewer.project_id, data, _uid(viewer),
-                                       str(paper_id) if paper_id else None)
+                                       str(paper_id) if paper_id else None, bool(viewer.token_id))
     except papers.PaperError as exc:
         raise api_error(415 if "PDF" in str(exc) else 404, str(exc)) from exc
 
@@ -225,7 +227,7 @@ async def bibtex_preview(request: Request, viewer: ProjectViewer = Depends(EDITO
     return {"rows": rows, "text": text}
 
 
-def _import(project_id: str, body: dict, user_id: str | None) -> dict:
+def _import(project_id: str, body: dict, user_id: str | None, by_agent: bool) -> dict:
     """``keys`` = entries to import (others skipped); ``decisions`` = key → paper id | new | skip."""
     text = _text_of(body)
     decisions = {str(k): str(v) for k, v in (body.get("decisions") or {}).items()}
@@ -236,7 +238,8 @@ def _import(project_id: str, body: dict, user_id: str | None) -> dict:
                 wanted = {str(k) for k in keys}
                 for entry in bibtex.parse_entries(text):
                     decisions.setdefault(entry.key, "auto" if entry.key in wanted else "skip")
-            counts = bibtex.commit(conn, project_id, text, user_id=user_id, decisions=decisions)
+            counts = bibtex.commit(conn, project_id, text, user_id=user_id, decisions=decisions,
+                                   by_agent=by_agent)
             _changed(conn, project_id)
             return counts
     except bibtex.BibtexError as exc:
@@ -246,7 +249,7 @@ def _import(project_id: str, body: dict, user_id: str | None) -> dict:
 @router.post("/papers/bibtex/import")
 async def bibtex_import(request: Request, viewer: ProjectViewer = Depends(EDITOR)) -> dict:
     body = await _bibtex_body(request)
-    return await run_in_threadpool(_import, viewer.project_id, body, _uid(viewer))
+    return await run_in_threadpool(_import, viewer.project_id, body, _uid(viewer), bool(viewer.token_id))
 
 
 # ── reader (members only) ─────────────────────────────────────────────────────────────

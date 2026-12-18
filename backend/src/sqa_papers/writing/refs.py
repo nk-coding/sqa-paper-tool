@@ -316,7 +316,7 @@ def keys_to_papers(conn, project_id: str, keys: list[str]) -> dict[str, str]:
 
 
 def _project_paper(conn, project_id: str, paper_id: str | None, identifier: str | None,
-                   user_id: str | None, external: bool) -> dict:
+                   user_id: str | None, external: bool, by_agent: bool) -> dict:
     """The paper to cite: one of the project's papers (``paper_id``) or one added by identifier
     (registered or reused, see :func:`related.add_by_identifier`). Confidential project papers are
     unknown to external callers."""
@@ -327,7 +327,8 @@ def _project_paper(conn, project_id: str, paper_id: str | None, identifier: str 
     if not (identifier or "").strip():
         raise AccessError("paper_id or identifier is required", "invalid", 422)
     paper, _added = related.add_by_identifier(conn, project_id, identifier or "", user_id=user_id,
-                                              source="search", external=external, regenerate=False)
+                                              source="search", external=external, regenerate=False,
+                                              by_agent=by_agent)
     return paper
 
 
@@ -363,13 +364,14 @@ def claim_key(conn, project_id: str, paper_id: str, key: str) -> None:
 
 
 def add(conn, project_id: str, *, user_id: str | None, paper_id: str | None = None,
-        identifier: str | None = None, key: str | None = None, external: bool = False) -> dict:
+        identifier: str | None = None, key: str | None = None, external: bool = False,
+        by_agent: bool = False) -> dict:
     """Cite a paper in the project → ``{key, paper_id, paper_ref}``; by identifier it becomes a project
-    paper first (registered, or reused from the store).
+    paper first (registered, or reused from the store; an agent token's, ``by_agent``, confidential).
 
     ``key`` asks for exactly that key (see :func:`claim_key`). A paper already cited through a user
     .bib entry keeps that key. External callers (tokens, guests) cannot reach confidential papers."""
-    paper = _project_paper(conn, project_id, paper_id, identifier, user_id, external)
+    paper = _project_paper(conn, project_id, paper_id, identifier, user_id, external, by_agent)
     pid = str(paper["id"])
     if key:
         claim_key(conn, project_id, pid, key.strip())

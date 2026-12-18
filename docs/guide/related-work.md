@@ -59,8 +59,11 @@ Mark a paper as **confidential** (lock icon on its row, switch in the reader) wh
 unpublished or under review. A confidential paper is never offered for reuse to other
 projects and is invisible to guests of share links. The project's agent tokens reach it only
 in capped excerpts (never whole, never the PDF), while they may read the other papers of the
-project whole. A PDF you upload without a DOI or arXiv id starts confidential. The built-in chat
-of the project can still read everything.
+project whole. A PDF you upload without a DOI or arXiv id starts confidential, and so does a paper
+an agent token adds without bringing its PDF: when you upload the PDF for it (perhaps your library's
+licensed copy), it stays confidential until you open it. If the agent uploads the PDF itself, the paper
+opens when the agent added it by DOI or arXiv id. The built-in chat of the project can still read
+everything.
 
 Editors may make a confidential paper open again. The app asks first and names what then sees it:
 git clones and pushes, project zips, share-link guests and agent tokens (whole, not excerpts). Every

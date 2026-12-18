@@ -111,6 +111,38 @@ embeddings to the new version (`sqa_copy_file_analysis`, migration 020; `ingest.
 That reveals nothing: the uploader holds the same bytes. The paper row's metadata is never taken from
 the other file's paper. Guard: `test_an_upload_lands_on_the_projects_own_row_and_reuses_only_identical_analysis.py`.
 
+## The confidential flag at the start
+
+How a paper enters a project decides its `project_papers.confidential` (CLAUDE.md invariants; the flag
+itself: [Data model](./data-model#the-confidential-flag)). Afterwards only members flip it.
+
+| How it enters | Starts |
+|---|---|
+| A member adds it by DOI, arXiv id or title (search, BibTeX import, the references quick fix) | open |
+| Anyone uploads a PDF as a new paper (`project_papers.starts_confidential`, the upload rule) | confidential unless the row has a confirmed DOI/arXiv id; ids found in the file are suggestions, so a new upload is confidential |
+| An agent token adds it without its PDF (`register_paper`, `POST …/papers`, `import_bibtex`, `assign_citation_key` with an identifier; decision 2026-12-18) | confidential |
+
+**Why agents' papers start confidential.** An agent that registers a paper without its PDF cannot vouch
+for the PDF that arrives later: usually a member uploads it, often a licensed publisher copy, and an
+open paper would then go to every agent token whole. So such a link carries `awaits_agent_pdf`
+(migration 035) while the paper has no PDF, and the first PDF settles it
+(`project_papers.settle_awaited_pdf`):
+
+- **The agent uploads it itself** (`upload_paper_pdf` with `paper`, or `POST …/papers/upload` with
+  `paper_id` from a token): the upload rule decides, as if the paper had come in one step. With the
+  DOI or arXiv id the agent registered it by the paper opens; with only a title it stays confidential.
+- **A member uploads it**: it stays confidential until a member flips it (confirmed and audited).
+- **A member flips the flag** (either way) before that: the person's decision stands, a later agent
+  upload changes nothing.
+- **A member adds the same paper again**: nothing changes (the project holds it already); adding is no
+  flip.
+
+There is no automatic open-access fetch: a PDF arrives only by an upload (a member's or an agent's). If
+one is ever added, the worker is not an agent that vouches for the bytes, so it must leave the flag as
+it is (like a member's upload). Existing links kept their flag when the rule came in. Guards:
+`test_a_paper_an_agent_adds_without_its_pdf_starts_confidential.py`,
+`test_an_agent_that_uploads_the_pdf_itself_gets_the_upload_rule.py`.
+
 ## When GROBID is unreachable
 
 GROBID runs before Docling, so retrying costs little. `ingest.grobid` tells two failures apart:

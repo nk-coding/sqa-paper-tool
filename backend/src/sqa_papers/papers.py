@@ -391,11 +391,13 @@ def _move_links(conn, src_id: str, dst_id: str) -> None:
     """Project links, keys and evidence of ``src`` follow it to ``dst`` (dst's own rows win)."""
     conn.execute(
         """INSERT INTO project_papers (project_id, paper_id, added_by, added_at, source, confidential,
-                                       note, bibtex_key, entry)
-           SELECT project_id, %s, added_by, added_at, source, confidential, note, bibtex_key, entry
+                                       awaits_agent_pdf, note, bibtex_key, entry)
+           SELECT project_id, %s, added_by, added_at, source, confidential, awaits_agent_pdf, note,
+                  bibtex_key, entry
              FROM project_papers WHERE paper_id = %s
            ON CONFLICT (project_id, paper_id) DO UPDATE
-           SET confidential = project_papers.confidential OR EXCLUDED.confidential""",
+           SET confidential = project_papers.confidential OR EXCLUDED.confidential,
+               awaits_agent_pdf = project_papers.awaits_agent_pdf AND EXCLUDED.awaits_agent_pdf""",
         (dst_id, src_id),
     )
     conn.execute("UPDATE project_bib_keys SET paper_id = %s WHERE paper_id = %s", (dst_id, src_id))
@@ -414,5 +416,5 @@ def add_to_project(conn, project_id: str, raw: str, *, user_id: str | None, sour
     Delegates to :func:`sqa_papers.project_papers.add`; raises ``PaperError`` for unusable input."""
     from . import project_papers
 
-    added = project_papers.add(conn, project_id, raw, user_id=user_id, source=source)
+    added = project_papers.add(conn, project_id, raw, user_id=user_id, source=source, by_agent=bool(token_id))
     return get(conn, added.row["id"]), added.reused

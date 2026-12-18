@@ -2,7 +2,8 @@
 gets a paper its project holds non-confidentially whole (full text, PDF, no caps or budget, still
 audited); a confidential project paper only in capped, budgeted excerpts — no full text, no PDF, and
 paging through it runs into the budget; share-link guests still never see confidential papers; an
-uploaded PDF without a public identifier starts confidential."""
+uploaded PDF without a public identifier starts confidential, and so does a paper a token adds without
+its PDF (test_a_paper_an_agent_adds_without_its_pdf_starts_confidential.py)."""
 # ruff: noqa: F811
 
 from db_fixtures import agent_client, app, override, signed_in, temp_db, tiny_pdf  # noqa: F401
@@ -114,4 +115,4 @@ def test_an_uploaded_pdf_without_a_public_identifier_starts_confidential(app):
             "SELECT paper_id, confidential FROM project_papers WHERE project_id = %s", (pid,))}
     assert flags[str(plain.json()["id"])] is True
     assert flags[str(arxiv.json()["id"])] is True  # an id found in the PDF is no confirmed id (ADR 3 §2)
-    assert flags[str(added.json()["paper_id"])] is False
+    assert flags[str(added.json()["paper_id"])] is True  # an agent added it without its PDF (2026-12-18)

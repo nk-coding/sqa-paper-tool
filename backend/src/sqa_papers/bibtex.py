@@ -311,12 +311,13 @@ def preview(conn, project_id: str, text: str) -> list[dict[str, Any]]:
 
 
 def commit(conn, project_id: str, text: str, *, user_id: str | None,
-           decisions: dict[str, str] | None = None) -> dict[str, int]:
+           decisions: dict[str, str] | None = None, by_agent: bool = False) -> dict[str, int]:
     """Import entries into a project (``project_papers`` source ``bibtex`` with key and entry).
 
     ``decisions`` maps an entry key to a paper id, ``"new"``, ``"skip"`` or ``"auto"`` (existing
     paper if matched, else new); ambiguous entries without a decision are skipped. New papers
-    are registered and show as missing PDF in the project.
+    are registered and show as missing PDF in the project; newly held ones an agent token imports
+    (``by_agent``) start confidential (``project_papers.link``).
     """
     decisions = decisions or {}
     counts = {"added": 0, "created": 0, "skipped": 0}
@@ -334,7 +335,7 @@ def commit(conn, project_id: str, text: str, *, user_id: str | None,
         if choice == "new":
             choice, created = _paper_for_entry(conn, project_id, entry, row, user_id)
             counts["created"] += int(created)
-        project_papers.link(conn, project_id, choice, user_id=user_id, source="bibtex",
+        project_papers.link(conn, project_id, choice, user_id=user_id, source="bibtex", by_agent=by_agent,
                             bibtex_key=entry.key, entry={"type": entry.type, "fields": entry.fields})
         counts["added"] += 1
     return counts

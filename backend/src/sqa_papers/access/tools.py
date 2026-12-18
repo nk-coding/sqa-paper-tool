@@ -257,8 +257,9 @@ def find_paper(conn, viewer: Viewer, query: str, limit: int = 10) -> Result:
 
 
 @tool("register_paper", "register",
-      "Add a paper to the project by DOI/arXiv id (or title). Without PDF it shows as missing in the "
-      "project's related work for a human to upload; check paper_status later.")
+      "Add a paper to the project by DOI/arXiv id (or title). It starts confidential (capped excerpts "
+      "only) unless you upload its PDF yourself with upload_paper_pdf(paper=…); without PDF it shows as "
+      "missing in the project's related work for a human to upload; check paper_status later.")
 def register_paper(conn, viewer: Viewer, identifier: str) -> Result:
     from ..writing import related
 
@@ -266,7 +267,8 @@ def register_paper(conn, viewer: Viewer, identifier: str) -> Result:
         raise AccessError("This token has no project.", "forbidden", 403)
     _project(conn, viewer, "editor", manuscript=False)  # adding papers needs the editor role (REORG §3)
     paper, added = related.add_by_identifier(conn, viewer.project_id, identifier, user_id=viewer.user_id,
-                                             source="agent", external=visibility.hides_confidential(viewer))
+                                             source="agent", external=visibility.hides_confidential(viewer),
+                                             by_agent=visibility.is_token(viewer))
     data = {**_brief(viewer, paper), "created": added, "hint": state_hint(paper["state"])}
     return Result(jsonable(data))
 
