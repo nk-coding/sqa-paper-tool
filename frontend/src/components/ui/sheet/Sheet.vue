@@ -14,7 +14,7 @@
  * - Slots: default (scrolls), `actions` (beside the title), `footer` (pinned below the content, e.g. a
  *   reply box).
  */
-import { computed, ref, type HTMLAttributes } from "vue";
+import { computed, ref, watch, type HTMLAttributes } from "vue";
 import { useI18n } from "vue-i18n";
 import { X } from "@lucide/vue";
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
@@ -57,9 +57,14 @@ function up() {
     if (!drag) return;
     const d = drag;
     drag = null;
+    // A sheet let go far enough leaves from where the finger left it: the offset stays through the exit
+    // (the out animation's transform adds to it), else the sheet would jump back up first.
     if (closesOnRelease(offset.value, panelEl()?.offsetHeight ?? 0, d.prev, d.last)) open.value = false;
-    offset.value = 0;
+    else offset.value = 0;
 }
+watch(open, (v) => {
+    if (v) offset.value = 0;
+});
 
 /** The sheet itself takes the focus on opening (see above), so the trap starts inside it. */
 function focusPanel(e: Event) {

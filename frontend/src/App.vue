@@ -25,7 +25,9 @@ const rail = computed(() => !!auth.me && !phone.value && route.matched.length > 
 </script>
 
 <template>
-    <TooltipProvider :delay-duration="300">
+    <!-- A hint opens on hover, a long press or KEYBOARD focus only: focus a dialog gives back to its
+         trigger, or a tap's late focus on a phone, would open it with nothing to close it (TooltipTrigger). -->
+    <TooltipProvider :delay-duration="300" ignore-non-keyboard-focus>
         <div class="flex h-dvh w-full bg-desk">
             <AppRail v-if="rail" />
             <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell || route.meta.detached ? '' : rail ? SHELL_PAD : phone ? 'px-1.5 pb-1.5' : 'p-1.5'">
