@@ -78,7 +78,9 @@ test("a selected review item is marked over its words in the PDF, and the margin
     // Deselecting clears the mark.
     await margin(page).locator("[data-margin-card][data-focused]").waitFor();
     const body = margin(page).locator("[data-margin-card]").first().locator("xpath=../..");
-    await body.click({ position: { x: 4, y: 4 } });
+    // Top right: the margin's left edge is its resize sash (MarginResizeHandle).
+    const box = await body.boundingBox();
+    await body.click({ position: { x: box!.width - 4, y: 4 } });
     await expect(margin(page).locator("[data-margin-position]")).toHaveText("–/2");
     await expect(marks(page)).toHaveCount(0);
 
