@@ -43,3 +43,24 @@ before, whatever their level.
 
 Only members receive notifications. Visitors through a share link (signed in or not) and agent tokens
 never do.
+
+## By mail or in Rocket.Chat
+
+If the server has them switched on, notifications can also reach you by mail or as a Rocket.Chat
+message from the bot: Settings (the gear) → *Notifications*. Each channel shows whether it is
+*verified*, *waiting for confirmation*, *paused* or *not enabled on this server*.
+
+- **Mail** goes to your directory address, which counts as confirmed. To use another address, type it
+  and save: it gets a confirmation link, and nothing else, until you open the link while signed in.
+  Clear the field to go back to the directory address.
+- **Rocket.Chat**: type your Rocket.Chat username and save; the bot sends you a 6-digit code, which you
+  type in the same place within 15 minutes.
+- **How often**: *Soon* (default) bundles one project's updates once nothing new came for 10 minutes (2
+  for a mention), at the latest after an hour; *Hourly* and *Daily* (at the hour you pick, in your time
+  zone) send one digest for all projects; *Off* sends nothing.
+
+What you already read in the app is not sent. A message says who did what where, quotes the comment,
+suggestion, claim or note (up to 1,000 characters) and links to it; it never contains paper text. At
+most 12 messages an hour reach you per channel. Each mail has a link to stop these mails at once. If a
+channel keeps failing, it pauses and says why; saving it again resumes it. The project's
+*Notifications* section shows where your messages go.

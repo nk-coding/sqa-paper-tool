@@ -2,7 +2,7 @@
  * The settings dialogs are addressed by a query parameter of the page they open over
  * (decision 2026-12-11: settings are dialogs, not pages), so they stay deep-linkable:
  *
- * - `?settings=account|appearance|tokens` — the global settings (SettingsDialog, App.vue);
+ * - `?settings=account|notifications|appearance|tokens` — the global settings (SettingsDialog, App.vue);
  *   the old `/settings[/<section>]` redirects to the current page with it.
  * - `?projectSettings=general|manuscript|review|notifications|tokens|danger` — a project's settings
  *   (ProjectSettingsDialog, project rail); the old `/p/:id/settings[/<section>]` redirects to the project with it.
@@ -11,7 +11,7 @@ import { computed, type Component } from "vue";
 import { useRoute, useRouter, type LocationQuery, type RouteLocationRaw } from "vue-router";
 
 export const SETTINGS_QUERY = "settings";
-export const SETTINGS_SECTIONS = ["account", "appearance", "tokens"] as const;
+export const SETTINGS_SECTIONS = ["account", "notifications", "appearance", "tokens"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const PROJECT_SETTINGS_QUERY = "projectSettings";

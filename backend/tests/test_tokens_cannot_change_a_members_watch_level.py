@@ -1,6 +1,7 @@
 """Guard (ADR 6 §3, §9; agent-parity row ``project.notify_level``): the watch level is the member's own
 setting. A token of the member can neither read nor change it, nor can a share-link visitor; the member
-changes only their own, and the inbox lives behind the session (tokens get 401)."""
+changes only their own, and the inbox and the delivery channels live behind the session (tokens get
+401)."""
 # ruff: noqa: F811
 
 from db_fixtures import agent_client, app, temp_db  # noqa: F401
@@ -21,6 +22,8 @@ def test_a_token_can_neither_read_nor_change_its_users_watch_level(app):
     assert anna.get(url).json() == {"level": "participating"}
     assert token.get("/api/me/notifications").status_code == 401
     assert token.post("/api/me/notifications/read", json={"all": True}).status_code == 401
+    assert token.get("/api/me/notify-channels").status_code == 401
+    assert token.put("/api/me/notify-channels/mail", json={"cadence": "off"}).status_code == 401
 
 
 def test_a_member_sets_only_their_own_level_and_share_links_are_refused(app):

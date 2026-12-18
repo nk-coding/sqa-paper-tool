@@ -37,7 +37,8 @@ guests and agent tokens do not sign in and are unaffected by the mode.
 - **Closed by default**: route modules import their gate from `sqa_papers.api.deps`:
   `current_user`, `require_admin`, `agent_principal` + `require_scope("read"|"register"|"verify")`,
   or `public` (only `/api/health`, `/api/auth/{login,logout,config}` and
-  `/api/auth/oidc/{login,callback}`). A guard test walks all
+  `/api/auth/oidc/{login,callback}`, and the signed one-click unsubscribe of notification mails
+  `/api/notify/unsubscribe`, [notifications](./notifications.md)). A guard test walks all
   routes and fails on an unguarded one. FastAPI 0.167 wraps included routers, so
   `app.routes` holds no `APIRoute`s — walk them with `sqa_papers.api.app.api_routes(app)`.
 - The caller is also available as a context variable (`auth.models.current_user_var`,

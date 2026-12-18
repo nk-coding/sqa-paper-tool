@@ -32,3 +32,37 @@ export interface Inbox {
     items: AppNotification[];
     unread: number;
 }
+
+/** External delivery (ADR 6 §5, `/api/me/notify-channels`): one block per channel in the account settings. */
+export const CHANNELS = ["mail", "rocketchat"] as const;
+export type Channel = (typeof CHANNELS)[number];
+export const CADENCES = ["soon", "hourly", "daily", "off"] as const;
+export type Cadence = (typeof CADENCES)[number];
+
+export interface NotifyChannel {
+    channel: Channel;
+    /** Switched on by the operator and able to send on this server. */
+    available: boolean;
+    address: string;
+    /** mail: typed by the person instead of following the directory e-mail. */
+    own_address: boolean;
+    /** The directory e-mail (mail) or the sign-in username (Rocket.Chat). */
+    suggested_address: string;
+    verified: boolean;
+    /** A confirmation link or code is out and still valid. */
+    waiting: boolean;
+    cadence: Cadence;
+    daily_hour: number;
+    timezone: string;
+    language: "de" | "en";
+    paused: boolean;
+    pause_reason: string | null;
+}
+
+export interface ChannelChanges {
+    address?: string;
+    cadence?: Cadence;
+    daily_hour?: number;
+    timezone?: string;
+    language?: "de" | "en";
+}

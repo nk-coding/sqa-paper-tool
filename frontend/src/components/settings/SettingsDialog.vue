@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
  * The global settings (decision 2026-12-11: a dialog, not a page): Account (user, display name,
- * password), Appearance (theme, language), Agent tokens (the user's tokens in all projects, read
+ * password), Notifications (mail and Rocket.Chat delivery, ADR 6), Appearance (theme, language), Agent tokens (the user's tokens in all projects, read
  * only). Opened by the settings gear of either rail over whatever page is shown, addressed by
  * `?settings=<section>` (dialogQuery.ts). Mounted once in App.vue; share-link guests (no account)
  * get Appearance only.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { KeyRound, Palette, UserRound } from "@lucide/vue";
+import { Bell, KeyRound, Palette, UserRound } from "@lucide/vue";
 import { useAuthStore } from "@/stores/auth";
 import AccountSettings from "./AccountSettings.vue";
 import AppearanceSettings from "./AppearanceSettings.vue";
+import NotifyChannelsSettings from "./NotifyChannelsSettings.vue";
 import SettingsFrame from "./SettingsFrame.vue";
 import TokensOverview from "./TokensOverview.vue";
 import { SETTINGS_QUERY, useQueryDialog, type FrameSection, type SettingsSection } from "./dialogQuery";
@@ -24,6 +25,7 @@ const sections = computed<FrameSection<SettingsSection>[]>(() => {
     if (!auth.me) return [appearance];
     return [
         { id: "account", label: t("settings.sections.account"), icon: UserRound },
+        { id: "notifications", label: t("settings.sections.notifications"), icon: Bell },
         appearance,
         { id: "tokens", label: t("settings.sections.tokens"), icon: KeyRound },
     ];
@@ -41,6 +43,7 @@ const { open, section } = useQueryDialog(SETTINGS_QUERY, () => sections.value.ma
         testid="settings-dialog"
     >
         <template #account><AccountSettings /></template>
+        <template #notifications><NotifyChannelsSettings /></template>
         <template #appearance><AppearanceSettings /></template>
         <template #tokens><TokensOverview /></template>
     </SettingsFrame>

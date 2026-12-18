@@ -3,7 +3,8 @@
 - The account is found by the ID token's ``sub`` (``users.oidc_subject``), never by username or
   email: an OIDC identity is never linked to an existing local account.
 - Display name, email and the username (``preferred_username``, lower-cased, made unique with a
-  ``-2`` … suffix) follow the provider on every sign-in.
+  ``-2`` … suffix) follow the provider on every sign-in; so does the notification mail channel, which
+  counts the directory e-mail as verified unless its owner typed another address (ADR 6 §5).
 - Role: with ``OIDC_ADMIN_GROUP`` set, members of that group in the ``OIDC_GROUPS_CLAIM`` claim
   are admins and everybody else is a member, re-synced on every sign-in (removing someone from
   the group demotes them at their next sign-in). When the claim is missing altogether
@@ -20,6 +21,7 @@ import re
 
 from .. import db
 from ..config import settings
+from ..notify import channels as notify_channels
 from .models import User, user_from_row
 from .oidc import OidcError
 
@@ -139,6 +141,8 @@ def sync_user(claims: dict) -> User:
             log.info("created OIDC account %s (%s)", row["username"], row["role"])
         elif not row["disabled"]:
             row = _update(conn, row, claims)
+        if not row["disabled"]:  # the mail channel follows the directory e-mail (ADR 6 §5)
+            notify_channels.follow_directory(conn, row["id"], claims.get("email"))
     if row["disabled"]:
         raise OidcError("disabled", "this account is disabled")
     return user_from_row(row)

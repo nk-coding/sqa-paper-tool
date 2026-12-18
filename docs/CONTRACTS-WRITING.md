@@ -163,7 +163,10 @@ A projects:
 - Notifications (docs/develop/notifications.md), session only: `GET /api/me/notifications?unread=&limit=&before=` →
   `{items, unread}` · `POST /api/me/notifications/read` `{ids}` | `{all: true}` → `{unread}` ·
   `GET|PUT /api/projects/{id}/notify-level` `{level: all|participating|mentions|off}` (the member's own; tokens and
-  share links 403). Comments carry `mentions: [{id, username, display_name}]`
+  share links 403). Comments carry `mentions: [{id, username, display_name}]` · `GET /api/me/notify-channels` →
+  `{channels}` · `PUT /api/me/notify-channels/{mail|rocketchat}` `{address?, cadence?, daily_hour?, timezone?,
+  language?}` · `POST …/{channel}/confirmation` · `POST …/mail/confirm` | `…/rocketchat/verify` `{secret}` ·
+  public `GET|POST /api/notify/unsubscribe?t=` (signed one-click unsubscribe)
 - `POST /api/projects` `{title, template?: "article"|"ieee"|"acm"|"lncs"|"beamer"|"thesis"|"empty"}` → project · `GET|PATCH|DELETE /api/projects/{id}`
   (PATCH: `title, main_path, engine, settings, archived`; owner/editor; `auto_archive_days` 14–3650 or null = off:
   owner only, never tokens; DELETE owner). `settings` merges key by key

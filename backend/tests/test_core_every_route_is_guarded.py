@@ -4,7 +4,8 @@ from sqa_papers.api.app import api_routes, create_app
 from sqa_papers.auth.deps import public
 
 PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/logout", "/api/auth/config",
-                "/api/auth/oidc/login", "/api/auth/oidc/callback"}
+                "/api/auth/oidc/login", "/api/auth/oidc/callback",
+                "/api/notify/unsubscribe"}  # signed one-click unsubscribe from notification mails (ADR 6)
 
 
 def _gates(dependant) -> list:

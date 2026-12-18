@@ -12,6 +12,7 @@ import time
 import traceback
 
 from . import db, housekeeping, jobs, llm_trace, llm_usage
+from .notify import delivery
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ IDLE_SECONDS = 2.0
 MAX_STREAK = 20  # jobs of one model in a row before a job of another model may go first again
 HEARTBEAT_SECONDS = 60.0  # the running job's locked_at is renewed this often (jobs.heartbeat)
 REQUEUE_SECONDS = 60.0  # how often the loop puts jobs of dead workers back (jobs.requeue_stale)
+NOTIFY_SECONDS = 60.0  # how often the notification delivery sweep runs (notify/delivery.py)
 # A lock wait of the worker fails after this instead of hanging forever. Long enough for the waits
 # the worker means to make (a git snapshot behind a push, an automatic build behind a compile).
 LOCK_TIMEOUT = "2min"
@@ -174,6 +176,21 @@ def requeue_due(clock=time.monotonic) -> int:
     return count
 
 
+_next_notify = 0.0
+
+
+def deliver_due(clock=time.monotonic) -> dict | None:
+    """Every ``NOTIFY_SECONDS``: queue the notification bundles that are due and send what is pending."""
+    global _next_notify
+    if clock() < _next_notify:
+        return None
+    _next_notify = clock() + NOTIFY_SECONDS
+    done = delivery.sweep()
+    if done["planned"] or done["handled"]:
+        log.info("notifications: %s bundles queued, %s deliveries handled", done["planned"], done["handled"])
+    return done
+
+
 def run(stop: threading.Event | None = None) -> None:
     stop = stop or threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -190,6 +207,7 @@ def run(stop: threading.Event | None = None) -> None:
         housekeeping.run_due()  # hourly: expired sessions, blob and repository garbage collection
         try:
             requeue_due()
+            deliver_due()
             ran = bool(kinds) and run_one(kinds)
         except Exception:  # noqa: BLE001 - DB hiccups must not kill the worker
             log.exception("worker loop error")

@@ -149,6 +149,9 @@ class Settings:
     oidc_admin_group: str
     oidc_userinfo: bool           # merge the userinfo endpoint's claims into the ID token's
     oidc_logout: bool             # RP-initiated logout at the provider's end_session_endpoint
+    # Notifications (ADR 6, docs/develop/notifications.md): external channels, both off by default.
+    notify_mail_enabled: bool
+    notify_rocketchat_enabled: bool
 
     @property
     def insecure_http_allowed(self) -> bool:
@@ -227,6 +230,7 @@ def load_settings() -> Settings:
         **_quota_settings(),
         **_fetch_settings(),
         **_auth_settings(_public_base),
+        **_notify_settings(),
     )
 
 
@@ -238,6 +242,11 @@ def _quota_settings() -> dict:
         "git_push_max_mb": _int("GIT_PUSH_MAX_MB", 200),
         "blob_gc_grace_hours": _int("BLOB_GC_GRACE_HOURS", 24),
     }
+
+
+def _notify_settings() -> dict:
+    return {"notify_mail_enabled": _bool("NOTIFY_MAIL_ENABLED", False),
+            "notify_rocketchat_enabled": _bool("NOTIFY_ROCKETCHAT_ENABLED", False)}
 
 
 def _patterns(name: str) -> tuple[str, ...]:

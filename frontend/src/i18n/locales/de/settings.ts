@@ -1,7 +1,7 @@
 export default {
     title: "Einstellungen",
     description: "Dein Konto, das Aussehen der Anwendung und deine Agenten-Tokens.",
-    sections: { account: "Konto", appearance: "Darstellung", tokens: "Agenten-Tokens" },
+    sections: { account: "Konto", notifications: "Benachrichtigungen", appearance: "Darstellung", tokens: "Agenten-Tokens" },
     appearance: { title: "Darstellung", theme: "Design", light: "Hell", dark: "Dunkel", language: "Sprache" },
     profile: { title: "Profil", displayName: "Anzeigename", username: "Benutzername" },
     password: { title: "Passwort", current: "Aktuelles Passwort", next: "Neues Passwort", submit: "Passwort ändern", done: "Passwort geändert." },

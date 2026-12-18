@@ -108,3 +108,107 @@ not visible) is given up after 10 s. The manuscript (`useReviewDeepLink`, mounte
 opens the item's file at its passage, opens the review margin and focuses the card; a decided suggestion
 has no card and opens at its passage. Verify sets its group switch to the group. The archiving notice
 links to Project settings → *Archive and delete*.
+
+## Channels and verification
+
+Besides the inbox, notifications go out by **mail** and **Rocket.Chat**, both switched off by default
+(`NOTIFY_MAIL_ENABLED`, `NOTIFY_ROCKETCHAT_ENABLED`). `notify/channels.py`, table `notify_channels`
+(migration 034, one row per person and channel): `address`, `own_address` (mail: typed instead of the
+directory e-mail), `verified_at`, `active_since` (only notifications from then on go out), `cadence`
+(`soon` default, `hourly`, `daily`, `off`), `daily_hour` (8), `timezone` (Europe/Berlin), `language`
+(`de`, `en`), the pending confirmation (`code_hash`, `code_expires_at`, `code_attempts`) and
+`failures`/`paused_at`/`pause_reason`.
+
+- **Mail follows the directory**: every OIDC sign-in (`auth/provisioning.py`) calls
+  `follow_directory`, which sets the address to the directory e-mail, verified (ADR 6 decision 9), unless
+  the person typed their own. Migration 034 gave every account with an e-mail its mail channel.
+- **A typed mail address** is unverified until its confirmation link (random 256-bit token, stored hashed
+  with `SECRET_PEPPER`, 24 h, single use) is opened while signed in as the same person:
+  `/?settings=notifications&confirm=<token>` opens the account section, which posts the token and drops it
+  from the URL. Typing the directory e-mail (or nothing) goes back to it, verified.
+- **Rocket.Chat**: the person types their RC username (suggested: their sign-in username); the bot sends a
+  6-digit code (hashed, 15 min, 5 attempts), typed into the account section.
+- **Limits**: at most 5 confirmation messages per person in 24 hours (counted from the deliveries), so
+  the app cannot be used to message strangers. Changing an address clears its verification and any
+  code. Saving a channel resumes it after a pause.
+- **The API never sends**: a confirmation is a row in `notification_deliveries` (`kind = 'confirm'`)
+  holding the token or code in `secret` until the worker sent it (then it is cleared; only the hash
+  stays). Nothing else ever goes to an unverified address (guard
+  `test_an_unverified_address_receives_nothing_but_its_confirmation.py`).
+
+Routes below `/api/me` (`current_user`; tokens get 401): `GET /me/notify-channels` →
+`{channels: [{channel, available, address, own_address, suggested_address, verified, waiting, cadence,
+daily_hour, timezone, language, paused, pause_reason}]}`; `PUT /me/notify-channels/{channel}` (address,
+cadence, daily_hour, timezone, language; a new typed address is sent its confirmation when the channel
+is available); `POST /me/notify-channels/{channel}/confirmation` (again); `POST
+/me/notify-channels/mail/confirm` and `POST /me/notify-channels/rocketchat/verify` `{secret}`. A wrong
+code still counts: the route commits the attempt before it answers 400.
+
+The UI: Settings → *Notifications* (`NotifyChannelsSettings.vue`, `NotifyChannelBlock.vue`,
+`?settings=notifications`) with one block per channel: status (*verified*, *waiting for confirmation*,
+*not enabled on this server*, *paused*), address, the code field while Rocket.Chat waits, the cadence
+and, for *Daily*, the hour. Every save sends the browser's time zone and the UI language. The project's
+*Notifications* section says where messages go and links there.
+
+## Delivery
+
+`notify/delivery.py`, run by the worker every 60 s (`worker.deliver_due`, its own interval beside the
+hourly housekeeping). `notification_deliveries`: `user_id`, `channel`, `kind` (`bundle`, `confirm`),
+`project_id` (a *soon* bundle's), `notification_ids uuid[]`, `address`, `status` (`pending`, `sent`,
+`failed`, `skipped`), `attempts`, `next_attempt_at`, `error`, `sent_at`.
+
+**Planning** (`plan`, one worker at a time under a transaction advisory lock): for every verified channel
+that is available, not *off* and not paused, it collects the person's **unread** notifications of
+projects they still belong to, created since the channel became active, at most 3 days old (`STALE`:
+nothing old floods a channel that was just switched on), and not yet in a bundle of that channel. Then:
+
+| cadence | due when | one message covers |
+|---|---|---|
+| soon | the newest is 10 min old (2 min if one is a mention), or the oldest 60 min | one project |
+| hourly | those from before the top of the hour | all projects |
+| daily | those from before `daily_hour` in the person's time zone | all projects |
+
+At most 12 bundles per person and channel in an hour (`PER_HOUR`, ADR 6 §6, read per channel so that
+having both channels does not halve each); the rest wait for a later sweep.
+
+**Sending** (`send_next`) claims one due row with `FOR UPDATE SKIP LOCKED` (two workers never send the
+same message; guard `test_two_workers_never_send_the_same_delivery.py`) and checks again: notifications
+read in the app meanwhile, of projects the person left, or of a disabled account are left out, and an
+empty bundle is skipped (guard `test_a_notification_read_in_the_app_is_not_mailed.py`); a changed or
+unverified address, a channel switched off, paused or no longer available skips it too. A failed send
+is retried after 1, 5, 30 min, 2 h and 12 h, then the delivery is `failed`; 5 failed bundles in a row pause
+the channel with the last error as the reason. A sent delivery's notifications stay unread in the inbox.
+
+Housekeeping deletes finished deliveries after 30 days (longer than `STALE`, so nothing is sent twice).
+
+## Messages
+
+`notify/render.py` (words in `notify/phrases.py`, German and English): **who, what, where, the text and a
+link** per notification, oldest first; a bundle shows 10 and summarises the rest ("Anna, Ben and 3
+others: 7 more updates in the app"). Subject: the project and the one update or the count (digests: the
+count across projects), control characters stripped, at most 120 characters.
+
+- **The text** is the review item's own, stored on the event at record time (`notification_events.body`):
+  comment and reply bodies, a suggestion's replacement and rationale as the members see them (an agent's
+  suggestion stays withheld until accepted, `suggestions.message_text`), a claim's sentence of the
+  manuscript, a review or sign-off note; cut at 1,000 characters with "… (continued in the app)".
+  **Never paper content**: no evidence quote or item text, no evidence note (guard
+  `test_an_external_message_carries_no_paper_content.py`). This is the one exception to "nothing but
+  identifiers and titles leaves the house" (CLAUDE.md, ADR 6 decision 7).
+- **Links** are built from `PUBLIC_BASE_URL` and ids only: `/p/<project>/files?thread=<id>` (and
+  `suggestion`, `claim`), `/p/<project>/verify?group=<id>`, `/p/<project>?projectSettings=danger` for the
+  archiving notice, and `/?settings=notifications` to change what one receives.
+- **Formats**: plain text and a simple HTML part (everything escaped) for mail; Markdown for Rocket.Chat
+  with Markdown and link syntax escaped and `@`/`#` made inert (a quoted mention pings nobody in the chat).
+- Mails carry a signed **one-click unsubscribe** link (`notify/unsubscribe.py`): `<user>.<channel>.<HMAC>`
+  keyed from `SECRET_PEPPER`. `GET /api/notify/unsubscribe?t=` shows a confirm button (scanners prefetch
+  links), `POST` (also RFC 8058 `List-Unsubscribe-Post`) sets that channel's cadence to *off* and nothing
+  else. It is the only `public` notification route (route guard list, CLAUDE.md).
+
+## Transports
+
+`notify/transports.py`: `send(address, Message)` returns or raises. A channel is *available* when its
+switch is on and it has a way out: its server once configured, otherwise with `APP_ENV`
+development/test the **log transport**, which logs the message and keeps the last 200 in memory
+(`transports.SENT`, what the tests read). In production a channel switched on without a server stays
+unavailable.

@@ -252,7 +252,8 @@ documents, binaries are read from the blob store in chunks (`materialize.files(l
   `git gc --auto` (requests never trigger gc, `gc.auto` is 0 in the repository config).
 - owners hear 7 days before a project archives itself, then projects whose owner switched on automatic
   archiving are archived once they were quiet long enough ([Automatic archiving](#automatic-archiving));
-- notification retention: read notifications after 90 days, all after 180 ([Notifications](./notifications)).
+- notification retention: read notifications after 90 days, all after 180, finished deliveries after 30
+  ([Notifications](./notifications)).
 
 Build outputs are kept for every build (they stay referenced); retention of old builds is not
 implemented yet.

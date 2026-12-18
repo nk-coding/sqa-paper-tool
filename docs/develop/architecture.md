@@ -36,6 +36,8 @@
   automatic build behind a compile). Long work takes one short transaction per unit: the check sweep
   snapshots each project-file source in its own transaction, because a new version marks the project's
   claims changed (`UPDATE projects`), the row every live-editor update writes too.
+  Every 60 s the worker also runs the notification delivery sweep (mail, Rocket.Chat;
+  [notifications](./notifications)); only the worker sends.
 - **One service layer, two doors**: REST (`/api/v1/agent/*`) and MCP (`/mcp`) call the
   same tool functions in `sqa_papers.access.tools`, so caps, budget and audit apply to both.
 - **Models** are reached only through the institute llm-proxy. Every model role other than

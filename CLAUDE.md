@@ -53,7 +53,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 - **Closed by default.** Every route depends on a gate from `sqa_papers.api.deps`:
   `current_user`, `require_admin`, `agent_principal` + `require_scope`, `agent_or_user` (only the
   static agent guide, `GET /api/v1/agent/guide`), or `public` (only
-  health, login/logout, `/api/auth/config` and the OIDC login/callback). A test walks all
+  health, login/logout, `/api/auth/config`, the OIDC login/callback and the signed one-click
+  notification unsubscribe `/api/notify/unsubscribe`). A test walks all
   routes via `sqa_papers.api.app.api_routes(app)` (FastAPI 0.167 hides `APIRoute`s inside
   included routers).
 - **Sign-in** (docs/develop/auth.md): `AUTH_MODE` local (dev/test) | oidc (Keycloak; the Helm
