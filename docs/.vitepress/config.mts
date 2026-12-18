@@ -59,6 +59,7 @@ const SECTIONS: Section[] = [
       { path: 'decisions/0003-untrusted-editors', title: 'ADR 3: Untrusted editors' },
       { path: 'decisions/0004-one-pod-per-hostile-job', title: 'ADR 4: One pod per hostile job' },
       { path: 'decisions/0005-review-rail-beside-the-pdf', title: 'ADR 5: The review rail beside the PDF' },
+      { path: 'decisions/0006-notifications', title: 'ADR 6: Notifications' },
       { path: 'testing', title: 'Testing' },
       { path: 'demo', title: 'Demo data' },
     ],
