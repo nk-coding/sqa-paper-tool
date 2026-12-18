@@ -4,35 +4,32 @@ import { Check, ChevronDown, ChevronUp, Eye, EyeOff, PanelRightClose } from "@lu
 import { TooltipButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { MarginCounts, MarginFilter } from "@/lib/annotations/margin";
-import { reviewMargin } from "@/lib/annotations/margin";
+import type { MarginCounts } from "@/lib/annotations/margin";
+import { ALL_MARGIN_KINDS, reviewMargin, showsAll, toggledFilter } from "@/lib/annotations/margin";
 import type { MarginKind } from "@/lib/annotations/marginEntries";
 import KindIcon from "./KindIcon.vue";
 
-/** The margin's slim header: filter chips (all / comments / claims / suggestions), previous / next item
- *  with "n / total" of the listed items, resolved on/off, close. */
+/** The margin's slim header: filter chips (all / comments / claims / suggestions; the kind chips toggle
+ *  independently, comments and suggestions on by default), previous / next item with "n / total" of the
+ *  listed items, resolved on/off, close. */
 const props = defineProps<{ counts: MarginCounts; resolved: number; position: { n: number; total: number } }>();
 const emit = defineEmits<{ step: [d: 1 | -1] }>();
 const { t } = useI18n();
 
-const CHIPS: { filter: Exclude<MarginFilter, "all">; kind: MarginKind; count: keyof MarginCounts }[] = [
-    { filter: "comments", kind: "thread", count: "comments" },
-    { filter: "claims", kind: "claim", count: "claims" },
-    { filter: "suggestions", kind: "suggestion", count: "suggestions" },
+const CHIPS: { label: "comments" | "claims" | "suggestions"; kind: MarginKind; count: keyof MarginCounts }[] = [
+    { label: "comments", kind: "thread", count: "comments" },
+    { label: "claims", kind: "claim", count: "claims" },
+    { label: "suggestions", kind: "suggestion", count: "suggestions" },
 ];
 const total = () => props.counts.comments + props.counts.claims + props.counts.suggestions;
-/** The narrow margin's single filter menu: what is shown now (icon or "All") and its count. */
-const current = () => CHIPS.find((c) => c.filter === reviewMargin.filter);
-const shownCount = () => {
-    const c = current();
-    return c ? props.counts[c.count] : total();
-};
-const MENU: { filter: MarginFilter; kind: MarginKind | null; count: () => number }[] = [
-    { filter: "all", kind: null, count: total },
-    ...CHIPS.map((c) => ({ filter: c.filter, kind: c.kind, count: () => props.counts[c.count] })),
-];
-const chip = (on: boolean) =>
-    ["inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] tabular-nums", on ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"];
+const on = (kind: MarginKind) => reviewMargin.filter.includes(kind);
+const toggle = (kind: MarginKind) => (reviewMargin.filter = toggledFilter(reviewMargin.filter, kind));
+const showAll = () => (reviewMargin.filter = ALL_MARGIN_KINDS);
+/** The narrow margin's single filter menu: the kinds shown now (icons, or "All") and their count. */
+const shown = () => CHIPS.filter((c) => on(c.kind));
+const shownCount = () => shown().reduce((n, c) => n + props.counts[c.count], 0);
+const chip = (pressed: boolean) =>
+    ["inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] tabular-nums", pressed ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"];
 </script>
 
 <template>
@@ -40,31 +37,38 @@ const chip = (on: boolean) =>
         <!-- Wide: one chip per kind. Narrow (< 18rem): the chips fold into one filter menu, so nothing is
              cut off and previous / next, resolved and close keep their place. -->
         <span class="flex min-w-0 items-center gap-0.5 @max-[18rem]/marginbar:hidden" data-margin-chips>
-            <button type="button" :class="chip(reviewMargin.filter === 'all')" :aria-pressed="reviewMargin.filter === 'all'" @click="reviewMargin.filter = 'all'">
+            <button type="button" :class="chip(showsAll(reviewMargin.filter))" :aria-pressed="showsAll(reviewMargin.filter)" data-margin-all @click="showAll">
                 {{ t("annotations.margin.all") }} <span class="text-muted-foreground @max-[17.5rem]/marginbar:hidden">{{ total() }}</span>
             </button>
-            <Tooltip v-for="c in CHIPS" :key="c.filter">
+            <Tooltip v-for="c in CHIPS" :key="c.kind">
                 <TooltipTrigger as-child>
-                    <button type="button" :class="chip(reviewMargin.filter === c.filter)" :aria-pressed="reviewMargin.filter === c.filter" :aria-label="t(`annotations.margin.${c.filter}`)" @click="reviewMargin.filter = c.filter">
+                    <button type="button" :class="chip(on(c.kind))" :aria-pressed="on(c.kind)" :aria-label="t(`annotations.margin.${c.label}`)" :data-margin-chip="c.kind" @click="toggle(c.kind)">
                         <KindIcon :kind="c.kind" />{{ counts[c.count] }}
                     </button>
                 </TooltipTrigger>
-                <TooltipContent>{{ t(`annotations.margin.${c.filter}`) }}</TooltipContent>
+                <TooltipContent>{{ t(`annotations.margin.${c.label}`) }}</TooltipContent>
             </Tooltip>
         </span>
         <DropdownMenu>
             <DropdownMenuTrigger as-child>
                 <button type="button" :class="chip(true)" class="hidden @max-[18rem]/marginbar:inline-flex" :aria-label="t('annotations.margin.filterMenu')" data-margin-filter-menu>
-                    <KindIcon v-if="current()" :kind="current()!.kind" /><template v-else>{{ t("annotations.margin.all") }}</template>
+                    <template v-if="showsAll(reviewMargin.filter)">{{ t("annotations.margin.all") }}</template>
+                    <template v-else><KindIcon v-for="c in shown()" :key="c.kind" :kind="c.kind" /></template>
                     <span class="text-muted-foreground">{{ shownCount() }}</span><ChevronDown class="size-3 text-muted-foreground" />
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" class="min-w-40">
-                <DropdownMenuItem v-for="m in MENU" :key="m.filter" class="text-xs" @select="reviewMargin.filter = m.filter">
-                    <KindIcon v-if="m.kind" :kind="m.kind" /><span v-else class="size-3.5" />
-                    <span class="flex-1">{{ t(`annotations.margin.${m.filter}`) }}</span>
-                    <span class="text-muted-foreground tabular-nums">{{ m.count() }}</span>
-                    <Check class="size-3.5" :class="reviewMargin.filter === m.filter ? 'opacity-100' : 'opacity-0'" />
+                <DropdownMenuItem class="text-xs" @select="showAll">
+                    <span class="size-3.5" />
+                    <span class="flex-1">{{ t("annotations.margin.all") }}</span>
+                    <span class="text-muted-foreground tabular-nums">{{ total() }}</span>
+                    <Check class="size-3.5" :class="showsAll(reviewMargin.filter) ? 'opacity-100' : 'opacity-0'" />
+                </DropdownMenuItem>
+                <DropdownMenuItem v-for="c in CHIPS" :key="c.kind" class="text-xs" @select.prevent="toggle(c.kind)">
+                    <KindIcon :kind="c.kind" />
+                    <span class="flex-1">{{ t(`annotations.margin.${c.label}`) }}</span>
+                    <span class="text-muted-foreground tabular-nums">{{ counts[c.count] }}</span>
+                    <Check class="size-3.5" :class="on(c.kind) ? 'opacity-100' : 'opacity-0'" />
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

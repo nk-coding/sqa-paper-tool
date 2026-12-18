@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blockingMembers, canSignOff, groupedRows, headerId, inScope, progressPct, signoffLook, stepPosition, UNGROUPED } from "./groups";
+import { ALL_MARGIN_KINDS } from "./margin";
 import { marginEntries } from "./marginEntries";
 import { keyAction } from "./review";
 import type { Claim, GroupProgress, ValidationGroup, VerifyItem } from "./types";
@@ -66,8 +67,8 @@ describe("validation groups in the Verify mode", () => {
 
     it("narrows the review margin to one group's claims", () => {
         const data = { threads: [{ id: "t", anchor, resolved_at: null }], claims: items.filter((i) => i.type === "claim") as Claim[], suggestions: [] };
-        const all = marginEntries(data as never, "f", "all", false);
-        const rq1 = marginEntries(data as never, "f", "all", false, "rq1");
+        const all = marginEntries(data as never, "f", ALL_MARGIN_KINDS, false);
+        const rq1 = marginEntries(data as never, "f", ALL_MARGIN_KINDS, false, "rq1");
         expect(all.placed.map((e) => e.key)).toEqual(["t", "a", "b", "c", "d"]);
         expect(rq1.placed.map((e) => e.key)).toEqual(["a"]);
     });

@@ -14,7 +14,11 @@ import type { ValidationGroup } from "@/lib/annotations/types";
 const props = defineProps<{ groups: readonly ValidationGroup[] }>();
 const { t } = useI18n();
 const active = computed(() => props.groups.find((g) => g.id === reviewMargin.group) ?? null);
-const pick = (id: string | null) => (reviewMargin.group = id);
+/** A group lists claims, so picking one shows the claims chip too. */
+const pick = (id: string | null) => {
+    reviewMargin.group = id;
+    if (id) reviewMargin.reveal("claim");
+};
 </script>
 
 <template>

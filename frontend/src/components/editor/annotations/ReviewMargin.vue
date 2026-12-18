@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { FileCode } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { countsFor, documentCounts, reviewMargin } from "@/lib/annotations/margin";
-import { documentEntries, filterShows, marginEntries, type MarginEntry, type MarginKind } from "@/lib/annotations/marginEntries";
+import { documentEntries, marginEntries, type MarginEntry, type MarginKind } from "@/lib/annotations/marginEntries";
 import { layoutMargin, marginExtent, type MarginItem, type MarginPlacement } from "@/lib/annotations/marginLayout";
 import { cardsInBand, marginBand, sameItems, samePlacements } from "@/lib/annotations/marginWindow";
 import { navPosition, stepEntry } from "@/lib/annotations/marginNav";
@@ -145,8 +145,7 @@ watch(() => props.fileId, () => (extra.value = 0));
 /** A highlight was clicked: make sure its card is not filtered away. */
 watch(() => store.focus, (f) => {
     if (f && reviewMargin.group && !byKey.value.has(f.id)) reviewMargin.group = null;
-    if (!f || filterShows(reviewMargin.filter, f.kind)) return;
-    reviewMargin.filter = "all";
+    if (f) reviewMargin.reveal(f.kind);
 });
 /** A group that is gone (deleted elsewhere) filters nothing. */
 watch(() => vg.store.groups, (list) => {

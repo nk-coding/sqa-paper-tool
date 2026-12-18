@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from "vitest";
-import { reviewMargin } from "./margin";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ALL_MARGIN_KINDS, reviewMargin } from "./margin";
 import { navPosition, orderedEntries, stepEntry, type NavSource } from "./marginNav";
 import type { Anchor, Claim, Suggestion, Thread } from "./types";
 
@@ -24,8 +24,8 @@ function source(live: Record<string, number> = {}): NavSource {
 const keys = (src: NavSource) => orderedEntries(src, "f1").map((e) => e.key);
 
 describe("margin navigation steps through shown items in document order", () => {
-    afterEach(() => {
-        reviewMargin.filter = "all";
+    beforeEach(() => {
+        reviewMargin.filter = ALL_MARGIN_KINDS;
         reviewMargin.showResolved = false;
     });
 
@@ -38,7 +38,7 @@ describe("margin navigation steps through shown items in document order", () => 
     });
 
     it("lists only what the filter shows, resolved comments while they are shown", () => {
-        reviewMargin.filter = "comments";
+        reviewMargin.filter = ["thread"];
         expect(keys(source())).toEqual(["t-early", "t-late"]);
         reviewMargin.showResolved = true;
         expect(keys(source())).toEqual(["t-early", "t-done", "t-late"]);

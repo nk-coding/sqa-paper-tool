@@ -7,15 +7,32 @@
  *   project (`autoOpen`), never for a file without any. Once opened or closed — by that, the
  *   toolbar toggle, focusing an annotation or starting a draft — the choice is remembered and
  *   nothing opens it automatically again.
- * - `filter` / `showResolved` are the margin's chips (session only).
+ * - `filter` / `showResolved` are the margin's chips (session only, reset per project). The filter is
+ *   the set of kinds shown; it starts with comments and suggestions (`DEFAULT_MARGIN_FILTER`):
+ *   claims and their evidence show once chosen, or when a claim gets focus (`reveal`).
  * - `countsFor` gives the per-file numbers for the toggle's badge (and, narrowed to the group filter,
  *   for the margin's own chips); `documentCounts` the whole document's, for the PDF layout (ADR 5).
  */
 import { reactive } from "vue";
 import { inScope } from "./groups";
-import type { AnnotationData } from "./ranges";
+import type { AnnotationData, AnnotKind } from "./ranges";
 
-export type MarginFilter = "all" | "comments" | "claims" | "suggestions";
+/** The kinds of item the margin shows (a set, as chips toggle independently). */
+export type MarginFilter = readonly AnnotKind[];
+
+/** Every kind, in chip order. */
+export const ALL_MARGIN_KINDS: MarginFilter = ["thread", "claim", "suggestion"];
+/** What a project starts with: what waits for someone. Claims (and their evidence) only when chosen. */
+export const DEFAULT_MARGIN_FILTER: MarginFilter = ["thread", "suggestion"];
+
+/** `filter` with `kind` switched on or off, in chip order; never empty (the last kind stays on). */
+export function toggledFilter(filter: MarginFilter, kind: AnnotKind): MarginFilter {
+    const on = filter.includes(kind) ? filter.filter((k) => k !== kind) : [...filter, kind];
+    return on.length ? ALL_MARGIN_KINDS.filter((k) => on.includes(k)) : filter;
+}
+
+/** Every kind is shown. */
+export const showsAll = (filter: MarginFilter) => ALL_MARGIN_KINDS.every((k) => filter.includes(k));
 
 export interface MarginCounts {
     comments: number;
@@ -59,12 +76,14 @@ interface MarginState {
     toggle(): void;
     /** Open the margin if this project never decided and the shown file has `items` > 0. */
     autoOpen(items: number): void;
+    /** Make sure `kind` is shown (an item of it got focus), keeping the other chosen kinds. */
+    reveal(kind: AnnotKind): void;
 }
 
 export const reviewMargin: MarginState = reactive({
     projectId: null as string | null,
     open: false,
-    filter: "all" as MarginFilter,
+    filter: DEFAULT_MARGIN_FILTER,
     group: null as string | null,
     showResolved: false,
     undecided: true,
@@ -74,7 +93,7 @@ export const reviewMargin: MarginState = reactive({
         const remembered = load(projectId);
         reviewMargin.open = remembered ?? false;
         reviewMargin.undecided = remembered == null;
-        reviewMargin.filter = "all";
+        reviewMargin.filter = DEFAULT_MARGIN_FILTER;
         reviewMargin.group = null;
         reviewMargin.showResolved = false;
     },
@@ -88,6 +107,9 @@ export const reviewMargin: MarginState = reactive({
     },
     autoOpen(items: number) {
         if (reviewMargin.undecided && items > 0 && reviewMargin.projectId) reviewMargin.setOpen(true);
+    },
+    reveal(kind: AnnotKind) {
+        if (!reviewMargin.filter.includes(kind)) reviewMargin.filter = toggledFilter(reviewMargin.filter, kind);
     },
 });
 

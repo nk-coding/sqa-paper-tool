@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { countsFor, MARGIN_KEY_PREFIX, reviewMargin } from "./margin";
+import { countsFor, DEFAULT_MARGIN_FILTER, MARGIN_KEY_PREFIX, reviewMargin } from "./margin";
 import type { AnnotationData } from "./ranges";
 
 function memoryStorage(): Storage {
@@ -54,12 +54,12 @@ describe("review margin state", () => {
 
     it("resets the filter chips when the project changes", () => {
         reviewMargin.bind("p1");
-        reviewMargin.filter = "claims";
+        reviewMargin.filter = ["claim"];
         reviewMargin.showResolved = true;
         reviewMargin.bind("p1");
-        expect(reviewMargin.filter).toBe("claims");
+        expect(reviewMargin.filter).toEqual(["claim"]);
         reviewMargin.bind("p2");
-        expect([reviewMargin.filter, reviewMargin.showResolved]).toEqual(["all", false]);
+        expect([reviewMargin.filter, reviewMargin.showResolved]).toEqual([DEFAULT_MARGIN_FILTER, false]);
     });
 
     it("counts open comments, claims and pending suggestions of one file", () => {

@@ -239,6 +239,13 @@ memoised on the items' lines and heights (a keystroke that moves no card re-rend
 the rendered set only changes when a card enters or leaves the band; scrolling itself only moves
 one transform per frame.
 
+The margin's filter (`reviewMargin.filter`, `lib/annotations/margin.ts`) is a set of kinds, not one
+choice: the chips toggle independently, the last kind cannot be switched off, and each project starts
+with `DEFAULT_MARGIN_FILTER` (comments and suggestions; claims carry their evidence and are the
+Verify view's business). An item of a hidden kind that gets focus adds its kind (`reveal`), and so
+does picking a validation group (claims). Guard:
+`theReviewMarginShowsCommentsAndSuggestionsUntilClaimsAreChosen.test.ts`.
+
 What the margin is aligned to is a **geometry** (`margin/geometry.ts`, ADR 5): beside the editor,
 an entry's line is the top of its passage's line in Monaco (`useMarginGeometry`); in the PDF layout
 the same component sits right of the PDF (`PdfPane.vue`, `ReviewMargin` with `pdf`), lists the whole

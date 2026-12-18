@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ALL_MARGIN_KINDS } from "./margin";
 import { filterShows, marginEntries } from "./marginEntries";
 import type { AnnotationData } from "./ranges";
 
@@ -16,18 +17,18 @@ const keys = (r: { placed: { key: string }[]; orphaned: { key: string }[] }) => 
 
 describe("review margin entries", () => {
     it("shows open threads, claims and pending suggestions of the file; orphans apart", () => {
-        expect(keys(marginEntries(data, "f", "all", false))).toEqual([["t1", "c1", "s1"], ["t3"]]);
+        expect(keys(marginEntries(data, "f", ALL_MARGIN_KINDS, false))).toEqual([["t1", "c1", "s1"], ["t3"]]);
     });
 
-    it("shows resolved threads only on request and narrows by the filter chip", () => {
-        expect(keys(marginEntries(data, "f", "comments", true))).toEqual([["t1", "t2"], ["t3"]]);
-        expect(keys(marginEntries(data, "f", "claims", false))).toEqual([["c1"], []]);
-        expect(keys(marginEntries(data, null, "all", false))).toEqual([[], []]);
+    it("shows resolved threads only on request and narrows by the filter chips", () => {
+        expect(keys(marginEntries(data, "f", ["thread"], true))).toEqual([["t1", "t2"], ["t3"]]);
+        expect(keys(marginEntries(data, "f", ["claim"], false))).toEqual([["c1"], []]);
+        expect(keys(marginEntries(data, null, ALL_MARGIN_KINDS, false))).toEqual([[], []]);
     });
 
-    it("knows which chip shows a kind", () => {
-        expect(filterShows("all", "claim")).toBe(true);
-        expect(filterShows("suggestions", "suggestion")).toBe(true);
-        expect(filterShows("comments", "claim")).toBe(false);
+    it("knows whether the filter shows a kind", () => {
+        expect(filterShows(ALL_MARGIN_KINDS, "claim")).toBe(true);
+        expect(filterShows(["thread", "suggestion"], "suggestion")).toBe(true);
+        expect(filterShows(["thread"], "claim")).toBe(false);
     });
 });

@@ -58,7 +58,10 @@ moved card to its line.
   also in its context menu) step through the items the filter shows, in the order of the text,
   and wrap at the ends; *n/total* says where you are. Orphaned items are skipped.
 - **Filters** at the top: *All*, comments, claims, suggestions (with their numbers in this
-  file). Resolved comments are hidden; the eye button shows them.
+  file). Each kind switches on and off on its own; a project starts with comments and suggestions,
+  so claims and their evidence show once you switch them on (or open a claim, or pick a validation
+  group). The choice holds while you stay in the project. Resolved comments are hidden; the eye
+  button shows them.
 - **New items**: *Comment*, *Link claim…* and *Suggest edit* in the selection menu open a new
   card at the selection's line, with the cursor in it (Esc cancels).
 - **Orphaned** items of the file — their text is gone — are pinned at the top as

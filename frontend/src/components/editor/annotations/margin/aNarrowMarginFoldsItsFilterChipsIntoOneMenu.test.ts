@@ -22,7 +22,8 @@ describe("MarginFilterBar", () => {
     });
 
     it("offers every filter in the menu", () => {
-        expect(source).toMatch(/filter: "all", kind: null/);
-        expect(source).toMatch(/\.\.\.CHIPS\.map/);
+        const menu = source.slice(source.indexOf("<DropdownMenuContent"), source.indexOf("</DropdownMenuContent>"));
+        expect(menu).toMatch(/@select="showAll"/);
+        expect(menu).toMatch(/v-for="c in CHIPS"[^>]*@select\.prevent="toggle\(c\.kind\)"/);
     });
 });

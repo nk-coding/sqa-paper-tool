@@ -1,6 +1,6 @@
 /**
  * Which items the review margin shows for one file (or, in the PDF layout, the whole document): comment threads (resolved ones only on
- * request), claims and pending suggestions, narrowed by the filter chip; items whose text is
+ * request), claims and pending suggestions, narrowed by the filter chips (a set of kinds); items whose text is
  * gone go to the pinned "orphaned" list instead of a line. A validation group's chip (`group`) shows
  * only that group's claims. Pure. Owner: R5.
  */
@@ -15,12 +15,6 @@ export type MarginEntry =
     | { key: string; kind: "thread"; item: Thread }
     | { key: string; kind: "claim"; item: Claim }
     | { key: string; kind: "suggestion"; item: Suggestion };
-
-const KIND_OF_FILTER: Record<Exclude<MarginFilter, "all">, MarginKind> = {
-    comments: "thread",
-    claims: "claim",
-    suggestions: "suggestion",
-};
 
 export function marginEntries(
     data: AnnotationData,
@@ -55,16 +49,15 @@ function listed(
         ...data.claims.map((item) => ({ key: item.id, kind: "claim" as const, item })),
         ...data.suggestions.filter((s) => s.status === "pending").map((item) => ({ key: item.id, kind: "suggestion" as const, item })),
     ];
-    const want = filter === "all" ? null : KIND_OF_FILTER[filter];
     const inGroup = (e: MarginEntry) => !group || (e.kind === "claim" && inScope(e.item, group));
-    const mine = all.filter((e) => where(e) && (!want || e.kind === want) && inGroup(e));
+    const mine = all.filter((e) => where(e) && filter.includes(e.kind) && inGroup(e));
     return {
         placed: mine.filter((e) => e.item.anchor.state !== "orphaned"),
         orphaned: mine.filter((e) => e.item.anchor.state === "orphaned"),
     };
 }
 
-/** The filter chip that shows `kind` (to switch to when an item of a hidden kind gets focus). */
+/** The filter shows items of `kind` (else an item of it that gets focus switches it on). */
 export function filterShows(filter: MarginFilter, kind: MarginKind): boolean {
-    return filter === "all" || KIND_OF_FILTER[filter] === kind;
+    return filter.includes(kind);
 }
