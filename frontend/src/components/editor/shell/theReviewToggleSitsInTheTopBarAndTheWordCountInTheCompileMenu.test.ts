@@ -1,6 +1,7 @@
 // Guard (ADR 5 §3, §5, §7): the review margin's toggle sits in the editor top bar beside the layout
 // switch in every layout (counting the whole document in the PDF layout), not in the tab strip; the
-// PDF layout shows the rail beside the PDF; the word count is in the Compile menu, not the top bar.
+// PDF layout shows the rail beside the PDF (not while the PDF is open in a window of its own: then the
+// layout shown is Source); the word count is in the Compile menu, not the top bar.
 import { describe, expect, it } from "vitest";
 import tabs from "./EditorTabs.vue?raw";
 import toolbar from "./EditorToolbar.vue?raw";
@@ -12,7 +13,7 @@ describe("the editor's top bar", () => {
     it("holds the review toggle after the layout switch, for every layout", () => {
         const at = toolbar.indexOf("<ReviewToggle");
         expect(at).toBeGreaterThan(toolbar.indexOf("<Segmented"));
-        expect(toolbar.slice(at, toolbar.indexOf("/>", at))).toContain(`:document="session.layout.value === 'pdf'"`);
+        expect(toolbar.slice(at, toolbar.indexOf("/>", at))).toContain(`:document="session.shownLayout.value === 'pdf'"`);
         expect(toolbar).not.toMatch(/<ReviewToggle[^>]*v-if/);
         expect(tabs).not.toContain("ReviewToggle");
     });
@@ -26,7 +27,7 @@ describe("the editor's top bar", () => {
 
 describe("the PDF pane", () => {
     it("shows the review rail beside the PDF in the PDF layout while the margin is on", () => {
-        expect(pane).toContain(`session.layout.value === "pdf" && reviewMargin.open`);
+        expect(pane).toContain(`session.layout.value === "pdf" && !detached.value && reviewMargin.open`);
         expect(pane).toMatch(/<ReviewMargin :file-id="null" :pdf="rail" \/>/);
     });
 

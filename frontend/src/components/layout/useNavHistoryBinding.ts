@@ -52,7 +52,7 @@ function locationHere(s: EditorSession, route: RouteLocationNormalizedLoaded): N
         loc.file = { id: file.id, path: file.path, line: pos?.lineNumber ?? 1, column: pos?.column ?? 1 };
     }
     const page = usePdfStore().currentPage[`project:${s.ctx.projectId}`];
-    if (s.layout.value !== "source" && page) loc.page = page;
+    if (s.shownLayout.value !== "source" && page) loc.page = page; // not the PDF window's page
     return loc;
 }
 

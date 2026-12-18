@@ -8,14 +8,16 @@ import { createI18n } from "vue-i18n";
 import { TooltipProvider } from "reka-ui";
 import PdfToolbar from "@/components/pdf/PdfToolbar.vue";
 import pane from "./PdfPane.vue?raw";
+import buildState from "./PdfBuildState.vue?raw";
 
 describe("the build state in the PDF pane", () => {
     it("is given to the viewer's bar, and the floating overlay keeps only notices", () => {
-        const slot = pane.slice(pane.indexOf("<template #toolbar-status>"), pane.indexOf("<template #selection-actions"));
-        expect(slot).toContain("<LoaderCircle");
-        expect(slot).toContain("<BuildStatusPill");
+        const slot = pane.slice(pane.indexOf("<template #toolbar-status>"), pane.indexOf("<template #toolbar-actions"));
+        expect(slot).toContain("<PdfBuildState");
+        expect(buildState).toContain("<LoaderCircle");
+        expect(buildState).toContain("<BuildStatusBadge");
         const overlay = pane.slice(pane.indexOf("pointer-events-none absolute"));
-        expect(overlay).not.toMatch(/LoaderCircle|BuildStatusPill/);
+        expect(overlay).not.toMatch(/LoaderCircle|PdfBuildState|BuildStatus/);
     });
 
     it("sits in the bar's left column, the controls in the centre one", () => {

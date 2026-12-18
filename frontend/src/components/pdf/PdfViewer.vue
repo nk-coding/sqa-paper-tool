@@ -653,6 +653,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
             @toggle-search="toggleSearch"
         >
             <template #status><slot name="toolbar-status" /></template>
+            <template #actions><slot name="toolbar-actions" /></template>
         </PdfToolbar>
 
         <PdfSearchBar

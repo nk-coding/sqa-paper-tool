@@ -2,7 +2,8 @@
 /**
  * The slim bar on top of the editor and PDF: compile (+ auto-compile), build status, first error,
  * track changes, presence, layout switch with the review margin's toggle beside it (in every layout:
- * the margin follows the editor, in the PDF layout the PDF, ADR 5) and downloads — the main area's part
+ * the margin follows the editor, in the PDF layout the PDF, ADR 5) and downloads; while the PDF is
+ * open in a window of its own, a notice with "Show here" takes the layout switch's place — the main area's part
  * of the workbench's top bar (WorkbenchBar adds the project name and the chat toggle). The word count
  * is in the Compile menu. Members, share links, history and project settings
  * live in the project rail (docs/REORG.md §6).
@@ -22,6 +23,7 @@ import WorkbenchBar from "./WorkbenchBar.vue";
 import { TrackChangesToggle } from "../trackChanges";
 import { ReviewToggle } from "../annotations";
 import { useSession } from "./inject";
+import PdfWindowNotice from "../pdf/PdfWindowNotice.vue";
 
 const { t } = useI18n();
 const session = useSession();
@@ -51,8 +53,9 @@ function gotoFirstError() {
 
         <div class="ml-auto flex shrink-0 items-center gap-1.5">
             <PresenceAvatars />
-            <Segmented v-model="session.layout.value" size="bar" :options="layouts" :label="t('editor.layout.label')" />
-            <ReviewToggle :document="session.layout.value === 'pdf'" />
+            <PdfWindowNotice v-if="session.pdfWindow.detached.value" />
+            <Segmented v-else v-model="session.layout.value" size="bar" :options="layouts" :label="t('editor.layout.label')" />
+            <ReviewToggle :document="session.shownLayout.value === 'pdf'" />
             <DownloadMenu />
         </div>
     </WorkbenchBar>

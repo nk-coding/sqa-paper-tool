@@ -18,19 +18,26 @@
  *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
  * band and as high as the editor's tab strip; a running build (spinner) and a newer build than the
- * one shown (its status pill) sit at the bar's left end. Notices float over the page area.
+ * one shown (its status pill) sit at the bar's left end, "Open in a separate window" at its right end.
+ * Notices float over the page area.
+ *
+ * With the PDF in its own window (pdfWindowEditor.ts, docs/develop/pdf-window.md) the pane is
+ * collapsed and has no viewer, but keeps working for the window: forward search, the review mark,
+ * double-clicks and selection drafts there go through it (pdfWindowBridge.ts), its notices go there.
  */
 import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle } from "@lucide/vue";
+import { PictureInPicture2 } from "@lucide/vue";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
 import { forwardSearch, inverseSearch, loadSyncTex } from "@/lib/synctex";
 import { loadPositions } from "@/lib/positions/load";
-import type { Build } from "@/lib/writing/types";
+import type { EditorLayout } from "@/lib/writing/prefs";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import { usePdfStore } from "@/stores/pdf";
 import { useSession } from "../shell/inject";
-import BuildStatusPill from "../shell/BuildStatusPill.vue";
+import { useShownBuild } from "../shell/builds";
+import PdfBuildState from "./PdfBuildState.vue";
+import { bridgePdfWindow } from "./pdfWindowBridge";
 import type { PdfMark } from "@/components/pdf/mark";
 import { cursorLineTarget, markOf, useReviewMark } from "./reviewMark";
 import { pdfPointOf, textAroundPoint } from "./textAtPoint";
@@ -44,9 +51,9 @@ import MarginResizeHandle from "../annotations/margin/MarginResizeHandle.vue";
 import { marginWidthStyle } from "@/lib/annotations/marginWidth";
 import type { PdfRail } from "../annotations/margin/geometry";
 import { reviewMargin } from "@/lib/annotations/margin";
-import KindIcon from "../annotations/margin/KindIcon.vue";
-import { Button } from "@/components/ui/button";
-import type { PdfSelection } from "@/components/pdf/selection";
+import PdfDraftActions from "./PdfDraftActions.vue";
+import { TooltipButton } from "@/components/ui/button";
+import type { PagePoint, PdfSelection } from "@/components/pdf/selection";
 import type { DraftKind } from "@/lib/annotations/store";
 
 const { t } = useI18n();
@@ -56,15 +63,12 @@ const viewer = ref<InstanceType<typeof PdfViewer> | null>(null);
 const notice = ref<string | null>(null);
 
 const kind = `project:${session.ctx.projectId}`;
+const pdfWindow = session.pdfWindow;
+const detached = pdfWindow.detached;
 /** The build whose PDF is shown: the latest one that has a PDF (also while a newer one runs or failed). */
-const shown = shallowRef<Build | null>(null);
-watch(
-    () => session.builds.pdfBuild.value,
-    (b) => {
-        if (b?.pdf_url) shown.value = b;
-    },
-    { immediate: true },
-);
+const shown = useShownBuild(session.builds.pdfBuild);
+/** The marks follow the layout; the PDF window shows the PDF whatever the layout here is. */
+const markLayout = computed<EditorLayout>(() => (detached.value ? "both" : session.layout.value));
 
 const pdfUrl = computed(() => (shown.value ? session.api.pdfUrl(shown.value.number) : null));
 const synctexUrl = computed(() => (shown.value?.synctex_url ? session.api.synctexUrl(shown.value.number) : null));
@@ -88,10 +92,10 @@ const texts = useDocumentTexts({
     },
 });
 const textOf = texts.textOf;
-const reviewMark = useReviewMark({ source: annotations, layout: session.layout, synctexUrl, positionsUrl, textOf, texts: texts.arrived });
+const reviewMark = useReviewMark({ source: annotations, layout: markLayout, synctexUrl, positionsUrl, textOf, texts: texts.arrived });
 
 /** The review rail beside the PDF (PDF layout, margin on); kept mounted once shown, like the editor's. */
-const railShown = computed(() => session.layout.value === "pdf" && reviewMargin.open && !!pdfUrl.value);
+const railShown = computed(() => session.layout.value === "pdf" && !detached.value && reviewMargin.open && !!pdfUrl.value);
 const railMounted = ref(false);
 watch(railShown, (v) => v && (railMounted.value = true), { immediate: true });
 const railSources = { sources: usePdfSources({ positionsUrl, synctexUrl, enabled: () => railShown.value }), textOf, textsArrived: texts.arrived, enabled: () => railShown.value };
@@ -130,7 +134,9 @@ async function lineMark(sync: Awaited<ReturnType<typeof syncTex>>, path: string,
     return markOf(sync, target, positions);
 }
 
+/** A notice over the PDF: here, or in the PDF window while that shows it. */
 function flash(key: string) {
+    if (detached.value) return pdfWindow.notice(key);
     notice.value = t(key);
     window.setTimeout(() => (notice.value = null), 3000);
 }
@@ -147,15 +153,19 @@ watch(
                 return;
             }
             const pos = forwardSearch(sync, req.path, req.line);
-            if (pos) pdfStore.openAt(kind, pos.page, { rects: [pos.rect] });
-            else flash("editor.pdf.notFound");
+            if (!pos) flash("editor.pdf.notFound");
+            else if (detached.value) pdfWindow.reveal({ page: pos.page, rects: [pos.rect] });
+            else pdfStore.openAt(kind, pos.page, { rects: [pos.rect] });
         } catch {
             flash("editor.pdf.noSynctex");
         }
     },
 );
 
-const KIND_ICON = { comment: "thread", claim: "claim", suggest: "suggestion" } as const;
+/** The PDF in a window of its own (a blocked pop-up says so). */
+function openWindow() {
+    if (!pdfWindow.open()) flash("editor.pdfWindow.blocked");
+}
 
 function draftFrom(kind: DraftKind, selection: () => PdfSelection | null, close: () => void) {
     const sel = selection();
@@ -163,10 +173,13 @@ function draftFrom(kind: DraftKind, selection: () => PdfSelection | null, close:
     if (sel) void drafts.start(kind, sel);
 }
 
-async function onDblClick(e: MouseEvent) {
+function onDblClick(e: MouseEvent) {
     const point = pdfPointOf(e, viewer.value?.scale ?? 0);
-    if (!point) return;
-    const around = textAroundPoint(e.clientX, e.clientY);
+    if (point) void inverseAt(point, textAroundPoint(e.clientX, e.clientY));
+}
+
+/** Inverse search from a point on a page (here or in the PDF window), refined by the text around it. */
+async function inverseAt(point: PagePoint, around: { before: string; after: string }) {
     try {
         const src = inverseSearch(await syncTex(), point.page, point.x, point.y);
         if (src) await session.revealFromPdf(src.input, src.line, around.before, around.after);
@@ -175,6 +188,12 @@ async function onDblClick(e: MouseEvent) {
         flash("editor.pdf.noSynctex");
     }
 }
+
+bridgePdfWindow({
+    link: pdfWindow, mark, shown, kinds: drafts.kinds, inverse: inverseAt,
+    draft: (k, sel) => drafts.start(k, sel),
+    reopenAt: (page) => pdfStore.openAt(kind, page),
+});
 </script>
 
 <template>
@@ -182,21 +201,20 @@ async function onDblClick(e: MouseEvent) {
         <div v-if="!pdfUrl" class="h-10 shrink-0 bg-tab-band" />
         <div class="flex min-h-0 flex-1">
             <div class="relative flex min-h-0 min-w-0 flex-1 flex-col" @dblclick="onDblClick">
-                <PdfViewer v-if="pdfUrl" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" :items="itemMarks" keep-view @item-hover="onItemHover" @item-click="onItemClick">
+                <PdfViewer v-if="pdfUrl && !detached" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" :items="itemMarks" keep-view @item-hover="onItemHover" @item-click="onItemClick">
                     <template #toolbar-status>
-                        <LoaderCircle v-if="session.builds.running.value" class="size-4 shrink-0 animate-spin text-muted-foreground" data-pdf-build-running />
-                        <span v-if="session.builds.lastBuild.value && session.builds.lastBuild.value !== shown" class="min-w-0 shrink-0">
-                            <BuildStatusPill />
-                        </span>
+                        <PdfBuildState :builds="session.builds" :shown="shown" :on-open-problems="() => (session.problemsOpen.value = true)" />
+                    </template>
+                    <template #toolbar-actions>
+                        <TooltipButton v-if="pdfWindow.supported" variant="ghost" size="icon-sm" :tooltip="t('editor.pdfWindow.open')" data-pdf-window-open @click="openWindow">
+                            <PictureInPicture2 class="size-4" />
+                        </TooltipButton>
                     </template>
                     <template #selection-actions="{ selection, close }">
-                        <Button v-for="k in drafts.kinds.value" :key="k" size="xs" variant="ghost" :data-pdf-draft="k" @click="draftFrom(k, selection, close)">
-                            <KindIcon :kind="KIND_ICON[k]" />
-                            {{ t(`annotations.menu.${k}`) }}
-                        </Button>
+                        <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => draftFrom(k, selection, close)" />
                     </template>
                 </PdfViewer>
-                <div v-else class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                <div v-else-if="!detached" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
                     {{ session.builds.running.value ? t("editor.build.compiling") : t("editor.pdf.compileFirst") }}
                 </div>
                 <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">

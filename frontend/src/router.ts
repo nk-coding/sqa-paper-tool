@@ -15,6 +15,8 @@ declare module "vue-router" {
         section?: SectionId;
         /** The project shell draws its own rail (the project's activity bar). */
         shell?: boolean;
+        /** A window of its own (the manuscript PDF): no rail, it names its tab itself. */
+        detached?: boolean;
     }
 }
 
@@ -22,6 +24,7 @@ declare module "vue-router" {
 const PanelRoute = defineComponent({ name: "PanelRoute", render: () => null });
 
 const shell = () => import("@/views/ProjectShellView.vue");
+const pdfWindow = () => import("@/views/PdfWindowView.vue");
 const related = () => import("@/views/project/RelatedWorkView.vue");
 const paper = () => import("@/views/project/RelatedPaperView.vue");
 const sources = () => import("@/views/project/SourcesView.vue");
@@ -67,6 +70,12 @@ export const router = createRouter({
     routes: [
         { path: "/login", name: "login", component: () => import("@/views/LoginView.vue"), meta: { public: true } },
         { path: "/", name: "projects", component: () => import("@/views/ProjectsView.vue") },
+        // The manuscript PDF in a window of its own (docs/develop/pdf-window.md), for members and guests.
+        { path: "/p/:projectId/pdf", name: "project-pdf-window", component: pdfWindow, props: true, meta: { detached: true } },
+        {
+            path: "/s/:token/pdf", name: "shared-pdf-window", component: pdfWindow,
+            props: (r) => ({ shareToken: r.params.token }), meta: { public: true, detached: true },
+        },
         {
             path: "/p/:projectId", component: shell, props: true, meta: { shell: true },
             children: projectChildren("project"),
@@ -102,7 +111,7 @@ router.beforeEach(async (to) => {
 });
 
 router.afterEach((to) => {
-    if (to.meta.shell) return; // the project shell names the tab after the project
+    if (to.meta.shell || to.meta.detached) return; // the project shell (and the PDF window) name the tab after the project
     const area = areaOf(to.path);
     document.title = area ? i18n.global.t(area.label) : "";
 });

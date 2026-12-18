@@ -15,16 +15,17 @@ const route = useRoute();
 const auth = useAuthStore();
 /**
  * The app rail is for signed-in routes outside a project: not on /login, not on a guest's share
- * link (both `public`), and not inside a project, whose shell draws its own activity bar.
+ * link (both `public`), not inside a project, whose shell draws its own activity bar, and not in a
+ * window of its own (the manuscript PDF), which is only its content.
  */
-const rail = computed(() => !!auth.me && route.matched.length > 0 && !route.meta.public && !route.meta.shell);
+const rail = computed(() => !!auth.me && route.matched.length > 0 && !route.meta.public && !route.meta.shell && !route.meta.detached);
 </script>
 
 <template>
     <TooltipProvider :delay-duration="300">
         <div class="flex h-screen w-full bg-desk">
             <AppRail v-if="rail" />
-            <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell ? '' : rail ? SHELL_PAD : 'p-1.5'">
+            <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell || route.meta.detached ? '' : rail ? SHELL_PAD : 'p-1.5'">
                 <RouterView />
             </main>
         </div>

@@ -21,6 +21,7 @@ import { useNavHistory } from "@/stores/navHistory";
 import { setSpellLanguage } from "../latex/spellLang";
 import { setProjectTracking } from "@/lib/trackChanges/mode";
 import { createDiagramSweep } from "../diagrams/sweep";
+import { PdfWindowEditor } from "../pdf/pdfWindowEditor";
 import { useBuilds } from "./builds";
 import { EditorRegistry, type OpenEditor } from "./registry";
 import { applyReveal, revealFromPdfText } from "./reveal";
@@ -50,6 +51,14 @@ export interface PdfRequest {
     line: number;
     column?: number;
     nonce: number;
+}
+
+/** The project's PDF window (router.ts): members by project id, guests by their share link. */
+function pdfWindowRoute(projectId: string, shareToken: string | null, from: string) {
+    const query = { from };
+    return shareToken
+        ? { name: "shared-pdf-window", params: { token: shareToken }, query }
+        : { name: "project-pdf-window", params: { projectId }, query };
 }
 
 /** View state remembered per project. */
@@ -92,7 +101,7 @@ async function openPaperItem(projectId: string, auth: ShareAuth, paperRef: strin
  * Opening files at positions, forward and inverse search. Every reveal is a jump in the navigation
  * history (stores/navHistory.ts): the place left and the place reached become entries.
  */
-function useNavigation(files: Ref<EditorFile[]>, tabs: Tabs, registry: EditorRegistry, layout: Ref<EditorLayout>) {
+function useNavigation(files: Ref<EditorFile[]>, tabs: Tabs, registry: EditorRegistry, layout: Ref<EditorLayout>, pdfWindow: PdfWindowEditor) {
     const pdfRequest = shallowRef<PdfRequest | null>(null);
     let nonce = 0;
 
@@ -166,8 +175,10 @@ function useNavigation(files: Ref<EditorFile[]>, tabs: Tabs, registry: EditorReg
         return work;
     }
 
+    /** Forward search; with the PDF in its own window that window shows it (the layout stays). */
     function revealInPdf(path: string, line: number, column?: number): void {
-        if (layout.value === "source") layout.value = "both";
+        if (pdfWindow.detached.value) pdfWindow.focusWindow();
+        else if (layout.value === "source") layout.value = "both";
         useNavHistory().recordJump(); // the PDF page the search lands on is the new entry
         pdfRequest.value = { path, line, column, nonce: ++nonce };
     }
@@ -275,7 +286,14 @@ export function createEditorSession(opts: SessionOptions) {
     const registry = new EditorRegistry(opts.user.name);
     const events = new ProjectEvents(api.eventsUrl());
     const feeds = useLiveFeeds(events, registry);
-    const nav = useNavigation(files, tabs, registry, view.layout);
+    const pdfWindow = new PdfWindowEditor({
+        projectId,
+        target: () => builds.target.value,
+        url: (from) => router.resolve(pdfWindowRoute(projectId, opts.shareToken, from)).href,
+    });
+    /** The layout on screen: with the PDF in its own window the source takes the whole width. */
+    const shownLayout = computed<EditorLayout>(() => (pdfWindow.detached.value ? "source" : view.layout.value));
+    const nav = useNavigation(files, tabs, registry, view.layout, pdfWindow);
     const diagrams = useDiagramSweep(api, registry, canEdit);
 
     async function refreshFiles(): Promise<void> {
@@ -326,11 +344,12 @@ export function createEditorSession(opts: SessionOptions) {
     function dispose(): void {
         events.stop();
         diagrams.stop();
+        pdfWindow.dispose();
     }
 
     return {
         ctx, api, project: state.project, manuscript: state.manuscript, missing: state.missing, files, error, tabs, builds, registry, ...view,
-        pdfRequest: nav.pdfRequest, revealFromPdf: nav.revealFromPdf, openSource: nav.openSource, showFile: nav.showFile, gitConflict: feeds.gitConflict,
+        pdfWindow, shownLayout, pdfRequest: nav.pdfRequest, revealFromPdf: nav.revealFromPdf, openSource: nav.openSource, showFile: nav.showFile, gitConflict: feeds.gitConflict,
         updateProject: state.updateProject, loadProject: state.loadProject, autoCompile: state.autoCompile,
         start, dispose, refreshFiles,
     };

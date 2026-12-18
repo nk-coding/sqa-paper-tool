@@ -87,7 +87,8 @@ Chat replace editor and PDF in the main area; the open files stay as they are an
 **Files**.
 
 **Layout.** *Source*, *Both* or *PDF* hides or shows the source and PDF columns. Opening a file
-while in *PDF* switches to *Both*; so does a jump to the PDF while in *Source*.
+while in *PDF* switches to *Both*; so does a jump to the PDF while in *Source*. With two screens,
+put the PDF in [a window of its own](#the-pdf-in-a-separate-window).
 
 **File tree.** Create files and folders, upload (also by dropping files on a folder or the
 empty area; a `.zip` is unpacked), rename, move by dragging onto a folder, delete (after a
@@ -206,6 +207,29 @@ like any other; they never reach agent tokens or guests. Agents do the same with
   refined from the words around the click.
 
 Both need a build with SyncTeX data (every successful build has it).
+
+## The PDF in a separate window
+
+With two screens, the PDF can have a window of its own: click **Open the PDF in a separate window**
+(the picture-in-picture icon at the right end of the PDF's bar). A window as tall as the screen opens
+with only the PDF and its bar (page, zoom, search, download, build state); move it to the other
+screen. If nothing opens, the browser blocked the pop-up: allow pop-ups for this site.
+
+While the window is open, the editor uses the whole width and the layout switch shows
+*PDF in a separate window* with **Show here**. The window stays live:
+
+- it shows every new build by itself, keeping zoom and scroll position;
+- **Ctrl+Alt+Enter** (or the `›` in the gutter) marks the cursor's line in the window and scrolls
+  there; the selected comment, claim or suggestion and the draft being written are marked too;
+- a **double-click** in the window opens the source at that place in the editor tab;
+- a **text selection** in the window offers *Comment*, *Link claim* and *Suggest edit*; the draft
+  opens in the editor tab's review margin, where you finish it.
+
+With several editor tabs of the project open, the window works with the one you used last.
+**Show here** (in the editor) or **Show the PDF in the editor again** (in the window) closes the
+window and brings the PDF back at the page you were reading; closing the window does the same.
+Share-link guests can open the window too. The review rail beside the PDF (the *PDF* layout with
+the review margin on) is not shown in the window; the margin stays beside the editor.
 
 ## Back and forward
 

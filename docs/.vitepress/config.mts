@@ -42,6 +42,7 @@ const SECTIONS: Section[] = [
       { path: 'live-editing', title: 'Live editing' },
       { path: 'track-changes', title: 'Track changes' },
       { path: 'navigation-history', title: 'Navigation history' },
+      { path: 'pdf-window', title: 'The PDF in its own window' },
       { path: 'anchors', title: 'Anchors' },
       { path: 'claim-verification', title: 'Claim verification' },
       { path: 'compile', title: 'Compile service' },

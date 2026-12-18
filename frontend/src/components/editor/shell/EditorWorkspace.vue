@@ -9,7 +9,9 @@
  * Switching the layout never unmounts the source or the PDF either (that would drop every Monaco
  * editor — undo, cursor, folding, the outline — or the PDF's zoom and scroll): both panels stay
  * and the hidden one is collapsed to 0, `expand()` brings back its previous size. Dragging a
- * panel shut switches the layout the same way.
+ * panel shut switches the layout the same way. While the PDF is open in a window of its own
+ * (`shownLayout` is then *Source*) the PDF panel stays collapsed and the chosen layout is kept for
+ * its return.
  */
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -48,15 +50,15 @@ function apply(layout: EditorLayout) {
 
 /** A panel dragged shut (or open again) switches the layout. */
 function synced() {
-    if (applying || !source.value || !pdf.value) return;
+    if (applying || !source.value || !pdf.value || s.pdfWindow.detached.value) return;
     const srcOpen = !source.value.isCollapsed, pdfOpen = !pdf.value.isCollapsed;
     s.layout.value = srcOpen && pdfOpen ? "both" : srcOpen ? "source" : "pdf";
 }
 
 // The panel group lays its panels out after mounting: apply the layout from the next frame on.
 onMounted(() => requestAnimationFrame(() => {
-    apply(s.layout.value);
-    watch(s.layout, apply);
+    apply(s.shownLayout.value);
+    watch(s.shownLayout, apply);
 }));
 
 // Ctrl/Cmd+S and Ctrl/Cmd+Enter compile from anywhere (the editor handles its own first).
@@ -88,7 +90,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
             >
                 <EditorArea />
             </ResizablePanel>
-            <ResizableHandle v-show="s.layout.value === 'both'" gap :disabled="s.layout.value !== 'both'" />
+            <ResizableHandle v-show="s.shownLayout.value === 'both'" gap :disabled="s.shownLayout.value !== 'both'" />
             <ResizablePanel
                 id="pdf"
                 ref="pdf"

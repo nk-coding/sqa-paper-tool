@@ -7,7 +7,8 @@
  * width, with the current zoom); below 17rem the "of N" label goes too. Page navigation, search
  * and download stay. Separation is the gap (`gap-x-3` between groups vs. `gap-0.5` inside).
  * The controls stay centred; the optional `status` slot (the editor's build state) sits at the left
- * end in a column as wide as the one on the right, and is the first thing clipped when room runs out.
+ * end in a column as wide as the one on the right, and is the first thing clipped when room runs out;
+ * the optional `actions` slot (the manuscript's "open in a separate window") at the right end.
  */
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -167,6 +168,8 @@ function commit() {
                 </TooltipButton>
             </div>
         </div>
-        <div />
+        <div class="flex min-w-0 items-center justify-end gap-0.5 overflow-hidden" data-pdf-toolbar-actions>
+            <slot name="actions" />
+        </div>
     </div>
 </template>
