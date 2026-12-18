@@ -29,14 +29,20 @@ export interface QueueArrangement {
     hidden: (item: VerifyItem) => boolean;
 }
 
-export function useVerifyQueue() {
+/** Where the queue opens: the item and filter of the route (back/forward, a link to a claim). */
+export interface QueueStart {
+    item?: string | null;
+    filter?: VerifyFilter | null;
+}
+
+export function useVerifyQueue(start: QueueStart = {}) {
     const a = useAnnotations();
     const api = () => a.store.api();
     const queue = shallowRef<VerifyQueue | null>(null);
-    const filter = ref<VerifyFilter>("open");
+    const filter = ref<VerifyFilter>(start.filter ?? "open");
     /** The group switch: every item, one validation group (its id) or the ungrouped ones. */
     const scope = ref<string>(ALL_GROUPS);
-    const currentId = ref<string | null>(null);
+    const currentId = ref<string | null>(start.item ?? null);
     const error = ref<string | null>(null);
     const busy = ref(false);
     const loading = ref(true);
@@ -181,5 +187,5 @@ export function useVerifyQueue() {
     }
 
     void load();
-    return { a, queue, filter, scope, arrange, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
+    return { a, queue, filter, currentId, scope, arrange, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
 }

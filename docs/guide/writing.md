@@ -279,7 +279,9 @@ the places you visited in the project, as in VS Code: papers and items in the li
 Verify, chats, and in the editor the file and line you were at. A jump records a place: opening a
 cited paper from the editor, the outline, SyncTeX in either direction (the PDF page too), a search result,
 a problem, a comment or claim from the review margin, Verify's *open in the editor*, and a cursor
-move of more than ten lines or into another file. Typing and small moves do not. Keys: **Alt+←** /
+move of more than ten lines or into another file. Typing and small moves do not. Back in Verify you
+land on the claim you had selected, the queue scrolled as you left it (the address names that claim:
+`…/verify?item=<id>`). Keys: **Alt+←** /
 **Alt+→** (on a Mac **Ctrl+-** / **Ctrl+Shift+-**) and the mouse's back/forward buttons. The
 browser's back button still steps through the pages; the history lives in the browser tab and
 starts afresh when the page is reloaded.

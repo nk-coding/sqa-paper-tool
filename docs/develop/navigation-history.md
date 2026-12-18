@@ -14,6 +14,10 @@ time; the history brings you back to where you were, down to the file and line.
   `?projectSettings=` left out), and in the manuscript area (Files, Search, History, Share: every
   section without a main view of its own, one page `editor`) the active file with its cursor
   (line, column) and the editor PDF's page.
+- A main view whose place is more than its route adds its own **view state** (`view`): it calls
+  `provideView(path, state)` and every entry recorded at that path carries `state()`; restored, the
+  view reads it back with `viewOf(path)`. Entries of other pages never get it, even while the view
+  is still mounted during a route change.
 - `index` points at the entry the user is at. That entry follows the user: small cursor moves and
   PDF scrolling update it in place. A new entry after going back drops the forward tail.
 - How a change is recorded (`RecordMode`):
@@ -26,6 +30,15 @@ time; the history brings you back to where you were, down to the file and line.
 | `replace` | `router.replace` | overwrites the current entry |
 
 ## Where entries come from
+
+- **Verify** (`components/verify/useVerifyHistory.ts`): the selected item and a filter other than
+  *To verify* are in the route query (`?item=<id>&filter=<f>`, kept with `router.replace`, so
+  walking the queue adds no entries and replaces the current one), the queue's scroll is the entry's
+  view state, taken when Verify is left (`onBeforeRouteLeave` → `record("track")`; *open in the
+  editor* records it as the place left of its jump). Back on Verify the queue opens on that item
+  (`useVerifyQueue({item, filter})`) and scroll instead of the first open claim; a link with `?item=`
+  opens it too (guards `backToVerifyReopensTheSelectedClaimWhereTheQueueWasScrolled.test.ts`,
+  e2e `back-to-verify-reopens-the-selected-claim-where-the-queue-was-scrolled.spec.ts`).
 
 - **Routes**: `router.afterEach` in the shell binding (`components/layout/useNavHistoryBinding.ts`):
   opening a paper or item (`/related/:paperId?item=…`), Verify, chat, reports, the rail. A push is

@@ -32,6 +32,8 @@ export interface NavLocation {
     file?: NavFile;
     /** In the manuscript area with the PDF shown: its page. */
     page?: number;
+    /** The main view's own state, beyond its route (Verify: the queue's scroll), see `provideView`. */
+    view?: Record<string, number>;
 }
 
 export type RecordMode = "auto" | "jump" | "track" | "replace";

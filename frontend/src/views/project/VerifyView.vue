@@ -11,7 +11,7 @@
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useEventListener } from "@vueuse/core";
 import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Layers, Link2, Plus, SkipForward, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import QueueList from "@/components/verify/QueueList.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
+import { queueStart, useVerifyHistory } from "@/components/verify/useVerifyHistory";
 import { useVerifyGroups } from "@/components/verify/useVerifyGroups";
 import AssignGroupPopover from "@/components/verify/groups/AssignGroupPopover.vue";
 import GroupPill from "@/components/verify/groups/GroupPill.vue";
@@ -47,8 +48,10 @@ defineProps<{ projectId?: string }>();
 const { t } = useI18n();
 const router = useRouter();
 const shell = useProjectShell();
-const q = useVerifyQueue();
+const q = useVerifyQueue(queueStart(useRoute().query));
 const { a } = q;
+const queueList = ref<InstanceType<typeof QueueList> | null>(null);
+useVerifyHistory(q, queueList);
 const vg = useValidationGroups(a);
 const g = useVerifyGroups(q, vg);
 // `?group=` from a notification (ADR 6 §4): the queue shows that group.
@@ -152,6 +155,7 @@ function attached(address: string) {
                         <Button size="xs" variant="ghost" :class="!vg.canManage.value && 'ml-auto'" @click="g.clearSelection()">{{ t("annotations.groups.clearSelection") }}</Button>
                     </div>
                     <QueueList
+                        ref="queueList"
                         :items="q.items.value"
                         :rows="g.rows.value"
                         :current-id="q.current.value?.id ?? null"

@@ -46,8 +46,19 @@ const place = (i: VerifyItem) => queuePlace(i, t);
 const groupOfItem = (i: VerifyItem) => (i.type === "claim" && i.group_id && props.groupName ? props.groupName(i.group_id) : null);
 const mode = (e: MouseEvent) => (e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "one");
 
-watch(() => props.currentId, (id) => {
-    if (id) view.reveal(list.value.findIndex((r) => r.id === id));
+const revealCurrent = () => props.currentId && view.reveal(list.value.findIndex((r) => r.id === props.currentId));
+watch(() => props.currentId, revealCurrent);
+
+/** Back/forward (useVerifyHistory): the scroll to keep, and putting it back (null: the current row in view). */
+defineExpose({
+    scrollTop: () => root.value?.scrollTop ?? 0,
+    restore(top: number | null) {
+        const el = root.value;
+        if (!el || top === null) return void revealCurrent();
+        el.scrollTop = top;
+        view.follow();
+        revealCurrent(); // the current row stays in view, as it was when the place was left
+    },
 });
 
 /** Home/End: to the first or last row of the queue (the row keys only know the rendered rows). */

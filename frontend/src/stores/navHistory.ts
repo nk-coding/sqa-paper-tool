@@ -8,7 +8,10 @@
  *   the action, records the place reached as one new entry);
  * - `useNavHistory().recordJump()` right before a jump that arrives on its own (the next change of
  *   location becomes a new entry, e.g. the PDF page after a forward search);
- * - `useNavHistory().record(mode)` when the location changed (route, tab, cursor; modes in lib/navHistory.ts).
+ * - `useNavHistory().record(mode)` when the location changed (route, tab, cursor; modes in lib/navHistory.ts);
+ * - `useNavHistory().provideView(path, state)` from a main view whose place is more than its route (Verify:
+ *   the queue's scroll; its selected item is in the route query): every entry recorded at `path` carries
+ *   `state()`, and `viewOf(path)` gives the view the entry it is restored to.
  *
  * Restoring an entry never records one.
  */
@@ -36,6 +39,8 @@ export const useNavHistory = defineStore("navHistory", () => {
     const projectId = ref<string | null>(null);
     const state = ref<NavState>(emptyNav());
     let host: NavHost | null = null;
+    /** The main view's state for entries of its route path (`provideView`). */
+    let view: { path: string; state: () => Record<string, number> } | null = null;
     /** Jumps and restores in flight: the changes they cause are not recorded one by one. */
     let busy = 0;
 
@@ -56,7 +61,23 @@ export const useNavHistory = defineStore("navHistory", () => {
     }
 
     function here(): NavLocation | null {
-        return busy ? null : (host?.here() ?? null);
+        const loc = busy ? null : (host?.here() ?? null);
+        return loc && view && loc.path === view.path ? { ...loc, view: view.state() } : loc;
+    }
+
+    /** A main view at `path` adds `state()` to the entries recorded there; returns the undo. */
+    function provideView(path: string, state: () => Record<string, number>): () => void {
+        const mine = { path, state };
+        view = mine;
+        return () => {
+            if (view === mine) view = null;
+        };
+    }
+
+    /** The view state of the entry the user is at, if it is at `path` (the one a restore lands on). */
+    function viewOf(path: string): Record<string, number> | null {
+        const cur = state.value.entries[state.value.index];
+        return cur && cur.path === path ? (cur.view ?? null) : null;
     }
 
     function record(mode: RecordMode = "auto"): void {
@@ -107,7 +128,7 @@ export const useNavHistory = defineStore("navHistory", () => {
         projectId, state, canBack, canForward,
         entries: computed(() => state.value.entries),
         index: computed(() => state.value.index),
-        attach, record, recordJump, jump, follow, go,
+        attach, record, recordJump, jump, follow, go, provideView, viewOf,
         back: () => go(-1),
         forward: () => go(1),
     };
