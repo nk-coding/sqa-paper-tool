@@ -64,6 +64,7 @@ const SECTIONS: Section[] = [
       { path: 'decisions/0005-review-rail-beside-the-pdf', title: 'ADR 5: The review rail beside the PDF' },
       { path: 'decisions/0006-notifications', title: 'ADR 6: Notifications' },
       { path: 'decisions/0007-mobile-shell', title: 'ADR 7: A mobile shell for phones' },
+      { path: 'decisions/0008-project-export-and-import', title: 'ADR 8: Project export and import' },
       { path: 'testing', title: 'Testing' },
       { path: 'demo', title: 'Demo data' },
     ],
