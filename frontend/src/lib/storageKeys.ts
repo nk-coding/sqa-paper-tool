@@ -22,6 +22,8 @@ export const STORAGE_KEYS = {
     marginWidth: "sqa-papers-margin-width",
     /** Prefix; + project id: the editor outline's collapsed rows per root document (latex/outlineFold.ts). */
     outlineFolds: "sqa-papers-outline-folds-",
+    /** Prefix; + user id: the project list's tag filter, grouping and collapsed groups (lib/projectTags.ts). */
+    projectTagViewPrefix: "sqa-papers-project-tags-",
     /** Side rail: "labels" / "icons" once the user chose; unset = automatic (icons in the editor and on narrow windows). */
 } as const;
 

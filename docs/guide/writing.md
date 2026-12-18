@@ -22,8 +22,18 @@ it is and cites from the managed `sqa-refs.bib` — or *Literature only*:
 A literature-only project has no files, compile or PDF, and its rail has no Files, Search or
 Git & history. **Project settings → Manuscript → Add a manuscript** adds one later from a template.
 
-The row menu offers *Make a copy* (owner), *Archive* / *Restore* (editors) and *Delete*
+The row menu offers *Tags…*, *Make a copy* (owner), *Archive* / *Restore* (editors) and *Delete*
 (owner). Archived projects are hidden unless *Archived* is ticked.
+
+**Tags** sort a long project list. They are yours alone: other members of a project never see
+your tags, and you never see theirs. *Tags…* in a project's row menu lists your tags with a checkbox
+each and has a field for a new one (name and colour; it goes on the project right away). The tags
+show as pills on the rows and as chips in the list header: click chips to show only the projects
+that carry every selected tag (the × shows all again). *Group by tag* (the layers button) lists the
+projects under each of their tags, untagged ones last; click a group's header (or press Enter on it)
+to fold it. The list remembers the selection, the grouping and folded groups in this browser. *Manage
+tags* (the tags button in the header) renames, recolours and deletes tags; deleting a tag removes it
+from its projects, nothing else. When you leave a project, your tags on it go too.
 
 **Make a copy** (row menu, or *Make a copy* in the project settings; owners only) creates a new project
 that belongs to you alone: all files with their current text (binaries too), main file, engine and

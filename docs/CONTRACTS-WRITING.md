@@ -154,7 +154,11 @@ collections or keys change. `writing.sidecar` as above. Suggestion accept applie
 ## REST routes (all JSON, errors `{"detail", "code"}`; every route gated)
 
 A projects:
-- `GET /api/projects` → `[{id, slug, title, role, owner:{id,display_name}, updated_at, archived}]`
+- `GET /api/projects` → `[{id, slug, title, role, owner:{id,display_name}, updated_at, archived, tags}]` (`tags`: the
+  caller's personal tags `[{id, name, colour}]`, nobody else's)
+- Personal tags, session only, outside the project prefix: `GET|POST /api/me/tags` (`{name, colour}`, colour
+  `grey|blue|green|amber|red|violet`) · `PATCH|DELETE /api/me/tags/{id}` · `PUT /api/me/projects/{id}/tags`
+  `{tag_ids}` (members only, else 404) → the project's tags (docs/develop/data-model.md)
 - `POST /api/projects` `{title, template?: "article"|"ieee"|"acm"|"lncs"|"beamer"|"thesis"|"empty"}` → project · `GET|PATCH|DELETE /api/projects/{id}`
   (PATCH: `title, main_path, engine, settings, archived`; owner/editor; DELETE owner). `settings` merges key by key
   (null removes a key); typed keys: `auto_compile` bool (absent = on), `spell_lang` `"off"|"en"|"de"`, `spell_words` list of

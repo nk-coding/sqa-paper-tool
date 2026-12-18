@@ -44,6 +44,14 @@
     --color-accent-blue: var(--accent-blue);
     --color-accent-blue-ink: var(--accent-blue-ink);
     --color-accent-amber: var(--accent-amber);
+    /* Personal project tags (lib/projectTags.ts, TAG_COLOURS): the house colours plus one violet,
+       the same hue in light and dark (the chart tokens change hue between the themes). */
+    --color-tag-grey: var(--muted-foreground);
+    --color-tag-blue: var(--accent-blue);
+    --color-tag-green: var(--house-in);
+    --color-tag-amber: var(--accent-amber);
+    --color-tag-red: var(--destructive);
+    --color-tag-violet: var(--tag-violet);
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
@@ -114,6 +122,8 @@
        as a running step reads as the machine still working on it, which is the
        one thing it is not. */
     --accent-amber: oklch(0.705 0.163 70.08);
+    /* The one tag colour the house has no token for (--color-tag-violet). */
+    --tag-violet: oklch(0.56 0.2 300);
     /* Shell surfaces, and the one rule the whole shell is built on: the
        --desk is the ground EVERYTHING lies on — the routed region, the
        navigation rail beside it, the header that names a page — and the
@@ -207,6 +217,7 @@
     --accent-blue-ink: var(--accent-blue);
     /* Lifted the same way. */
     --accent-amber: oklch(0.79 0.155 70.08);
+    --tag-violet: oklch(0.72 0.16 300);
     /* Same three surfaces, inverted: the desk recedes BELOW the columns while
        the header band lifts above the column body. The seam stays opaque (not
        white/alpha like --border) so it reads the same over desk and column. */

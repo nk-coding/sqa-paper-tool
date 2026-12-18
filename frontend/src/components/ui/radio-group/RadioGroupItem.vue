@@ -21,8 +21,11 @@ const forwarded = useForwardProps(delegatedProps)
       props.class,
     )"
   >
-    <RadioGroupIndicator data-slot="radio-group-indicator" class="relative flex items-center justify-center">
-      <Circle class="fill-primary absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border-none" />
-    </RadioGroupIndicator>
+    <!-- A slot replaces the dot (e.g. colour swatches, which mark the checked one by their border). -->
+    <slot>
+      <RadioGroupIndicator data-slot="radio-group-indicator" class="relative flex items-center justify-center">
+        <Circle class="fill-primary absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border-none" />
+      </RadioGroupIndicator>
+    </slot>
   </RadioGroupItem>
 </template>

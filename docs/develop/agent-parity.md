@@ -74,6 +74,10 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
   log, archiving, deleting and copying the project. Accepting or declining an invitation
   (`/api/invitations`, outside any project) is the invitee's own decision and session-only. The internal chat and its reports are not for tokens (uncapped,
   confidential text); an external agent is its own agent.
+- **A person's own list stays theirs.** Personal project tags (`/api/me/tags`,
+  `/api/me/projects/{id}/tags`) organise one user's project list; they are outside
+  `/api/projects/{project_id}`, session-only (`current_user`), and no project capability, so the
+  matrix has no row for them ([Data model](./data-model#personal-project-tags)).
 - **Diagrams render in the browser.** A HyLiMo diagram (`.hyl`) is text and fully agent-editable;
   only writing its PDF is excluded (`files.diagram_pdf`): HyLiMo is JavaScript and the backend has no
   JavaScript runtime. A member's browser re-renders stale PDFs on its own, or the agent renders with

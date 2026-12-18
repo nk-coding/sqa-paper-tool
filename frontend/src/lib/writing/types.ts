@@ -4,6 +4,7 @@
  * shapes (EditorFile, Build, Diagnostic) live in components/editor/context.ts.
  */
 import type { EditorFile, ProjectRole } from "@/components/editor/context";
+import type { ProjectTag } from "@/lib/projectTags";
 import type { TokenScope } from "@/types";
 
 export type { Build, Diagnostic, EditorFile, ProjectEvent, ProjectRole } from "@/components/editor/context";
@@ -23,6 +24,8 @@ export interface ProjectSummary {
     dirty?: boolean;
     /** false = a "related work only" project: no files, compile or PDF until a manuscript is added. */
     manuscript?: boolean;
+    /** The requesting user's personal tags (only in the project list; lib/projectTags.ts). */
+    tags?: ProjectTag[];
 }
 
 export type SpellLang = "off" | "en" | "de";

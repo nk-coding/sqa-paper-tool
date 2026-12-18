@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 from ..builds.auto import SOURCES_CHANGED
 from .errors import Conflict, Invalid, NotFound
 from .paths import is_safe_main, normalise
+from .tags import TAGS_OF_MEMBER_SQL
 
 ROLES = ("viewer", "commenter", "editor", "owner")
 ENGINES = ("pdflatex", "xelatex", "lualatex")
@@ -60,6 +61,8 @@ def to_api(row: dict, role: str | None = None) -> dict:
     }
     if role is not None:
         out["role"] = role
+    if "tags" in row:  # the requesting member's personal tags (``list_for_user``)
+        out["tags"] = [{**t, "id": str(t["id"])} for t in row["tags"] or []]
     return out
 
 
@@ -106,8 +109,9 @@ def require_project(conn, project_id: str) -> dict:
 
 
 def list_for_user(conn, user_id: str, include_archived: bool = True) -> list[dict]:
+    """The user's projects with their role and the user's own tags (``projects.tags``)."""
     rows = conn.execute(
-        f"SELECT {_PROJECT_COLS}, m.role FROM project_members m"
+        f"SELECT {_PROJECT_COLS}, m.role, {TAGS_OF_MEMBER_SQL} FROM project_members m"
         " JOIN projects p ON p.id = m.project_id JOIN users u ON u.id = p.owner_id"
         " WHERE m.user_id = %s AND (%s OR NOT p.archived) ORDER BY p.updated_at DESC",
         (user_id, include_archived),

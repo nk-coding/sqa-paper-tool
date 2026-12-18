@@ -2,12 +2,13 @@
 /**
  * `/`: the projects the user is a member of — the unit of everything (docs/REORG.md): rows, create
  * (from a template or "related work only"), copy, archive, delete; pending invitations above them
- * (ADR 3 §11).
+ * (ADR 3 §11). The user's personal tags (docs/develop/data-model.md) filter the rows (every selected
+ * tag) and can group them (a project under each of its tags, untagged last, groups collapsible).
  */
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink, useRouter } from "vue-router";
-import { Plus } from "@lucide/vue";
+import { useRouter } from "vue-router";
+import { ChevronDown, ChevronRight, Plus } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,15 +17,20 @@ import AppHeader from "@/components/layout/AppHeader.vue";
 import PageShell from "@/components/layout/PageShell.vue";
 import CopyProjectDialog from "@/components/editor/shell/CopyProjectDialog.vue";
 import PendingInvitations from "@/components/editor/shell/PendingInvitations.vue";
-import ProjectRowMenu from "@/components/editor/shell/ProjectRowMenu.vue";
 import TemplatePicker from "@/components/editor/shell/TemplatePicker.vue";
+import ManageTagsDialog from "@/components/projects/ManageTagsDialog.vue";
+import ProjectRow from "@/components/projects/ProjectRow.vue";
+import TagFilterBar from "@/components/projects/TagFilterBar.vue";
+import TagPill from "@/components/projects/TagPill.vue";
+import { useTagView } from "@/components/projects/tagView";
 import { errorText } from "@/lib/api";
-import { formatShortDate } from "@/lib/format";
+import { groupByTag, withEveryTag, type ProjectTag, type ProjectTagUse, type TagGroup } from "@/lib/projectTags";
 import { useRowListKeys } from "@/lib/rowList";
-import { projectsApi } from "@/lib/writing/api";
+import { projectsApi, tagsApi } from "@/lib/writing/api";
 import type { ProjectStart, ProjectSummary } from "@/lib/writing/types";
+import { useAuthStore } from "@/stores/auth";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const router = useRouter();
 const projects = ref<ProjectSummary[]>([]);
 const loaded = ref(false);
@@ -36,9 +42,29 @@ const template = ref<ProjectStart>("article");
 const copying = ref<ProjectSummary | null>(null);
 const copyOpen = ref(false);
 
-const shown = computed(() => projects.value.filter((p) => showArchived.value || !p.archived));
+const tags = ref<ProjectTagUse[] | null>(null);
+const manageOpen = ref(false);
+const auth = useAuthStore();
+const { view, toggleGroup } = useTagView(() => auth.me?.id, tags);
+
+const shown = computed(() =>
+    withEveryTag(projects.value.filter((p) => showArchived.value || !p.archived), view.value.selected));
+type Group = TagGroup<ProjectSummary> & { header: boolean; open: boolean };
+const groups = computed<Group[]>(() => {
+    if (!view.value.grouped) return [{ key: "all", tag: null, projects: shown.value, header: false, open: true }];
+    return groupByTag(shown.value, tags.value ?? [])
+        .map((g) => ({ ...g, header: true, open: !view.value.collapsed.includes(g.key) }));
+});
 const list = ref<HTMLElement | null>(null);
 useRowListKeys(list);
+
+async function loadTags() {
+    try {
+        tags.value = await tagsApi.list();
+    } catch (err) {
+        error.value = errorText(err);
+    }
+}
 
 async function load() {
     try {
@@ -48,6 +74,12 @@ async function load() {
     } finally {
         loaded.value = true;
     }
+}
+
+/** A row's tags changed: patch the row in place, recount the tags. */
+function tagged(p: ProjectSummary, next: ProjectTag[]) {
+    projects.value = projects.value.map((x) => (x.id === p.id ? { ...x, tags: next } : x));
+    void loadTags();
 }
 
 async function create() {
@@ -79,13 +111,17 @@ async function act(p: ProjectSummary, action: "archive" | "restore" | "delete" |
     }
 }
 
-onMounted(load);
+const reloadAll = () => Promise.all([load(), loadTags()]);
+onMounted(reloadAll);
 </script>
 
 <template>
     <PageShell>
         <template #header>
             <AppHeader>
+                <template #title>
+                    <TagFilterBar v-model:selected="view.selected" v-model:grouped="view.grouped" :tags="tags ?? []" @manage="manageOpen = true" />
+                </template>
                 <template #actions>
                     <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
                         {{ t("editor.projects.showArchived") }}
@@ -98,19 +134,31 @@ onMounted(load);
         <p v-if="error" class="px-3 py-2 text-xs text-destructive">{{ error }}</p>
         <div class="min-h-0 flex-1 overflow-auto">
             <PendingInvitations @joined="load" />
-            <p v-if="loaded && !shown.length" class="p-6 text-center text-sm text-muted-foreground">{{ t("editor.projects.empty") }}</p>
-            <ul ref="list" class="divide-y">
-                <li v-for="p in shown" :key="p.id" class="row-focus flex items-stretch pr-2 hover:bg-accent/60" :class="p.archived ? 'opacity-60' : ''" data-row>
-                    <RouterLink :to="{ name: 'project', params: { projectId: p.id } }" class="flex min-w-0 flex-1 items-center gap-3 py-2 pr-3 pl-3" data-row-main>
-                        <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ p.title }}</span>
-                        <span v-if="p.manuscript === false" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t("editor.projects.relatedOnly") }}</span>
-                        <span v-if="p.archived" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t("editor.projects.archived") }}</span>
-                        <span class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{{ t(`editor.role.${p.role}`) }}</span>
-                        <span class="w-36 truncate text-xs text-muted-foreground">{{ p.owner.display_name }}</span>
-                        <span class="w-28 text-right text-xs text-muted-foreground tabular-nums">{{ formatShortDate(p.updated_at, locale) }}</span>
-                    </RouterLink>
-                    <ProjectRowMenu class="self-center" :project="p" @act="act(p, $event)" />
-                </li>
+            <p v-if="loaded && !shown.length" class="p-6 text-center text-sm text-muted-foreground">
+                {{ view.selected.length ? t("editor.projects.tags.noMatch") : t("editor.projects.empty") }}
+            </p>
+            <ul ref="list" class="divide-y" data-testid="project-list">
+                <template v-for="g in groups" :key="g.key">
+                    <li v-if="g.header" class="row-focus bg-panel-header" data-row :data-group="g.key">
+                        <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium outline-none" :aria-expanded="g.open" data-row-main @click="toggleGroup(g.key)">
+                            <component :is="g.open ? ChevronDown : ChevronRight" class="size-3.5 text-muted-foreground" />
+                            <TagPill v-if="g.tag" :tag="g.tag" />
+                            <span v-else class="text-muted-foreground">{{ t("editor.projects.tags.untagged") }}</span>
+                            <span class="text-muted-foreground tabular-nums">{{ g.projects.length }}</span>
+                        </button>
+                    </li>
+                    <template v-if="g.open">
+                        <ProjectRow
+                            v-for="p in g.projects"
+                            :key="`${g.key}:${p.id}`"
+                            :project="p"
+                            :tags="tags ?? []"
+                            @act="act(p, $event)"
+                            @tagged="tagged(p, $event)"
+                            @tag-created="loadTags"
+                        />
+                    </template>
+                </template>
             </ul>
         </div>
 
@@ -133,6 +181,7 @@ onMounted(load);
                 </form>
             </DialogContent>
         </Dialog>
+        <ManageTagsDialog v-model:open="manageOpen" :tags="tags ?? []" @changed="reloadAll" />
         <CopyProjectDialog v-if="copying" v-model:open="copyOpen" :project-id="copying.id" :title="copying.title" />
     </PageShell>
 </template>

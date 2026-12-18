@@ -133,6 +133,34 @@ uploader. `010_drop_pre_project_tables.sql` then dropped `collections`, `collect
 `reports.collection_id` and `papers.confidential` (confidential lives only on `project_papers`;
 guard `test_reorg_core_no_code_refers_to_dropped_tables.py`).
 
+## Personal project tags
+
+Tags organise one user's project list (`031_personal_project_tags.sql`, `projects/tags.py`,
+routes `api/routes/my_tags.py` below `/api/me`). They are **personal**: `project_tags` (`user_id`,
+`name` unique per user with case ignored, 1–40 characters, `colour` from the fixed palette grey, blue,
+green, amber, red, violet; at most 100 per user) and `project_tag_links` (`tag_id`, `project_id`).
+Every query takes the acting user and touches only that user's tags; another user's tag answers like
+a missing one (404). The project list (`GET /api/projects`, `registry.list_for_user`) returns each
+project's tags of the requesting member in the same query, so the list renders in one request; a
+single project (`GET /api/projects/{id}`) carries no tags, since every member would see the same
+answer.
+
+A user tags only projects they are a member of (`PUT /api/me/projects/{id}/tags` answers 404
+otherwise, like a missing project). **When a membership ends the links go with it**: a trigger on
+`project_members` (`sqa_drop_tag_links_of_former_member`) deletes the former member's links on that
+project, whatever removed the row (removal by the owner, project or account deletion), so no stale link
+names a project the user can no longer open and re-joining starts untagged; the reads join the
+membership as well. Tags and links cascade with their user and project.
+
+The routes are session-only (`current_user`) and outside `/api/projects/{project_id}`: a tag is
+not a capability of a project, so agent tokens and share-link guests never reach them and the
+[agent-parity](./agent-parity) matrix has no row for them. The colours are design tokens
+(`--color-tag-*` in `index.css`: the house grey, blue, green, amber and red plus a violet, the
+same hue in both themes). The list's view (selected tags, grouping, collapsed groups) is kept in the
+browser per user (`lib/projectTags.ts`). Guards: `test_personal_project_tags_are_invisible_to_other_members.py`,
+`test_tagging_a_project_requires_membership.py`, `aProjectShowsUnderEachOfItsTagsAndTheFilterNeedsEveryTag.test.ts`,
+`theProjectListFiltersAndGroupsByTheUsersOwnTags.test.ts`.
+
 ## Model usage
 
 `028_llm_usage.sql`: `llm_usage` has one row per completed model request (`at`, `project_id`,

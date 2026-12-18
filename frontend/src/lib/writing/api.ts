@@ -14,6 +14,7 @@ import type {
 } from "./types";
 import type { ExcerptBudgetUse } from "./types";
 import type { AuditRow, TokenScope } from "@/types";
+import type { ProjectTag, ProjectTagUse, TagColour } from "@/lib/projectTags";
 
 export { shareHeaders, shareQuery, writingRequest, type ShareAuth } from "./http";
 
@@ -58,6 +59,18 @@ export const projectsApi = {
     /** Public, token-gated: what a share link opens. */
     resolveShare: (token: string) =>
         writingRequest<ShareResolve>(`/share/${enc(token)}`, { quiet401: true }),
+};
+
+/** The caller's personal project tags (`/api/me/…`, session only; nobody else sees them). */
+export const tagsApi = {
+    list: () => writingRequest<ProjectTagUse[]>("/me/tags"),
+    create: (name: string, colour: TagColour) => writingRequest<ProjectTag>("/me/tags", { body: { name, colour } }),
+    update: (id: string, patch: { name?: string; colour?: TagColour }) =>
+        writingRequest<ProjectTag>(`/me/tags/${enc(id)}`, { method: "PATCH", body: patch }),
+    remove: (id: string) => writingRequest<void>(`/me/tags/${enc(id)}`, { method: "DELETE" }),
+    /** Replaces the caller's tags on a project they are a member of. */
+    setForProject: (projectId: string, tagIds: string[]) =>
+        writingRequest<ProjectTag[]>(`/me/projects/${enc(projectId)}/tags`, { method: "PUT", body: { tag_ids: tagIds } }),
 };
 
 /** Project, members, files, share links and events (stream A). */
