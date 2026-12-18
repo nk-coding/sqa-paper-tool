@@ -31,6 +31,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   arXiv, OpenAlex) may send DOIs/arXiv ids/titles; PDFs, extracted text and figures never. A web
   link source sends only its URL, fetched by the worker under the SSRF rules (`sources/fetch.py`).
   GROBID consolidation stays off. All models run behind the institute llm-proxy.
+  One exception (ADR 6, 2026-12-18): notification mails and Rocket.Chat DMs to regular project
+  members carry the text of the comment, suggestion or claim (never paper content).
 - **Agent tokens get non-confidential papers whole, confidential ones never** (decision
   2026-12-11, docs/PLAN.md §10; `access.visibility.whole_paper_allowed`). A paper the token's project
   holds non-confidentially: full text, PDF and figures, no caps or budget. A confidential project

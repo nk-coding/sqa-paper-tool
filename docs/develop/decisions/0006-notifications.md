@@ -1,7 +1,8 @@
 # ADR 6: Notifications on comments, mentions, suggestions and claims
 
-Status: proposed (2026-12-18). The choices in "Decided by the user" were made that day; the rest of
-the record waits for sign-off. Nothing is built yet.
+Status: accepted (2026-12-18). The choices in "Decided by the user" were made that day, and the user
+accepted the whole record the same day, with one change: external messages **do** carry the text
+(decision 7, §7). Built in three phases (§ Phases).
 
 ## Context
 
@@ -44,6 +45,12 @@ What exists to build on:
 5. **An in-app inbox** (bell) as well. It works while both external channels are off, and it is the
    record the external messages are built from.
 6. **ADR first**, built after this one is accepted.
+7. **External messages carry the text** of the comment, reply, suggestion or claim ("without the
+   text this feature is not useful enough"), and **only regular signed-in project members** receive
+   anything: never share-link visitors, signed in or not.
+8. Defaults as proposed: *Participating and @mentions*; cadence *soon*; daily digest at 08:00
+   Europe/Berlin.
+9. The directory e-mail counts as verified; only a typed-in address gets a confirmation link.
 
 ## Decision
 
@@ -84,8 +91,9 @@ Rules that hold for every kind:
 - **The actor is never notified** of their own action. An agent token acts as its user, so the user
   is the actor; the record says `via = 'token'` and the message reads "Anna (via agent)". A share-link
   guest is the actor `actor_label` = their guest name; guests never *receive* anything (no account).
-- **Only current members receive.** Recipients are project members at record time, and the delivery
-  step drops anyone who is no longer a member (or is disabled) when it sends.
+- **Only regular members receive** (decision 7). Recipients are accounts with a `project_members` row
+  at record time; access through a share link, even by a signed-in account, never makes anyone a
+  recipient. The delivery step drops anyone who is no longer a member (or is disabled) when it sends.
 - **Watch level decides**: *All* gets `watching`, `participant` and `mention`; *Participating* (default)
   gets `participant` and `mention`; *Mentions* gets `mention`; *Off* gets nothing.
 
@@ -176,21 +184,30 @@ Per user and verified, enabled channel:
 
 ### 7. What an external message contains
 
-**Only who, what, where, and a link; no text from the project.** No comment bodies, no suggestion text,
-no claim text, no paper content, no snippets. Example:
+**Who, what, where, the text, and a link** (decision 7). Example:
 
-> **Example project** — 3 updates
-> • Anna replied to a comment in `sections/intro.tex` → link
-> • Ben mentioned you in `main.tex` → link
-> • Your suggestion in `related.tex` was accepted by Carla → link
+> **Example project**: 3 updates
+>
+> **Anna** replied to a comment in `sections/intro.tex`:
+> > I think we need a second baseline here, see Table 2 of the arXiv paper.
+> Open → link
+>
+> **Ben** mentioned you in `main.tex`: "@carla can you check the claim about recall?" → link
+>
+> Your suggestion in `related.tex` was **accepted** by Carla → link
 >
 > Change what you receive: link to Notifications in the account settings.
 
-Reason: comments and suggestions routinely quote confidential papers, and the house rule is that
-nothing but identifiers and titles leaves it (CLAUDE.md, Invariants). Mail servers and the Rocket.Chat
-instance are separate services. Project titles and file paths are names, like titles in metadata
-lookups. If a later deployment wants excerpts, that is an explicit, separate decision. It is not a
-setting now.
+- **Text included**: comment and reply bodies, a suggestion's replacement text and rationale (as
+  the recipient may see them in the app), a claim's text, a review note. Each is cut at 1,000
+  characters with "… (continued in the app)".
+- **Never included**: paper content (evidence quotes, item text, figures), file contents beyond the
+  item's own text, anything a recipient could not read in the app themselves. A suggestion whose
+  rationale is withheld from the recipient (`suggestions._withheld`) stays withheld.
+- This is a **deliberate exception** to "nothing but identifiers and titles leaves the house"
+  (CLAUDE.md, Invariants), decided by the user on 2026-12-18: comments may quote confidential
+  papers, and the mail server and the Rocket.Chat instance are separate services. The exception is
+  limited to these messages, to regular members, and to the text of the review item itself.
 
 `project.auto_archive_soon` goes to the owner 7 days before an automatic archive, through every
 verified channel, regardless of watch level (it is about the project, not the review), at most once
@@ -247,7 +264,8 @@ Each phase ships with its guards, for example
 `test_the_actor_is_not_notified_of_their_own_comment.py`,
 `test_a_mention_of_a_non_member_notifies_nobody.py`,
 `test_a_notification_read_in_the_app_is_not_mailed.py`,
-`test_an_external_message_carries_no_comment_text.py`,
+`test_an_external_message_carries_no_paper_content.py`,
+`test_a_share_link_visitor_is_never_a_recipient.py`,
 `test_an_unverified_address_receives_nothing_but_its_confirmation.py`,
 `test_tokens_cannot_change_a_members_watch_level.py`.
 
@@ -255,8 +273,8 @@ Each phase ships with its guards, for example
 
 - People get in-app notifications immediately after phase 1; mail and chat only need configuration
   once the institute provides an SMTP relay and an RC bot account.
-- External messages are deliberately terse; people follow the link to read. That is the price of
-  the confidentiality rule.
+- Review text now leaves the app by mail and chat, to members only; the house rule carries this
+  one exception (CLAUDE.md).
 - Every review write path gains one call; a new review kind must decide its notification kinds
   (a guard lists the producers next to `_ext.publish` callers in `writing/`).
 
@@ -270,10 +288,3 @@ Each phase ships with its guards, for example
   dependency for two simple HTTP/SMTP calls. Rejected.
 - **Owner-set project defaults**: decided against (decision 2); every member decides for
   themselves.
-
-## Open points for sign-off
-
-1. External messages carry **no text from the project** (§7). Agreed?
-2. Defaults: *Participating and @mentions*; cadence *soon*; daily digest at 08:00 Europe/Berlin.
-3. The directory e-mail counts as verified without a confirmation mail (§5).
-4. Retention: 90 days for read, 180 days for all in-app notifications.
