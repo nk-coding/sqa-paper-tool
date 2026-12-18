@@ -4,7 +4,7 @@
  *
  * - `?settings=account|notifications|appearance|tokens` — the global settings (SettingsDialog, App.vue);
  *   the old `/settings[/<section>]` redirects to the current page with it.
- * - `?projectSettings=general|manuscript|review|notifications|tokens|danger` — a project's settings
+ * - `?projectSettings=general|manuscript|review|notifications|tokens|export|danger` — a project's settings
  *   (ProjectSettingsDialog, project rail); the old `/p/:id/settings[/<section>]` redirects to the project with it.
  */
 import { computed, type Component } from "vue";
@@ -15,7 +15,7 @@ export const SETTINGS_SECTIONS = ["account", "notifications", "appearance", "tok
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const PROJECT_SETTINGS_QUERY = "projectSettings";
-export const PROJECT_SETTINGS_SECTIONS = ["general", "manuscript", "review", "notifications", "tokens", "danger"] as const;
+export const PROJECT_SETTINGS_SECTIONS = ["general", "manuscript", "review", "notifications", "tokens", "export", "danger"] as const;
 export type ProjectSettingsSection = (typeof PROJECT_SETTINGS_SECTIONS)[number];
 
 /** One section of a settings dialog (its tab in SettingsFrame). */

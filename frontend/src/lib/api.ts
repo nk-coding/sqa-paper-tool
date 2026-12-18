@@ -52,7 +52,7 @@ function detailOf(body: unknown, fallback: string): string {
 
 export interface RequestOptions {
     method?: string;
-    /** JSON-encoded unless it is FormData. */
+    /** JSON-encoded unless it is FormData or a Blob (sent as it is, e.g. a project archive). */
     body?: unknown;
     /** A list repeats its key (`ids=a&ids=b`). */
     query?: Record<string, string | number | boolean | undefined | null | readonly string[]>;
@@ -81,6 +81,9 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
     let body: BodyInit | undefined;
     if (opts.body instanceof FormData) {
+        body = opts.body;
+    } else if (opts.body instanceof Blob) {
+        headers["Content-Type"] = opts.body.type || "application/octet-stream";
         body = opts.body;
     } else if (opts.body !== undefined) {
         headers["Content-Type"] = "application/json";

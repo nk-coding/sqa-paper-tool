@@ -59,6 +59,34 @@ Members, share links, comments, suggestions, builds, git history, named versions
 review and sign-off logs are not copied, and a web link that was still being fetched has to be refetched. Guests of a share link cannot
 copy.
 
+### Export and import
+
+**Export** (project settings → *Export*, owners only) writes the whole project into one file,
+`<project>-<date>.sqaproj.zip`: files with their full edit history, papers with their PDFs and analysis,
+sources, claims with evidence and review logs, validation groups, comments, suggestions, chats, reports,
+builds with their PDFs, named versions and the git history. Members travel as names and accounts; share
+links, agent tokens, invitations and notifications do not. The file holds the **confidential** papers
+and sources too, whole; every export is recorded, so keep the file where only people who may read them
+can reach it. The export runs in the background; *Download* appears when it is ready and stays for a day,
+for you only.
+
+**Import project** (the project list's header; on a phone in the *New project* dialog) uploads such a
+file and makes it a **new** project of yours; nothing that exists changes, and importing the same file
+twice gives two projects. Papers and sources keep their *confidential* flag and lock. People are found by
+their account:
+
+- an archive this instance exported (and nobody changed), or one an admin imports: they become members
+  again with their old role, and what they wrote stays theirs;
+- any other archive: they are **invited** with their old role and decide themselves; what they wrote
+  keeps their name as text, and their reviews and sign-offs show as "in the original" until someone
+  verifies again.
+
+People the instance does not know survive as names. The report after the import lists who became a
+member, who was invited and who is only a name. Running builds and chat answers do not continue; when
+the other instance used a different embedding model, papers are embedded again in the background.
+Admins move large projects with `sqa-papers export-project` / `import-project`
+([Project archives](../develop/project-archive)).
+
 ## Roles
 
 | Role | May |

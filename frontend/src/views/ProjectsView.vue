@@ -2,22 +2,25 @@
 /**
  * `/`: the projects the user is a member of — the unit of everything (docs/REORG.md): rows, create
  * (from a template or "related work only"), copy, archive, delete; pending invitations above them
- * (ADR 3 §11). The user's personal tags (docs/develop/data-model.md) filter the rows (every selected
+ * (ADR 3 §11); import a project archive as a new project (ADR 8: the header's import action, and in
+ * the create dialog, which is how a phone reaches it). The user's personal tags (docs/develop/data-model.md) filter the rows (every selected
  * tag) and can group them (a project under each of its tags, untagged last, groups collapsible).
  */
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { ChevronDown, ChevronRight, Plus } from "@lucide/vue";
+import { ChevronDown, ChevronRight, Plus, Upload } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import AppHeader from "@/components/layout/AppHeader.vue";
+import { BarAction } from "@/components/layout/bar";
 import PageShell from "@/components/layout/PageShell.vue";
 import CopyProjectDialog from "@/components/editor/shell/CopyProjectDialog.vue";
 import PendingInvitations from "@/components/editor/shell/PendingInvitations.vue";
 import TemplatePicker from "@/components/editor/shell/TemplatePicker.vue";
+import ImportProjectDialog from "@/components/projects/ImportProjectDialog.vue";
 import ManageTagsDialog from "@/components/projects/ManageTagsDialog.vue";
 import ProjectRow from "@/components/projects/ProjectRow.vue";
 import TagFilterBar from "@/components/projects/TagFilterBar.vue";
@@ -43,6 +46,8 @@ const title = ref("");
 const template = ref<ProjectStart>("article");
 const copying = ref<ProjectSummary | null>(null);
 const copyOpen = ref(false);
+const importOpen = ref(false);
+const openImport = () => ((createOpen.value = false), (importOpen.value = true));
 
 const tags = ref<ProjectTagUse[] | null>(null);
 const manageOpen = ref(false);
@@ -147,6 +152,7 @@ onMounted(reloadAll);
                         {{ t("editor.projects.showArchived") }}
                         <Switch v-model="showArchived" />
                     </label>
+                    <BarAction :icon="Upload" :label="t('editor.archive.importTitle')" :priority="40" data-import-project @click="openImport" />
                     <Button size="sm" class="h-7 text-xs" @click="openCreate"><Plus />{{ t("editor.projects.create") }}</Button>
                 </template>
             </AppHeader>
@@ -195,12 +201,14 @@ onMounted(reloadAll);
                         <TemplatePicker v-model="template" with-related />
                     </div>
                     <DialogFooter>
+                        <Button type="button" variant="ghost" class="sm:mr-auto" data-create-import @click="openImport"><Upload />{{ t("editor.archive.importTitle") }}</Button>
                         <Button type="button" variant="outline" @click="createOpen = false">{{ t("shell.common.cancel") }}</Button>
                         <Button type="submit" :disabled="!title.trim()">{{ t("shell.common.create") }}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
         </Dialog>
+        <ImportProjectDialog v-model:open="importOpen" @imported="load" />
         <ManageTagsDialog v-model:open="manageOpen" :tags="tags ?? []" @changed="reloadAll" />
         <CopyProjectDialog v-if="copying" v-model:open="copyOpen" :project-id="copying.id" :title="copying.title" />
     </PageShell>
