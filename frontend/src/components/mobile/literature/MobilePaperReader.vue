@@ -2,7 +2,8 @@
 /**
  * A paper of the literature on a phone (ADR 7 §3): **Text** (the default; the extracted structure
  * reflowed, evidence the project cites marked, figures full screen on tap) or **PDF** (pinch zoom),
- * the outline in a sheet, and "Ask the agent about this paper" (a new chat scoped to it). `?item=<key>`
+ * the outline in a sheet, and "Ask the agent" (a new chat scoped to the paper); the switch and the
+ * ask share one slim bar above the paper (ReaderBar). `?item=<key>`
  * (search hits, citations, agent links) opens the item in either view. Share-link guests read no paper,
  * as on the desktop.
  */
@@ -10,10 +11,8 @@ import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { BotMessageSquare, ListTree } from "@lucide/vue";
-import { Button } from "@/components/ui/button";
+import { ListTree } from "@lucide/vue";
 import { Sheet } from "@/components/ui/sheet";
-import Segmented from "@/components/editor/shell/Segmented.vue";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
 import { versionedUrl } from "@/components/pdf/upload";
@@ -25,7 +24,8 @@ import { usePdfStore } from "@/stores/pdf";
 import type { OutlineEntry, TextBlock } from "@/types";
 import MobileTopBar from "../MobileTopBar.vue";
 import PaperText from "./PaperText.vue";
-import { evidenceMarks, placeFloats, type EvidenceMark, type FloatBlock } from "./readerText";
+import ReaderBar from "./ReaderBar.vue";
+import { evidenceMarks, placeFloats, type EvidenceMark, type FloatBlock, type ReaderMode } from "./readerText";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -38,11 +38,7 @@ const { ctx, store } = useRelatedPapers();
 const paperId = computed(() => String(route.params.paperId ?? ""));
 const paper = computed(() => store.byId(paperId.value));
 const ready = computed(() => paper.value?.state === "ready" && !!paper.value.current_file_id);
-const mode = ref<"text" | "pdf">("text");
-const MODES = computed(() => [
-    { value: "text" as const, label: t("mobile.reader.text") },
-    { value: "pdf" as const, label: t("mobile.reader.pdf") },
-]);
+const mode = ref<ReaderMode>("text");
 const meta = computed(() => {
     const p = paper.value;
     return p ? [authorShort(p.authors), p.year, p.key && `[${p.key}]`].filter(Boolean).join(" · ") : "";
@@ -118,9 +114,7 @@ function ask() {
             <p v-else-if="ctx.guest" class="p-6 text-sm text-muted-foreground">{{ t("library.paper.membersOnly") }}</p>
             <p v-else-if="!ready" class="p-6 text-sm text-muted-foreground">{{ t("mobile.reader.notReady") }}</p>
             <template v-else>
-                <div class="flex shrink-0 items-center bg-panel-header px-2 py-1">
-                    <Segmented v-model="mode" :options="MODES" :label="t('mobile.reader.view')" class="w-full [&_button]:flex-auto [&_button]:justify-center" data-reader-mode />
-                </div>
+                <ReaderBar v-model="mode" @ask="ask" />
                 <div v-if="mode === 'text'" class="min-h-0 flex-1 overflow-y-auto">
                     <p v-if="textError" class="p-6 text-sm text-destructive">{{ textError }}</p>
                     <p v-else-if="!blocks" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
@@ -128,9 +122,6 @@ function ask() {
                 </div>
                 <div v-else class="flex min-h-0 flex-1 flex-col">
                     <PdfViewer v-if="pdfUrl" :kind="paperId" :label="paper.ref" :url="pdfUrl" :active="true" touch keep-view />
-                </div>
-                <div class="shrink-0 border-t border-border px-3 py-2">
-                    <Button variant="outline" class="h-11 w-full" data-reader-ask @click="ask"><BotMessageSquare />{{ t("mobile.reader.ask") }}</Button>
                 </div>
             </template>
         </div>

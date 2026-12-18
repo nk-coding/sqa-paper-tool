@@ -48,7 +48,7 @@ export default {
         view: "View",
         outline: "Outline",
         notReady: "This paper is not analysed yet: its text shows here once it is.",
-        ask: "Ask the agent about this paper",
+        ask: "Ask the agent",
         evidence: "Evidence E{n}: open its claim",
         enlarge: "Enlarge {label}",
         tapToEnlarge: "tap to enlarge",

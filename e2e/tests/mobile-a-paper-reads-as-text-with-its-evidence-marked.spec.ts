@@ -4,7 +4,8 @@ import { CLAIM_MAIN, apiClaimOnSample, sheet, tab } from "../mobile";
 /**
  * ADR 7 §3/§5 on a phone: the Literature tab lists the papers; a paper opens as Text (the extracted
  * structure reflowed) with the sentence a claim cites marked, its pill opening the claim; PDF is the
- * other view; "Ask the agent about this paper" starts a chat scoped to it.
+ * other view; "Ask the agent" starts a chat scoped to it. The Text | PDF switch and the ask share one
+ * slim bar: small to look at, each still a 44 px target.
  */
 test.describe.configure({ timeout: 300_000 });
 
@@ -20,6 +21,13 @@ test("a paper reads as text with its cited sentence marked, and the agent can be
     await expect(page).toHaveURL(new RegExp(`/p/${id}/related/${paper.id}$`));
 
     await expect(page.locator("[data-reader-mode]").getByRole("radio", { name: "Text" })).toHaveAttribute("aria-checked", "true");
+    const bar = page.locator("[data-reader-bar]");
+    expect((await bar.boundingBox())!.height, "reader bar").toBeLessThanOrEqual(48);
+    expect((await bar.locator("[data-reader-mode]").boundingBox())!.height, "switch as drawn").toBeLessThanOrEqual(32);
+    await expect(bar.locator("[data-reader-ask]")).toBeVisible();
+    for (const target of [...(await bar.getByRole("radio").all()), bar.locator("[data-reader-ask]")]) {
+        expect((await target.boundingBox())!.height, "target").toBeGreaterThanOrEqual(44);
+    }
     const text = page.locator("[data-paper-text]");
     await expect(text).toContainText("dominant sequence transduction models", { timeout: 30_000 });
     const cited = text.locator(`[data-text-key="${key}"]`);

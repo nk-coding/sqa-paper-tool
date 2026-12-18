@@ -27,6 +27,9 @@ export function placeFloats(blocks: readonly TextBlock[]): TextBlock[] {
     return flow;
 }
 
+/** What the reader shows: the reflowed text or the PDF (ReaderBar). */
+export type ReaderMode = "text" | "pdf";
+
 /** A figure or table of the text. */
 export type FloatBlock = Extract<TextBlock, { kind: "figure" | "table" }>;
 

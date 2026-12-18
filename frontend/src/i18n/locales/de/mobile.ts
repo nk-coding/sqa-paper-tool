@@ -48,7 +48,7 @@ export default {
         view: "Ansicht",
         outline: "Gliederung",
         notReady: "Dieses Paper ist noch nicht analysiert: Sein Text erscheint hier, sobald es so weit ist.",
-        ask: "Den Agenten zu diesem Paper fragen",
+        ask: "Agenten fragen",
         evidence: "Beleg E{n}: Claim öffnen",
         enlarge: "{label} vergrößern",
         tapToEnlarge: "zum Vergrößern tippen",

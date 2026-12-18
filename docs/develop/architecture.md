@@ -311,6 +311,9 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   - Figures and tables are placed by page (`readerText.placeFloats`) and open full screen.
   - Sentences that a claim cites get numbered evidence pills (`evidenceMarks`).
   - "Ask the agent" starts a chat scoped to the paper.
+  - The Text | PDF switch and "Ask the agent" share one 44 px bar above the paper (`ReaderBar`). What
+    shows is small (a 28 px switch, a 28 px outline button); each control's box is the bar's full
+    44 px, so the targets keep the touch rule without a tall band above and a button bar below.
 - **Chat.** `MobileChat` and the desktop `ProjectChatView` share their logic (`useProjectChat`).
   Chats and reports sit behind a button in a sheet, and a citation opens `CitationSheet`. The
   composer has a send button on phones.
