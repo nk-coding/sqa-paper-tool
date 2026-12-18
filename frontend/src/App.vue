@@ -8,22 +8,25 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { SHELL_PAD } from "@/components/layout/topBar";
+import { useViewport } from "@/lib/viewport";
 
 // Instantiating the settings store applies the persisted theme and language before anything renders.
 useSettingsStore();
 const route = useRoute();
 const auth = useAuthStore();
+const { phone } = useViewport();
 /**
  * The app rail is for signed-in routes outside a project: not on /login, not on a guest's share
  * link (both `public`), not inside a project, whose shell draws its own activity bar, and not in a
- * window of its own (the manuscript PDF), which is only its content.
+ * window of its own (the manuscript PDF), which is only its content. Not on a phone either: the
+ * mobile shell has no rail (ADR 7).
  */
-const rail = computed(() => !!auth.me && route.matched.length > 0 && !route.meta.public && !route.meta.shell && !route.meta.detached);
+const rail = computed(() => !!auth.me && !phone.value && route.matched.length > 0 && !route.meta.public && !route.meta.shell && !route.meta.detached);
 </script>
 
 <template>
     <TooltipProvider :delay-duration="300">
-        <div class="flex h-screen w-full bg-desk">
+        <div class="flex h-dvh w-full bg-desk">
             <AppRail v-if="rail" />
             <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell || route.meta.detached ? '' : rail ? SHELL_PAD : 'p-1.5'">
                 <RouterView />

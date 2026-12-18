@@ -7,6 +7,8 @@
  *
  * With the review rail beside the PDF (`inRail`, ADR 5 §6.2) the file opens in the background (the
  * layout stays *PDF*) and the draft card opens in the rail, level with the selection (`draftPlace`).
+ * On a phone (ADR 7) `openSource` reads the file from the server instead of opening an editor, and the
+ * draft opens in the review sheet.
  */
 import { computed, shallowRef, toRaw, type Ref } from "vue";
 import type { PdfPlace } from "@/lib/annotations/pdfPlaces";
@@ -119,5 +121,12 @@ export function useSelectionDrafts(opts: {
         found.src.show(found.start, found.end);
     }
 
-    return { kinds, start, draftPlace };
+    /** The selection bar's pick: the bar closes, the draft starts from the selection it showed. */
+    function fromSelection(kind: DraftKind, selection: () => PdfSelection | null, close: () => void): void {
+        const sel = selection();
+        close();
+        if (sel) void start(kind, sel);
+    }
+
+    return { kinds, start, fromSelection, draftPlace };
 }

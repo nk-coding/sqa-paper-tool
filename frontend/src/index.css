@@ -4,6 +4,8 @@
 @import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
+/* The mobile shell (ADR 7, lib/viewport.ts): `phone:` styles apply while <html> carries `.phone`. */
+@custom-variant phone (&:where(.phone, .phone *));
 
 @theme inline {
     --color-background: var(--background);
@@ -404,6 +406,24 @@
     width: 100%;
     margin-inline: auto;
     max-width: var(--chat-measure, clamp(48rem, 72cqi, 88rem));
+}
+
+/* Touch targets on a phone (ADR 7 §2), stricter than the coarse-pointer rule above (which serves
+   tablets in the desktop shell): every control is at least 44 × 44 px — the box grows, the icon or
+   label in it stays as drawn. Switches and checkboxes keep their shape: their target is the
+   44 px label row around them. `data-inline-target` marks a target inside running text (a citation
+   chip in a sentence), which keeps the line's height. Unlayered, so no utility's min-size undercuts it. Guard: e2e mobile-every-screen-fits-…spec.ts. */
+.phone
+    :is(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemcheckbox"],
+        [role="menuitemradio"], [role="option"], input:not([type="hidden"]):not([type="file"]), textarea):not(
+        [role="switch"],
+        [role="checkbox"],
+        [data-inline-target],
+        [data-inline-target] *,
+        .pdf-page *
+    ) {
+    min-height: 44px;
+    min-width: 44px;
 }
 
 @layer components {

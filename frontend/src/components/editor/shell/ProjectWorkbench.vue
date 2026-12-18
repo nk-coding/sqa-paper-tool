@@ -18,7 +18,7 @@ import NavHistoryButtons from "@/components/layout/NavHistoryButtons.vue";
 import ProjectRail from "@/components/layout/ProjectRail.vue";
 import { useNavHistoryBinding } from "@/components/layout/useNavHistoryBinding";
 import { defaultSection, sectionById, visibleSections, type SectionId } from "@/components/layout/nav";
-import { PROJECT_SHELL, shellRouteName, type ProjectShell, type ShellTarget } from "@/components/layout/projectShell";
+import { createProjectShell, PROJECT_SHELL, type ProjectShell } from "@/components/layout/projectShell";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import { EDITOR_CTX } from "../context";
 import { selectedText } from "../monaco/edit";
@@ -46,26 +46,11 @@ const router = useRouter();
 const s = props.session;
 const guest = !!props.shareToken;
 
-function to(target: ShellTarget, params: Record<string, string> = {}, query: Record<string, string> = {}) {
-    const base = guest ? { token: props.shareToken! } : { projectId: s.ctx.projectId };
-    return { name: shellRouteName(target, guest), params: { ...base, ...params }, query };
-}
-
-const shell: ProjectShell = {
-    projectId: computed(() => s.ctx.projectId),
-    shareToken: props.shareToken,
-    guestName: s.ctx.guestName,
-    guest,
-    project: s.project,
-    role: s.ctx.role,
-    canEdit: s.ctx.canEdit,
-    manuscript: s.manuscript,
-    session: computed(() => s),
-    to,
-    sidePanelShown: computed(() => panelShown.value),
-    rightPanelShown: computed(() => rightShown.value),
-    reload: async () => void (await s.loadProject()),
-};
+const shell: ProjectShell = createProjectShell(s, props.shareToken, {
+    side: computed(() => panelShown.value),
+    right: computed(() => rightShown.value),
+});
+const to = shell.to;
 provide(EDITOR_SESSION, s);
 provide(EDITOR_CTX, s.ctx);
 provide(PROJECT_SHELL, shell);

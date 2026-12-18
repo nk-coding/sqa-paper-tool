@@ -12,7 +12,7 @@
  * one (`active`), so a hidden viewer must not measure itself: it waits to fit
  * and to apply a focus until it is shown.
  */
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { onKeyStroke, useEventListener, useResizeObserver } from "@vueuse/core";
 import { FileX, LoaderCircle } from "@lucide/vue";
@@ -55,6 +55,9 @@ const props = defineProps<{
     mark?: PdfMark | null;
     /** Review items to mark faintly (the rail beside the PDF): hovering one emits `itemHover`, clicking it `itemClick`. */
     items?: readonly ItemMark[];
+    /** A phone (ADR 7): a selection is made by touch (it settles without a pointer-up, so it is read when
+     *  it stops changing) and its bar goes below it, clear of the system's own menu above it. */
+    touch?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -524,7 +527,7 @@ function placeSelection() {
     }));
     const el = popover.value?.$el as HTMLElement | undefined;
     const bar = el?.offsetWidth ? { width: el.offsetWidth, height: el.offsetHeight } : POPOVER_SIZE;
-    popoverPos.value = selectionBarPlace(rects, base, bar);
+    popoverPos.value = selectionBarPlace(rects, base, bar, props.touch ? "bottom" : "top");
 }
 
 function updateSelection() {
@@ -550,14 +553,27 @@ useEventListener(viewportHost, "pointerdown", () => {
     pointerDown = true;
     selection.value = null;
 });
-useEventListener(document, "pointerup", () => {
-    if (!pointerDown) return;
-    pointerDown = false;
-    // The selection settles after pointerup (double/triple click).
-    window.setTimeout(updateSelection, 0);
-});
-// A selection that went away (click elsewhere, Escape, typing) takes the bar with it.
+// A press ends with pointerup, or with pointercancel when a touch turns into the system's selection.
+for (const ev of ["pointerup", "pointercancel"] as const) {
+    useEventListener(document, ev, () => {
+        if (!pointerDown) return;
+        pointerDown = false;
+        // The selection settles after pointerup (double/triple click).
+        window.setTimeout(updateSelection, 0);
+    });
+}
+/** Touch: the selection's handles move it without pointer events; it is read once it rests. */
+const TOUCH_SETTLE_MS = 250;
+let settle: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(settle));
+// A selection that went away (click elsewhere, Escape, typing) takes the bar with it — on touch once
+// it rests, as a tap on the bar may clear the system's selection before the tap's click arrives.
 useEventListener(document, "selectionchange", () => {
+    if (props.touch) {
+        clearTimeout(settle);
+        if (!pointerDown) settle = setTimeout(updateSelection, TOUCH_SETTLE_MS);
+        return;
+    }
     if (pointerDown || !selection.value) return;
     if (!readSelection()) selection.value = null;
 });

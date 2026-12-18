@@ -2,10 +2,11 @@
 /**
  * A project: `/p/:projectId/…` for members, `/s/:token/…` for guests of a share link (resolved via
  * GET /api/share/{token}; guests name themselves once and get the reduced rail). Opens the
- * project's editor session and hands it to the workbench (rail, side panel, main area).
+ * project's editor session and hands it to the workbench (rail, side panel, main area) — on a phone
+ * to the mobile shell instead (ADR 7, lib/viewport.ts; the session stays when the shell switches).
  * An unknown project (e.g. an old `/p/:paperId` reader link) leads back to the project list.
  */
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import GuestNameDialog from "@/components/editor/shell/GuestNameDialog.vue";
@@ -16,11 +17,16 @@ import { errorText } from "@/lib/api";
 import { projectsApi } from "@/lib/writing/api";
 import { colorFor, loadGuestName } from "@/lib/writing/prefs";
 import { useAuthStore } from "@/stores/auth";
+import { useViewport } from "@/lib/viewport";
+
+/** The phone's shell, loaded only on a phone. */
+const MobileWorkbench = defineAsyncComponent(() => import("@/components/mobile/MobileWorkbench.vue"));
 
 const props = defineProps<{ projectId?: string; shareToken?: string }>();
 const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
+const { phone } = useViewport();
 
 const session = shallowRef<EditorSession | null>(null);
 const error = ref<string | null>(null);
@@ -75,7 +81,10 @@ onBeforeUnmount(() => session.value?.dispose());
 <template>
     <div class="flex h-full min-h-0 w-full flex-col">
         <p v-if="error" class="m-auto max-w-md p-6 text-center text-sm text-muted-foreground">{{ error }}</p>
-        <ProjectWorkbench v-else-if="session" :key="session.ctx.projectId" :session="session" :share-token="token" />
+        <template v-else-if="session">
+            <MobileWorkbench v-if="phone" :key="session.ctx.projectId" :session="session" :share-token="token" />
+            <ProjectWorkbench v-else :key="session.ctx.projectId" :session="session" :share-token="token" />
+        </template>
         <GuestNameDialog v-if="shared && needsName" :title="shared.title" @done="named" />
     </div>
 </template>

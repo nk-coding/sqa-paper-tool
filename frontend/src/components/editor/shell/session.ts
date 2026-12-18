@@ -41,7 +41,8 @@ export interface SessionOptions {
 export interface SourceHandle {
     file: EditorFile;
     text: string;
-    ytext: OpenEditor["ytext"];
+    /** The live document (null: read from the server, e.g. on a phone without an editor; ADR 7). */
+    ytext: OpenEditor["ytext"] | null;
     show(from: number, to: number): void;
 }
 

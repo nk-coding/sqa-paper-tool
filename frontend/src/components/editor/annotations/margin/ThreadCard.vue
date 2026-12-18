@@ -21,8 +21,14 @@ import MentionTextarea from "../parts/MentionTextarea.vue";
  * into the reply box, unless that would take the focus from somewhere else (a highlight clicked
  * in the editor keeps the cursor in the editor, the margin's previous / next keep theirs). Comment
  * boxes offer the members after `@` (MentionTextarea); resolved mentions show as pills (ADR 6 §2).
+ * The mobile shell's thread sheet shows the same card, expanded (ADR 7): its edit and delete actions
+ * are always there on a phone (no hover), and `focusReply: false` leaves the keyboard down until the
+ * reply box is tapped.
  */
-const props = defineProps<{ thread: Thread; expanded: boolean; canComment: boolean; meId: string | null; busy?: boolean }>();
+const props = withDefaults(
+    defineProps<{ thread: Thread; expanded: boolean; canComment: boolean; meId: string | null; busy?: boolean; focusReply?: boolean }>(),
+    { busy: false, focusReply: true },
+);
 const emit = defineEmits<{
     reattach: [];
     confirm: [];
@@ -53,7 +59,7 @@ function focusIsFree(box: HTMLElement): boolean {
 watch(
     () => props.expanded,
     async (open) => {
-        if (!open || !props.canComment || props.thread.resolved_at) return;
+        if (!open || !props.focusReply || !props.canComment || props.thread.resolved_at) return;
         await nextTick();
         const box = replyBox.value?.textarea();
         if (box instanceof HTMLTextAreaElement && focusIsFree(box)) box.focus({ preventScroll: true });
@@ -91,7 +97,7 @@ function saveEdit(c: Comment) {
                     <span class="shrink-0">{{ formatShortDate(c.created_at, locale) }}</span>
                     <span v-if="c.edited_at" class="shrink-0">· {{ t("annotations.comments.edited") }}</span>
                     <span class="ml-auto flex shrink-0 items-center">
-                        <span v-if="expanded" class="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                        <span v-if="expanded" class="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100 phone:opacity-100">
                             <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.edit')" @click.stop="startEdit(c)"><Pencil /></TooltipButton>
                             <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.delete')" @click.stop="emit('remove', c.id)"><Trash2 /></TooltipButton>
                         </span>

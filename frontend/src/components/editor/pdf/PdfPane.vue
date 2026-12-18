@@ -29,21 +29,19 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { PictureInPicture2 } from "@lucide/vue";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
-import { forwardSearch, inverseSearch, loadSyncTex } from "@/lib/synctex";
+import { forwardSearch, inverseSearch } from "@/lib/synctex";
 import { loadPositions } from "@/lib/positions/load";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import { usePdfStore } from "@/stores/pdf";
 import { useSession } from "../shell/inject";
-import { useShownBuild } from "../shell/builds";
 import PdfBuildState from "./PdfBuildState.vue";
 import { bridgePdfWindow } from "./pdfWindowBridge";
 import type { PdfMark } from "@/components/pdf/mark";
-import { cursorLineTarget, markOf, useReviewMark } from "./reviewMark";
+import { cursorLineTarget, markOf } from "./reviewMark";
 import { pdfPointOf, textAroundPoint } from "./textAtPoint";
 import { useSelectionDrafts } from "./useSelectionDrafts";
-import { useDocumentTexts } from "./useDocumentTexts";
-import { useItemMarks, usePdfPlaces, usePdfSources } from "./usePdfPlaces";
+import { useManuscriptPdf } from "./useManuscriptPdf";
 import { hoveredItem } from "../annotations/editor/hover";
 import { documentEntries } from "@/lib/annotations/marginEntries";
 import ReviewMargin from "../annotations/ReviewMargin.vue";
@@ -53,8 +51,7 @@ import type { PdfRail } from "../annotations/margin/geometry";
 import { reviewMargin } from "@/lib/annotations/margin";
 import PdfDraftActions from "./PdfDraftActions.vue";
 import { TooltipButton } from "@/components/ui/button";
-import type { PagePoint, PdfSelection } from "@/components/pdf/selection";
-import type { DraftKind } from "@/lib/annotations/store";
+import type { PagePoint } from "@/components/pdf/selection";
 import { findByPath } from "@/lib/writing/tree";
 import { latexProject } from "../latex/project";
 import { citeCardOf } from "../latex/citeCard";
@@ -70,51 +67,26 @@ const notice = ref<string | null>(null);
 const kind = `project:${session.ctx.projectId}`;
 const pdfWindow = session.pdfWindow;
 const detached = pdfWindow.detached;
-/** The build whose PDF is shown: the latest one that has a PDF (also while a newer one runs or failed). */
-const shown = useShownBuild(session.builds.pdfBuild);
 /** The marks follow the layout; the PDF window shows the PDF whatever the layout here is. */
 const markLayout = computed<EditorLayout>(() => (detached.value ? "both" : session.layout.value));
 
-const pdfUrl = computed(() => (shown.value ? session.api.pdfUrl(shown.value.number) : null));
-const synctexUrl = computed(() => (shown.value?.synctex_url ? session.api.synctexUrl(shown.value.number) : null));
-/** The shown build's exact positions (its position build), when it has one. */
-const positionsUrl = computed(() => (shown.value?.positions ? session.api.positionsUrl(shown.value.number) : null));
-const filename = computed(() => `${session.ctx.title.value || "output"}.pdf`);
-
-async function syncTex() {
-    if (!synctexUrl.value) throw new Error("no synctex");
-    return loadSyncTex(synctexUrl.value);
-}
-
 const annotations = useAnnotationsStore();
-const texts = useDocumentTexts({
-    // An editor that has not synced yet has an empty Y.Text: not its text (the server's is read instead).
-    live: (fileId) => session.ctx.getYText(fileId)?.toString() || null,
-    version: (fileId) => session.files.value.find((f) => f.id === fileId)?.updated_at ?? null,
-    fetchText: async (fileId, version) => {
-        const res = await fetch(session.api.rawUrl(fileId, version), { credentials: "include" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
-    },
-});
-const textOf = texts.textOf;
-const reviewMark = useReviewMark({ source: annotations, layout: markLayout, synctexUrl, positionsUrl, textOf, texts: texts.arrived });
-
-/** The review rail beside the PDF (PDF layout, margin on); kept mounted once shown, like the editor's. */
-const railShown = computed(() => session.layout.value === "pdf" && !detached.value && reviewMargin.open && !!pdfUrl.value);
+/** The review rail beside the PDF (PDF layout, margin on, a PDF there); kept mounted once shown, like the editor's. */
+const railWanted = computed(() => session.layout.value === "pdf" && !detached.value && reviewMargin.open);
+/** The rail's cards (as ReviewMargin lists them), each marked faintly over its passage: hover marks the card, a click focuses it. */
+const railListed = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
+const m = useManuscriptPdf({ session, markLayout, itemsShown: () => railWanted.value, listed: () => railListed.value });
+const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, reviewMark, itemMarks } = m;
+const railShown = computed(() => railWanted.value && !!pdfUrl.value);
 const railMounted = ref(false);
 watch(railShown, (v) => v && (railMounted.value = true), { immediate: true });
-const railSources = { sources: usePdfSources({ positionsUrl, synctexUrl, enabled: () => railShown.value }), textOf, textsArrived: texts.arrived, enabled: () => railShown.value };
 /** Drafts from a PDF selection; with the rail shown they open in it, the source in the background. */
 const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, inRail: () => railShown.value });
 const rail: PdfRail = {
     viewer: computed(() => viewer.value?.geometry ?? null),
-    places: usePdfPlaces({ ...railSources, items: annotations }),
+    places: m.places,
     draftPlace: drafts.draftPlace,
 };
-/** The rail's cards (as ReviewMargin lists them), each marked faintly over its passage: hover marks the card, a click focuses it. */
-const railListed = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
-const itemMarks = useItemMarks({ ...railSources, listed: () => railListed.value, liveRange: (id) => annotations.liveRange(id) });
 
 function onItemHover(key: string | null) {
     hoveredItem.value = key;
@@ -171,12 +143,6 @@ watch(
 /** The PDF in a window of its own (a blocked pop-up says so). */
 function openWindow() {
     if (!pdfWindow.open()) flash("editor.pdfWindow.blocked");
-}
-
-function draftFrom(kind: DraftKind, selection: () => PdfSelection | null, close: () => void) {
-    const sel = selection();
-    close();
-    if (sel) void drafts.start(kind, sel);
 }
 
 function onDblClick(e: MouseEvent) {
@@ -238,7 +204,7 @@ bridgePdfWindow({
                         </TooltipButton>
                     </template>
                     <template #selection-actions="{ selection, close }">
-                        <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => draftFrom(k, selection, close)" />
+                        <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => drafts.fromSelection(k, selection, close)" />
                     </template>
                 </PdfViewer>
                 <div v-else-if="!detached" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">

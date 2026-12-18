@@ -1,0 +1,46 @@
+/** Die mobile Oberfläche (ADR 7): Tab-Leiste, Kopfleiste, Sheets und die Ansichten auf dem Telefon. */
+export default {
+    tabs: {
+        label: "Projekt",
+        pdf: "PDF",
+        review: "Review",
+        reviewUnread: "Review · {n} ungelesen",
+        more: "Mehr",
+    },
+    top: {
+        backToProjects: "Zurück zu den Projekten",
+        back: "Zurück",
+        build: "Build {n}",
+    },
+    more: {
+        title: "Mehr",
+        files: "Dateien (nur lesen)",
+        settings: "Einstellungen",
+        account: "Konto",
+    },
+    pdf: {
+        commentsOn: "Kommentare an",
+        commentsOff: "Kommentare aus",
+        onPage: "{n} auf dieser Seite | {n} auf dieser Seite | {n} auf dieser Seite",
+        onPageTitle: "Seite {page}",
+        none: "Noch kein PDF: kompiliere das Manuskript, um es hier zu sehen.",
+        compile: "Kompilieren",
+        compiling: "Kompiliert …",
+    },
+    review: {
+        title: "Review",
+        show: "Anzeigen",
+        commentsAndSuggestions: "Kommentare & Vorschläge",
+        claims: "Claims",
+        all: "Alle",
+        openOnly: "Nur offene",
+        empty: "Hier gibt es nichts zu prüfen.",
+        kinds: { thread: "Kommentar", claim: "Claim", suggestion: "Vorschlag" },
+        notInFile: "in keiner Datei",
+        newComment: "Neuer Kommentar",
+        newClaim: "Neuer Claim",
+        newSuggestion: "Änderungsvorschlag",
+        showInPdf: "Im PDF zeigen",
+    },
+    desktopOnly: "Das geht auf einem größeren Bildschirm.",
+};

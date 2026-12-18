@@ -6,14 +6,14 @@
  * the guest's share auth, the project row and the role, and build links with `shell.to(...)` so
  * the same component works for members (`/p/:projectId/…`) and share-link guests (`/s/:token/…`).
  */
-import { inject, type ComputedRef, type InjectionKey, type Ref } from "vue";
+import { computed, inject, type ComputedRef, type InjectionKey, type Ref } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import type { EditorSession } from "@/components/editor/shell/session";
 import type { Project, ProjectRole } from "@/lib/writing/types";
 import type { SectionId } from "./nav";
 
 /** Route targets inside a project: the sections plus the pages below them. */
-export type ShellTarget = SectionId | "paper" | "report" | "source";
+export type ShellTarget = SectionId | "paper" | "report" | "source" | "review";
 
 /** Child route names per target (members `project-…`, guests `shared-…`). */
 export function shellRouteName(target: ShellTarget, guest: boolean): string {
@@ -47,6 +47,38 @@ export interface ProjectShell {
 }
 
 export const PROJECT_SHELL: InjectionKey<ProjectShell> = Symbol("project-shell");
+
+/**
+ * The shell context of an open project, for either shell (desktop workbench or mobile shell, ADR 7):
+ * the session's project state plus links inside the project. `panels` says which side panels are on
+ * screen (the mobile shell has none).
+ */
+export function createProjectShell(
+    s: EditorSession,
+    shareToken: string | null,
+    panels: { side: ComputedRef<boolean>; right: ComputedRef<boolean> },
+): ProjectShell {
+    const guest = !!shareToken;
+    function to(target: ShellTarget, params: Record<string, string> = {}, query: Record<string, string> = {}): RouteLocationRaw {
+        const base = guest ? { token: shareToken! } : { projectId: s.ctx.projectId };
+        return { name: shellRouteName(target, guest), params: { ...base, ...params }, query };
+    }
+    return {
+        projectId: computed(() => s.ctx.projectId),
+        shareToken,
+        guestName: s.ctx.guestName,
+        guest,
+        project: s.project,
+        role: s.ctx.role,
+        canEdit: s.ctx.canEdit,
+        manuscript: s.manuscript,
+        session: computed(() => s),
+        to,
+        sidePanelShown: panels.side,
+        rightPanelShown: panels.right,
+        reload: async () => void (await s.loadProject()),
+    };
+}
 
 /** The surrounding project shell, or null outside a project. */
 export function useProjectShell(): ProjectShell | null {

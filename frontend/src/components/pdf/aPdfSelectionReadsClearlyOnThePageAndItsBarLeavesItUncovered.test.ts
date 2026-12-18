@@ -41,6 +41,15 @@ describe("the selection bar", () => {
         expect(at.y).toBe(40 + SELECTION_BAR_GAP);
         expect(at.x).toBe(SELECTION_BAR_GAP);
     });
+
+    it("on a phone sits below the selection (the system's own menu is above it), above only at the bottom", () => {
+        const lines = [line(200), line(216, 100, 300)];
+        const below = selectionBarPlace(lines, stage, bar, "bottom");
+        expect(below.side).toBe("bottom");
+        expect(below.y).toBe(230 + SELECTION_BAR_GAP);
+        const low = [line(stage.height - 30)];
+        expect(selectionBarPlace(low, stage, bar, "bottom").side).toBe("top");
+    });
 });
 
 describe("a drag over blank page", () => {

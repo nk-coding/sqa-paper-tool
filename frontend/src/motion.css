@@ -21,6 +21,9 @@
  *                    veil, no anchor and no middle of the screen; what it has
  *                    is neighbours that take its width, so it leaves in place
  *                    and arrives off the edge it joins at
+ *   motion-sheet     a bottom sheet of the mobile shell (ADR 7): it rises
+ *                    out of the bottom edge it is attached to and sinks back
+ *                    into it; its veil is motion-veil
  *   motion-stream    a row joining a streaming answer (2026-09-26): a research
  *                    step, the answer's first line. It fades up by a nudge,
  *                    slower than a hint — the eye is reading, not waiting for
@@ -84,6 +87,10 @@
        reader is reading the rows above it, and a row that snaps in pulls the
        eye off the line it was on. */
     --motion-stream-in: 280ms;
+
+    /* A sheet travels its own height: it comes from below the screen's edge,
+       not from a spot near where it ends up. */
+    --motion-sheet-travel: 100%;
 }
 
 /* A reduced-motion reader gets the same timing and the same fade — what goes is
@@ -96,6 +103,7 @@
         --motion-shrink-panel: 1;
         --motion-shrink-anchored: 1;
         --motion-column-slide: 0px;
+        --motion-sheet-travel: 0px;
     }
 }
 
@@ -233,6 +241,32 @@
     }
     &[data-state="closed"] {
         animation: motion-anchored-out var(--motion-anchored-out) var(--motion-depart) forwards;
+        pointer-events: none;
+    }
+}
+
+@keyframes motion-sheet-in {
+    from {
+        opacity: 0;
+        transform: translateY(var(--motion-sheet-travel));
+    }
+}
+
+@keyframes motion-sheet-out {
+    to {
+        opacity: 0;
+        transform: translateY(var(--motion-sheet-travel));
+    }
+}
+
+/* A bottom sheet (ui/sheet). The panel's timing: it is a dialog, only its
+   edge differs. A reduced-motion reader gets the fade without the travel. */
+@utility motion-sheet {
+    &[data-state="open"] {
+        animation: motion-sheet-in var(--motion-panel-in) var(--motion-arrive) backwards;
+    }
+    &[data-state="closed"] {
+        animation: motion-sheet-out var(--motion-panel-out) var(--motion-depart) forwards;
         pointer-events: none;
     }
 }

@@ -104,11 +104,14 @@ export const SELECTION_BAR_GAP = 6;
  * selection it is on: above the first selected line when it fits there, otherwise below the last
  * one — never over the lines that are selected or the line right under them. Centred on the
  * selection, clamped into the stage. `rects` are the selection's line boxes relative to the stage.
+ * `prefer: "bottom"` (a phone, ADR 7: its own selection menu sits above the selection) tries below
+ * first and goes above only when there is no room below.
  */
 export function selectionBarPlace(
     rects: Box[],
     stage: { width: number; height: number },
     bar: { width: number; height: number },
+    prefer: "top" | "bottom" = "top",
 ): { x: number; y: number; side: "top" | "bottom" } {
     const g = SELECTION_BAR_GAP;
     const first = rects[0];
@@ -117,7 +120,8 @@ export function selectionBarPlace(
     const right = Math.max(...rects.map((r) => r.right));
     const x = Math.max(g, Math.min((left + right) / 2 - bar.width / 2, stage.width - bar.width - g));
     const above = first.top - g - bar.height;
-    if (above >= g) return { x, y: above, side: "top" };
     const below = last.bottom + g;
+    if (prefer === "bottom" && below + bar.height <= stage.height - g) return { x, y: below, side: "bottom" };
+    if (above >= g) return { x, y: above, side: "top" };
     return { x, y: Math.max(g, Math.min(below, stage.height - bar.height - g)), side: "bottom" };
 }

@@ -1,0 +1,46 @@
+/** The mobile shell (ADR 7): tab bar, top bar, sheets and the phone screens. */
+export default {
+    tabs: {
+        label: "Project",
+        pdf: "PDF",
+        review: "Review",
+        reviewUnread: "Review · {n} unread",
+        more: "More",
+    },
+    top: {
+        backToProjects: "Back to projects",
+        back: "Back",
+        build: "build {n}",
+    },
+    more: {
+        title: "More",
+        files: "Files (read-only)",
+        settings: "Settings",
+        account: "Account",
+    },
+    pdf: {
+        commentsOn: "Comments on",
+        commentsOff: "Comments off",
+        onPage: "{n} on this page | {n} on this page | {n} on this page",
+        onPageTitle: "Page {page}",
+        none: "No PDF yet: compile the manuscript to see it here.",
+        compile: "Compile",
+        compiling: "Compiling …",
+    },
+    review: {
+        title: "Review",
+        show: "Show",
+        commentsAndSuggestions: "Comments & suggestions",
+        claims: "Claims",
+        all: "All",
+        openOnly: "Open only",
+        empty: "Nothing to review here.",
+        kinds: { thread: "Comment", claim: "Claim", suggestion: "Suggestion" },
+        notInFile: "not in a file",
+        newComment: "New comment",
+        newClaim: "New claim",
+        newSuggestion: "Suggested edit",
+        showInPdf: "Show in the PDF",
+    },
+    desktopOnly: "This is done on a larger screen.",
+};

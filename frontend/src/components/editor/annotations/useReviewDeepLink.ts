@@ -11,7 +11,9 @@ import { useAnnotations } from "./useAnnotations";
 
 const KIND = { thread: "thread", suggestion: "suggestion", claim: "claim" } as const;
 
-export function useReviewDeepLink(): void {
+/** `open` shows the found item (default: its file at the passage with the margin's card focused; the
+ *  mobile shell opens its sheet instead, ADR 7). */
+export function useReviewDeepLink(open?: (kind: AnnotKind, id: string, anchor: Anchor) => void): void {
     const a = useAnnotations();
     const { store } = a;
     let decided: Promise<{ id: string; anchor: Anchor }[]> | null = null;
@@ -28,8 +30,11 @@ export function useReviewDeepLink(): void {
         const kind = KIND[key as keyof typeof KIND];
         const item = await find(kind, id);
         if (!item) return false;
-        a.reveal(kind, id, item.anchor);
-        reviewMargin.setOpen(true);
+        if (open) open(kind, id, item.anchor);
+        else {
+            a.reveal(kind, id, item.anchor);
+            reviewMargin.setOpen(true);
+        }
         return true;
     });
 }

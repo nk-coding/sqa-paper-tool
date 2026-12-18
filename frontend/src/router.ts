@@ -37,6 +37,9 @@ function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
         { path: "", name: prefix, component: PanelRoute },
         { path: "files", name: `${prefix}-files`, component: PanelRoute, meta: { section: "files" } },
         { path: "search", name: `${prefix}-search`, component: PanelRoute, meta: { section: "search" } },
+        // The mobile shell's Review tab (ADR 7); the desktop shell shows the review margin instead and
+        // treats the address like the project's own.
+        { path: "review", name: `${prefix}-review`, component: PanelRoute },
         { path: "related", name: `${prefix}-related`, component: related, props: true, meta: { section: "related" } },
         { path: "related/:paperId", name: `${prefix}-paper`, component: paper, props: true, meta: { section: "related" } },
         { path: "sources", name: `${prefix}-sources`, component: sources, meta: { section: "sources" } },

@@ -14,6 +14,7 @@ import deAnnotations from "./locales/de/annotations";
 import deTrackChanges from "./locales/de/trackChanges";
 import deSources from "./locales/de/sources";
 import deNotifications from "./locales/de/notifications";
+import deMobile from "./locales/de/mobile";
 import enAuth from "./locales/en/auth";
 import enChat from "./locales/en/chat";
 import enCollections from "./locales/en/collections";
@@ -28,6 +29,7 @@ import enAnnotations from "./locales/en/annotations";
 import enTrackChanges from "./locales/en/trackChanges";
 import enSources from "./locales/en/sources";
 import enNotifications from "./locales/en/notifications";
+import enMobile from "./locales/en/mobile";
 
 export const SUPPORTED_LOCALES = ["de", "en"] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
@@ -40,8 +42,8 @@ export const DEFAULT_LOCALE: AppLocale = "de";
  * keys (locales.test.ts).
  */
 export const messages = {
-    de: { shell: deShell, auth: deAuth, library: deLibrary, collections: deCollections, settings: deSettings, pdf: dePdf, chat: deChat, reports: deReports, editor: deEditor, latex: deLatex, annotations: deAnnotations, trackChanges: deTrackChanges, sources: deSources, notifications: deNotifications },
-    en: { shell: enShell, auth: enAuth, library: enLibrary, collections: enCollections, settings: enSettings, pdf: enPdf, chat: enChat, reports: enReports, editor: enEditor, latex: enLatex, annotations: enAnnotations, trackChanges: enTrackChanges, sources: enSources, notifications: enNotifications },
+    de: { shell: deShell, auth: deAuth, library: deLibrary, collections: deCollections, settings: deSettings, pdf: dePdf, chat: deChat, reports: deReports, editor: deEditor, latex: deLatex, annotations: deAnnotations, trackChanges: deTrackChanges, sources: deSources, notifications: deNotifications, mobile: deMobile },
+    en: { shell: enShell, auth: enAuth, library: enLibrary, collections: enCollections, settings: enSettings, pdf: enPdf, chat: enChat, reports: enReports, editor: enEditor, latex: enLatex, annotations: enAnnotations, trackChanges: enTrackChanges, sources: enSources, notifications: enNotifications, mobile: enMobile },
 };
 
 export const NAMESPACES = Object.keys(messages.en) as (keyof typeof messages.en)[];

@@ -9,6 +9,8 @@
  * The controls stay centred; the optional `status` slot (the editor's build state) sits at the left
  * end in a column as wide as the one on the right, and is the first thing clipped when room runs out;
  * the optional `actions` slot (the manuscript's "open in a separate window") at the right end.
+ * On a phone (ADR 7) the row is 48 px for 44 px targets and keeps the page indicator, search, download
+ * and the actions: paging is scrolling and zoom is a pinch there.
  */
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -75,7 +77,7 @@ function commit() {
 
 <template>
     <div
-        class="@container grid h-10 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 overflow-hidden bg-tab-band px-2"
+        class="@container grid h-10 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 overflow-hidden bg-tab-band px-2 phone:h-12 phone:gap-x-1 phone:px-1"
         data-testid="pdf-toolbar"
     >
         <div class="flex min-w-0 items-center gap-2 overflow-hidden" data-pdf-toolbar-status>
@@ -86,6 +88,7 @@ function commit() {
                 <TooltipButton
                     variant="ghost"
                     size="icon-sm"
+                    class="phone:hidden"
                     :disabled="currentPage <= 1"
                     :tooltip="t('pdf.prevPage')"
                     @click="emit('goPage', currentPage - 1)"
@@ -108,6 +111,7 @@ function commit() {
                 <TooltipButton
                     variant="ghost"
                     size="icon-sm"
+                    class="phone:hidden"
                     :disabled="currentPage >= totalPages"
                     :tooltip="t('pdf.nextPage')"
                     @click="emit('goPage', currentPage + 1)"
@@ -132,7 +136,7 @@ function commit() {
             <div class="flex shrink-0 items-center gap-0.5">
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <TooltipButton variant="ghost" size="icon-sm" class="hidden @max-[26rem]:inline-flex" :tooltip="t('pdf.more')" data-testid="pdf-more">
+                        <TooltipButton variant="ghost" size="icon-sm" class="hidden @max-[26rem]:inline-flex phone:hidden!" :tooltip="t('pdf.more')" data-testid="pdf-more">
                             <Ellipsis class="size-4" />
                         </TooltipButton>
                     </DropdownMenuTrigger>
