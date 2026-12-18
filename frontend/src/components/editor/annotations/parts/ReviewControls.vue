@@ -68,7 +68,9 @@ defineExpose({ startReject, confirmReject, rejecting });
             </span>
         </div>
         <p v-if="review?.note && !rejecting" class="rounded-md bg-destructive/5 px-2 py-1 text-xs whitespace-pre-wrap" data-review-note>{{ review.note }}</p>
-        <p v-if="showRationale && claim.check?.rationale" class="text-xs text-muted-foreground">{{ claim.check.rationale }}</p>
+        <p v-if="showRationale && claim.check?.rationale" class="text-xs text-muted-foreground" :class="claim.check.stale && 'opacity-70'" data-check-rationale>
+            <template v-if="claim.check.stale"><span class="font-medium">{{ t("annotations.verification.previousCheck") }}</span>{{ " " }}</template>{{ claim.check.rationale }}
+        </p>
         <p v-if="showRationale && numbers" class="flex flex-wrap gap-x-3 text-xs" data-check-numbers>
             <span v-if="numbers.missing.length" class="text-destructive">{{ t("annotations.verification.numbersMissing", { numbers: numbers.missing.join(", ") }) }}</span>
             <span v-if="numbers.matched.length" class="text-muted-foreground">{{ t("annotations.verification.numbersMatched", { numbers: numbers.matched.join(", ") }) }}</span>

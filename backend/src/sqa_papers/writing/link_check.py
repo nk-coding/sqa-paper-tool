@@ -386,7 +386,8 @@ def finish_claim(project_id: str, judged: dict, background: bool,
         if key:
             keys.append(key)
             added.append(result["decisive"]["address"])
-    result.update(added=added, checked_at=datetime.now(UTC).isoformat(), sentence=text)
+    result.update(added=added, checked_at=datetime.now(UTC).isoformat(), sentence=text,
+                  context_fp=review.context_fingerprint(data["context"]))
     _store(project_id, judged["id"], result, review.fingerprint(data["quote"], keys, data["sentence"]))
     return result
 
@@ -408,13 +409,22 @@ def _store(project_id: str, claim_id: str, result: dict, fp: str) -> None:
 
 
 def due_claims(conn, project_id: str) -> list[str]:
-    """Claims whose sentence or evidence changed since their last check (orphans wait)."""
-    rows = conn.execute("SELECT id, anchor_id, check_fingerprint FROM claims WHERE project_id = %s "
-                        "AND deleted_at IS NULL ORDER BY created_at, id", (str(project_id),)).fetchall()
+    """Claims whose passage, sentence, context or evidence changed since their last check (orphans
+    wait; ``review.check_due``)."""
+    rows = conn.execute("SELECT id, anchor_id, check_fingerprint, check_result->'context_fp' AS context_fp "
+                        "FROM claims WHERE project_id = %s AND deleted_at IS NULL ORDER BY created_at, id",
+                        (str(project_id),)).fetchall()
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
-    current = review.fingerprints(conn, rows, anchors)
-    return [str(r["id"]) for r in rows
-            if current[str(r["id"])] is not None and current[str(r["id"])] != r["check_fingerprint"]]
+    now = review.current(conn, rows, anchors)
+    return [str(r["id"]) for r in rows if review.check_due(r, *now[str(r["id"])])]
+
+
+def _announce(project_id: str, claim_ids: list[str]) -> None:
+    """Tell the views the checker is on these claims now: they reload them and show "re-checking…"
+    until the verdict's own event arrives."""
+    with db.connection() as conn:
+        for claim_id in claim_ids:
+            _ext.publish(conn, project_id, "claims", {"claim_id": str(claim_id), "check": "running"})
 
 
 def check_project(project_id: str, claim_ids: list[str] | None = None, *, background: bool = True) -> dict:
@@ -426,6 +436,7 @@ def check_project(project_id: str, claim_ids: list[str] | None = None, *, backgr
     project_files.snapshot_project(project_id)  # cited project files edited since: new versions follow
     with db.connection() as conn:
         todo = list(dict.fromkeys(claim_ids)) if claim_ids else due_claims(conn, project_id)
+    _announce(project_id, todo[:MAX_PER_RUN])
     # In phases, so the run's model requests come grouped by model: all judgements (chat), then the
     # searches for better evidence (embeddings, reranks), then their verdicts (chat).
     judged = [j for j in (judge_claim(project_id, c, background=background) for c in todo[:MAX_PER_RUN])

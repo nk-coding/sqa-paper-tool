@@ -39,6 +39,11 @@ links it itself (shown as *linked by the checker*). It never removes evidence an
 link a person has verified. *Check now* here, and *Check again now* on a claim card in the editor,
 run it again on demand.
 
+When you edit the sentence of a claim — or the sentence or two before it that the checker reads as
+context — to answer the checker, the claim is checked again by itself a few seconds after you stop
+typing; meanwhile its verdict reads *re-checking…* and the old rationale is marked *Before the
+change*. Claims whose text did not change are not judged again.
+
 When a claim cites data (a CSV, JSON or log source) and its sentence states numbers, a fixed
 **number check** compares them with the cited values (rounding and `70.2%` = `0.702` allowed).
 Below the rationale it lists the numbers *not in the cited data* (in red) and those *found*; a

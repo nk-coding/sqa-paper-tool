@@ -19,7 +19,8 @@ describe("review markers", () => {
         expect(markerState(claim({ review: { state: "verified", status: "verified", note: "", by: null, at: null }, check: check("partly") }))).toBe("verified");
         expect(markerState(claim({ review: { state: "verified", status: "changed", note: "", by: null, at: null } }))).toBe("changed");
         expect(mostUrgent(["verified", "changed", "unverified"])).toBe("changed");
-        expect(checkState(claim({ check: check("supports", true) }))).toBe("pending");
+        expect(checkState(claim())).toBe("pending");
+        expect(checkState(claim({ check: check("supports", true) }))).toBe("rechecking");
     });
 
     it("writes a hover with the state, evidence and links only people may use", () => {

@@ -159,7 +159,7 @@ export default {
         checker: "Prüfer",
         check: {
             supports: "stützt", partly: "stützt teilweise", does_not_support: "stützt nicht",
-            cannot_judge: "nicht beurteilbar", pending: "Prüfung ausstehend",
+            cannot_judge: "nicht beurteilbar", pending: "Prüfung ausstehend", rechecking: "wird neu geprüft…",
         },
         verify: "Bestätigen",
         reject: "Ablehnen",
@@ -177,6 +177,7 @@ export default {
         decisive: "Entscheidender Beleg",
         addedByChecker: "vom Prüfer verknüpft",
         checkNow: "Jetzt prüfen",
+        previousCheck: "Vor der Änderung:",
         via: {
             user: "von einer Person verknüpft", guest: "von einem Gast verknüpft", token: "von einem Agenten verknüpft",
             agent: "vom Projekt-Chat verknüpft", checker: "vom Prüfer verknüpft", git: "aus git",

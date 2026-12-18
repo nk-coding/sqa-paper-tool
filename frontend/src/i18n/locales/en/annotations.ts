@@ -159,7 +159,7 @@ export default {
         checker: "Checker",
         check: {
             supports: "supports", partly: "partly supports", does_not_support: "does not support",
-            cannot_judge: "cannot judge", pending: "check pending",
+            cannot_judge: "cannot judge", pending: "check pending", rechecking: "re-checking…",
         },
         verify: "Verify",
         reject: "Reject",
@@ -177,6 +177,7 @@ export default {
         decisive: "Decisive evidence",
         addedByChecker: "linked by the checker",
         checkNow: "Check now",
+        previousCheck: "Before the change:",
         via: {
             user: "linked by a person", guest: "linked by a guest", token: "linked by an agent",
             agent: "linked by the project chat", checker: "linked by the checker", git: "from git",

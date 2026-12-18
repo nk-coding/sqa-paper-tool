@@ -35,20 +35,26 @@ const MARKER_LOOK: Record<MarkerState, Look> = {
     disagrees: { pill: "bg-accent-amber/15 text-accent-amber", text: "text-accent-amber", cssVar: "var(--accent-amber)" },
 };
 
-const CHECK_LOOK: Record<CheckVerdict | "pending", Look> = {
+/** The checker's state as shown: its verdict, `pending` (never checked) or `rechecking` (the claim changed since). */
+export type CheckShown = CheckVerdict | "pending" | "rechecking";
+
+const CHECK_LOOK: Record<CheckShown, Look> = {
     supports: MARKER_LOOK.verified,
     partly: MARKER_LOOK.disagrees,
     does_not_support: MARKER_LOOK.rejected,
     cannot_judge: MARKER_LOOK.unverified,
     pending: MARKER_LOOK.unverified,
+    rechecking: MARKER_LOOK.unverified,
 };
 
 export const markerLook = (s: MarkerState): Look => MARKER_LOOK[s] ?? MARKER_LOOK.unverified;
-export const checkLook = (v: CheckVerdict | "pending" | null | undefined): Look => CHECK_LOOK[v ?? "pending"] ?? CHECK_LOOK.pending;
+export const checkLook = (v: CheckShown | null | undefined): Look => CHECK_LOOK[v ?? "pending"] ?? CHECK_LOOK.pending;
 
-/** The checker's verdict when it is current; `pending` while a check is due or none ran. */
-export function checkState(c: Pick<Claim, "check">): CheckVerdict | "pending" {
-    return !c.check || c.check.stale ? "pending" : c.check.verdict;
+/** The checker's verdict when it is current; `pending` while none ran; `rechecking` when its passage,
+ *  context or evidence changed since: the debounced sweep checks it again (docs/develop/claim-verification.md). */
+export function checkState(c: Pick<Claim, "check">): CheckShown {
+    if (!c.check) return "pending";
+    return c.check.stale ? "rechecking" : c.check.verdict;
 }
 
 export function checkerDisagrees(c: Pick<Claim, "check">): boolean {

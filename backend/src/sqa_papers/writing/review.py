@@ -103,18 +103,46 @@ def sentences(conn, anchors: list[dict]) -> dict[str, str]:
     return {k: v["sentence"] for k, v in surroundings(conn, anchors).items()}
 
 
-def fingerprints(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, str | None]:
-    """claim id → its current fingerprint (None: orphaned) for claim ``rows`` whose resolved anchors
-    (API JSON) ``anchors`` holds by anchor id."""
+def context_fingerprint(around: dict | None) -> str:
+    """sha256 over the sentences before a claim in its paragraph (``surroundings``), which the checker
+    reads as context: an edit there makes the claim due for a new check (not for a new review). The
+    section heading is left out, so renaming a section does not re-check every claim in it."""
+    return hashlib.sha256(normalise((around or {}).get("before") or "").encode()).hexdigest()[:16]
+
+
+def current(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, tuple[str | None, str | None]]:
+    """claim id → (its current fingerprint, its context fingerprint); ``(None, None)`` when orphaned.
+    ``rows`` are claim rows, ``anchors`` their resolved anchors (API JSON) by anchor id."""
     keys = evidence_keys(conn, [str(r["id"]) for r in rows])
-    around = sentences(conn, list(anchors.values()))
-    out: dict[str, str | None] = {}
+    around = surroundings(conn, list(anchors.values()))
+    out: dict[str, tuple[str | None, str | None]] = {}
     for r in rows:
         a = anchors.get(str(r["anchor_id"])) or {}
         quote = a.get("quote") or ""
-        out[str(r["id"])] = None if a.get("state") == "orphaned" else fingerprint(
-            quote, keys.get(str(r["id"]), []), around.get(str(a.get("id")), quote))
+        if a.get("state") == "orphaned":
+            out[str(r["id"])] = (None, None)
+            continue
+        here = around.get(str(a.get("id"))) or {"sentence": quote}
+        out[str(r["id"])] = (fingerprint(quote, keys.get(str(r["id"]), []), here["sentence"]),
+                             context_fingerprint(here))
     return out
+
+
+def fingerprints(conn, rows: list[dict], anchors: dict[str, dict]) -> dict[str, str | None]:
+    """claim id → its current fingerprint (None: orphaned) for claim ``rows`` whose resolved anchors
+    (API JSON) ``anchors`` holds by anchor id."""
+    return {k: fp for k, (fp, _ctx) in current(conn, rows, anchors).items()}
+
+
+def check_due(row: dict, fp: str | None, context_fp: str | None) -> bool:
+    """The checker's last judgement no longer covers the claim: its passage, sentence or evidence changed
+    (fingerprint), or the sentences before it it read as context did. A result stored before the context
+    was recorded (no ``context_fp``) is judged by the fingerprint alone, so no old claim is re-checked
+    for that. Orphaned claims (no fingerprint) wait."""
+    if fp is None:
+        return False
+    stored = row.get("context_fp", (row.get("check_result") or {}).get("context_fp"))
+    return row.get("check_fingerprint") != fp or (stored is not None and stored != context_fp)
 
 
 def status_of(row: dict, current: str | None, orphaned: bool = False) -> str:
@@ -150,7 +178,7 @@ def _strip_text(res: dict) -> dict:
     return out
 
 
-def _check_view(row: dict, current: str | None, external: bool, visible: set[str],
+def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, visible: set[str],
                 text_ok: bool) -> dict | None:
     """The checker's result for a view: members everything; external callers only what concerns
     evidence they see (``visible``), and the rationale and decisive quote only when ``text_ok`` (agent
@@ -158,7 +186,7 @@ def _check_view(row: dict, current: str | None, external: bool, visible: set[str
     res = row.get("check_result")
     if not res:
         return None
-    out = {**res, "stale": bool(current and row.get("check_fingerprint") != current),
+    out = {**res, "stale": check_due(row, *now),
            "checked_at": row.get("checked_at")}
     if not external:
         return out
@@ -179,24 +207,25 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
     Agent tokens (``external``, not ``guest``) get the checker's rationale for claims whose evidence
     is all non-confidential (they read those papers whole anyway and must learn why a link fails);
     guests never get it."""
-    current_of = fingerprints(conn, rows, {str(r["anchor_id"]): c.get("anchor") or {}
-                                           for r, c in zip(rows, out, strict=True)})
+    anchors = {str(r["anchor_id"]): c.get("anchor") or {} for r, c in zip(rows, out, strict=True)}
+    now_of = current(conn, rows, anchors)
     people = _people(conn, {r.get("reviewed_by") for r in rows})
     for row, claim in zip(rows, out, strict=True):
         orphaned = (claim.get("anchor") or {}).get("state") == "orphaned"
-        current = current_of[str(row["id"])]
+        now = now_of[str(row["id"])]
+        fp = now[0]
         evidence = claim.get("evidence") or []
         visible = {e["address"] for e in evidence}
         text_ok = not guest and not any(e.get("confidential") for e in evidence)
-        claim["fingerprint"] = current
+        claim["fingerprint"] = fp
         claim["created_via"] = row.get("created_via") or "user"
         claim["review"] = jsonable({
-            "state": row.get("review_state") or "unverified", "status": status_of(row, current, orphaned),
+            "state": row.get("review_state") or "unverified", "status": status_of(row, fp, orphaned),
             "note": row.get("review_note") or "", "by": people.get(str(row.get("reviewed_by"))),
             "at": row.get("reviewed_at"), "self": bool(row.get("review_self")),
             "rule": row.get("review_rule"),
             "original": row.get("review_original")})  # a copy's: reviewed in the original, never current
-        claim["check"] = jsonable(_check_view(row, current, external, visible, text_ok))
+        claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok))
 
 
 def require_person(who: Who) -> None:

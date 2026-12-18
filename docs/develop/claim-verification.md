@@ -184,8 +184,9 @@ the project's rule at its top and marks every self-verification and self-sign-of
    the project (at most 3), `access.verify.verify` searches each for a supporting sentence; the first
    one not linked yet is attached with `added_via = 'checker'` (no user), the verdict becomes
    `supports` with `previous` kept. The checker never removes evidence.
-4. Stores `check_result`, `check_fingerprint` (of the sentence it read plus the keys after its own
-   additions, so its fix does not make the claim due again) and maps the verdict onto the claim's
+4. Stores `check_result` (with `context_fp`, `review.context_fingerprint`: the sha256 of the
+   sentences before the claim it read as context), `check_fingerprint` (of the sentence it read plus
+   the keys after its own additions, so its fix does not make the claim due again) and maps the verdict onto the claim's
    `status` (`supported` / `partial` / `unsupported` / `unchecked`, `error` on a failed call). Only
    the checker writes `status` (and the legacy members-only manual verify, `POST …/claims/{id}/verify`,
    which no view calls any more: its `verdict` is shown nowhere):
@@ -212,8 +213,19 @@ document updates set `projects.updated_at`. The worker imports `writing.check_wo
 calls `link_check.sweep_once()` every 3 s: one `UPDATE … FOR UPDATE SKIP LOCKED` claims a project
 whose last change is newer than its last sweep and older than 8 s (or whose last sweep is 60 s old
 while changes keep coming) and queues a `claim_check` job (deduplicated per project). The job checks
-only claims whose current fingerprint differs from `check_fingerprint` (at most 40 per job; the rest
-makes the project due again), then classifies pending agent sentences. It works in phases so its
+only **due** claims (`review.check_due`, at most 40 per job; the rest makes the project due again):
+their current fingerprint differs from `check_fingerprint` — the passage, its sentence or the
+evidence changed — or the sentences before the claim that the checker read as context changed
+(`context_fp`; the section heading is not part of it, so renaming a section re-checks nothing, and a
+result stored before `context_fp` existed is judged by the fingerprint alone, so the change re-checked
+no old claim). An author who rewrites a sentence to answer the checker thus gets a new verdict
+without asking; claims elsewhere are not judged again. The job first publishes a `claims` event
+`{claim_id, check: "running"}` per claim it takes, so open views reload them; a due claim's check is
+`stale` and the views show it as *re-checking…* (`checkState` → `rechecking`, the old rationale under
+"Before the change:") until the verdict's own event arrives (guards
+`test_an_edit_of_a_claims_passage_or_the_context_before_it_makes_only_that_claim_due.py`,
+`anEditedClaimShowsRecheckingUntilItsNewVerdictLands.test.ts`). Then it classifies pending agent
+sentences. It works in phases so its
 model requests come grouped by model: first the judge for every due claim, then, for the claims
 whose link does not hold, one embedding request for all their sentences and the searches in the
 cited papers, then the verdicts on what was found ([model calls and switches](./llm-calls)). Before
@@ -798,6 +810,7 @@ over the static text (what the checker judges).
 `test_verify_queue_shows_callers_only_the_evidence_their_claims_view_allows.py`,
 `test_verify_the_checker_runs_after_linking_and_stores_verdicts.py`,
 `test_the_checker_reads_the_sentences_before_a_claim_and_its_section_as_context_only.py`,
+`test_an_edit_of_a_claims_passage_or_the_context_before_it_makes_only_that_claim_due.py`,
 `test_verify_agent_written_sentences_get_evidence_or_are_flagged.py`,
 `test_verify_queue_updates_the_named_claims_and_keeps_counts_exact.py`,
 `test_agents_can_group_claims_but_never_sign_off_a_group.py`,
