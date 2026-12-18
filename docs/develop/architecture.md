@@ -289,3 +289,19 @@ viewer scrolls it to the top of the view, one page gap above it. Following a lin
 own move (a pending reveal stops). A click on a link does not reach a review item's mark under it.
 Guard: `aPdfLinkScrollsToItsDestinationOrOpensItsAddress.test.ts`; e2e
 `writing-pdf-links-lead-to-their-destination-and-citations-show-their-paper.spec.ts`.
+
+**Citation cards** (`components/editor/pdf/citeHover.ts`, `PdfCiteCard.vue`, `pdf/hoverCard.ts`).
+Hovering a citation in the manuscript PDF shows the cited paper as the editor's hover over a
+`\cite` key does: both read the bibliography entry through `citeCardOf` (`latex/citeCard.ts`;
+title, authors · year · venue, *Open in Literature* for a project paper), the editor as Monaco
+markdown, the PDF as a card under the citation. Which key a citation stands for comes from
+hyperref's link to the named destination `cite.<key>` (biblatex: `cite.<refsection>@<key>`), which
+the viewer emits as `linkHover`. A document without hyperref has no links: the bracketed label under
+the pointer ("[10]", "[3, 4]", "[Knu84]") is inverse-searched with SyncTeX and the one `\cite` on
+that source line gives the keys; with several `\cite`s on the line there is no card rather than a
+guessed one, and author-year citations are not recognised. The card shows after the pointer rested
+300 ms (at once when moving from one citation to the next), stays 300 ms after it left so the
+pointer can reach its action, and goes at once on scroll or Escape. In the PDF window the card
+comes from hyperref's links only and has no *Open in Literature* (the window has no project shell).
+Guard: `aCitationInThePdfShowsItsPaperLikeTheEditorsHover.test.ts`; e2e as above.
+

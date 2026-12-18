@@ -66,6 +66,8 @@ const emit = defineEmits<{
     itemHover: [key: string | null];
     /** An item mark was clicked (not a text selection). */
     itemClick: [key: string];
+    /** The link under the pointer (pdfLinks.ts) and its box on screen, or null (the manuscript's citation card). */
+    linkHover: [target: LinkTarget | null, box: DOMRect | null];
 }>();
 
 const pdf = usePdfDocument({ url: () => props.url });
@@ -696,6 +698,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
                                     @item-hover="(key) => emit('itemHover', key)"
                                     @item-click="(key) => emit('itemClick', key)"
                                     @link="followLink"
+                                    @link-hover="(l, box) => emit('linkHover', l?.target ?? null, box)"
                                 />
                                 <!-- A page outside the window: its box only (same size, same look). -->
                                 <div

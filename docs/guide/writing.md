@@ -229,6 +229,12 @@ view in place. The same holds in the PDF window, the literature reader and Verif
 **Links** work as in a PDF reader: a citation, a `\ref`, an entry of the table of contents (with
 `hyperref`) scrolls the PDF to its target; a web address (`\url`, `\href`) opens in a new tab.
 
+**Citations**: rest the pointer on a citation in the PDF (such as `[10]`) to see the cited paper,
+as when hovering `\cite{…}` in the editor: title, authors, year, venue and *Open in Literature* for
+a paper of the project. With `hyperref` this works for every citation; without it, for numbered
+or abbreviated labels in brackets when the line of source holds only one `\cite`. The PDF window
+shows the card too (with `hyperref`), without *Open in Literature*.
+
 ## SyncTeX: between source and PDF
 
 - **Source → PDF**: press **Ctrl+Alt+Enter** (Cmd+Alt+Enter on a Mac) or click the small `›` in

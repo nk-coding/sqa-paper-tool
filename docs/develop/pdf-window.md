@@ -99,6 +99,10 @@ PDF without talking to the editor.
   margin stays beside the editor. A later step could send the rail's cards and places over the
   same channel.
 - Clicking the build status opens the Problems panel only in the editor.
+- The citation card (`citeHover.ts`, docs/develop/architecture.md, "Zoom and links") shows in the
+  window from hyperref's citation links, with the bibliography the window reads itself (again for
+  each build); the SyncTeX fallback for documents without hyperref and *Open in Literature* are
+  editor-only.
 
 Guards: `aDetachedPdfWindowClosesItsPaneInTheEditorTab.test.ts`,
 `thePdfWindowTalksToTheEditorTabFocusedLast.test.ts` (both `lib/writing/`) and

@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 import { test, expect, uniq, apiProject, openProject } from "../fixtures";
 
 // Links in the compiled manuscript (hyperref): a citation and a \ref scroll the PDF to their
-// destination, a URL is a link that opens in a new tab. Compiles through the dev compiler container
-// (see start-backend.sh); the machine may be busy.
+// destination, a URL is a link that opens in a new tab, hovering a citation shows the cited paper
+// (without hyperref too, through SyncTeX). Compiles through the dev compiler container (see
+// start-backend.sh); the machine may be busy.
 test.setTimeout(300_000);
 
 const MAIN = [
@@ -33,11 +34,19 @@ test("links in the manuscript PDF lead to their destination and a citation shows
     const { id } = await apiProject(api, uniq("PdfLinks"), { "main.tex": MAIN, "refs.bib": REFS });
     await openProject(page, id, "Quokkas");
     await compile(page);
-    // A second build resolves the citation and the \ref (latexmk reruns on its own; once more is harmless).
     const pane = page.getByTestId("pdf-pane");
     const pageInput = pane.getByLabel("Page number");
     const citeLink = pane.locator("[data-page='1'] [data-pdf-dest='cite.knuth84']");
     await expect(citeLink).toHaveCount(1, { timeout: 30_000 });
+
+    // Hovering the citation shows the cited entry, as the editor's hover over \cite{knuth84} does;
+    // the pointer moving on takes it away.
+    const card = page.locator("[data-pdf-cite-card]");
+    await citeLink.hover();
+    await expect(card).toContainText("The TeXbook", { timeout: 10_000 });
+    await expect(card).toContainText("Donald E. Knuth · 1984");
+    await pane.locator("[data-page='1'] span", { hasText: "Intro" }).first().hover();
+    await expect(card).toHaveCount(0);
 
     // A web address: a real link into a new tab, without access to this page.
     const url = pane.locator("[data-page='1'] [data-pdf-link='url']").first();
@@ -57,4 +66,22 @@ test("links in the manuscript PDF lead to their destination and a citation shows
     await citeLink.click();
     await expect(pageInput).toHaveValue("3", { timeout: 10_000 });
     await expect(pane.locator("[data-page='3'] span", { hasText: "TeXbook" }).first()).toBeInViewport();
+});
+
+test("without hyperref a citation label still shows its paper, found through SyncTeX", async ({ api, authedPage: page }) => {
+    const plain = MAIN.replace("\\usepackage{hyperref}\n", "").replace(" and \\url{https://example.org/quokka}", "");
+    const { id } = await apiProject(api, uniq("PdfCitePlain"), { "main.tex": plain, "refs.bib": REFS });
+    await openProject(page, id, "Quokkas");
+    await compile(page);
+    const pane = page.getByTestId("pdf-pane");
+    const label = pane.locator("[data-page='1'] span", { hasText: "[1]" }).first();
+    await expect(label).toBeVisible({ timeout: 30_000 });
+    await expect(pane.locator("[data-pdf-links]")).toHaveCount(0);
+
+    // The pointer on the "1" of "[1]".
+    const text = (await label.textContent()) ?? "";
+    const box = (await label.boundingBox())!;
+    const at = (text.indexOf("[1]") + 1.5) / text.length;
+    await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
+    await expect(page.locator("[data-pdf-cite-card]")).toContainText("The TeXbook", { timeout: 10_000 });
 });

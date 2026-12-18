@@ -10,7 +10,8 @@ import type { MonacoApi } from "@/components/editor/monaco/types";
 import { i18n } from "@/i18n";
 
 import { docFor } from "./docs";
-import { authorsText, latexProjectById, type BibEntry, type LatexProject } from "./project";
+import { citeCardOf } from "./citeCard";
+import { latexProjectById, type BibEntry, type LatexProject } from "./project";
 import { splitKeys } from "./scan";
 import type { KeySite } from "./structure";
 
@@ -35,12 +36,12 @@ export function keysAt(site: KeySite, argText: string, pos: number): string[] {
 }
 
 export function citeMarkdown(project: LatexProject, key: string, entry: BibEntry | undefined): string {
-    if (!entry) return `${codeSpan(key)} — ${md(t("hover.unknownKey"))}`;
-    const lines = [`**${md(entry.title ?? key)}**`];
-    const meta = [authorsText(entry.authors), entry.year, entry.venue].filter(Boolean).join(" · ");
-    if (meta) lines.push(md(meta));
-    if (entry.paper_ref) {
-        const args = encodeURIComponent(JSON.stringify([project.ctx.projectId, entry.paper_ref]));
+    const card = citeCardOf(key, entry);
+    if (!card.known) return `${codeSpan(key)} — ${md(t("hover.unknownKey"))}`;
+    const lines = [`**${md(card.title)}**`];
+    if (card.meta) lines.push(md(card.meta));
+    if (card.paperRef) {
+        const args = encodeURIComponent(JSON.stringify([project.ctx.projectId, card.paperRef]));
         lines.push(`[${md(t("hover.openInReader"))}](command:${OPEN_PAPER_COMMAND}?${args})`);
     }
     return lines.join("\n\n");
