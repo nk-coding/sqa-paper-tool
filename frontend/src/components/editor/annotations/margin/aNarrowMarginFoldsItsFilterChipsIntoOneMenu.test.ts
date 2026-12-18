@@ -21,6 +21,13 @@ describe("MarginFilterBar", () => {
         expect(chips).not.toContain("overflow-hidden");
     });
 
+    it("keeps the menu hidden while the chips show: its bound classes set no display", () => {
+        // `hidden` and `inline-flex` on one element: the stylesheet's order picks, and it picked
+        // inline-flex, so the wide margin showed the chips and the menu side by side.
+        const chip = source.slice(source.indexOf("const chip ="), source.indexOf("</script>"));
+        expect(chip).not.toMatch(/["\s](inline-flex|flex|inline-block|block|grid)[\s"]/);
+    });
+
     it("offers every filter in the menu", () => {
         const menu = source.slice(source.indexOf("<DropdownMenuContent"), source.indexOf("</DropdownMenuContent>"));
         expect(menu).toMatch(/@select="showAll"/);

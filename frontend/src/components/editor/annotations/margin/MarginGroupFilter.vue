@@ -10,7 +10,8 @@ import type { ValidationGroup } from "@/lib/annotations/types";
 
 /** The margin's validation-group filter (a bar under its header): one menu of every group with its
  *  progress and sign-off. Picking a group shows only its claims (`reviewMargin.group`); the bar then
- *  names it with its progress, and × (or "All groups") shows everything again. */
+ *  names it with its progress, and × (or "All groups") shows everything again. Groups only filter
+ *  claims, so the bar shows only while the claims chip is on. */
 const props = defineProps<{ groups: readonly ValidationGroup[] }>();
 const { t } = useI18n();
 const active = computed(() => props.groups.find((g) => g.id === reviewMargin.group) ?? null);
@@ -22,7 +23,7 @@ const pick = (id: string | null) => {
 </script>
 
 <template>
-    <div v-if="groups.length" class="flex h-8 shrink-0 items-center gap-0.5 border-b border-border bg-panel-header px-1.5" data-margin-groups>
+    <div v-if="groups.length && reviewMargin.filter.includes('claim')" class="flex h-8 shrink-0 items-center gap-0.5 border-b border-border bg-panel-header px-1.5" data-margin-groups>
         <DropdownMenu>
             <DropdownMenuTrigger as-child>
                 <button

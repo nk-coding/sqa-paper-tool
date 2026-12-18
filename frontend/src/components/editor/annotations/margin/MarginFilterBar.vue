@@ -28,8 +28,9 @@ const showAll = () => (reviewMargin.filter = ALL_MARGIN_KINDS);
 /** The narrow margin's single filter menu: the kinds shown now (icons, or "All") and their count. */
 const shown = () => CHIPS.filter((c) => on(c.kind));
 const shownCount = () => shown().reduce((n, c) => n + props.counts[c.count], 0);
+/** No display utility here: the menu trigger's `hidden` must not lose to it in the stylesheet's order. */
 const chip = (pressed: boolean) =>
-    ["inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] tabular-nums", pressed ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"];
+    ["h-6 items-center gap-1 rounded-md px-1.5 text-[11px] tabular-nums", pressed ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"];
 </script>
 
 <template>
@@ -37,12 +38,12 @@ const chip = (pressed: boolean) =>
         <!-- Wide: one chip per kind. Narrow (< 18rem): the chips fold into one filter menu, so nothing is
              cut off and previous / next, resolved and close keep their place. -->
         <span class="flex min-w-0 items-center gap-0.5 @max-[18rem]/marginbar:hidden" data-margin-chips>
-            <button type="button" :class="chip(showsAll(reviewMargin.filter))" :aria-pressed="showsAll(reviewMargin.filter)" data-margin-all @click="showAll">
+            <button type="button" class="inline-flex" :class="chip(showsAll(reviewMargin.filter))" :aria-pressed="showsAll(reviewMargin.filter)" data-margin-all @click="showAll">
                 {{ t("annotations.margin.all") }} <span class="text-muted-foreground @max-[17.5rem]/marginbar:hidden">{{ total() }}</span>
             </button>
             <Tooltip v-for="c in CHIPS" :key="c.kind">
                 <TooltipTrigger as-child>
-                    <button type="button" :class="chip(on(c.kind))" :aria-pressed="on(c.kind)" :aria-label="t(`annotations.margin.${c.label}`)" :data-margin-chip="c.kind" @click="toggle(c.kind)">
+                    <button type="button" class="inline-flex" :class="chip(on(c.kind))" :aria-pressed="on(c.kind)" :aria-label="t(`annotations.margin.${c.label}`)" :data-margin-chip="c.kind" @click="toggle(c.kind)">
                         <KindIcon :kind="c.kind" />{{ counts[c.count] }}
                     </button>
                 </TooltipTrigger>
