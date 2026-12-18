@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Layers, LocateFixed, Plus, ShieldCheck, Sparkles, Trash2 } from "@lucide/vue";
+import { Bot, Layers, LoaderCircle, LocateFixed, Plus, Sparkles, Trash2 } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { citeCommand } from "@/lib/annotations/display";
 import { verdictText } from "@/lib/annotations/status";
@@ -25,6 +25,7 @@ import AssignGroupPopover from "@/components/verify/groups/AssignGroupPopover.vu
 import GroupPill from "@/components/verify/groups/GroupPill.vue";
 import { errorText } from "@/lib/api";
 import { useGroupsStore } from "@/lib/annotations/groupsStore";
+import type { ManualCheck } from "../claimActions";
 
 /**
  * One claim: status, cite keys, the verdict of the last check, its evidence and — after
@@ -32,6 +33,8 @@ import { useGroupsStore } from "@/lib/annotations/groupsStore";
  * shows the file and the quoted passage; as a margin card (`card`) it sits beside its line,
  * so it skips them and shows only a one-line evidence summary until it is `expanded`. A grouped
  * claim shows its validation group as a pill; editors move it to another group ("Move to group").
+ * "Check again now" (members) runs the checker at once: "Checking…" while it runs, then the new
+ * verdict (the review controls' checker pill and rationale), or why it failed, on the card itself.
  */
 const props = defineProps<{
     claim: Claim;
@@ -44,12 +47,14 @@ const props = defineProps<{
     candidates?: EvidenceCandidate[] | null;
     card?: boolean;
     expanded?: boolean;
+    /** The checker run by hand on this claim, if any. */
+    manualCheck?: ManualCheck | null;
 }>();
 const emit = defineEmits<{
     reveal: [];
     reattach: [];
     confirm: [];
-    verify: [];
+    check: [];
     suggest: [];
     remove: [];
     open: [paperId: string | null, paperRef: string, itemKey: string];
@@ -65,6 +70,12 @@ const ctx = inject(EDITOR_CTX, null);
 /** Only people verify: signed-in members from commenter up (share-link guests read the state). */
 const canReview = computed(() => !!ctx && !ctx.shareToken && rightsOf(ctx.role.value).comment);
 const full = computed(() => !props.card || props.expanded);
+/** Why the last check failed: the request (shown until the next try), or the checker's stored error. */
+const checkError = computed(() => {
+    if (props.manualCheck?.error) return props.manualCheck.error;
+    const stored = props.claim.check;
+    return stored?.error && !stored.stale ? t("annotations.claims.checkFailed", { error: stored.error }) : null;
+});
 const summary = computed(() => {
     const ev = props.claim.evidence;
     if (!ev.length) return t("annotations.claims.noEvidence");
@@ -111,7 +122,7 @@ function attached(address: string) {
             <span v-if="claim.cite_keys.length" class="min-w-0 truncate font-mono text-[11px] text-muted-foreground" :class="group && !full && 'flex-1 basis-0'">{{ citeCommand(claim.cite_keys) }}</span>
             <span v-if="full" class="ml-auto flex shrink-0">
                 <TooltipButton v-if="!card" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.jump')" @click="emit('reveal')"><LocateFixed /></TooltipButton>
-                <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.verify')" @click="emit('verify')"><ShieldCheck /></TooltipButton>
+                <TooltipButton v-if="canReview" variant="ghost" size="icon-xs" :disabled="busy || manualCheck?.running" :tooltip="t('annotations.claims.checkNow')" data-claim-check @click="emit('check')"><Bot /></TooltipButton>
                 <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.suggest')" @click="emit('suggest')"><Sparkles /></TooltipButton>
                 <TooltipButton v-if="canEdit && canPick" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.addManually')" @click="picking = !picking"><Plus /></TooltipButton>
                 <AssignGroupPopover v-if="canGroup" v-model:open="assigning" :groups="groups.groups" :current="claim.group_id ?? null" @assign="assignTo" @create="createAndAssign">
@@ -124,6 +135,10 @@ function attached(address: string) {
             <p class="truncate font-mono text-[11px] text-muted-foreground">{{ path || claim.anchor.path }}</p>
             <QuoteText :text="claim.anchor.quote" />
         </button>
+        <p v-if="manualCheck?.running" class="flex items-center gap-1 text-xs text-muted-foreground" role="status" data-claim-checking>
+            <LoaderCircle class="size-3 animate-spin" aria-hidden="true" />{{ t("annotations.claims.checking") }}
+        </p>
+        <p v-else-if="checkError" class="text-xs text-destructive" role="alert" data-claim-check-error>{{ checkError }}</p>
         <p v-if="!full" class="truncate text-xs text-muted-foreground">{{ summary }}</p>
         <template v-else>
             <GroupPill v-if="group" :name="group.name" />

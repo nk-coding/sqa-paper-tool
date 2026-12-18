@@ -282,6 +282,7 @@ const connector = (anchor: number, top: number) => `0,${anchor + 9} 5,${anchor +
                             :can-pick="!ctx.shareToken"
                             :busy="busy === p.id"
                             :candidates="claimActions.candidates.get(p.id) ?? null"
+                            :manual-check="claimActions.checks.get(p.id) ?? null"
                             v-on="claimActions.handlers(p.entry.item)"
                         />
                         <SuggestionCard

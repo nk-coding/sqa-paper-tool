@@ -18,7 +18,7 @@ import { ALL_GROUPS, inScope, scopeLabel, UNGROUPED } from "@/lib/annotations/gr
 
 /**
  * All claims of the project (a tab of Related work): filter by status and file, status pills,
- * evidence, verify, suggested or hand-picked evidence, open evidence in the reader, jump to
+ * evidence, check again now, suggested or hand-picked evidence, open evidence in the reader, jump to
  * the passage, filter by validation group (each row shows its group; editors move claims). Below: cite sites without a claim ("unlinked citations", one click → claim +
  * evidence suggestions) and claims whose text is gone ("orphaned"; re-attach opens the file
  * and the review margin asks for the new passage). New claims on a selection come from the
@@ -26,7 +26,7 @@ import { ALL_GROUPS, inScope, scopeLabel, UNGROUPED } from "@/lib/annotations/gr
  */
 const a = useAnnotations();
 const { ctx, store, rights, notice, busy, onEvents, run, scrollToFocus, pathOf } = a;
-const { candidates, claimsApi, created, handlers } = useClaimActions(a);
+const { candidates, checks, claimsApi, created, handlers } = useClaimActions(a);
 const { t } = useI18n();
 const vg = useValidationGroups(a);
 const groupFilter = ref<string>(ALL_GROUPS);
@@ -111,6 +111,7 @@ const SECTION = "flex items-center border-y border-border bg-panel-header px-3 p
                     :can-pick="!ctx.shareToken"
                     :busy="busy === c.id"
                     :candidates="candidates.get(c.id) ?? null"
+                    :manual-check="checks.get(c.id) ?? null"
                     v-on="handlers(c)"
                 />
             </ul>
@@ -140,6 +141,7 @@ const SECTION = "flex items-center border-y border-border bg-panel-header px-3 p
                         :can-pick="!ctx.shareToken"
                         :busy="busy === c.id"
                         :candidates="candidates.get(c.id) ?? null"
+                        :manual-check="checks.get(c.id) ?? null"
                         v-on="handlers(c)"
                     />
                 </ul>

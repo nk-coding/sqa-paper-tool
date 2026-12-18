@@ -60,8 +60,13 @@ can provide evidence.
 A person checks each claim (verified / rejected with a note) in the **Verify mode**; an automatic
 checker judges every link first. See [Verifying claims](./verifying-claims).
 
-*Verify against the evidence* lets the model judge the claim against each cited or attached
-paper, as in [Verifying citations](./verifying-citations):
+*Check again now* (the robot button on a claim card in the review margin and in the claims list)
+runs that checker on this claim at once, even when nothing changed. The card shows *Checking…*,
+then the checker's verdict and rationale (and the Verify view shows the same); when the check
+cannot run it says why on the card, for example when the sentence was deleted (re-attach the claim
+first) or your hourly allowance of model calls is used up. The checker also runs by itself a few
+seconds after every change to the sentence or its evidence. The claim's status follows the
+checker's verdict:
 
 | Status | Meaning |
 |---|---|
@@ -70,17 +75,17 @@ paper, as in [Verifying citations](./verifying-citations):
 | partial | partly supported, or a number in the claim does not occur in the attached evidence |
 | unsupported | nothing found that supports it |
 | contradicted | a paper says otherwise |
-| check failed | verification could not run (for example no analysed paper is cited or attached) |
+| check failed | the check could not run (the card says why) |
 
-The best verdict over the papers counts. The verdict also names cite keys that have no paper in
-the project. Verifying runs with your own access, so confidential papers count; agent tokens and
-share-link guests cannot start it here (agents have their own, capped `verify_claim`).
+The check runs with your own access, so confidential papers count; agent tokens and share-link
+guests cannot start it here (agents ask for one with `request_claim_check`, and have their own,
+capped `verify_claim`).
 
 ## Guests and agent tokens
 
 Share-link guests and agent tokens are external (see
-[Sharing](./writing-sharing#guests-and-tokens-are-external)); they cannot use *Verify against the
-evidence* or *Suggest evidence* and do not see the project agent's reasons for its suggestions (see
+[Sharing](./writing-sharing#guests-and-tokens-are-external)); they cannot use *Check again now*
+or *Suggest evidence* and do not see the project agent's reasons for its suggestions (see
 [Suggestions](./writing-review#suggestions)).
 
 - **Guests** see each claim's status and its evidence as addresses and page positions, but no item

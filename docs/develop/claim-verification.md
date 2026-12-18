@@ -167,7 +167,8 @@ the project's rule at its top and marks every self-verification and self-sign-of
 4. Stores `check_result`, `check_fingerprint` (of the sentence it read plus the keys after its own
    additions, so its fix does not make the claim due again) and maps the verdict onto the claim's
    `status` (`supported` / `partial` / `unsupported` / `unchecked`, `error` on a failed call). Only
-   the checker writes `status` (and the members-only manual verify, `POST …/claims/{id}/verify`):
+   the checker writes `status` (and the legacy members-only manual verify, `POST …/claims/{id}/verify`,
+   which no view calls any more: its `verdict` is shown nowhere):
    `PATCH …/claims/{id}` takes kind, cite keys and note and refuses any other field with 422.
 
 Model calls run without a pooled connection held.
@@ -197,7 +198,14 @@ model requests come grouped by model: first the judge for every due claim, then,
 whose link does not hold, one embedding request for all their sentences and the searches in the
 cited papers, then the verdicts on what was found ([model calls and switches](./llm-calls)). Before
 every model call it calls `llm_priority.yield_to_turns()`, so a streaming chat turn goes first. On demand: `POST
-…/claims/{id}/check` (members, synchronous) and `request_claim_check` (agents, queued). The
+…/claims/{id}/check` (members, synchronous; judges again even when nothing changed and answers with the
+claim and its new `check`, or 409 `orphaned` when the sentence is gone) and `request_claim_check` (agents,
+queued). In the browser it is *Check again now* on every claim card and row (`claimActions.check`: the
+card shows *Checking…*, then the reloaded verdict, or the error inline, from the request or the stored
+`check.error`) and *Check now* in the Verify view. The card's button used to call the legacy `…/verify`
+(*Verify against the evidence*), whose verdict no view shows, so it only greyed the card out; guards
+`test_checking_a_claim_by_hand_returns_the_checkers_new_verdict.py`,
+`checkAgainNowShowsCheckingThenTheVerdictOrWhyItFailed.test.ts`. The
 synchronous model calls (`…/check`, `…/verify`, `…/suggest-evidence`) share a per-user allowance, and
 `POST …/verify/check` by a share link counts against the link's hourly checks
 ([Accounts → Guest quotas](./auth#guest-quotas-and-model-call-limits)).

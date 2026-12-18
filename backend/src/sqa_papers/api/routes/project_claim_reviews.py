@@ -73,11 +73,15 @@ def review_history(claim_id: UUID, who: Who = Depends(VIEWER)) -> list[dict]:
 
 @router.post("/claims/{claim_id}/check")
 def check_claim(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
+    """"Check again now" (margin card, Verify view): the checker judges the claim at once and the claim
+    comes back with its new ``check``. A claim whose sentence is gone has nothing to judge (409)."""
     _internal_only(who)
     with access_errors(), llm_usage.attribute(who.project_id, who.user_id, "claim_check"):
         with db.connection() as conn:
             claims.claim_row(conn, who.project_id, str(claim_id))
-        link_check.check_claim(who.project_id, str(claim_id))
+        if link_check.check_claim(who.project_id, str(claim_id)) is None:
+            raise api_error(409, "The sentence of this claim is no longer in the text: re-attach it first.",
+                            "orphaned")
         with db.connection() as conn:
             return claims.get_claim(conn, who.project_id, str(claim_id))
 

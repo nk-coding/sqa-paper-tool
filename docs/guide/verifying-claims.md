@@ -33,7 +33,8 @@ sentence and the linked passages and judges the link:
 It names the **decisive** passage (starred) and gives a short rationale. When a link does not hold
 and the sentence cites papers of the project, the checker looks for a better passage in them and
 links it itself (shown as *linked by the checker*). It never removes evidence and never changes a
-link a person has verified. *Check now* runs it again on demand.
+link a person has verified. *Check now* here, and *Check again now* on a claim card in the editor,
+run it again on demand.
 
 When a claim cites data (a CSV, JSON or log source) and its sentence states numbers, a fixed
 **number check** compares them with the cited values (rounding and `70.2%` = `0.702` allowed).

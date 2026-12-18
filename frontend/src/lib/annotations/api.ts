@@ -73,7 +73,6 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             /** Remove the item an address names (a source span matches at whatever version it is now). */
             removeEvidenceAt: (id: string, address: string) =>
                 call<void>(`/claims/${enc(id)}/evidence`, { method: "DELETE", query: { address } }),
-            verify: (id: string) => post<Claim>(`/claims/${enc(id)}/verify`),
             suggestEvidence: (id: string) => post<EvidenceCandidate[]>(`/claims/${enc(id)}/suggest-evidence`),
             scan: () => call<ScanSite[]>("/claims/scan"),
             /** A person's verdict on the link (people only; agents are refused). `fingerprint`: the claim's
@@ -81,7 +80,8 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             review: (id: string, state: ReviewState, fingerprint: string | null | undefined, note?: string) =>
                 call<Claim>(`/claims/${enc(id)}/review`, { method: "PUT", body: { state, note, fingerprint } }),
             reviewHistory: (id: string) => call<ReviewEntry[]>(`/claims/${enc(id)}/review/history`),
-            /** Run the link checker on this claim now (members). */
+            /** Run the link checker on this claim now (members; "Check again now"). 409 `orphaned`: the
+             *  sentence is gone, nothing to judge. */
             check: (id: string) => post<Claim>(`/claims/${enc(id)}/check`),
         },
         verify: {
