@@ -315,7 +315,10 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   Chats and reports sit behind a button in a sheet, and a citation opens `CitationSheet`. The
   composer has a send button on phones.
 - **Verify.** `MobileVerify` shares the queue and history (`useVerifyQueue`, `useVerifyHistory`).
-  A tapped claim opens its screen on top (`?open=1`). `MobileClaim` has the tabs Claim · Evidence ·
+  A tapped claim opens its screen on top (`?open=1`) with one tap: the tap only pushes
+  `?item=…&open=1`, and the selection follows the address (a sync watcher). Selecting first made
+  `useVerifyHistory` replace the address with the new item, and that later navigation cancelled the
+  pending push, so the first tap only selected the row. `MobileClaim` has the tabs Claim · Evidence ·
   PDF and the verdicts in its footer. Validation groups, adding evidence and re-attaching stay on
   the desktop.
 - **Files.** `MobileFiles` is a flat list. A file opens read-only with line numbers and find; there

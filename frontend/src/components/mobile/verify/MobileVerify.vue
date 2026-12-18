@@ -5,7 +5,7 @@
  * the selected item and filter in the query, useVerifyHistory); `?open=1` marks the claim screen, so
  * the phone's back goes from a claim to the queue. Validation groups are managed on the desktop.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter, type LocationQuery } from "vue-router";
 import QueueList from "@/components/verify/QueueList.vue";
@@ -29,10 +29,17 @@ const withoutOpen = (query: LocationQuery): LocationQuery => {
     const { open: _open, ...rest } = query;
     return rest;
 };
+/**
+ * One tap opens the claim: the push carries it, and the selection follows the address (below). Selecting
+ * first would make useVerifyHistory replace the address with the new item, and that later navigation
+ * cancels the pending push, so the tap only selected the row.
+ */
 function openItem(id: string) {
-    q.currentId.value = id;
     void router.push({ query: { ...queueQuery(route.query, id, q.filter.value), open: "1" } });
 }
+watch(() => route.query.item, (id) => {
+    if (typeof id === "string" && id && id !== q.currentId.value) q.currentId.value = id;
+}, { flush: "sync" });
 const progress = computed(() => t("annotations.verify.progress", { done: q.done.value.done, total: q.done.value.total }));
 const title = computed(() =>
     opened.value ? t("annotations.verify.position", { n: q.index.value + 1, total: q.items.value.length }) : t("annotations.verify.title"));
