@@ -329,12 +329,14 @@
        it would push the filter bar into extra rows for nothing. An icon button
        has no text at all, so it needs both. */
     @media (pointer: coarse) {
-        /* Disabled controls included on purpose: the send button is disabled
+        /* Not on a phone: the mobile shell's own rule below draws controls compact with a larger target.
+           Disabled controls included on purpose: the send button is disabled
            until something is typed, and a target that changes size the moment
            it becomes usable moves the row under the user's finger. A target
            inside running text (`data-inline-target`: a citation pill in an
            answer) keeps the line's height, WCAG 2.5.8's inline exception. */
-        :is(
+        :where(html:not(.phone))
+            :is(
                 button,
                 [role="button"],
                 [role="tab"],
@@ -350,11 +352,13 @@
            square-ish utilities the house uses for them (size-*, and the
            explicit h-10 w-10 some of them still carry) rather than by
            component, so a new icon button is covered the day it is written. */
-        button[class*="size-7"],
-        button[class*="size-8"],
-        button[class*="size-9"],
-        button[class*="w-10"],
-        [role="button"][class*="size-8"] {
+        :where(html:not(.phone)) :is(
+                button[class*="size-7"],
+                button[class*="size-8"],
+                button[class*="size-9"],
+                button[class*="w-10"],
+                [role="button"][class*="size-8"]
+            ) {
             min-width: 44px;
         }
     }
@@ -412,22 +416,58 @@
     max-width: var(--chat-measure, clamp(48rem, 72cqi, 88rem));
 }
 
-/* Touch targets on a phone (ADR 7 §2), stricter than the coarse-pointer rule above (which serves
-   tablets in the desktop shell): every control is at least 44 × 44 px — the box grows, the icon or
-   label in it stays as drawn. Switches and checkboxes keep their shape: their target is the
-   44 px label row around them. `data-inline-target` marks a target inside running text (a citation
-   chip in a sentence), which keeps the line's height. Unlayered, so no utility's min-size undercuts it. Guard: e2e mobile-every-screen-fits-…spec.ts. */
+/* Touch targets on a phone (ADR 7 §2, docs/develop/architecture.md "Mobile shell"): a control is DRAWN
+   at its compact desktop size (a 28 px switch, a 32 px button) and TAKES a finger over at least 44 × 44 px.
+   The target is a transparent `::after` centred on the control, as large as the control and never
+   smaller than 44 px in either direction: taps on it go to the control, nothing around it moves, and the
+   focus ring stays on the drawn box. Growing the box itself (min-height/min-width 44 px, until
+   2026-12-18) drew every switch as a band of 44 px pills and every small button as a slab.
+
+   Not for: switches and checkboxes (their target is the label row around them), targets inside running
+   text (`data-inline-target`, WCAG 2.5.8's inline exception), the PDF's text layer, and controls that
+   draw an `::after` of their own (a row's stretched link). Text fields cannot carry an `::after`
+   (replaced elements): they keep a 44 px box, as text fields on phones do. A control that clips its
+   own content (`truncate`, `overflow-*`) would clip its target too: it keeps the 44 px box as well.
+   The hit area needs room: a band holding compact controls is 44 px high, and neighbours sit 44 px
+   apart centre to centre, or one's target covers the other's (guard: e2e
+   mobile-every-screen-fits-…spec.ts samples each target with `elementFromPoint`). */
+@layer base {
+    /* The containing block of the target; in the base layer, so `absolute`/`sticky` utilities win. */
+    .phone :is(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemcheckbox"],
+            [role="menuitemradio"], [role="option"]):not([role="switch"], [role="checkbox"], [data-inline-target],
+            [data-inline-target] *, .pdf-page *, [class*="after:"]) {
+        position: relative;
+    }
+}
 .phone
     :is(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemcheckbox"],
-        [role="menuitemradio"], [role="option"], input:not([type="hidden"]):not([type="file"]), textarea):not(
-        [role="switch"],
-        [role="checkbox"],
-        [data-inline-target],
-        [data-inline-target] *,
-        .pdf-page *
+        [role="menuitemradio"], [role="option"]):not([role="switch"], [role="checkbox"], [data-inline-target],
+        [data-inline-target] *, .pdf-page *, [class*="after:"])::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+}
+.phone :is(input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea),
+.phone
+    :is(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="option"]):is(.truncate, [class*="overflow-"]):not(
+        [data-inline-target] *, .pdf-page *
     ) {
     min-height: 44px;
-    min-width: 44px;
+}
+/* Their width only where nothing else sets one (the PDF's page-number box): in the base layer, so a
+   `min-w-*` of a field that lays itself out wide wins. */
+@layer base {
+    .phone :is(input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea),
+    .phone
+        :is(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="option"]):is(.truncate, [class*="overflow-"]):not(
+            [data-inline-target] *, .pdf-page *
+        ) {
+        min-width: 44px;
+    }
 }
 
 /* A list row's hover actions on a phone, shown by its "…" or a long press (RowActionsToggle.vue,

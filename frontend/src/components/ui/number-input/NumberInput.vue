@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils"
  *  - `min`/`max` only bounded the arrows; reka clamps a typed value on commit.
  *
  * It looks like `Input` (NumberFieldInput carries the same classes), left-aligned, with the
- * stepper inside the border so the focus ring stays unbroken. An empty box is `undefined`.
+ * stepper inside the border so the focus ring stays unbroken; a phone (ADR 7) types the number on its
+ * keypad, without the stepper (two stacked 14 px arrows take no finger). An empty box is `undefined`.
  * `size` matches SelectTrigger's (default h-9, sm h-8, xs h-7); `class` sizes the outer box
  * (width), every other attribute (`id`, `aria-label`, `name`) goes on the input.
  */
@@ -64,8 +65,8 @@ const STEPPER = "flex flex-1 items-center justify-center text-muted-foreground t
     :class="cn('relative w-full min-w-0 gap-0', props.class)"
     @update:model-value="emit('update:modelValue', $event ?? undefined)"
   >
-    <NumberFieldInput v-bind="$attrs" :placeholder="placeholder" :class="cn('pr-8 pl-3 text-left', SIZE[size])" />
-    <div v-if="!disabled" class="absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-md">
+    <NumberFieldInput v-bind="$attrs" :placeholder="placeholder" :class="cn('pr-8 pl-3 text-left phone:pr-3', SIZE[size])" />
+    <div v-if="!disabled" class="absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-md phone:hidden">
       <NumberFieldIncrement :class="STEPPER" :aria-label="t('shell.common.increase')"><ChevronUp class="size-3" /></NumberFieldIncrement>
       <NumberFieldDecrement :class="STEPPER" :aria-label="t('shell.common.decrease')"><ChevronDown class="size-3" /></NumberFieldDecrement>
     </div>

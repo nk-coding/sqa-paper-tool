@@ -96,8 +96,8 @@ function saveEdit(c: Comment) {
                     <span v-else-if="c.via === 'token'" class="shrink-0">{{ t("annotations.comments.agent") }}</span>
                     <span class="shrink-0">{{ formatShortDate(c.created_at, locale) }}</span>
                     <span v-if="c.edited_at" class="shrink-0">· {{ t("annotations.comments.edited") }}</span>
-                    <span class="ml-auto flex shrink-0 items-center">
-                        <span v-if="expanded" class="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100 phone:opacity-100">
+                    <span class="ml-auto flex shrink-0 items-center phone:gap-5">
+                        <span v-if="expanded" class="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100 phone:gap-5 phone:opacity-100">
                             <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.edit')" @click.stop="startEdit(c)"><Pencil /></TooltipButton>
                             <TooltipButton v-if="own(c)" variant="ghost" size="icon-xs" :tooltip="t('annotations.comments.delete')" @click.stop="emit('remove', c.id)"><Trash2 /></TooltipButton>
                         </span>

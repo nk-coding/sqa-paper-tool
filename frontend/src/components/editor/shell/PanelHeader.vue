@@ -23,7 +23,7 @@ const slots = useSlots();
 </script>
 
 <template>
-    <div v-if="!phone || slots.default" ref="bar" class="flex h-10 shrink-0 items-center gap-0.5 bg-panel-header pr-1.5 pl-3 whitespace-nowrap" data-panel-header data-fitting-bar>
+    <div v-if="!phone || slots.default" ref="bar" class="flex h-10 shrink-0 items-center gap-0.5 bg-panel-header pr-1.5 pl-3 whitespace-nowrap phone:h-11 phone:pr-3" data-panel-header data-fitting-bar>
         <BarItem :priority="90" :flex="48" class="flex-1"><h2 v-if="!phone" class="min-w-0 truncate text-xs font-medium">{{ title }}</h2></BarItem>
         <slot />
         <BarMore />

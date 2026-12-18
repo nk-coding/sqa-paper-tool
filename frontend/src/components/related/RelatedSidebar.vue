@@ -99,7 +99,7 @@ function remove(p: ProjectPaper) {
                 class="h-7 px-2 text-xs md:text-xs"
                 data-related-filter
             />
-            <div v-if="store.papers.length" class="flex flex-wrap gap-1" role="radiogroup" :aria-label="t('library.filters.state')">
+            <div v-if="store.papers.length" class="flex flex-wrap gap-1 phone:gap-x-2 phone:gap-y-6 phone:py-3" role="radiogroup" :aria-label="t('library.filters.state')">
                 <button
                     v-for="c in chips"
                     :key="c.value"

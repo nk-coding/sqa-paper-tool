@@ -38,16 +38,16 @@ const { t } = useI18n();
             </template>
             <template #trail><MobileAccount /></template>
         </MobileTopBar>
-        <div class="space-y-1.5 pb-1.5">
+        <div class="space-y-1.5">
             <label class="relative block">
                 <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input v-model="search" type="search" :placeholder="t('mobile.projects.search')" :aria-label="t('mobile.projects.search')" class="h-11 pl-9" data-mobile-project-search />
             </label>
-            <div class="flex min-w-0 items-center gap-1">
+            <div class="flex h-11 min-w-0 items-center gap-1">
                 <TagFilterBar v-model:selected="selected" v-model:grouped="grouped" :tags="tags" @manage="emit('manage')" />
                 <button
                     type="button"
-                    class="shrink-0 rounded-full px-3 text-sm"
+                    class="h-7 shrink-0 rounded-full px-3 text-sm"
                     :class="archived ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'"
                     :aria-pressed="archived"
                     data-mobile-archived

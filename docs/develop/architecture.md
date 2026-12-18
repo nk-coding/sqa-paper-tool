@@ -303,9 +303,10 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   The draft reads the source from the server (`readSource.ts`) because no editor is mounted. Faint
   marks follow the Review filter, and tapping one opens its thread. A chip "N on this page" lists
   that page's items in a sheet.
-- **Review.** `ReviewTab` lists what waits, in reading order (`reviewList.ts`). Its filter is
-  Comments & suggestions (default) · Claims · All, plus "open only". A row opens `ReviewItemSheet`
-  with the margin's card body.
+- **Review.** `ReviewTab` lists what waits, in reading order (`reviewList.ts`). One slim band over
+  the list holds its filter: the switch Comments & suggestions (default) · Claims · All at the start,
+  "open only" as an icon toggle at the end (pressed while on, its name on long-press; it was a lone
+  text button in the top bar). A row opens `ReviewItemSheet` with the margin's card body.
 - **Literature reader.** `MobilePaperReader` shows **Text** (default) or **PDF**. Text comes from
   `GET /api/projects/{pid}/papers/{paper_id}/text` (members only; `access/items.reading_text`).
   It returns the analysis's sections, paragraphs with their sentences, figures, tables and equations
@@ -314,9 +315,9 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   - Figures and tables are placed by page (`readerText.placeFloats`) and open full screen.
   - Sentences that a claim cites get numbered evidence pills (`evidenceMarks`).
   - "Ask the agent" starts a chat scoped to the paper.
-  - The Text | PDF switch and "Ask the agent" share one 44 px bar above the paper (`ReaderBar`). What
-    shows is small (a 28 px switch, a 28 px outline button); each control's box is the bar's full
-    44 px, so the targets keep the touch rule without a tall band above and a button bar below.
+  - The Text | PDF switch and "Ask the agent" share one 44 px band above the paper (`ReaderBar` in a
+    `MobileBand`): the shared segmented switch and a 28 px outline button, drawn small with full
+    targets (**Touch** below), instead of a tall band above and a button bar below.
 - **Chat.** `MobileChat` and the desktop `ProjectChatView` share their logic (`useProjectChat`).
   Chats and reports sit behind a button in a sheet, and a citation opens `CitationSheet`. The
   composer has a send button on phones.
@@ -324,8 +325,9 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   A tapped claim opens its screen on top (`?open=1`) with one tap: the tap only pushes
   `?item=…&open=1`, and the selection follows the address (a sync watcher). Selecting first made
   `useVerifyHistory` replace the address with the new item, and that later navigation cancelled the
-  pending push, so the first tap only selected the row. `MobileClaim` has the tabs Claim · Evidence ·
-  PDF and the verdicts in its footer. Validation groups, adding evidence and re-attaching stay on
+  pending push, so the first tap only selected the row. The queue's filter is a 28 px select in a
+  `MobileBand`. `MobileClaim` has the tabs Claim · Evidence · PDF (the segmented switch in a band, as
+  in the reader) and the decisions in a 44 px footer of 28 px buttons. Validation groups, adding evidence and re-attaching stay on
   the desktop.
 - **Files.** `MobileFiles` shows the project's tree (`MobileFileTree`: `buildTree` and `visibleRows`
   as on the desktop, folders first and indented, a folder row a disclosure button that folds on tap;
@@ -336,13 +338,35 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
 - **Projects.** `MobileProjectsHeader` adds a search, the tag chips and an "Archived" chip.
   `ProjectRow` becomes two lines with an unread pill. Its menu opens from "…" or a long-press.
 
-**Touch.** Every control on a phone is at least 44 × 44 px: an unlayered `.phone` rule in
-`index.css` grows the box while the icon stays as drawn. Three things keep their own size:
+**Touch.** On a phone a control is *drawn* at its compact desktop size (a 28 px segmented switch of
+24 px segments, 28–32 px buttons and selects) and *takes* a finger over at least 44 × 44 px. One rule in
+`index.css` does it for every control: a transparent `::after` centred on the control, as large as the
+control and never smaller than 44 px either way (the control is `position: relative` in the base
+layer, so `absolute` and `sticky` utilities still win). A tap on it is a tap on the control, nothing
+around it moves, and the focus ring stays on the drawn box.
 
-- switches and checkboxes, whose 44 px row is the target;
-- targets inside running text (`data-inline-target`: citation chips, evidence pills), so a line
-  keeps its height;
-- the PDF's page layers.
+Until 2026-12-18 the rule grew the box itself (`min-height`/`min-width: 44px`). Every switch became a
+56 px band of 44 px pills and every small button a slab; the owner found the claim's switch "too
+large" and the lone "open only" button "weird". The paper reader's bar then drew a small span inside
+a transparent 44 px button, which worked but needed a component of its own per control. The hit area
+was chosen over that pattern because it needs no markup: `Segmented`, `Button`, `SelectTrigger` and
+every hand-made button get it unchanged, and the desktop is untouched (the rule hangs on `.phone`).
+Its costs, and how they are kept in check:
+
+- **Room.** The hit area reaches 8–10 px past a compact control. A box that clips (`overflow`, a
+  sheet's rounded corner, a scroller's edge) cuts it off, and a later neighbour closer than 44 px
+  centre to centre covers it. So compact controls sit in 44 px bands (`MobileBand`; `PanelHeader`
+  and the projects' chip row are 44 px on a phone) and icon buttons side by side keep 12 px between
+  them on a phone (the PDF toolbar, the add-paper bar, a thread's edit · delete · resolve).
+- **Own `::after`.** A control that draws one (a row's stretched link, `after:` classes) is left out.
+- **Text fields** cannot carry an `::after` (replaced elements); they keep a 44 px box, as text
+  fields on phones do. So does a control that clips its own content (`truncate`, `overflow-*`).
+- **Number boxes** drop their stacked 14 px arrows on a phone; its keypad types the number.
+
+Left out of the rule: switches and checkboxes, whose 44 px row is the target; targets inside running
+text (`data-inline-target`: citation chips, evidence pills), so a line keeps its height; the PDF's
+page layers. The coarse-pointer rule of the base layer (tablets in the desktop shell grow their
+controls to 44 px) does not apply on a phone.
 
 Hover-only affordances get a tap equivalent:
 
@@ -362,7 +386,12 @@ Guards:
 - `test_a_phone_reads_a_paper_as_text_with_its_sentence_keys.py`
 - the Playwright `phone` project (390 × 844, touch), which runs only the `mobile-*` specs. Among them
   is `mobile-every-screen-fits-the-phone-and-every-target-takes-a-finger.spec.ts`: on every screen
-  and sheet, no horizontal overflow, nothing outside the viewport and no control under 44 px.
+  and sheet, no horizontal overflow, nothing outside the viewport, and every control's EFFECTIVE
+  target takes a finger: `elementFromPoint` across the 44 px disc around its centre reaches the
+  control (so a clipped or covered hit area fails, whatever the drawn size).
+  `mobile-switches-and-buttons-are-drawn-compact-and-still-take-a-finger.spec.ts` checks that the
+  switches, the Verify filter, the claim's buttons and the reader bar are drawn at most 32 px high in
+  bands of at most 48 px, and that "open only" sits in the Review band.
 
 ## Installed app
 

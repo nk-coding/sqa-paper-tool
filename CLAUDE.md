@@ -144,7 +144,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   (`useViewport`, `html.phone`, the `phone:` variant) a project has a bottom tab bar PDF · Review ·
   Literature · Chat · More instead of the rail, icons only, names on long-press. Threads, menus,
   citations and settings open as `ui/sheet` bottom sheets (a dialog layer). Phone screens reuse the
-  desktop panel contents and routes. Every control is at least 44 px and every hover affordance has a
+  desktop panel contents and routes. Controls are drawn at their compact desktop size, every tap
+  target is at least 44 px (a hit area around the drawn box, index.css) and every hover affordance has a
   tap equivalent (guard `mobile-every-screen-fits-the-phone-and-every-target-takes-a-finger.spec.ts`).
   Source editing stays desktop-only.
 - **No OS scrollbar anywhere** (hidden globally in `index.css`); every scroller shows the

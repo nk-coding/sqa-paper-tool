@@ -3,8 +3,9 @@ import { CLAIM_MAIN, apiClaimOnSample, apiComment, compiledProject, phoneFit, sh
 
 /**
  * Guard (ADR 7 §2, §5): every screen of the mobile shell fits a 390 px phone — nothing sticks out
- * sideways (only boxes that scroll sideways may hold wider content) — and every control is at least
- * 44 × 44 px (index.css, the `.phone` touch-target rule). Walks the project list, each tab, More and
+ * sideways (only boxes that scroll sideways may hold wider content) — and every control takes a finger
+ * over 44 × 44 px, measured as the EFFECTIVE target (what a tap there reaches, `phoneFit`), not the drawn
+ * box: controls are drawn compact and the `.phone` hit area of index.css carries the target. Walks the project list, each tab, More and
  * its places, the sheets, the reader, the chat, Verify, the files and the settings.
  */
 test.describe.configure({ timeout: 400_000 });

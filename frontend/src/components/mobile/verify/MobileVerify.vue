@@ -12,6 +12,7 @@ import QueueList from "@/components/verify/QueueList.vue";
 import VerifyFilterSwitch from "@/components/verify/VerifyFilterSwitch.vue";
 import { queueQuery, queueStart, useVerifyHistory } from "@/components/verify/useVerifyHistory";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
+import MobileBand from "../MobileBand.vue";
 import MobileTopBar from "../MobileTopBar.vue";
 import MobileClaim from "./MobileClaim.vue";
 
@@ -63,9 +64,9 @@ const subtitle = computed(() => {
             <p v-else-if="!q.queue.value?.items.length" class="p-6 text-center text-sm text-muted-foreground">{{ t("annotations.verify.noClaims") }}</p>
             <MobileClaim v-else-if="opened" :q="q" :can-review="canReview" />
             <template v-else>
-                <div class="flex shrink-0 items-center bg-panel-header px-2 py-1" data-verify-progress>
+                <MobileBand data-verify-progress>
                     <VerifyFilterSwitch v-model="q.filter.value" :counts="q.counts.value" compact />
-                </div>
+                </MobileBand>
                 <QueueList ref="list" :items="q.items.value" :current-id="q.current.value?.id ?? null" @select="openItem" />
                 <p v-if="!q.items.value.length" class="p-3 text-xs text-muted-foreground">{{ t("annotations.verify.empty") }}</p>
             </template>

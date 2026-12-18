@@ -1,5 +1,5 @@
 import { test, expect, uniq, apiProject, readySamplePaper } from "../fixtures";
-import { CLAIM_MAIN, apiClaimOnSample, sheet, tab } from "../mobile";
+import { CLAIM_MAIN, apiClaimOnSample, phoneFit, sheet, tab } from "../mobile";
 
 /**
  * ADR 7 §3/§5 on a phone: the Literature tab lists the papers; a paper opens as Text (the extracted
@@ -25,9 +25,7 @@ test("a paper reads as text with its cited sentence marked, and the agent can be
     expect((await bar.boundingBox())!.height, "reader bar").toBeLessThanOrEqual(48);
     expect((await bar.locator("[data-reader-mode]").boundingBox())!.height, "switch as drawn").toBeLessThanOrEqual(32);
     await expect(bar.locator("[data-reader-ask]")).toBeVisible();
-    for (const target of [...(await bar.getByRole("radio").all()), bar.locator("[data-reader-ask]")]) {
-        expect((await target.boundingBox())!.height, "target").toBeGreaterThanOrEqual(44);
-    }
+    expect((await phoneFit(page)).small, "44 px tap targets").toEqual([]);
     const text = page.locator("[data-paper-text]");
     await expect(text).toContainText("dominant sequence transduction models", { timeout: 30_000 });
     const cited = text.locator(`[data-text-key="${key}"]`);

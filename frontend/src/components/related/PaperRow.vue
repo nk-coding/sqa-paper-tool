@@ -61,7 +61,7 @@ function picked(e: Event) {
 
 <template>
     <div
-        class="group row-focus relative flex items-start gap-1.5 py-1.5 pr-2 pl-3"
+        class="group row-focus relative flex items-start gap-1.5 py-1.5 pr-2 pl-3 phone:min-h-11 phone:items-center phone:pr-3"
         :class="[active ? 'bg-accent' : 'hover:bg-accent/60', busy && 'opacity-50']"
         :data-paper="paper.id"
         data-row

@@ -58,7 +58,12 @@ an overflow menu (built separately, before this ADR).
 - **Side panels become full screens**; **threads, citations, evidence, menus and dialogs become
   bottom sheets** (one `ui/sheet` component on reka Dialog: drag handle, swipe down to close, focus
   trap, safe-area insets). Settings dialogs open as full-height sheets.
-- Touch targets are at least 44 × 44 px. Hover-only affordances get a tap equivalent: hover cards
+- Touch targets are at least 44 × 44 px; the controls are drawn at their compact desktop size (a
+  28 px switch, 28–32 px buttons) and the target reaches past the drawn box (a transparent hit area
+  of at least 44 × 44 px centred on the control, index.css), with 44 px bands and spacing so targets
+  neither clip nor overlap. (Revised 2026-12-18 after the owner tried it: growing every box to 44 px
+  drew switches and buttons "too large"; the reasons are in docs/develop/architecture.md "Mobile
+  shell", **Touch**.) Hover-only affordances get a tap equivalent: hover cards
   open on tap (citations, glyphs), row hover actions move into a "…" button on the row (long-press
   opens the same menu, never the only way), tooltips show on long-press.
 - The existing design rules hold: tokens, rows with dividers, pills, Lucide icons, no gradients
@@ -71,7 +76,7 @@ an overflow menu (built separately, before this ADR).
 | Projects | search, tag filter chips (personal tags), rows with role, date, unread count | row menu: "…" button and long-press |
 | PDF (default tab) | latest build, full width, page indicator, find, "comments on/off" | pinch zoom anchored at the fingers; selection menu below the selection: Comment · Claim · Suggest, drafts open in a sheet; faint comment marks, tapping one opens its thread; a chip "N on this page" opens the review list for that page |
 | Thread sheet | quoted passage, comments, reply box with @mention autocomplete above it, Resolve | the same component as the review margin's card body |
-| Review | list of review items, filter **Comments & suggestions** (default) · Claims · All, "open only" | a row opens its thread or suggestion in a sheet; accept/reject on suggestions |
+| Review | list of review items, filter **Comments & suggestions** (default) · Claims · All and "open only" in one slim band | a row opens its thread or suggestion in a sheet; accept/reject on suggestions |
 | Literature | paper list → reader with **Text** (default, the extracted structure, reflowed) and **PDF** | evidence items marked; figures open full screen; the Text/PDF switch and "Ask the agent" share one slim bar above the paper |
 | Chat | one chat full screen, chats list behind a button, citation chips open the evidence sheet | agent results (suggestions, builds) as cards linking to Review / PDF |
 | Verify | claims list → claim screen with passage, evidence and verdict buttons | verdicts as on desktop (decision 4); the manuscript PDF as a tab of the claim screen |

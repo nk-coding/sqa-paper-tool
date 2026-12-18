@@ -32,7 +32,7 @@ function picked(e: Event) {
 </script>
 
 <template>
-    <form class="flex items-center gap-1" data-add-paper @submit.prevent="submit">
+    <form class="flex items-center gap-1 phone:gap-3" data-add-paper @submit.prevent="submit">
         <Input
             v-model="text"
             :placeholder="t('library.sidebar.add')"

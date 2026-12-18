@@ -105,13 +105,19 @@ export interface FitProblems {
 
 /**
  * Every visible element inside the viewport's width (or inside a box that scrolls or clips sideways),
- * and every control at least 44 × 44 px — except switches and checkboxes (their 44 px label row counts),
- * targets inside running text (`data-inline-target`) and the PDF's text layer (the CSS rule's
- * exemptions, index.css).
+ * and every control takes a finger: the 44 px disc centred on it answers a tap with the control itself
+ * (`elementFromPoint` at its centre, rim and diagonals). That is the EFFECTIVE target, whatever
+ * draws it: the control's own box or the transparent hit area around a compact control (index.css), and
+ * it fails where a neighbour's target covers it or a clipping box cuts it off. Exempt as in the CSS rule:
+ * switches and checkboxes (their 44 px label row counts), targets inside running text
+ * (`data-inline-target`) and the PDF's text layer. A disabled control takes no tap; one the screen has
+ * scrolled partly out of its scroller is checked once scrolled into view; the screen's edge counts as part
+ * of a target that reaches it (the finger stops there).
  */
 export async function phoneFit(page: Page): Promise<FitProblems> {
     return page.evaluate(() => {
         const vw = document.documentElement.clientWidth;
+        const vh = document.documentElement.clientHeight;
         const name = (el: Element) => {
             const h = el as HTMLElement;
             const id = [...h.attributes].filter((a) => a.name.startsWith("data-") && !a.name.startsWith("data-v-")).map((a) => a.name).slice(0, 2).join(",");
@@ -133,6 +139,37 @@ export async function phoneFit(page: Page): Promise<FitProblems> {
             }
             return false;
         };
+        /** Wholly inside the viewport and inside every box around it that scrolls. */
+        const inView = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            if (r.top < 0 || r.left < 0 || r.bottom > vh || r.right > vw) return false;
+            for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+                const s = getComputedStyle(p);
+                if (![s.overflowX, s.overflowY].some((o) => o === "auto" || o === "scroll")) continue;
+                const b = p.getBoundingClientRect();
+                if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5 || r.left < b.left - 0.5 || r.right > b.right + 0.5) return false;
+            }
+            return true;
+        };
+        /**
+         * The points of the 44 px disc around the control's centre (a fingertip is round: the centre, four
+         * points 21 px out along the axes, four 15 px out along the diagonals) that do not reach it.
+         */
+        const misses = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            const out: string[] = [];
+            const DISC = [[0, 0], [-21, 0], [21, 0], [0, -21], [0, 21], [-15, -15], [15, -15], [-15, 15], [15, 15]];
+            for (const [dx, dy] of DISC) {
+                // The screen's edge stops the finger: a target at the edge reaches past it.
+                const x = Math.min(Math.max(cx + dx, 0.5), vw - 0.5);
+                const y = Math.min(Math.max(cy + dy, 0.5), vh - 0.5);
+                const hit = document.elementFromPoint(x, y);
+                if (!hit || !el.contains(hit)) out.push(`${dx},${dy}→${hit ? name(hit).slice(0, 40) : "nothing"}`);
+            }
+            return out;
+        };
         const overflow: string[] = [];
         if (document.documentElement.scrollWidth > vw + 1) overflow.push(`page ${document.documentElement.scrollWidth} > ${vw}`);
         for (const el of document.body.querySelectorAll("*")) {
@@ -142,9 +179,10 @@ export async function phoneFit(page: Page): Promise<FitProblems> {
         const CONTROLS = 'button, a[href], [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="option"], input:not([type="hidden"]):not([type="file"]), textarea';
         const small: string[] = [];
         for (const el of document.body.querySelectorAll(CONTROLS)) {
-            if (el.closest('[role="switch"], [role="checkbox"], [data-inline-target], .pdf-page') || !shown(el)) continue;
-            const r = el.getBoundingClientRect();
-            if (r.width < 43.5 || r.height < 43.5) small.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+            if (el.closest('[role="switch"], [role="checkbox"], [data-inline-target], .pdf-page') || el.matches(":disabled, [aria-disabled=true]")) continue;
+            if (!shown(el) || !inView(el)) continue;
+            const missed = misses(el);
+            if (missed.length) small.push(`${name(el)}: ${missed.slice(0, 2).join("; ")}`);
         }
         return { overflow: [...new Set(overflow)].slice(0, 15), small: [...new Set(small)].slice(0, 15) };
     });

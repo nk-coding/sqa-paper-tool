@@ -5,7 +5,8 @@
  * Always ONE row at the editor tab strip's height (h-10), however narrow the pane: the row is a
  * size container, and below 26rem the zoom group folds into a "more" menu (zoom out / in / fit
  * width, with the current zoom); below 17rem the "of N" label goes too. Page navigation, search
- * and download stay. Separation is the gap (`gap-x-3` between groups vs. `gap-0.5` inside).
+ * and download stay. Separation is the gap (`gap-x-3` between groups vs. `gap-0.5` inside; on a phone
+ * 12 px inside too, so the 44 px tap targets around the 32 px buttons do not overlap, index.css).
  * The controls stay centred; the optional `status` slot (the editor's build state) sits at the left
  * end in a column as wide as the one on the right, and is the first thing clipped when room runs out;
  * the optional `actions` slot (the manuscript's "open in a separate window") at the right end.
@@ -84,7 +85,7 @@ function commit() {
             <slot name="status" />
         </div>
         <div class="flex items-center justify-center gap-x-3">
-            <div class="flex shrink-0 items-center gap-0.5">
+            <div class="flex shrink-0 items-center gap-0.5 phone:gap-3">
                 <TooltipButton
                     variant="ghost"
                     size="icon-sm"
@@ -120,7 +121,7 @@ function commit() {
                 </TooltipButton>
             </div>
 
-            <div class="flex shrink-0 items-center gap-0.5 @max-[26rem]:hidden">
+            <div class="flex shrink-0 items-center gap-0.5 phone:gap-3 @max-[26rem]:hidden">
                 <TooltipButton variant="ghost" size="icon-sm" :tooltip="t('pdf.zoomOut')" @click="emit('zoomOut')">
                     <ZoomOut class="size-4" />
                 </TooltipButton>
@@ -133,7 +134,7 @@ function commit() {
                 </TooltipButton>
             </div>
 
-            <div class="flex shrink-0 items-center gap-0.5">
+            <div class="flex shrink-0 items-center gap-0.5 phone:gap-3">
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
                         <TooltipButton variant="ghost" size="icon-sm" class="hidden @max-[26rem]:inline-flex phone:hidden!" :tooltip="t('pdf.more')" data-testid="pdf-more">
@@ -172,7 +173,7 @@ function commit() {
                 </TooltipButton>
             </div>
         </div>
-        <div class="flex min-w-0 items-center justify-end gap-0.5 overflow-hidden" data-pdf-toolbar-actions>
+        <div class="flex min-w-0 items-center justify-end gap-0.5 overflow-hidden phone:gap-3" data-pdf-toolbar-actions>
             <slot name="actions" />
         </div>
     </div>
