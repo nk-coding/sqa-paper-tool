@@ -73,7 +73,7 @@ an overflow menu (built separately, before this ADR).
 | Literature | paper list → reader with **Text** (default, the extracted structure, reflowed) and **PDF** | evidence items marked; figures open full screen; "Ask the agent about this paper" |
 | Chat | one chat full screen, chats list behind a button, citation chips open the evidence sheet | agent results (suggestions, builds) as cards linking to Review / PDF |
 | Verify | claims list → claim screen with passage, evidence and verdict buttons | verdicts as on desktop (decision 4); the manuscript PDF as a tab of the claim screen |
-| Files | file tree → read-only text with find | no Monaco on phones |
+| Files | file tree (folders fold on tap) → a file: text read-only with find, a PDF in the phone's PDF viewer, an image as a picture, anything else as a download | no Monaco on phones; revised 2026-12-18: the first build listed the files flat and showed no binaries, the owner asked for the tree and for PDFs to open |
 
 ### 4. What stays desktop-only
 

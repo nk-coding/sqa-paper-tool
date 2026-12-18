@@ -1,34 +1,42 @@
 <script setup lang="ts">
 /**
  * The project's files on a phone, read-only (ADR 7 §3, decision 5: the source editor stays on the
- * desktop): the files as rows (name, folder), a row opens the file's text (`?path=`) with line numbers
- * and find; no Monaco, no writing. Binary files are listed but not shown.
+ * desktop): the file tree (MobileFileTree), a tap on a file opens it (`?path=`): a text file with line
+ * numbers and find (no Monaco, no writing), a PDF in the phone's PDF viewer (pinch zoom, find, as on the
+ * PDF tab), an image as a picture; any other file offers its download.
  */
 import { TooltipHint } from "@/components/ui/tooltip";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink, useRoute } from "vue-router";
-import { FileText, Search } from "@lucide/vue";
+import { useRoute } from "vue-router";
+import { Download, FileQuestion, Search } from "@lucide/vue";
 import Findable from "@/components/common/find/Findable.vue";
 import { fetchProjectText } from "@/components/editor/pdf/useManuscriptPdf";
 import { useSession } from "@/components/editor/shell/inject";
 import { useProjectShell } from "@/components/layout/projectShell";
+import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/api";
-import { useRowListKeys } from "@/lib/rowList";
-import { findByPath } from "@/lib/writing/tree";
+import { downloadFile } from "@/lib/download";
+import { baseName, dirName, findByPath, previewKind } from "@/lib/writing/tree";
 import MobileTopBar from "../MobileTopBar.vue";
+import MobileFileTree from "./MobileFileTree.vue";
 
 const { t } = useI18n();
 const route = useRoute();
 const session = useSession();
 const shell = useProjectShell();
 const path = computed(() => (typeof route.query.path === "string" ? route.query.path : null));
-const files = computed(() => session.files.value.filter((f) => f.kind !== "folder").sort((x, y) => x.path.localeCompare(y.path)));
-const split = (p: string) => ({ name: p.split("/").pop() ?? p, dir: p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "" });
-const list = ref<HTMLElement | null>(null);
-useRowListKeys(list);
+const collapsed = ref<ReadonlySet<string>>(new Set());
 
 const file = computed(() => (path.value ? findByPath(session.files.value, path.value) : null));
+/** How the open file shows: its text, a viewer, or only its download. */
+const shows = computed(() => {
+    const f = file.value;
+    if (!f) return null;
+    return f.kind === "text" ? "text" : previewKind(f) === "none" ? "download" : previewKind(f);
+});
+const rawUrl = computed(() => (file.value ? session.api.rawUrl(file.value.id, file.value.updated_at ?? undefined) : ""));
 const lines = ref<string[] | null>(null);
 const error = ref<string | null>(null);
 watch(() => [file.value?.id, file.value?.updated_at] as const, async () => {
@@ -49,8 +57,8 @@ const back = computed(() => (path.value && shell ? shell.to("files") : shell?.gu
 <template>
     <div class="flex min-h-0 flex-1 flex-col" data-mobile-screen="files">
         <MobileTopBar
-            :title="path ? split(path).name : t('mobile.more.files')"
-            :subtitle="path ? split(path).dir : (shell?.project.value?.title ?? '')"
+            :title="path ? baseName(path) : t('mobile.more.files')"
+            :subtitle="path ? dirName(path) : (shell?.project.value?.title ?? '')"
             :back="back"
             :back-label="path ? t('mobile.top.back') : t('mobile.top.backToProjects')"
             :bell="!shell?.guest"
@@ -66,7 +74,17 @@ const back = computed(() => (path.value && shell ? shell.to("files") : shell?.gu
         <div class="sheet mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">
             <template v-if="path">
                 <p v-if="!file" class="p-6 text-sm text-muted-foreground">{{ t("mobile.files.missing") }}</p>
-                <p v-else-if="file.kind !== 'text'" class="p-6 text-sm text-muted-foreground">{{ t("mobile.files.binary") }}</p>
+                <div v-else-if="shows === 'pdf'" class="flex min-h-0 flex-1 flex-col" data-mobile-file-pdf>
+                    <PdfViewer :kind="`project-file:${file.id}`" :label="file.path" :url="rawUrl" :active="true" :filename="baseName(file.path)" touch keep-view />
+                </div>
+                <div v-else-if="shows === 'image'" class="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/40 p-3" data-mobile-file-image>
+                    <img :src="rawUrl" :alt="file.path" class="max-h-full max-w-full object-contain" />
+                </div>
+                <div v-else-if="shows === 'download'" class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground" data-mobile-file-other>
+                    <FileQuestion class="size-6 text-muted-foreground/60" aria-hidden="true" />
+                    <p>{{ t("mobile.files.binary") }}</p>
+                    <Button variant="outline" class="h-11" @click="downloadFile(rawUrl, baseName(file.path))"><Download />{{ t("editor.download.file") }}</Button>
+                </div>
                 <p v-else-if="error" class="p-6 text-sm text-destructive">{{ error }}</p>
                 <p v-else-if="!lines" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
                 <Findable v-else ref="findable" class="min-h-0 flex-1">
@@ -80,17 +98,7 @@ const back = computed(() => (path.value && shell ? shell.to("files") : shell?.gu
             </template>
             <template v-else>
                 <p class="shrink-0 bg-panel-header px-4 py-2 text-xs text-muted-foreground">{{ t("mobile.files.readOnly") }}</p>
-                <ul ref="list" class="min-h-0 flex-1 divide-y divide-border overflow-y-auto" data-mobile-files>
-                    <li v-for="f in files" :key="f.id" class="row-focus" data-row>
-                        <RouterLink :to="{ query: { path: f.path } }" class="flex min-h-12 items-center gap-3 px-4 py-2" data-row-main :data-file="f.path">
-                            <FileText class="size-4 shrink-0 text-muted-foreground" />
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate text-sm">{{ split(f.path).name }}</span>
-                                <span v-if="split(f.path).dir" class="block truncate text-xs text-muted-foreground">{{ split(f.path).dir }}</span>
-                            </span>
-                        </RouterLink>
-                    </li>
-                </ul>
+                <MobileFileTree v-model:collapsed="collapsed" :files="session.files.value" />
             </template>
         </div>
     </div>

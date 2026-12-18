@@ -321,8 +321,12 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   pending push, so the first tap only selected the row. `MobileClaim` has the tabs Claim · Evidence ·
   PDF and the verdicts in its footer. Validation groups, adding evidence and re-attaching stay on
   the desktop.
-- **Files.** `MobileFiles` is a flat list. A file opens read-only with line numbers and find; there
-  is no Monaco on a phone.
+- **Files.** `MobileFiles` shows the project's tree (`MobileFileTree`: `buildTree` and `visibleRows`
+  as on the desktop, folders first and indented, a folder row a disclosure button that folds on tap;
+  all start open, the folded ones are kept while a file is open). A file opens by its kind: text
+  read-only with line numbers and find (no Monaco on a phone), a PDF in the same `PdfViewer` as the
+  PDF tab (`touch`, pinch zoom, find), an image as a picture, anything else with its download. All
+  of them come from the file's `raw` route, so no endpoint is new.
 - **Projects.** `MobileProjectsHeader` adds a search, the tag chips and an "Archived" chip.
   `ProjectRow` becomes two lines with an unread pill. Its menu opens from "…" or a long-press.
 
