@@ -7,7 +7,9 @@ import { test, expect, uniq, apiProject, openProject, readySamplePaper } from ".
 test.describe.configure({ timeout: 300_000 });
 
 const MAIN = "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n";
-const WIDTHS = [700, 900, 1100, 1400];
+// 768 px is the narrowest desktop shell; below it the mobile shell has bars of its own (ADR 7, guarded by
+// mobile-every-screen-fits-the-phone-and-every-target-takes-a-finger.spec.ts).
+const WIDTHS = [768, 900, 1100, 1400];
 const BARS = "[data-workbench-bar], [data-fitting-bar], [data-panel-header]";
 
 /** Problems of every bar on the page: spilled content, items outside the bar, overlapping items. */
@@ -38,7 +40,7 @@ async function barProblems(page: Page): Promise<string[]> {
     }), BARS);
 }
 
-test("every top bar stays one line, inside its bar and without overlaps, from 700 px to 1400 px", async ({ api, authedPage: page }) => {
+test("every top bar stays one line, inside its bar and without overlaps, from 768 px to 1400 px", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("A rather long project title that does not fit"), { "main.tex": MAIN });
     const paper = await readySamplePaper(api, id);
     await openProject(page, id, "Hello.");

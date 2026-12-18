@@ -184,8 +184,8 @@ only the `flex` items truncate; "…" and the chat toggle keep the right end. Ba
 fixed and known (the PDF toolbar, the review margin's filter bar, the Problems head) fold by
 container queries instead. Guards: `aBarMakesRoomLowestPriorityFirstCompactBeforeHidden.test.ts`,
 `aTopBarKeepsOneLineByFoldingItsLeastImportantItems.test.ts` (measured widths),
-`top-bars-stay-one-line-at-every-window-width.spec.ts` (700–1400 px: no bar spills, no item outside
-its bar or overlapping another).
+`top-bars-stay-one-line-at-every-window-width.spec.ts` (768–1400 px, the desktop shell; no bar spills,
+no item outside its bar or overlapping another).
 
 **Find in page** (`components/common/find/`). Monaco and the PDF reader search themselves; every
 other viewer with text wraps its content in `Findable`: the web link's text layer, an HTML
