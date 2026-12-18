@@ -156,7 +156,9 @@ def _check_spell_words(words) -> None:
         raise Invalid(f"settings.spell_words must be a list of at most {MAX_SPELL_WORDS} words")
 
 
-def _check_patch(fields: dict) -> dict:
+def check_patch(fields: dict) -> dict:
+    """The patchable fields of ``fields``, checked as a settings change checks them (also an imported
+    project row, ADR 8)."""
     clean = {k: v for k, v in fields.items() if k in PATCHABLE}
     if "title" in clean:
         clean["title"] = clean_title(clean["title"])
@@ -197,7 +199,7 @@ def _lifecycle_sets(clean: dict) -> str:
 def update_project(conn, project_id: str, fields: dict) -> dict:
     """Patch the project row; ``settings`` is merged key by key (a None value removes the key),
     so two browsers changing different settings do not overwrite each other."""
-    clean = _check_patch(fields)
+    clean = check_patch(fields)
     settings = clean.pop("settings", None)
     if settings is not None:
         current = dict(require_project(conn, project_id)["settings"] or {})

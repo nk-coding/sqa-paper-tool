@@ -1,17 +1,20 @@
 """Reading an archive that may be hostile (ADR 8 §3, ADR 3): only the entry names the format defines
 (so no path from the archive ever reaches the file system), capped entry count, unpacked size and
-compression ratio, every ``blobs/`` entry hashing to its name, JSON lines parsed one by one."""
+compression ratio, room on the data disk for all of it (``KEEP_FREE`` left over), every ``blobs/``
+entry hashing to its name, JSON lines parsed one by one."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+import shutil
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
 from ... import blobs
+from ...config import settings
 from . import signature
 
 MANIFEST, PEOPLE, BUNDLE = "manifest.json", "people.json", "git.bundle"
@@ -21,6 +24,7 @@ MAX_ENTRIES = 500_000
 MAX_RATIO = 200                    # unpacked / packed of one entry above ``RATIO_FROM`` bytes
 RATIO_FROM = 1 << 20
 MAX_UNPACKED = 64 << 30            # the whole archive unpacked
+KEEP_FREE = 2 << 30                # left free on the data disk after unpacking (a full disk stops Postgres)
 MAX_SMALL = 64 << 20               # manifest, people, signature
 MAX_LINE = 512 << 20               # one table row
 _CHUNK = 1 << 20
@@ -42,8 +46,11 @@ def _check_infos(infos: list[zipfile.ZipInfo]) -> None:
         raise Refused("the archive names an entry twice")
     if bad := [n for n in names if not _NAME.match(n)]:
         raise Refused(f"the archive holds entries this format does not define: {', '.join(bad[:5])}")
-    if sum(i.file_size for i in infos) > MAX_UNPACKED:
+    unpacked = sum(i.file_size for i in infos)
+    if unpacked > MAX_UNPACKED:
         raise Refused("the archive unpacks to more than the import allows")
+    if unpacked + KEEP_FREE > shutil.disk_usage(settings.data_dir).free:
+        raise Refused("the instance has not enough free disk space for this archive")
     for i in infos:
         if i.file_size > RATIO_FROM and i.file_size > MAX_RATIO * max(i.compress_size, 1):
             raise Refused(f"entry {i.filename} is compressed suspiciously well")

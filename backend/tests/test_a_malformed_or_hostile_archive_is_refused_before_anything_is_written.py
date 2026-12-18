@@ -1,6 +1,7 @@
 """Guard (ADR 8 §1, §3): an archive is read as hostile. Entry names outside the format (``..``, absolute
 paths, anything unknown), tables or columns this instance does not know, a newer format or schema, a blob
-that does not hash to its name and an entry compressed like a zip bomb are refused with a reason, and the
+that does not hash to its name, an entry compressed like a zip bomb and a project row with values the
+project settings would refuse (an unsafe main file, unchecked settings) are refused with a reason, and the
 importer gets no project."""
 # ruff: noqa: F811
 
@@ -25,6 +26,10 @@ def _manifest(change):
     return edit
 
 
+def _project(change: dict):
+    return edit_rows("projects", lambda r: {**r, **change})
+
+
 CASES = {
     "dot-dot": ("../escape.txt", b"x", None),
     "absolute": ("/etc/escape", b"x", None),
@@ -36,6 +41,9 @@ CASES = {
     "newer format": (None, None, _manifest(lambda m: {**m, "version": 99})),
     "newer schema": (None, None, _manifest(lambda m: {**m, "migration": "999_future.sql"})),
     "not an archive": (None, None, _manifest(lambda m: {**m, "format": "something-else"})),
+    # The project row sets nothing an owner could not set in the project settings.
+    "option as main file": (None, None, _project({"main_path": "-shell-escape.tex"})),
+    "settings unchecked": (None, None, _project({"settings": {"spell_words": 7}})),
 }
 
 
@@ -76,6 +84,16 @@ def test_a_malformed_or_hostile_archive_is_refused_before_anything_is_written(ap
     with pytest.raises(Refused) as refused:
         import_(crafted, importer["id"], admin=True)
     assert refused.value.problems and _projects_of(importer["id"]) == 0
+
+
+def test_an_archive_the_data_disk_has_no_room_for_is_refused(app, live_text, base, monkeypatch):
+    from sqa_papers.projects.archive import reading
+
+    monkeypatch.setattr(reading, "KEEP_FREE", 1 << 60)  # as if the disk were all but full
+    _client, importer = signed_in(app)
+    with pytest.raises(Refused, match="free disk space"):
+        import_(base, importer["id"], admin=True)
+    assert _projects_of(importer["id"]) == 0
 
 
 def test_a_file_that_is_no_zip_is_refused(app, tmp_path):

@@ -23,7 +23,7 @@ from ...config import settings
 from ...gitrepo import git
 from ...gitrepo import repo as repo_mod
 from ..errors import ProjectError
-from ..registry import insert_project
+from ..registry import check_patch, insert_project
 from . import fingerprints, people, signature
 from .catalogue import describe, latest_migration
 from .export import _audit
@@ -127,6 +127,7 @@ def _new_project(conn, root: dict, project_id: str, importer: str, ids: IdMap) -
 def _project_values(conn, root: dict, project_id: str, rewriter: Rewriter, git_ok: bool) -> None:
     info = describe(conn, ROOT)
     own = {k: v for k, v in root.items() if k not in _OWN_COLUMNS}
+    own.update(_checked(own))
     values = rewriter.row(plan(info, Table(ROOT, "")), own) or {}
     if not git_ok or not repo_mod.verify_commit(repo_mod.path(project_id), values.get("git_head") or ""):
         values["git_head"] = None
@@ -135,6 +136,17 @@ def _project_values(conn, root: dict, project_id: str, rewriter: Rewriter, git_o
     conn.execute(f"UPDATE projects p SET {sets}, auto_archive_baseline = now()"
                  " FROM jsonb_populate_record(NULL::projects, %s::jsonb) r WHERE p.id = %s",
                  (json.dumps(values), project_id))
+
+
+def _checked(own: dict) -> dict:
+    """The fields a settings change checks (main file, engine, settings, auto-archive) checked the same
+    way: an archive sets nothing an owner could not set in the project settings."""
+    names = ("main_path", "engine", "settings", "auto_archive_days")
+    fields = {k: own[k] for k in names if own.get(k) is not None}
+    try:
+        return check_patch(fields)
+    except ProjectError as exc:
+        raise Refused(f"the project row is not valid: {exc.detail}") from exc
 
 
 def _git(archive: Archive, project_id: str) -> bool:

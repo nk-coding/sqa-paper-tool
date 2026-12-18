@@ -76,8 +76,8 @@ def test_an_unsafe_main_file_name_is_refused_on_update():
     import pytest
 
     from sqa_papers.projects.errors import Invalid
-    from sqa_papers.projects.registry import _check_patch
+    from sqa_papers.projects.registry import check_patch
 
     with pytest.raises(Invalid):
-        _check_patch({"main_path": "sections/x;touch y.tex"})
-    assert _check_patch({"main_path": "paper main.tex"})["main_path"] == "paper main.tex"
+        check_patch({"main_path": "sections/x;touch y.tex"})
+    assert check_patch({"main_path": "paper main.tex"})["main_path"] == "paper main.tex"

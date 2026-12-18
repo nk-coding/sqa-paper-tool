@@ -56,8 +56,10 @@ is refused.
 1. **Read defensively** (`reading.Archive`): entry names from a whitelist (no paths, no `..`), at
    most 500 000 entries, 64 GiB unpacked in all, a compression ratio of at most 200 for entries above
    1 MiB, manifest/people/signature at most 64 MiB, one row line at most 512 MiB, JSON parsed line by
-   line. An unknown format, a newer `version` or `migration`, an unknown table or column, or a
-   duplicate id is refused (`Refused`, with its problems) before anything is written.
+   line. The data disk must keep `KEEP_FREE` (2 GiB) free after the whole archive is unpacked: a full
+   disk stops the shared Postgres. An unknown format, a newer `version` or `migration`, an unknown
+   table or column, or a duplicate id is refused (`Refused`, with its problems) before anything is
+   written.
 2. **Blobs first**: every entry is hashed, and each `blobs/<sha>` is streamed into the blob store
    (`blobs.put_stream`, refused when the bytes do not hash to the name). Rows are committed after, so
    blob garbage collection never sees a row without its blob.
@@ -70,7 +72,10 @@ is refused.
    batches, order kept) for bigint keys, and every occurrence of an old id rewritten by one `IdMap`:
    foreign keys, `uuid[]`, jsonb (whole strings and ids inside strings) and ids in text. Rows go in
    in batches of 500 through `jsonb_populate_recordset`, listing only the columns the archive has, so
-   the database parses every value and defaults fill the rest.
+   the database parses every value and defaults fill the rest. The project row's main file, engine, settings and
+   auto-archive days pass the checks a settings change applies (`registry.check_patch`): an archive
+   sets nothing an owner could not set in the project settings (a main file that reads as a compiler
+   option, say).
 
 **A reference the archive does not explain goes nowhere.** A foreign key whose value is not in the
 id map becomes NULL, or the row is dropped (and its key forgotten, so its children follow) when the
