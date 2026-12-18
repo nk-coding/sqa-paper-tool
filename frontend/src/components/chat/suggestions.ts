@@ -10,6 +10,7 @@ import { EDITOR_CTX } from "@/components/editor/context";
 import { useProjectShell } from "@/components/layout/projectShell";
 import { sectionById } from "@/components/layout/nav";
 import { reviewMargin } from "@/lib/annotations/margin";
+import { revealRange } from "@/lib/annotations/ranges";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import type { Suggestion } from "@/lib/annotations/types";
 import type { Turn } from "@/lib/chatTypes";
@@ -49,7 +50,11 @@ export function useOpenSuggestion() {
     return async function openSuggestion(link: SuggestionLink): Promise<void> {
         const section = route.meta.section ? sectionById(route.meta.section) : null;
         if (section?.view && shell) await router.push(shell.to("files"));
-        ctx?.openPath(link.path);
+        // The editor scrolls to the proposed passage when the store knows it (else the file opens).
+        const known = link.id ? annotations.suggestions.find((x) => x.id === link.id) : undefined;
+        const anchor = known?.anchor;
+        if (anchor?.file_id && anchor.state !== "orphaned") ctx?.openFile(anchor.file_id, revealRange(anchor, annotations.liveRange(known!.id)));
+        else ctx?.openPath(link.path);
         reviewMargin.setOpen(true);
         if (link.id) annotations.focusItem("suggestion", link.id);
     };

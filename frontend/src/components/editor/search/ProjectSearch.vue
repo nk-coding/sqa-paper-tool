@@ -113,7 +113,7 @@ function toggleFile(id: string): void {
 }
 
 function open(file: FileResult, m: SearchMatch): void {
-    ctx.openFile(file.file_id, { from: m.from, to: m.to });
+    ctx.openFile(file.file_id, { from: m.from, to: m.to }, { pdf: true });
 }
 
 async function replace(body: Omit<ReplaceRequest, keyof SearchOptions | "replacement">): Promise<void> {

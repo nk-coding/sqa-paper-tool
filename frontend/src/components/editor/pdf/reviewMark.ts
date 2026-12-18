@@ -81,8 +81,14 @@ const LISTS = { thread: "threads", claim: "claims", suggestion: "suggestions" } 
 export function markTarget(src: MarkSource, textOf: (fileId: string) => string | null): MarkTarget | null {
     const f = src.focus;
     if (!f) return src.draft ? draftTarget(src.draft, textOf) : null;
-    const item = src[LISTS[f.kind]].find((i) => i.id === f.id);
+    const item = focusedItem(src);
     return item ? itemTarget(item.anchor, src.liveRange(f.id), f.kind, f.nonce, textOf) : null;
+}
+
+/** The focused item in the store's lists, or undefined (none, or its list has not loaded yet). */
+function focusedItem(src: MarkSource) {
+    const f = src.focus;
+    return f ? src[LISTS[f.kind]].find((i) => i.id === f.id) : undefined;
 }
 
 /**
@@ -249,7 +255,8 @@ export function useReviewMark(opts: {
     texts?: WatchSource;
 }): Ref<PdfMark | null> {
     return followMark(
-        [() => opts.source.focus, () => opts.source.draft, opts.layout, opts.synctexUrl, ...(opts.texts ? [opts.texts] : [])],
+        // The focused item arriving counts too: a focus set from another view before the lists (re)loaded.
+        [() => opts.source.focus, () => !!focusedItem(opts.source), () => opts.source.draft, opts.layout, opts.synctexUrl, ...(opts.texts ? [opts.texts] : [])],
         () => (opts.layout.value === "source" ? null : markTarget(opts.source, opts.textOf)),
         () => opts.synctexUrl.value,
         loadSyncTex,

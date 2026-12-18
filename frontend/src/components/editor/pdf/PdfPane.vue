@@ -88,7 +88,8 @@ async function syncTex() {
 
 const annotations = useAnnotationsStore();
 const texts = useDocumentTexts({
-    live: (fileId) => session.ctx.getYText(fileId)?.toString() ?? null,
+    // An editor that has not synced yet has an empty Y.Text: not its text (the server's is read instead).
+    live: (fileId) => session.ctx.getYText(fileId)?.toString() || null,
     version: (fileId) => session.files.value.find((f) => f.id === fileId)?.updated_at ?? null,
     fetchText: async (fileId, version) => {
         const res = await fetch(session.api.rawUrl(fileId, version), { credentials: "include" });

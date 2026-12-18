@@ -30,7 +30,7 @@ them together. Files you may only read (as a viewer or commenter, and generated 
 project search in the side panel. A one-line selection in the editor is taken as the
 search text. Results appear while you type, grouped by file with the matched line; the folder
 of each file is shown next to its name, and a file can be collapsed. A click on a match opens
-the file there. The results refresh when files change; *Search again* runs the search anew.
+the file there with the match selected, and the PDF scrolls to it. The results refresh when files change; *Search again* runs the search anew.
 
 - **Options**: the three toggles in the field — match case, whole word, regular expression.
 - **Filters**: *Files to include / exclude* opens two fields with comma-separated patterns,

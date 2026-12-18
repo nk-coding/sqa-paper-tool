@@ -74,7 +74,7 @@ Keys (not while typing in a field):
 | R | reject: type a note (what is wrong, what should change), Ctrl+Enter |
 | S or → | skip to the next |
 | ← | back |
-| E | open the sentence in the editor |
+| E | open the sentence in the editor: selected there, its card focused in the review margin, marked in the PDF |
 | A | add evidence: search the project's papers and pick an item, or (tab *Sources*) select a span of a source |
 | D | (unsupported statement) dismiss: it needs no evidence |
 | G | move the claim (or the selected claims) to a validation group |

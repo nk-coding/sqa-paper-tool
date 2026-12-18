@@ -4,8 +4,9 @@
  * (ProjectShellView) provides. View-only state (layout, panels) lives here too so it can be remembered.
  */
 import { computed, ref, shallowRef, watch, type Ref } from "vue";
-import type { EditorContext, ProjectRole, Reveal } from "@/components/editor/context";
+import type { EditorContext, ProjectRole } from "@/components/editor/context";
 import { shellRouteName } from "@/components/layout/projectShell";
+import { sectionById, type SectionId } from "@/components/layout/nav";
 import { ApiError, errorText } from "@/lib/api";
 import { positionsChanged } from "@/lib/positions/load";
 import { useRelatedStore } from "@/components/related/store";
@@ -14,18 +15,16 @@ import { projectApi, type ProjectApi, type ShareAuth } from "@/lib/writing/api";
 import { gitConflictOf, ProjectEvents, type GitConflict } from "@/lib/writing/events";
 import { presenceEntries } from "@/lib/writing/presence";
 import { compileTarget, loadPrefs, savePrefs, type EditorLayout } from "@/lib/writing/prefs";
-import { findByPath } from "@/lib/writing/tree";
 import type { EditorFile, Project, ProjectPatch } from "@/lib/writing/types";
 import { router } from "@/router";
-import { useNavHistory } from "@/stores/navHistory";
 import { setSpellLanguage } from "../latex/spellLang";
 import { setProjectTracking } from "@/lib/trackChanges/mode";
 import { createDiagramSweep } from "../diagrams/sweep";
 import { PdfWindowEditor } from "../pdf/pdfWindowEditor";
 import { useBuilds } from "./builds";
 import { EditorRegistry, type OpenEditor } from "./registry";
-import { applyReveal, revealFromPdfText } from "./reveal";
-import { useTabs, type Tabs } from "./tabs";
+import { useNavigation } from "./navigation";
+import { useTabs } from "./tabs";
 
 const RANK: Record<ProjectRole, number> = { viewer: 0, commenter: 1, editor: 2, owner: 3 };
 
@@ -97,93 +96,12 @@ async function openPaperItem(projectId: string, auth: ShareAuth, paperRef: strin
     await router.push({ name: shellRouteName("paper", guest), params, query: itemKey ? { item: itemKey } : {} });
 }
 
-/**
- * Opening files at positions, forward and inverse search. Every reveal is a jump in the navigation
- * history (stores/navHistory.ts): the place left and the place reached become entries.
- */
-function useNavigation(files: Ref<EditorFile[]>, tabs: Tabs, registry: EditorRegistry, layout: Ref<EditorLayout>, pdfWindow: PdfWindowEditor) {
-    const pdfRequest = shallowRef<PdfRequest | null>(null);
-    let nonce = 0;
-
-    /** Open the tab and apply the reveal once the file's text is there (without recording history). */
-    /** Open a file's tab (the *PDF* layout turns into *Both*, unless `keepLayout`) and reveal a place in it. */
-    async function showFile(fileId: string, reveal?: Reveal, keepLayout = false): Promise<void> {
-        const file = files.value.find((f) => f.id === fileId);
-        if (!file || file.kind === "folder") return;
-        tabs.open(fileId);
-        if (layout.value === "pdf" && !keepLayout) layout.value = "both";
-        if (!reveal || file.kind !== "text") return;
-        const ed = await registry.waitFor(fileId);
-        await ed.synced;
-        applyReveal(ed.editor, reveal);
-    }
-
-    function openFile(fileId: string, reveal?: Reveal): void {
-        if (reveal) void useNavHistory().jump(() => showFile(fileId, reveal));
-        else void showFile(fileId);
-    }
-
-    function openPath(path: string, reveal?: Reveal): void {
-        const file = findByPath(files.value, path);
-        if (file) openFile(file.id, reveal);
-    }
-
-    /** Inverse search: open the file at the line, the column refined by the clicked text. */
-    async function revealFromPdf(path: string, line: number, before: string, after: string): Promise<void> {
-        const file = findByPath(files.value, path);
-        if (!file) return;
-        await useNavHistory().jump(async () => {
-            await showFile(file.id);
-            const ed = await registry.waitFor(file.id);
-            await ed.synced;
-            const model = ed.editor.getModel();
-            if (model) applyReveal(ed.editor, revealFromPdfText(model, line, before, after));
-        });
-    }
-
-    /**
-     * Open a source file for work that starts in the PDF (a comment on a PDF selection): its tab
-     * shown (the PDF-only layout turns side by side) as a jump in the history, its text synced.
-     * `show` puts the cursor at `from` and scrolls `from`..`to` into view without selecting it.
-     */
-    /**
-     * Open a text file's editor and hand out its synced text. `background`: the layout stays (in *PDF*
-     * the editor opens in the collapsed source pane, for a draft the rail beside the PDF completes).
-     */
-    async function openSource(path: string, opts: { background?: boolean } = {}): Promise<SourceHandle | null> {
-        const file = findByPath(files.value, path);
-        if (!file || file.kind !== "text") return null;
-        const load = async (): Promise<SourceHandle | null> => {
-            await showFile(file.id, undefined, opts.background);
-            const ed = await registry.waitFor(file.id);
-            await ed.synced;
-            const model = ed.editor.getModel();
-            if (!model) return null;
-            const show = (from: number, to: number) => {
-                const a = model.getPositionAt(from);
-                const b = model.getPositionAt(to);
-                ed.editor.setPosition(a);
-                ed.editor.revealRangeInCenterIfOutsideViewport({
-                    startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column,
-                });
-            };
-            return { file, text: model.getValue(), ytext: ed.ytext, show };
-        };
-        // The history stops waiting for a slow jump; the caller still gets the file once it is there.
-        let work: Promise<SourceHandle | null> = Promise.resolve(null);
-        await useNavHistory().jump(() => (work = load()));
-        return work;
-    }
-
-    /** Forward search; with the PDF in its own window that window shows it (the layout stays). */
-    function revealInPdf(path: string, line: number, column?: number): void {
-        if (pdfWindow.detached.value) pdfWindow.focusWindow();
-        else if (layout.value === "source") layout.value = "both";
-        useNavHistory().recordJump(); // the PDF page the search lands on is the new entry
-        pdfRequest.value = { path, line, column, nonce: ++nonce };
-    }
-
-    return { pdfRequest, showFile, openFile, openPath, revealFromPdf, revealInPdf, openSource };
+/** Sections with a view of their own (Related work, Verify, Chat, …) cover the editor: a reveal goes to Files. */
+async function showEditorArea(projectId: string, shareToken: string | null): Promise<void> {
+    const section = router.currentRoute.value.meta.section as SectionId | undefined;
+    if (!section || !sectionById(section).view) return;
+    const params = shareToken ? { token: shareToken } : { projectId };
+    await router.push({ name: shellRouteName("files", !!shareToken), params }).catch(() => undefined);
 }
 
 /** The project row: title, role, main file; loading and patching it. */
@@ -293,7 +211,7 @@ export function createEditorSession(opts: SessionOptions) {
     });
     /** The layout on screen: with the PDF in its own window the source takes the whole width. */
     const shownLayout = computed<EditorLayout>(() => (pdfWindow.detached.value ? "source" : view.layout.value));
-    const nav = useNavigation(files, tabs, registry, view.layout, pdfWindow);
+    const nav = useNavigation({ files, tabs, registry, layout: view.layout, pdfWindow, showEditorArea: () => showEditorArea(projectId, opts.shareToken) });
     const diagrams = useDiagramSweep(api, registry, canEdit);
 
     async function refreshFiles(): Promise<void> {

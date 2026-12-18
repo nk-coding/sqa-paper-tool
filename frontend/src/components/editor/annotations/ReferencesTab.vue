@@ -79,7 +79,7 @@ const SECTION = "border-y border-border bg-panel-header px-3 py-1 text-[11px] fo
                     :entry="u"
                     :can-fix="rights.edit && !ctx.shareToken"
                     :busy="busy === u.key"
-                    @open="(path, line) => ctx.openPath(path, { line })"
+                    @open="(path, line) => ctx.openPath(path, { line }, { pdf: true })"
                     @add-paper="(p) => addPaper(u.key, p)"
                     @register="(id) => register(u.key, id)"
                 />

@@ -16,6 +16,7 @@ import { rightsOf } from "@/lib/annotations/roles";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import type { Anchor, SourceEvidence } from "@/lib/annotations/types";
 import { sourceQuery } from "@/components/sources/context";
+import { holdUntilPlaced } from "./reattachInEditor";
 
 export function useAnnotations() {
     const ctx = inject(EDITOR_CTX);
@@ -27,8 +28,13 @@ export function useAnnotations() {
     const notice = ref<string | null>(null);
     const busy = ref<string | null>(null);
 
-    /** Focus the item and open its file at the (live) range; orphans open the file only. */
+    /**
+     * Focus the item and open its file at the (live) range, from anywhere in the project (the PDF
+     * follows the focused item's mark); orphans open the file only. The store is held until the
+     * file's editor has placed its items, so the focus survives this view unmounting first.
+     */
     function reveal(kind: AnnotKind, id: string, anchor: Anchor): void {
+        if (anchor.file_id) holdUntilPlaced(store, ctx!, anchor.file_id);
         store.focusItem(kind, id, false);
         if (!anchor.file_id) return;
         ctx!.openFile(anchor.file_id, anchor.state === "orphaned" ? undefined : revealRange(anchor, store.liveRange(id)));

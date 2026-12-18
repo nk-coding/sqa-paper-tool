@@ -67,6 +67,19 @@ describe("selecting a review item marks its passage in the pdf", () => {
         expect(mark.value).toBeNull();
     });
 
+    it("marks an item focused from another view before its list had loaded, once the list arrives", async () => {
+        const src = source();
+        const threads = src.threads;
+        src.threads = []; // Verify or Related work focused it; the editor's store is still loading
+        const mark = useReviewMark({ source: src, layout: ref<EditorLayout>("both"), synctexUrl: ref("u1"), textOf: () => TEXT });
+        src.focus = { kind: "thread", id: "t1", nonce: 9 };
+        await settle();
+        expect(mark.value).toBeNull();
+        src.threads = threads;
+        await settle();
+        expect(mark.value?.nonce).toBe(9);
+    });
+
     it("does nothing in the source-only layout and keeps the nonce when a new build arrives", async () => {
         const src = source();
         const layout = ref<EditorLayout>("source");

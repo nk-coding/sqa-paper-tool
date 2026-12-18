@@ -51,6 +51,11 @@ export interface Build {
 /** A selection to reveal: character offsets or a 1-based line (+ optional column). */
 export type Reveal = { from: number; to?: number } | { line: number; column?: number };
 
+/** How a file is opened: `pdf` — the PDF follows the revealed passage (a search hit, a citation site). */
+export interface OpenOptions {
+    pdf?: boolean;
+}
+
 /** Project event from GET /api/projects/{id}/events (SSE), see CONTRACTS-WRITING.md. */
 export interface ProjectEvent {
     type: string; // "files" | "build" | "comments" | "claims" | "suggestions" | "refs" | "git" | ...
@@ -66,9 +71,13 @@ export interface EditorContext {
     guestName: Ref<string | null>;
     files: Ref<EditorFile[]>;
     activeFileId: Ref<string | null>;
-    /** Open (or focus) a tab and optionally reveal a range/line. */
-    openFile(fileId: string, reveal?: Reveal): void;
-    openPath(path: string, reveal?: Reveal): void;
+    /**
+     * Open (or focus) a tab and optionally reveal a range/line: from anywhere in the project (the
+     * editor comes into the main area), also before the file list or the editor are there
+     * (shell/navigation.ts).
+     */
+    openFile(fileId: string, reveal?: Reveal, opts?: OpenOptions): void;
+    openPath(path: string, reveal?: Reveal, opts?: OpenOptions): void;
     /** Monaco editor of an open file (active file if omitted). */
     getEditor(fileId?: string): monaco.editor.IStandaloneCodeEditor | null;
     /** Live Y.Text ("content") of an open file. */

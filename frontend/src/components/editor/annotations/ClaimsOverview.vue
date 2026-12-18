@@ -121,7 +121,7 @@ const SECTION = "flex items-center border-y border-border bg-panel-header px-3 p
             </div>
             <ul class="divide-y divide-border">
                 <li v-for="s in unlinked" :key="`${s.file_id}:${s.start}`" class="space-y-1 px-3 py-2">
-                    <button type="button" class="block w-full text-left" @click="ctx.openFile(s.file_id, { from: s.start, to: s.end })">
+                    <button type="button" class="block w-full text-left" @click="ctx.openFile(s.file_id, { from: s.start, to: s.end }, { pdf: true })">
                         <p class="truncate font-mono text-[11px] text-muted-foreground">{{ s.path }}:{{ s.line }} · {{ s.keys.join(", ") }}</p>
                         <QuoteText :text="s.sentence" />
                     </button>

@@ -37,3 +37,37 @@ export function revealFromPdfText(model: Model, line: number, before: string, af
     const column = before || after ? columnBySurroundingText(model.getLineContent(line), before, after) : null;
     return column === null ? { line } : { line, column };
 }
+
+/** How long a reveal waits for its editor to be laid out on screen (ms); after that it is applied anyway. */
+export const LAYOUT_WAIT_MS = 5000;
+/** Frames the editor's size must stay the same to count as laid out (panels opening around it settle). */
+export const STABLE_FRAMES = 3;
+
+type Sized = Pick<Editor, "getLayoutInfo" | "getDomNode">;
+
+/** The editor's size on screen, or null while it has none (inside a hidden view, tab or collapsed pane). */
+export function screenSize(editor: Sized): string | null {
+    const node = editor.getDomNode();
+    const info = editor.getLayoutInfo();
+    return node?.isConnected && node.getClientRects().length && info.height > 0 ? `${info.width}x${info.height}` : null;
+}
+
+/**
+ * Resolves once the editor is on screen and its size has stayed the same for `STABLE_FRAMES` frames,
+ * or after `waitMs`: a reveal in a hidden or still growing editor centres in the wrong box.
+ */
+export function whenLaidOut(editor: Sized, waitMs = LAYOUT_WAIT_MS, frame: (fn: () => void) => void = requestAnimationFrame): Promise<void> {
+    const until = Date.now() + waitMs;
+    let last: string | null = null;
+    let same = 0;
+    return new Promise((resolve) => {
+        const check = () => {
+            const size = screenSize(editor);
+            same = size && size === last ? same + 1 : 0;
+            last = size;
+            if (same >= STABLE_FRAMES || Date.now() >= until) resolve();
+            else frame(check);
+        };
+        check();
+    });
+}

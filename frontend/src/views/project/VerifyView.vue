@@ -68,11 +68,12 @@ const VIEWS = computed(() => [
     { value: "pdf" as const, label: t("annotations.verify.view.pdf") },
 ]);
 
+/** The item in the editor (navigation.ts: the editor comes into the main area); a claim focused, so the PDF marks it too. */
 function openEditor() {
     const item = q.current.value;
-    if (!item?.anchor.file_id || !shell) return;
-    void router.push(shell.to("files"));
-    a.ctx.openFile(item.anchor.file_id, item.anchor.state === "orphaned" ? undefined : { from: item.anchor.start, to: item.anchor.end });
+    if (!item?.anchor.file_id) return;
+    if (item.type === "claim") return a.reveal("claim", item.id, item.anchor);
+    a.ctx.openFile(item.anchor.file_id, item.anchor.state === "orphaned" ? undefined : { from: item.anchor.start, to: item.anchor.end }, { pdf: true });
 }
 
 function reattach() {

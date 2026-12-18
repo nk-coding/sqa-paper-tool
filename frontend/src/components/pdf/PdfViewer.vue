@@ -194,9 +194,19 @@ function fitWidthAtCentre() {
     void zoom.around(null, fitWidth);
 }
 
+/**
+ * Whether the pages are on screen: the viewer is the active one AND its scroller has a size. A viewer
+ * inside a hidden view (the editor behind Verify or Related work, a collapsed PDF panel) is `active`
+ * but has none; a jump or a mark asked for meanwhile waits for it instead of scrolling a box that
+ * is not laid out (and being counted as done).
+ */
+const onScreen = ref(false);
+const showing = computed(() => props.active && onScreen.value);
 useResizeObserver(scrollRoot, () => {
+    const root = scrollRoot.value;
+    onScreen.value = !!root && root.clientWidth > 0 && root.clientHeight > 0;
     refit();
-    pages.follow(scrollRoot.value);
+    pages.follow(root);
 });
 
 // ---- Zoom around the pointer or the view's centre (usePdfZoom.ts) ---------
@@ -316,7 +326,7 @@ function jumpTo(page: number) {
 
 /** Perform a pending jump if the viewer can (shown and loaded). */
 function flushJump() {
-    if (!pendingJump || !props.active || !ready.value) return;
+    if (!pendingJump || !showing.value || !ready.value) return;
     const job = pendingJump;
     pendingJump = null;
     refit();
@@ -352,9 +362,9 @@ watch(
 );
 
 watch(
-    () => props.active,
-    async (active) => {
-        if (!active) return;
+    showing,
+    async (shown) => {
+        if (!shown) return;
         await nextTick();
         refit();
         flushJump();
@@ -370,7 +380,7 @@ watch(
 function flushMark() {
     void nextTick(() => {
         const m = props.mark;
-        if (!m || !props.active || !ready.value) return;
+        if (!m || !showing.value || !ready.value) return;
         const page = firstSpan(m)?.page;
         if (page) currentPage.value = page;
         reveal.request(markGoal(m, () => scrollRoot.value, pageEl, () => pdf.scale.value), true);
