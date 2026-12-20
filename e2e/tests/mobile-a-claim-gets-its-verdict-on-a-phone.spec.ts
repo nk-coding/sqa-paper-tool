@@ -2,7 +2,7 @@ import { test, expect, uniq, apiProject, readySamplePaper } from "../fixtures";
 import { CLAIM_MAIN, apiClaimOnSample, sheet, tab } from "../mobile";
 
 /**
- * ADR 7 §3/§5, decision 4 on a phone: Verify claims (from More) lists the queue; a row opens the claim
+ * ADR 7 §3/§5, decision 4 on a phone: Claims (from More) lists the queue; a row opens the claim
  * screen with its passage, its evidence on a tab and the verdict buttons; Verify records the verdict.
  * Back returns to the queue.
  */

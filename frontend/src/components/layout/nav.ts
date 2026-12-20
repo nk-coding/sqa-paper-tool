@@ -3,7 +3,7 @@
  *
  * - Outside a project the app rail (AppRail) lists the global areas: Projects, Admin.
  * - Inside a project the project rail (ProjectRail) is the project's activity bar: Files (+ outline),
- *   Search & replace, Related work, Sources, Verify claims, Chat, Git & history, Share & members. A section may have
+ *   Search & replace, Related work, Sources, Claims, Chat, Git & history, Share & members. A section may have
  *   a side panel (`panel`) and either keeps the manuscript in the main area or brings its own main view
  *   (`view`): Related work and Sources have both, their list beside their view / reader.
  * - Settings are dialogs, not areas or sections (decision 2026-12-11): the gears at the foot of the
