@@ -44,6 +44,12 @@
   chat (vision, embeddings, rerank) is optional; features degrade instead of failing.
 - **Routers** in `sqa_papers/api/routes/` are discovered automatically (a module that fails
   to import breaks app start); each must depend on an auth dependency (closed by default).
+- **Responses are gzipped by the API** (`GZipMiddleware` in `api/app.py`, above 1 KB): JSON shrinks
+  about 7:1 (the Verify queue of the demo project, 164 KB → 23 KB). An ingress that compresses too
+  leaves an encoded response alone; without one (`scripts/dev.sh`, a forwarded port) the browser
+  used to wait for the raw bytes. Not compressed (`GZIP_EXCLUDED`): event streams, images, archives,
+  git packs, raw downloads and PDFs, which pdf.js loads by byte range only from an unencoded response
+  (guard `test_json_responses_are_gzipped_and_pdfs_keep_their_byte_ranges.py`).
 
 ## Built-in chat
 

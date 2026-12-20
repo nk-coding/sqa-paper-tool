@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
 from .. import __version__, config, db, logscrub
 from ..auth import users
@@ -78,6 +79,12 @@ def _startup() -> None:
         log.warning("startup without database: %s", exc)
 
 
+# Responses that are not gzipped: Starlette's list (event streams, images, archives), PDFs (pdf.js turns
+# off range requests for an encoded response), git packs (already compressed) and raw downloads.
+GZIP_EXCLUDED = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf", "application/octet-stream",
+                 "application/x-git-upload-pack-result", "application/x-git-receive-pack-result")
+
+
 def create_app(with_mcp: bool = True) -> FastAPI:
     logscrub.install()  # uvicorn has configured its log handlers by now
     check_settings()
@@ -100,6 +107,11 @@ def create_app(with_mcp: bool = True) -> FastAPI:
                   docs_url="/api/docs" if docs else None, openapi_url="/api/openapi.json" if docs else None,
                   redoc_url=None, strict_content_type=True)
     app.add_middleware(OriginCheck)
+    # JSON compresses about 7:1 (the Verify queue: 164 KB → 23 KB). A deployment's ingress may compress
+    # too; it leaves an encoded response alone. Without it (scripts/dev.sh, a forwarded port) the
+    # browser waited for the raw bytes.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5,
+                       exclude_content_types=GZIP_EXCLUDED)
     errors.install(app)
     _include_routes(app)
     if mcp is not None:
