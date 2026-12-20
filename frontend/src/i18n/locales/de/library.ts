@@ -30,6 +30,7 @@ export default {
     row: {
         claims: "{n} Aussage | {n} Aussagen",
         addNote: "Notiz hinzufügen",
+        editNote: "Notiz bearbeiten",
         notePlaceholder: "Notiz für dieses Projekt …",
         uploadPdf: "PDF hochladen",
         dropPdf: "PDF dieses Papers ablegen",

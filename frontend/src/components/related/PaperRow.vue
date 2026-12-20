@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * One paper in the side-panel list: title and short meta (authors · year · key ·
- * claims) open the paper in the main area; the project's note below. A paper
+ * claims) open the paper in the main area; the project's note below, plain text (a click on it opens
+ * the paper like the rest of the row; it is edited only from the note action, so it is never opened
+ * by accident). A paper
  * without a PDF (or whose analysis failed) shows its upload button inline; the
  * state pill is shown unless the paper is ready. Over the row's end on hover, or once Tab moves
  * into them from the focused row (VS Code style; the layout never changes, so hovering does not
@@ -90,14 +92,7 @@ function picked(e: Event) {
                 @keydown.esc.prevent="editing = false"
                 @blur="saveNote"
             />
-            <button
-                v-else-if="paper.note"
-                type="button"
-                class="relative z-10 block max-w-full truncate text-left text-[11px] text-foreground/80"
-                :class="canEdit && 'hover:underline'"
-                :disabled="!canEdit"
-                @click="editNote"
-            >{{ paper.note }}</button>
+            <span v-else-if="paper.note" class="block truncate text-[11px] text-foreground/80" data-paper-note>{{ paper.note }}</span>
         </div>
 
         <div class="flex shrink-0 items-center gap-0.5 pt-px">
@@ -126,7 +121,14 @@ function picked(e: Event) {
                     <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('library.bibtex.actionHint')" data-row-bibtex @click="emit('bibtex')">
                         <Braces class="size-3.5" />
                     </TooltipButton>
-                    <TooltipButton v-if="canEdit && !paper.note && !editing" variant="ghost" size="icon-xs" :tooltip="t('library.row.addNote')" @click="editNote">
+                    <TooltipButton
+                        v-if="canEdit && !editing"
+                        variant="ghost"
+                        size="icon-xs"
+                        :tooltip="paper.note ? t('library.row.editNote') : t('library.row.addNote')"
+                        data-row-note
+                        @click="editNote"
+                    >
                         <StickyNote class="size-3.5" />
                     </TooltipButton>
                     <TooltipButton

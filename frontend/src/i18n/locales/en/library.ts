@@ -30,6 +30,7 @@ export default {
     row: {
         claims: "{n} claim | {n} claims",
         addNote: "Add a note",
+        editNote: "Edit the note",
         notePlaceholder: "Note for this project …",
         uploadPdf: "Upload the PDF",
         dropPdf: "Drop the PDF of this paper",
