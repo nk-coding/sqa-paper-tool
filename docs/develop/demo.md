@@ -182,7 +182,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       raw log, word count; *Compile target* lists `drafts/internal-report.tex`; SyncTeX both ways.
 - [ ] **Claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*,
       *Citations without claim* (one click → claim + suggestions); checker-status and file filters;
-      keys V / R / S / E / A / D; *Source | PDF* switch.
+      keys V / R / S / E / A / D; *Source | PDF* switch; a selected paper's *Overview* leads back to the
+      Literature overview.
   - [ ] *All* lists 23 claims and 4 passages marked as needing evidence (note and who marked it
         under the sentence) in reading order; the progress reads
         *10 of 23 verified* (*11 of 23* once the `groups` section ran).

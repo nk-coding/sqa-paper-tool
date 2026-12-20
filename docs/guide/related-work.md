@@ -7,7 +7,8 @@ has two parts:
 - the **side panel** holds the project's one paper list: the add field, a filter, the states
   as pills and the rows. Selecting a row opens the paper in the main area.
 - the **main area** shows the selected paper in the reader or, with none selected, the
-  overview: *Search in papers* and — in projects with a manuscript — *References*.
+  overview: *Search in papers* and — in projects with a manuscript — *References*. **Overview** (first
+  in the reader's bar) leads from a paper back to it.
 
 Clicking the active rail item folds the side panel away; the main area then offers
 **Show the paper list** to bring it back.

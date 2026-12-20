@@ -6,12 +6,13 @@
  * missing-PDF paper its PDF by drop; "Cite" inserts `\cite{key}` at the cursor
  * of the open editor, or copies it when no editor is open. Editors drag a PDF text selection or a
  * structure row into the manuscript to cite it with the item as evidence (`useEvidenceDrag`).
- * "BibTeX" opens the paper's entry in sqa-refs.bib (`PaperBibtexDialog`).
+ * "BibTeX" opens the paper's entry in sqa-refs.bib (`PaperBibtexDialog`). "Overview" (first in the bar)
+ * leads back to the Literature overview (search in papers, references).
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
-import { Braces, Check, Lock, Quote } from "@lucide/vue";
+import { useRoute, useRouter } from "vue-router";
+import { Braces, Check, ChevronLeft, Lock, Quote } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { BarItem } from "@/components/layout/bar";
@@ -40,6 +41,7 @@ import { confirmUnflag } from "@/lib/confidentialConfirm";
 const props = defineProps<{ paperId: string; projectId?: string; token?: string }>();
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const pdf = usePdfStore();
 const { ctx, store } = useRelatedPapers();
 
@@ -111,6 +113,8 @@ function dragPassage(e: DragEvent, p: SelectedPassage) {
     if (paper.value) drag.start(e, { id: paper.value.id, ref: paper.value.ref }, { key: "", text: p.text, kind: "sentence" }, p.pageFrom);
 }
 
+const toOverview = () => void router.push(ctx.to("related"));
+
 const bibtexOpen = ref(false);
 const cited = ref<"inserted" | "copied" | null>(null);
 async function cite() {
@@ -125,9 +129,21 @@ async function cite() {
 <template>
     <div class="flex h-full min-h-0 w-full flex-col" data-related-paper>
         <WorkbenchBar>
-            <!-- No "back to Literature" link: the side panel is the paper list (ShowListButton brings
-                 it back when folded), so a link to the overview only took the reader away. -->
+            <!-- Back to the Literature overview (its tabs vanish while a paper is open); the side panel
+                 stays the paper list (ShowListButton brings it back when folded). -->
             <BarItem :priority="95"><ShowListButton /></BarItem>
+            <BarItem :priority="94" compact>
+                <template #default="{ compact }">
+                    <TooltipHint :text="t('library.paper.overviewHint')">
+                        <Button size="sm" variant="ghost" class="h-7 gap-1 px-2 text-xs" :aria-label="compact ? t('library.paper.overview') : undefined" data-paper-overview @click="toOverview">
+                            <ChevronLeft class="size-3.5" /><template v-if="!compact">{{ t("library.paper.overview") }}</template>
+                        </Button>
+                    </TooltipHint>
+                </template>
+                <template #menu>
+                    <DropdownMenuItem @select="toOverview"><ChevronLeft />{{ t("library.paper.overview") }}</DropdownMenuItem>
+                </template>
+            </BarItem>
             <template v-if="paper">
                 <BarItem :priority="90" :flex="112">
                     <div class="min-w-0">

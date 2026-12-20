@@ -81,6 +81,8 @@ export default {
         saved: "Saved.",
     },
     paper: {
+        overview: "Overview",
+        overviewHint: "Back to the Literature overview (search in papers, references)",
         noPdf: "No PDF yet. Drop one here to analyse this paper.",
         noPdfReadOnly: "This paper has no PDF yet.",
         notInProject: "This paper is not part of the project.",
