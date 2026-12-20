@@ -33,6 +33,8 @@ export interface MarkPaint {
     pad: number;
     /** The item the mark is of (an item mark, `data-mark-key` on its boxes). */
     key?: string;
+    /** The mark's colour over its tone's (`--pdf-mark-tone`), e.g. a claim's state (ADR 9). */
+    color?: string;
 }
 
 function toLayer(r: DOMRect, base: DOMRect, s: number): Box {
@@ -107,6 +109,7 @@ export function paintMark(p: MarkPaint): Box[] {
         el.style.width = `${b.right - b.left}px`;
         el.style.height = `${b.bottom - b.top}px`;
         if (p.key) el.dataset.markKey = p.key;
+        if (p.color) el.style.setProperty("--pdf-mark-tone", p.color);
         p.layer.appendChild(el);
     }
     return boxes;

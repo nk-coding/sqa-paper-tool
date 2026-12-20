@@ -22,6 +22,8 @@ import { useRowWindow } from "@/lib/rowWindow";
 const props = defineProps<{
     items: VerifyItem[];
     currentId: string | null;
+    /** The item whose mark the pointer is on in the Document view (ADR 9): its row is highlighted. */
+    hoveredId?: string | null;
     rows?: QueueRow[] | null;
     selected?: ReadonlySet<string>;
     groupName?: (id: string | null | undefined) => string | null;
@@ -95,7 +97,7 @@ async function onKeydown(e: KeyboardEvent) {
                 v-else
                 type="button"
                 class="row-focus block w-full px-3 py-2 text-left hover:bg-accent/50"
-                :class="[r.id === currentId && 'bg-accent', selected?.has(r.id) && r.id !== currentId && 'bg-accent-blue/10']"
+                :class="[r.id === currentId && 'bg-accent', selected?.has(r.id) && r.id !== currentId && 'bg-accent-blue/10', r.id === hoveredId && r.id !== currentId && 'bg-accent/50']"
                 :data-verify-row="r.id"
                 :data-selected="selected?.has(r.id) || undefined"
                 data-row

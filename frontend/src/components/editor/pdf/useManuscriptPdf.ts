@@ -23,6 +23,20 @@ export async function fetchProjectText(session: Pick<EditorSession, "api">, file
     return res.text();
 }
 
+/** Every project file's text for placing items in its PDF: the open editor's, else the server's
+ *  (useDocumentTexts). `session` is read on each use (Verify may set up before the shell's session). */
+export function useProjectTexts(session: () => EditorSession | null) {
+    return useDocumentTexts({
+        // An editor that has not synced yet has an empty Y.Text: not its text (the server's is read instead).
+        live: (fileId) => session()?.ctx.getYText(fileId)?.toString() || null,
+        version: (fileId) => session()?.files.value.find((f) => f.id === fileId)?.updated_at ?? null,
+        fetchText: (fileId, version) => {
+            const s = session();
+            return s ? fetchProjectText(s, fileId, version) : Promise.reject(new Error("no session"));
+        },
+    });
+}
+
 export function useManuscriptPdf(opts: {
     session: EditorSession;
     /** The layout the focused item's mark follows (none in the Source-only layout). */
@@ -47,12 +61,7 @@ export function useManuscriptPdf(opts: {
         return loadSyncTex(synctexUrl.value);
     }
 
-    const texts = useDocumentTexts({
-        // An editor that has not synced yet has an empty Y.Text: not its text (the server's is read instead).
-        live: (fileId) => session.ctx.getYText(fileId)?.toString() || null,
-        version: (fileId) => session.files.value.find((f) => f.id === fileId)?.updated_at ?? null,
-        fetchText: (fileId, version) => fetchProjectText(session, fileId, version),
-    });
+    const texts = useProjectTexts(() => session);
     const textOf = texts.textOf;
     const reviewMark = useReviewMark({ source: annotations, layout: opts.markLayout, synctexUrl, positionsUrl, textOf, texts: texts.arrived });
 

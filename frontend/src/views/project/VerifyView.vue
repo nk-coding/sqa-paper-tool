@@ -2,7 +2,9 @@
 /**
  * Verify mode (docs/guide/verifying-claims.md): every link between a sentence of the manuscript and
  * its evidence, one after the other in reading order. Left the queue (filter, progress), in the middle
- * the sentence in its source (or, switched to "PDF", in the compiled manuscript, remembered per browser)
+ * the sentence in its source (or, switched to "PDF", in the compiled manuscript; "Document": the whole
+ * manuscript with every listed item marked in its state's colour, a click selecting it, ADR 9;
+ * remembered per browser)
  * with the people's state and the checker's verdict, right the evidence
  * with its page and the passage highlighted. Keys: V verify, R reject (+ note), S or → skip, ← back,
  * E open in the editor, A add evidence, D dismiss an unsupported statement, G move to a validation
@@ -89,7 +91,16 @@ async function drafted() {
 const VIEWS = computed(() => [
     { value: "latex" as const, label: t("annotations.verify.view.latex") },
     { value: "pdf" as const, label: t("annotations.verify.view.pdf") },
+    { value: "document" as const, label: t("annotations.verify.view.document") },
 ]);
+/** The item whose mark is under the pointer in the Document view: its queue row is highlighted. */
+const hoveredId = ref<string | null>(null);
+
+/** A mark clicked in the Document view (ADR 9): select its item, as a click on its queue row. */
+function markClicked(id: string) {
+    picking.value = false;
+    g.select(id, "one");
+}
 
 /** The item in the editor (navigation.ts: the editor comes into the main area); a claim focused, so the PDF marks it too. */
 function openEditor() {
@@ -178,6 +189,7 @@ function attached(address: string) {
                         :items="q.items.value"
                         :rows="g.rows.value"
                         :current-id="q.current.value?.id ?? null"
+                        :hovered-id="hoveredId"
                         :selected="g.selected.value"
                         :group-name="g.groupName"
                         :ungrouped="vg.store.ungrouped"
@@ -208,7 +220,18 @@ function attached(address: string) {
                                 <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
                                 <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
                             </div>
-                            <SentencePane ref="sentencePane" :class="pdfShown ? 'min-h-48 flex-1' : 'shrink-0'" :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" @notice="notice" @drafted="drafted" />
+                            <SentencePane
+                                ref="sentencePane"
+                                :class="pdfShown ? 'min-h-48 flex-1' : 'shrink-0'"
+                                :item="q.current.value"
+                                :view="sentenceView"
+                                :project-id="a.ctx.projectId"
+                                :listed="q.items.value"
+                                @notice="notice"
+                                @drafted="drafted"
+                                @item-hover="(id) => (hoveredId = id)"
+                                @item-click="markClicked"
+                            />
                             <div class="shrink-0 space-y-3" :class="pdfShown && 'max-h-[40%] overflow-auto'" data-verify-details>
                                 <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
                                     <DraftCard :draft="sentencePane.draft" :a="a" />

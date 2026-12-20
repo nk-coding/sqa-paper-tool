@@ -13,7 +13,8 @@ import { useProjectShell } from "@/components/layout/projectShell";
 import type { VerifyItem } from "@/lib/annotations/types";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-export type SentenceView = "latex" | "pdf";
+/** `document`: the whole manuscript with every listed item marked (ADR 9); `pdf` only the current one. */
+export type SentenceView = "latex" | "pdf" | "document";
 
 /** The sentence's mark target: its source lines (from the queue's context) and its LaTeX. */
 export function sentenceTarget(item: VerifyItem | null, nonce: number): MarkTarget | null {
@@ -23,7 +24,7 @@ export function sentenceTarget(item: VerifyItem | null, nonce: number): MarkTarg
     return { path: a.path, from, to: Math.max(from, item.context.end_line), text: a.quote, tone: "claim", nonce, anchorId: a.id };
 }
 
-/** The remembered choice LaTeX | PDF (this browser, every project). */
+/** The remembered choice LaTeX | PDF | Document (this browser, every project). */
 export function useSentenceView(): Ref<SentenceView> {
     return useStorage<SentenceView>(STORAGE_KEYS.verifySentenceView, "latex");
 }
@@ -44,7 +45,7 @@ export function useSentenceMark(item: Ref<VerifyItem | null>, view: Ref<Sentence
     const followed = followMark(
         [() => item.value?.id, view, synctexUrl],
         () => {
-            if (view.value !== "pdf" || !item.value) return null;
+            if (view.value === "latex" || !item.value) return null;
             if (item.value.id !== lastId) {
                 lastId = item.value.id;
                 nonce++;

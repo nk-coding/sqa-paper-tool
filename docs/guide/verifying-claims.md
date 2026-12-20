@@ -69,7 +69,7 @@ are included).
   plus the unsupported statements), *All* — and the progress (*12 of 40 verified*).
 - **Middle**: the sentence in its source, a few lines around it with the sentence marked, file and
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
-  *LaTeX | PDF* in the pane's header shows the sentence in the compiled manuscript instead, its
+  *LaTeX | PDF | Document* in the pane's header shows the sentence in the compiled manuscript instead, its
   words marked, and follows the queue as you walk it; the choice is remembered in this browser.
   The PDF takes the pane's whole free height; the claim's details sit in a strip below it (at most
   two fifths of the pane, scrolling on its own).
@@ -77,6 +77,15 @@ are included).
   Select words in that PDF to **comment** on them (editors may also *Link claim* or *Suggest edit*),
   as in the editor's PDF: the form opens right under the sentence, so you stay on the claim; the
   comment is anchored on the LaTeX source of the words and shows in the editor's review margin.
+  **Document** shows the whole manuscript for seeing **where claims are missing**: every sentence the
+  queue lists is marked in the colour of its state, as its pill in the queue (verified green,
+  unverified grey, changed blue, rejected red, checker disagrees amber; an unsupported statement amber
+  with a dashed underline). Text without a claim stays plain. The line above the page names each
+  colour (point at its icon) with its count, and how many listed items this PDF does not show
+  (written after the build, text deleted, or in a file it does not typeset). Click a mark to select
+  its claim, as in the queue; pointing at one highlights its row. The filter decides what is marked:
+  *All* shows every claim, *To verify* only the work left. Select words without a claim to link one
+  right there (*Link claim*).
 - **Right**: the evidence — paper, item, page, who linked it — and the PDF page of the selected
   item with the passage highlighted. A [source](./sources) span shows in its viewer instead, the span
   marked; one a newer version changed shows as a diff. Evidence marked *lost* cites a sentence that a

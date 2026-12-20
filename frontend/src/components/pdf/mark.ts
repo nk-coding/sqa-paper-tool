@@ -6,8 +6,9 @@
  */
 import type { PageRects } from "@/lib/synctex";
 
-/** The margin item kinds, and `cursor`: the editor line sent to the PDF ("Show this line in the PDF"). */
-export type MarkTone = "thread" | "claim" | "suggestion" | "cursor";
+/** The margin item kinds, and `cursor`: the editor line sent to the PDF ("Show this line in the PDF");
+ *  `current`: the selected item over its own coloured mark (Verify's Document view, ADR 9), a ring. */
+export type MarkTone = "thread" | "claim" | "suggestion" | "cursor" | "current";
 
 export interface PdfMark {
     /** SyncTeX boxes of the passage per page: where to look, and the fallback mark. */
@@ -62,7 +63,14 @@ export interface ItemMark {
     segments: string[];
     tone: MarkTone;
     exact?: boolean;
+    /** A colour (CSS colour or `var(--…)`) over the tone's: a claim's state in Verify's Document view (ADR 9). */
+    color?: string;
+    /** `coverage`: a shade stronger than the rail's faint marks (Verify's Document view, ADR 9);
+     *  `statement`: the same with a dashed underline (an unsupported sentence). */
+    look?: ItemLook;
 }
+
+export type ItemLook = "coverage" | "statement";
 
 /** An item mark's part on one page, as `PdfPage` paints it. */
 export interface PageItemMark {
@@ -71,6 +79,8 @@ export interface PageItemMark {
     tone: MarkTone;
     segments: readonly string[];
     exact?: boolean;
+    color?: string;
+    look?: ItemLook;
 }
 
 /** The item marks of every page that has some (pages without boxes are left out). */
@@ -79,7 +89,7 @@ export function itemMarksByPage(marks: readonly ItemMark[]): Map<number, PageIte
     for (const m of marks) for (const p of m.pages) {
         if (!p.rects.length) continue;
         const list = out.get(p.page) ?? [];
-        list.push({ key: m.key, rects: p.rects, tone: m.tone, segments: m.segments, exact: m.exact });
+        list.push({ key: m.key, rects: p.rects, tone: m.tone, segments: m.segments, exact: m.exact, color: m.color, look: m.look });
         out.set(p.page, list);
     }
     return out;

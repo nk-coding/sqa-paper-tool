@@ -2,7 +2,8 @@
 
 Status: proposed (2026-12-20). The user chose the placement and the marks that day (below) and
 asked for the build to start right after this record; the choices under "Decision" are open to
-change until the user accepts it.
+change until the user accepts it. **Built** (2026-12-20): `components/verify/useDocumentMarks.ts`,
+`DocumentLegend.vue`, `SentencePane.vue`; how it looks to people is in docs/guide/verifying-claims.md.
 
 ## Context
 

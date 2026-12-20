@@ -2,11 +2,14 @@
 import { computed, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import { useProjectShell } from "@/components/layout/projectShell";
 import type { PdfSelection } from "@/components/pdf/selection";
 import PdfDraftActions from "@/components/editor/pdf/PdfDraftActions.vue";
 import { highlightLines } from "@/lib/annotations/review";
 import type { DraftKind } from "@/lib/annotations/store";
 import type { VerifyItem } from "@/lib/annotations/types";
+import DocumentLegend from "./DocumentLegend.vue";
+import { useDocumentMarks } from "./useDocumentMarks";
 import { useSentenceMark, type SentenceView } from "./useSentenceMark";
 import { useVerifyPdfDrafts } from "./useVerifyPdfDrafts";
 
@@ -17,13 +20,21 @@ import { useVerifyPdfDrafts } from "./useVerifyPdfDrafts";
  * comment / link claim / suggest edit as in the editor's PDF (useVerifyPdfDrafts); the form opens in
  * the Verify view (`drafts.draft`, shown by VerifyView), notices go to `notice`. The PDF takes the
  * height the parent gives the pane (`showPdf` tells VerifyView to give it the free height of its column).
+ * The "document" view (ADR 9) shows the same PDF with every `listed` item marked in its state's colour
+ * (useDocumentMarks) and a legend above it; it needs a PDF with SyncTeX, not a place for the current
+ * item. Pointing at a mark emits `itemHover`, clicking one `itemClick` (the queue selects it).
  */
-const props = defineProps<{ item: VerifyItem; view: SentenceView; projectId: string }>();
-const emit = defineEmits<{ notice: [key: string]; drafted: [] }>();
+const props = defineProps<{ item: VerifyItem; view: SentenceView; projectId: string; listed?: readonly VerifyItem[] }>();
+const emit = defineEmits<{ notice: [key: string]; drafted: []; itemHover: [id: string | null]; itemClick: [id: string] }>();
 const { t } = useI18n();
 const lines = computed(() => (props.item.context ? highlightLines(props.item.context, props.item.anchor.quote) : []));
 const { pdfUrl, synctexUrl, positionsUrl, session, mark, state } = useSentenceMark(toRef(props, "item"), toRef(props, "view"));
 const drafts = useVerifyPdfDrafts({ session, synctexUrl, positionsUrl, flash: (key) => emit("notice", key) });
+const isDocument = computed(() => props.view === "document");
+const doc = useDocumentMarks({
+    session: useProjectShell()?.session ?? computed(() => null), synctexUrl, positionsUrl,
+    listed: () => props.listed ?? [], enabled: () => isDocument.value && !!pdfUrl.value,
+});
 
 async function pick(kind: DraftKind, selection: () => PdfSelection | null, close: () => void) {
     const sel = selection();
@@ -31,25 +42,39 @@ async function pick(kind: DraftKind, selection: () => PdfSelection | null, close
     if (sel && (await drafts.start(kind, sel))) emit("drafted");
 }
 
-const showPdf = computed(() => props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none");
+/** In the Document view the current item is ringed, not filled: its state's colour stays readable. */
+const shownMark = computed(() => (isDocument.value && mark.value ? { ...mark.value, tone: "current" as const } : mark.value));
+const showPdf = computed(() =>
+    isDocument.value ? !!pdfUrl.value && !!synctexUrl.value : props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none",
+);
 defineExpose({ draft: drafts.draft, showPdf });
 </script>
 
 <template>
-    <section class="flex flex-col gap-1.5" data-verify-sentence :data-verify-view="showPdf ? 'pdf' : 'latex'">
+    <section class="flex flex-col gap-1.5" data-verify-sentence :data-verify-view="showPdf ? view : 'latex'">
         <p class="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
             <span class="font-medium uppercase tracking-wide">{{ t("annotations.verify.inContext") }}</span>
             <span class="font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
         </p>
+        <DocumentLegend v-if="showPdf && isDocument" :counts="doc.counts.value" />
         <div v-if="showPdf" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md" data-verify-sentence-pdf>
-            <PdfViewer :kind="`project:${projectId}:verify`" :url="pdfUrl" :active="true" :mark="mark" keep-view>
+            <PdfViewer
+                :kind="`project:${projectId}:verify`"
+                :url="pdfUrl"
+                :active="true"
+                :mark="shownMark"
+                :items="isDocument ? doc.marks.value : undefined"
+                keep-view
+                @item-hover="(id) => emit('itemHover', id)"
+                @item-click="(id) => emit('itemClick', id)"
+            >
                 <template #selection-actions="{ selection, close }">
                     <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => pick(k, selection, close)" />
                 </template>
             </PdfViewer>
         </div>
         <template v-else>
-            <p v-if="view === 'pdf' && state === 'none'" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t("annotations.verify.view.noPdf") }}</p>
+            <p v-if="view !== 'latex' && (state === 'none' || isDocument)" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t("annotations.verify.view.noPdf") }}</p>
             <div v-if="lines.length" class="overflow-x-auto rounded-md bg-muted/50 py-1.5 font-mono text-xs leading-5">
                 <div v-for="l in lines" :key="l.no" class="flex">
                     <span class="w-10 shrink-0 pr-2 text-right text-muted-foreground select-none">{{ l.no }}</span>

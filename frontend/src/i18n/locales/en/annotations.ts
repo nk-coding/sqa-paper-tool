@@ -219,6 +219,8 @@ export default {
             label: "Show the sentence as",
             latex: "LaTeX",
             pdf: "PDF",
+            document: "Document",
+            notInPdf: "{n} not in this PDF",
             noPdf: "No compiled PDF with this sentence yet; showing the LaTeX source.",
         },
     },

@@ -219,6 +219,8 @@ export default {
             label: "Satz zeigen als",
             latex: "LaTeX",
             pdf: "PDF",
+            document: "Dokument",
+            notInPdf: "{n} nicht in diesem PDF",
             noPdf: "Noch kein kompiliertes PDF mit diesem Satz; die LaTeX-Quelle wird gezeigt.",
         },
     },

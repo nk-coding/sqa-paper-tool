@@ -341,8 +341,9 @@ function paintHighlights() {
     const regionOf = (rects: number[][]) => rects.map(cssBox).filter((b): b is Box => !!b);
     itemHits = [];
     for (const it of props.items ?? []) {
-        const cls = `pdf-mark pdf-mark-item pdf-mark-${it.tone}`;
-        const boxes = paintMark({ layer, base, scale: s, info: textInfo, region: regionOf(it.rects), segments: it.segments, exact: it.exact, cls, pad, key: it.key });
+        const look = it.look ? ` pdf-mark-coverage${it.look === "statement" ? " pdf-mark-statement" : ""}` : "";
+        const cls = `pdf-mark pdf-mark-item pdf-mark-${it.tone}${look}`;
+        const boxes = paintMark({ layer, base, scale: s, info: textInfo, region: regionOf(it.rects), segments: it.segments, exact: it.exact, cls, pad, key: it.key, color: it.color });
         for (const box of boxes) itemHits.push({ key: it.key, box });
     }
     showHovered();
@@ -635,8 +636,27 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
 .pdf-mark-item[data-hovered] {
     background: color-mix(in oklch, var(--pdf-mark-tone) 22%, transparent);
 }
+/* Verify's Document view (ADR 9): every listed claim in its state's colour, readable at a glance;
+   an unsupported sentence with a dashed underline. */
+.pdf-mark-item.pdf-mark-coverage {
+    background: color-mix(in oklch, var(--pdf-mark-tone) 20%, transparent);
+    box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--pdf-mark-tone) 70%, transparent);
+}
+.pdf-mark-item.pdf-mark-coverage[data-hovered] {
+    background: color-mix(in oklch, var(--pdf-mark-tone) 32%, transparent);
+}
+.pdf-mark-item.pdf-mark-statement {
+    box-shadow: none;
+    border-bottom: 2px dashed color-mix(in oklch, var(--pdf-mark-tone) 80%, transparent);
+}
 .pdf-page-on-item .pdf-text-layer span {
     cursor: pointer;
+}
+/* The selected item in Verify's Document view: a ring, so its own state colour stays visible. */
+.pdf-mark-current {
+    background: transparent;
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 75%, transparent);
+    z-index: 2;
 }
 .pdf-mark-suggestion {
     --pdf-mark-tone: var(--house-in);

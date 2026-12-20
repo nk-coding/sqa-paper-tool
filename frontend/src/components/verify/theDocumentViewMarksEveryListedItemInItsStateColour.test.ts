@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import type { ItemMark } from "@/components/pdf/mark";
+import { markerLook } from "@/lib/annotations/review";
+import type { Anchor, Claim, VerifyItem } from "@/lib/annotations/types";
+import { STATEMENT_COLOR, coverageCounts, coverageMarks } from "./useDocumentMarks";
+
+/** ADR 9: Verify's Document view marks every listed item in its marker state's colour (a statement
+ *  amber and dashed), names each colour in a legend with its count, and counts what the PDF lacks. */
+const anchor: Anchor = { id: "a", file_id: "f", path: "main.tex", start: 0, end: 5, quote: "Hello", state: "ok", confidence: 1, rel_start: null, rel_end: null };
+const claim = (id: string, status: "unverified" | "verified" | "rejected" | "changed" = "unverified", check: Claim["check"] = null): VerifyItem => ({
+    id, type: "claim", context: null, anchor, kind: "citation", cite_keys: [], status: "unchecked", verdict: null, note: "", evidence: [],
+    updated_at: "", review: { state: status === "changed" ? "verified" : status, status, note: "", by: null, at: null }, check,
+});
+const statement = (id: string): VerifyItem => ({ id, type: "statement", context: null, anchor, sentence: "s", written_via: "token", reason: "", created_at: "" });
+const placed = (key: string): ItemMark => ({ key, pages: [{ page: 1, rects: [[0, 0, 10, 10]] }], segments: ["x"], tone: "claim" });
+
+describe("the Document view in Verify", () => {
+    const doubted = { verdict: "does_not_support" as const, decisive: null, items: [], added: [], checked_at: null, stale: false };
+    const items = [claim("v", "verified"), claim("r", "rejected"), claim("u"), claim("d", "unverified", doubted), claim("c", "changed"), statement("s")];
+
+    it("colours each placed item like its pill in the queue, a statement amber and dashed", () => {
+        const marks = coverageMarks(items.map((i) => placed(i.id)), items);
+        const by = Object.fromEntries(marks.map((m) => [m.key, m]));
+        expect(by.v.color).toBe(markerLook("verified").cssVar);
+        expect(by.r.color).toBe(markerLook("rejected").cssVar);
+        expect(by.u.color).toBe(markerLook("unverified").cssVar);
+        expect(by.d.color).toBe(markerLook("disagrees").cssVar);
+        expect(by.c.color).toBe(markerLook("changed").cssVar);
+        expect(by.s).toMatchObject({ color: STATEMENT_COLOR, look: "statement" });
+        expect(by.v.look).toBe("coverage");
+    });
+
+    it("marks only what the queue lists", () => {
+        const marks = coverageMarks([placed("v"), placed("gone")], items);
+        expect(marks.map((m) => m.key)).toEqual(["v"]);
+    });
+
+    it("counts the listed items per state, the statements, and those the PDF does not place", () => {
+        const counts = coverageCounts(items, new Set(["v", "r", "s"]));
+        expect(counts.states).toEqual([
+            { state: "unverified", n: 1 }, { state: "verified", n: 1 }, { state: "rejected", n: 1 },
+            { state: "changed", n: 1 }, { state: "disagrees", n: 1 },
+        ]);
+        expect(counts.statements).toBe(1);
+        expect(counts.notInPdf).toBe(3);
+    });
+});
