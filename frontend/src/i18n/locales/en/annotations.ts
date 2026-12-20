@@ -176,6 +176,7 @@ export default {
         keepRejected: "Still rejected",
         keepHint: "The sentence is as you reviewed it; confirm your review for the new evidence.",
         numbersCapped: "Partly only because of the number check; the checker found the rest supported.",
+        proposal: { title: "The checker proposes this evidence", page: "p. {n}", add: "Add as evidence", dismiss: "Dismiss" },
         by: "{name}, {when}",
         originalVerified: "Verified in the original by {name} on {when}; not current in this copy",
         originalRejected: "Rejected in the original by {name} on {when}; not current in this copy",

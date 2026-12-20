@@ -42,7 +42,16 @@ checked (*Checked: "…"*):
 It names the **decisive** passage (starred) and gives a short rationale. When a link does not hold
 and the sentence cites papers of the project, the checker looks for a better passage in them and
 links it itself (shown as *linked by the checker*). It never removes evidence and never changes a
-link a person has verified. *Check again now* (the robot) in the Claims area and on a claim card in
+link a person has verified.
+
+**Proposed evidence.** When a link *partly supports* the sentence and no single passage of the cited
+papers supports all of it, the checker looks for a passage that covers the missing part. If that
+passage and the linked evidence together support the sentence, the claim card shows *The checker
+proposes this evidence*, with the passage, its page and the reason; a click on the passage opens it
+in the reader. *Add as evidence* links it like any evidence (the claim is then checked again);
+*Dismiss* drops it, and the checker never proposes or links that passage for this claim again. The
+checker never adds a proposal by itself. Agents see the proposal too and take or dismiss it the same
+way; share-link guests do not see it. *Check again now* (the robot) in the Claims area and on a claim card in
 the editor runs it again on demand: *Checking…* while it runs, then the new verdict, or why the
 check failed.
 

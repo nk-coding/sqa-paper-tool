@@ -245,6 +245,20 @@ def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, v
     decisive = out.get("decisive") or {}
     out["decisive"] = decisive if decisive.get("address") in visible else None
     out["added"] = [a for a in res.get("added") or [] if a in visible]
+    return _proposal_view(out, res, token=text_ok or secrets is not None)
+
+
+PROPOSAL_FOR_TOKENS = ("address", "paper_id", "paper_ref", "item_key", "title", "page")
+
+
+def _proposal_view(out: dict, res: dict, token: bool) -> dict:
+    """The checker's proposal for external callers: agent tokens get where it is (they read the item
+    through the paper tools, capped when confidential), never its text or rationale; guests nothing."""
+    proposal = res.get("proposal")
+    out["proposal"] = ({k: proposal.get(k) for k in PROPOSAL_FOR_TOKENS}
+                       if proposal and token and not out["stale"] else None)
+    if not token:
+        out.pop("dismissed", None)
     return out
 
 

@@ -8,7 +8,12 @@ cannot_judge`` with a short rationale and the decisive item. When the link does 
 verified it and the claim cites papers of the project, it looks for better evidence in them
 (``access.verify``) and attaches what supports the sentence — as its own change
 (``claim_evidence.added_via = 'checker'``, no user). It never removes evidence, and it never touches a
-link a person verified (it records its doubt there).
+link a person verified (it records its doubt there). When the link is only ``partly`` and no item supports
+the sentence alone, an item that supports part of it is judged together with the linked evidence; if the
+two support the sentence, the item becomes ``check_result.proposal`` (the decisive shape plus rationale):
+people and agents add it with one click or call, or dismiss it (:func:`dismiss_proposal`, the address
+goes to ``check_result.dismissed`` and is never proposed or attached again). The checker never adds a
+proposal itself.
 
 Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers, data rows as a
 small table with row numbers, JSON values pretty-printed (each item at most ``MAX_ITEM_CHARS``), HTML
@@ -318,10 +323,15 @@ def _cited_papers(conn, project_id: str, row: dict) -> list[dict]:
     return [p for p in found if p and p["state"] == "ready" and p.get("current_file_id")][:MAX_FIX_PAPERS]
 
 
+Hit = tuple[dict, dict]  # (paper, verify evidence with the judge's rationale)
+
+
 def find_better(text: str, cited: list[dict], have: set[str], background: bool,
-                found: dict[str, list[dict]] | None = None) -> tuple[dict, dict] | None:
-    """(paper, verify evidence) of a cited paper that supports the sentence and is not linked yet.
-    ``found`` (paper id → search hits, :func:`search_cited`) spares the searches."""
+                found: dict[str, list[dict]] | None = None) -> tuple[Hit | None, Hit | None]:
+    """(an item of a cited paper that supports the sentence alone, the first that supports part of it),
+    neither linked yet nor in ``have``. ``found`` (paper id → search hits, :func:`search_cited`) spares
+    the searches."""
+    partial: Hit | None = None
     for paper in cited:
         if background:
             llm_priority.yield_to_turns()
@@ -332,9 +342,37 @@ def find_better(text: str, cited: list[dict], have: set[str], background: bool,
             log.warning("evidence search for a claim failed in %s", paper["ref"], exc_info=True)
             continue
         hits = [e for e in res.get("evidence") or [] if e["address"] not in have]
-        if res.get("label") == "supported" and hits:
-            return paper, {**hits[0], "rationale": res.get("rationale") or ""}
-    return None
+        if not hits:
+            continue
+        hit = (paper, {**hits[0], "rationale": res.get("rationale") or ""})
+        if res.get("label") == "supported":
+            return hit, partial
+        if res.get("label") == "partially" and partial is None:
+            partial = hit
+    return None, partial
+
+
+def _as_item(paper: dict, hit: dict) -> dict:
+    """A verify hit in the shape of linked paper evidence (``evidence.for_claims``)."""
+    return {"type": "paper", "address": hit["address"], "paper_id": str(paper["id"]),
+            "paper_ref": paper["ref"], "item_key": hit["key"], "title": paper.get("title"), "state": "ok",
+            "text": hit.get("quote"),
+            "locator": {"page": hit.get("page"), "rects": hit.get("rects") or []}}
+
+
+def propose(text: str, items: list[dict], partial: Hit, background: bool,
+            context: dict | None) -> dict | None:
+    """The part-supporting item as a proposal when, judged together with the linked evidence, the
+    sentence is supported (``decisive`` shape plus the judge's rationale); else None."""
+    item = _as_item(*partial)
+    try:
+        together = judge(text, [*items, item], background, context)
+    except Exception:  # noqa: BLE001 - no proposal then
+        log.warning("judging a proposal for %s failed", item["address"], exc_info=True)
+        return None
+    if together["verdict"] != "supports":
+        return None
+    return {**_decisive(item), "rationale": together.get("rationale") or ""}
 
 
 def _inputs(project_id: str, claim_id: str) -> dict | None:
@@ -392,7 +430,8 @@ def judge_claim(project_id: str, claim_id: str, *, background: bool = False) -> 
     fixable = data["row"].get("review_state") != "verified"
     wants_fix = (result["verdict"] != "supports" and bool(data["cited"]) and fixable
                  and not result.get("error"))
-    return {"id": claim_id, "data": data, "text": text, "result": result, "wants_fix": wants_fix}
+    return {"id": claim_id, "data": data, "text": text, "result": result, "wants_fix": wants_fix,
+            "context": context}
 
 
 def search_cited(judged: list[dict], background: bool) -> dict[str, dict[str, list[dict]]]:
@@ -427,12 +466,18 @@ def finish_claim(project_id: str, judged: dict, background: bool,
     """Last step: look for better evidence when the link does not hold, then store the result."""
     data, text, result = judged["data"], judged["text"], judged["result"]
     keys, added = list(data["keys"]), []
+    dismissed = list((data["row"].get("check_result") or {}).get("dismissed") or [])
     if judged["wants_fix"]:
-        better = find_better(text, data["cited"], {e["address"] for e in data["items"]}, background, found)
+        have = {e["address"] for e in data["items"]} | set(dismissed)
+        better, partial = find_better(text, data["cited"], have, background, found)
         key = _apply_fix(project_id, judged["id"], result, better) if better else None
         if key:
             keys.append(key)
             added.append(result["decisive"]["address"])
+        elif partial and result["verdict"] == "partly":
+            result["proposal"] = propose(text, data["items"], partial, background, judged.get("context"))
+    if dismissed:
+        result["dismissed"] = dismissed
     result.update(added=added, checked_at=datetime.now(UTC).isoformat(), sentence=text,
                   context_fp=review.context_fingerprint(data["context"]))
     _store(project_id, judged["id"], result, review.fingerprint(data["quote"], keys, data["sentence"]))
@@ -453,6 +498,22 @@ def _store(project_id: str, claim_id: str, result: dict, fp: str) -> None:
             (Jsonb(result), fp, "error" if result.get("error") else _STATUS[result["verdict"]],
              str(claim_id)))
         _ext.publish(conn, project_id, "claims", {"claim_id": str(claim_id), "check": result["verdict"]})
+
+
+def dismiss_proposal(conn, who, claim_id: str) -> dict:
+    """Drop the checker's proposal of a claim; its address is never proposed or attached again. Share-link
+    guests never see proposals, so they cannot dismiss one."""
+    if who.share_link_id:
+        raise AccessError("Share-link guests do not see the checker's proposals", "forbidden", 403)
+    row = claims.claim_row(conn, who.project_id, claim_id)
+    res = dict(row.get("check_result") or {})
+    proposal = res.get("proposal")
+    if not proposal:
+        raise AccessError("The checker proposes no evidence for this claim", "not_found", 404)
+    res.update(proposal=None, dismissed=[*(res.get("dismissed") or []), proposal["address"]])
+    conn.execute("UPDATE claims SET check_result = %s WHERE id = %s", (Jsonb(res), str(claim_id)))
+    _ext.publish(conn, who.project_id, "claims", {"claim_id": str(claim_id)})
+    return {"claim": str(claim_id), "dismissed": proposal["address"]}
 
 
 def due_claims(conn, project_id: str) -> list[str]:

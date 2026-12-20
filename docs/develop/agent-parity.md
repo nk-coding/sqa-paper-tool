@@ -159,6 +159,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper or span of a project source (src:/file: addresses), confidential ones included (share-link guests: never confidential). |
 | Claims | Check links (verdicts), verify queue, review states | tool | projects:read, projects:write | `request_claim_check`, `list_claim_reviews` | Agents request checks and read verdicts and the people's review states. |
 | Claims | Mark a passage as needing evidence (selection menu, optional note); remove a mark (Claims area, key D) | tool | projects:write | `mark_needs_evidence`, `remove_needs_evidence` | Nothing is marked automatically; members and agents set marks and remove them alike. |
+| Claims | Take or dismiss the evidence the checker proposes for a partly claim (claim card) | tool | projects:write | `add_claim_evidence`, `dismiss_checker_proposal` | Taking it is adding evidence; a dismissed item is never proposed or attached again for the claim. |
 | Claims | Verify a claim (verified / rejected with a note) | excluded | – | – | Only humans verify: agents never set a review state (no tool; the route refuses tokens). |
 | Validation | Validation groups, their progress and sign-off log | tool | projects:read | `list_validation_groups` | Counts as in the Claims area; the sign-off status (none, signed, changed) is derived for every reader. |
 | Validation | Create, rename, describe, reorder and delete groups | tool | projects:write | `create_validation_group`, `update_validation_group`, `delete_validation_group` | Agents organise; people verify. |
@@ -194,5 +195,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-98 → tool: 72, REST only: 6, git: 1, excluded: 19, in progress: 0
+99 → tool: 73, REST only: 6, git: 1, excluded: 19, in progress: 0
 <!-- parity:end -->

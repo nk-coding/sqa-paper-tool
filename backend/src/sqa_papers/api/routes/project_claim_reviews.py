@@ -103,6 +103,13 @@ def check_project(who: Who = Depends(COMMENTER)) -> dict:
         return {"job_id": job_id}
 
 
+@router.post("/claims/{claim_id}/check/proposal/dismiss")
+def dismiss_proposal(claim_id: UUID, who: Who = Depends(COMMENTER)) -> dict:
+    """Drop the checker's proposed evidence; it is not proposed again (adding it is add-evidence)."""
+    with access_errors(), db.connection() as conn:
+        return link_check.dismiss_proposal(conn, who, str(claim_id))
+
+
 @router.post("/statements", status_code=201)
 def mark_needs_evidence(body: MarkBody, who: Who = Depends(COMMENTER)) -> dict:
     """Mark a passage as needing evidence; listed in Verify until claims with evidence cover it."""

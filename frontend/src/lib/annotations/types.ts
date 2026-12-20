@@ -202,6 +202,21 @@ export interface LinkCheck {
     numbers?: { matched: string[]; missing: string[] };
     /** "numbers": the judge said supported, a missing number made it partly. */
     capped_by?: "numbers";
+    /** For a partly claim: an item of a cited paper that, with the linked evidence, supports the sentence.
+     *  The checker never adds it; people take it (add evidence) or dismiss it. Agent tokens get no
+     *  quote or rationale, share-link guests no proposal. */
+    proposal?: {
+        address: string;
+        paper_id: string;
+        paper_ref: string;
+        item_key: string;
+        title?: string | null;
+        page?: number | null;
+        quote?: string | null;
+        rationale?: string;
+    } | null;
+    /** Proposals dismissed for this claim (never proposed or attached again). */
+    dismissed?: string[];
     error?: string;
     checked_at: string | null;
     /** The sentence or evidence changed since: a new check is due. */

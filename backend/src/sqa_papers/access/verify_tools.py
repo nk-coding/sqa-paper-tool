@@ -109,6 +109,19 @@ def remove_needs_evidence(conn, viewer: Viewer, statement: str, reason: str = ""
     return _project_result(who, {"statement": statement, "removed": True, "reason": reason})
 
 
+@tool("dismiss_checker_proposal", "projects:write",
+      "Dismiss the evidence the checker proposes for a `partly` claim (`check.proposal` in "
+      "list_claim_reviews: an item that, together with the linked evidence, supports the sentence). "
+      "The checker never proposes or attaches that item again for this claim. To take the proposal "
+      "instead, add it with add_claim_evidence (paper = its address). `reason` is kept in the audit log.")
+def dismiss_checker_proposal(conn, viewer: Viewer, claim: str, reason: str = "") -> Result:
+    from ..writing import link_check
+
+    _row, who = _project(conn, viewer, "commenter")
+    out = link_check.dismiss_proposal(conn, who, claim)
+    return _project_result(who, {**out, "reason": reason})
+
+
 def _brief_mark(mark: dict) -> dict:
     a = mark.get("anchor") or {}
     return {"statement": str(mark["id"]), "path": a.get("path"), "sentence": a.get("quote"),
@@ -174,12 +187,16 @@ def _compact(item: dict) -> dict:
     # where the caller may not see it (confidential evidence, stale results, guests).
     brief = {"verdict": check.get("verdict"), "stale": check.get("stale"),
              "rationale": check.get("rationale"),
-             "decisive": (check.get("decisive") or {}).get("address"), "added": check.get("added")}
+             "decisive": (check.get("decisive") or {}).get("address"), "added": check.get("added"),
+             **({"proposal": check["proposal"]} if check.get("proposal") else {})}
     out = {**base, "evidence": [e["address"] for e in item.get("evidence") or []], "review": item["review"],
            "check": brief if check else None, "created_via": item.get("created_via"),
            "group_id": item.get("group_id")}
     if item["review"]["status"] == "orphaned":
         out["hint"] = "its sentence was deleted: reattach_claim to where the text is now, or delete_claim"
+    elif check.get("proposal"):
+        out["hint"] = ("the checker proposes check.proposal to close the gap: add_claim_evidence with its "
+                       "address if it holds, else dismiss_checker_proposal")
     return out
 
 

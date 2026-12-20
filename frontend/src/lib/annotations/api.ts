@@ -84,6 +84,8 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             /** Run the link checker on this claim now (members; "Check again now"). 409 `orphaned`: the
              *  sentence is gone, nothing to judge. */
             check: (id: string) => post<Claim>(`/claims/${enc(id)}/check`),
+            /** Drop the checker's proposed evidence (taking it is `addEvidence`); it is never proposed again. */
+            dismissProposal: (id: string) => post<{ claim: string; dismissed: string }>(`/claims/${enc(id)}/check/proposal/dismiss`),
         },
         verify: {
             queue: (filter: VerifyFilter = "all") => call<VerifyQueue>("/verify", { query: { filter } }),

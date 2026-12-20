@@ -176,6 +176,7 @@ export default {
         keepRejected: "Weiter abgelehnt",
         keepHint: "Der Satz ist wie geprüft; bestätige deine Prüfung für die neuen Belege.",
         numbersCapped: "Nur wegen der Zahlenprüfung teilweise; den Rest sieht der Prüfer als belegt.",
+        proposal: { title: "Der Prüfer schlägt diesen Beleg vor", page: "S. {n}", add: "Als Beleg hinzufügen", dismiss: "Verwerfen" },
         by: "{name}, {when}",
         originalVerified: "Im Original verifiziert von {name} am {when}; in dieser Kopie nicht aktuell",
         originalRejected: "Im Original abgelehnt von {name} am {when}; in dieser Kopie nicht aktuell",

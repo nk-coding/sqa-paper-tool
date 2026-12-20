@@ -214,6 +214,19 @@ the project's rule at its top and marks every self-verification and self-sign-of
    the project (at most 3), `access.verify.verify` searches each for a supporting sentence; the first
    one not linked yet is attached with `added_via = 'checker'` (no user), the verdict becomes
    `supports` with `previous` kept. The checker never removes evidence.
+   **Proposed evidence.** When the verdict is `partly` and no sentence supports the claim alone, the
+   first sentence the search finds `partially` supporting it (not linked, not dismissed) is judged
+   together with the linked evidence (`link_check.propose`, one more chat call). If the two support
+   the claim, it is stored as `check_result.proposal` (the decisive shape: address, paper, item key,
+   page, rects, quote, plus the rationale of that judgement); nothing is attached. People add it with
+   the ordinary add-evidence route (the fingerprint changes, the claim is checked again), or dismiss
+   it: `POST …/claims/{id}/check/proposal/dismiss` (commenter role up; refused to share-link guests)
+   clears it and appends its address to `check_result.dismissed`, which every later check carries over
+   and leaves out of both the fix and the proposal. Agent tokens read the proposal in
+   `list_claim_reviews` as address, paper ref, item key, title and page only (the text through the
+   paper tools, capped when confidential) and drop it with `dismiss_checker_proposal`; guests get
+   neither proposal nor dismissed list (`review._proposal_view`; guard
+   `test_a_partly_claim_gets_a_proposed_item_that_people_and_agents_take_or_dismiss.py`).
 4. Stores `check_result` (with `context_fp`, `review.context_fingerprint`: the sha256 of the
    sentences before the claim it read as context), `check_fingerprint` (of the sentence it read plus
    the keys after its own additions, so its fix does not make the claim due again) and maps the verdict onto the claim's
@@ -916,6 +929,7 @@ over the static text (what the checker judges).
 `test_verify_agents_can_read_but_never_set_verified.py`,
 `test_verify_queue_shows_callers_only_the_evidence_their_claims_view_allows.py`,
 `test_verify_the_checker_runs_after_linking_and_stores_verdicts.py`,
+`test_a_partly_claim_gets_a_proposed_item_that_people_and_agents_take_or_dismiss.py`,
 `test_the_checker_reads_the_sentences_before_a_claim_and_its_section_as_context_only.py`,
 `test_an_edit_of_a_claims_passage_or_the_context_before_it_makes_only_that_claim_due.py`,
 `test_verify_agent_written_sentences_get_evidence_or_are_flagged.py`,
