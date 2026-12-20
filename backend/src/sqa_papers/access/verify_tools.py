@@ -124,10 +124,13 @@ def _brief_mark(mark: dict) -> dict:
       "the mark's note and who set it). `filter`: open "
       "(default) | unverified | changed | orphaned | rejected | verified | disagrees | unsupported | all; "
       "`ids` limits the items (not the counts) to these claims/statements; `group` (a validation group's id "
-      "or name, or 'none' = ungrouped) limits items and counts to one group. Fix rejected "
+      "or name, or 'none' = ungrouped) limits items and counts to one group; `start_line`/`end_line` (with "
+      "`path`) limit the items to passages that touch these lines, e.g. the paragraph you just edited "
+      "(counts stay those of the path). Fix rejected "
       "ones as their note says (rewrite the sentence or replace_claim_evidence). " + LINK_RULE)
 def list_claim_reviews(conn, viewer: Viewer, filter: str = "open", path: str | None = None,
-                       ids: list[str] | None = None, group: str | None = None) -> Result:
+                       ids: list[str] | None = None, group: str | None = None,
+                       start_line: int | None = None, end_line: int | None = None) -> Result:
     from ..writing import groups, verify_queue
 
     _row, who = _project(conn, viewer, manuscript=False)
@@ -137,10 +140,24 @@ def list_claim_reviews(conn, viewer: Viewer, filter: str = "open", path: str | N
         raise AccessError(f"at most {verify_queue.MAX_IDS} ids", "invalid", 422)
     if group and group != "none":
         group = str(groups.group_row(conn, who.project_id, group)["id"])
+    if (start_line is not None or end_line is not None) and not path:
+        raise AccessError("start_line and end_line need a path", "invalid", 422)
     out = verify_queue.queue(conn, who.project_id, external=viewer.external,
                              guest=hides_confidential(viewer), flt=filter, path=path, ids=ids, group=group)
+    items = [i for i in out["items"] if _on_lines(i, start_line, end_line)]
     return _project_result(who, {"filter": filter, "counts": out["counts"],
-                                 "items": [_compact(i) for i in out["items"]]})
+                                 "items": [_compact(i) for i in items]})
+
+
+def _on_lines(item: dict, start: int | None, end: int | None) -> bool:
+    """Whether the item's passage touches lines ``start``–``end`` (1-based, inclusive; open ends)."""
+    if start is None and end is None:
+        return True
+    ctx = item.get("context") or {}
+    first, last = ctx.get("line"), ctx.get("end_line") or ctx.get("line")
+    if first is None:  # orphaned: no place in the file
+        return False
+    return (start is None or last >= start) and (end is None or first <= end)
 
 
 def _compact(item: dict) -> dict:
