@@ -182,11 +182,49 @@ def _strip_text(res: dict) -> dict:
     return out
 
 
+QUOTE_RUN = 6  # words in a row a filtered rationale may not share with confidential evidence
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", latex.strip_cites(text or "").lower())
+
+
+def quotes_none_of(text: str, secrets: list[str]) -> bool:
+    """Whether ``text`` shares no run of ``QUOTE_RUN`` words with any of ``secrets`` (case, punctuation
+    and LaTeX citations ignored; a shorter secret of three words or more counts when quoted whole): a
+    checker rationale that passes quotes no confidential evidence."""
+    words = _words(text)
+    for secret in secrets:
+        w = _words(secret)
+        n = min(QUOTE_RUN, len(w))
+        if n < 3:
+            continue
+        runs = {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+        if runs & {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}:
+            return False
+    return True
+
+
+def _filtered(res: dict, stripped: dict, claim_text: str, secrets: list[str]) -> dict:
+    """``stripped`` with the checker's rationale (and the part it checked) back, for an agent token on a
+    claim with confidential evidence, when they quote none of it (the part checked: only when it is the
+    claim's own words)."""
+    out = dict(stripped)
+    if res.get("rationale") and quotes_none_of(res["rationale"], secrets):
+        out["rationale"] = res["rationale"]
+    checked = re.sub(r"\[cite:[^\]]*\]", " ", str(res.get("checked") or ""))
+    if _words(checked) and " ".join(_words(checked)) in " ".join(_words(claim_text)):
+        out["checked"] = res["checked"]
+    return out
+
+
 def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, visible: set[str],
-                text_ok: bool) -> dict | None:
+                text_ok: bool, secrets: list[str] | None = None, claim_text: str = "") -> dict | None:
     """The checker's result for a view: members everything; external callers only what concerns
     evidence they see (``visible``), and the rationale and decisive quote only when ``text_ok`` (agent
-    tokens on claims without confidential evidence; never guests) and the result is current."""
+    tokens on claims without confidential evidence; never guests) and the result is current. An agent
+    token on a claim with confidential evidence (``secrets``: that evidence's text) gets the rationale
+    only when it quotes none of it (``quotes_none_of``), never the decisive quote."""
     res = row.get("check_result")
     if not res:
         return None
@@ -195,7 +233,12 @@ def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, v
     if not external:
         return out
     # A stale result may speak about evidence that has gone since (perhaps confidential): no text then.
-    out = out if text_ok and not out["stale"] else _strip_text(out)
+    if text_ok and not out["stale"]:
+        pass
+    elif secrets is not None and not out["stale"]:
+        out = _filtered(out, _strip_text(out), claim_text, secrets)
+    else:
+        out = _strip_text(out)
     out["items"] = [i for i in out.get("items") or [] if i.get("address") in visible]
     if "vision" in out:
         out["vision"] = [i for i in out["vision"] or [] if i.get("address") in visible]
@@ -205,14 +248,36 @@ def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, v
     return out
 
 
+def confidential_texts(conn, claim_ids: list[str]) -> dict[str, list[str]]:
+    """claim id → the text of its evidence from papers its project holds confidentially (for the filter
+    of ``_filtered``; never returned to anyone)."""
+    if not claim_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT e.claim_id, coalesce(i.text, e.quote) AS text FROM claim_evidence e "
+        "JOIN claims c ON c.id = e.claim_id "
+        "LEFT JOIN project_papers pp ON pp.project_id = c.project_id AND pp.paper_id = e.paper_id "
+        "LEFT JOIN items i ON i.file_id = e.file_id AND i.key = e.item_key "
+        "WHERE e.claim_id = ANY(%s::uuid[]) AND coalesce(pp.confidential, true)",
+        (list(claim_ids),)).fetchall()
+    out: dict[str, list[str]] = {i: [] for i in claim_ids}
+    for r in rows:
+        out[str(r["claim_id"])].append(r["text"] or "")
+    return out
+
+
 def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False, guest: bool = True) -> None:
     """Add ``review`` and ``check`` to the claim dicts ``out`` (same order as the DB ``rows``).
 
     Agent tokens (``external``, not ``guest``) get the checker's rationale for claims whose evidence
-    is all non-confidential (they read those papers whole anyway and must learn why a link fails);
+    is all non-confidential (they read those papers whole anyway and must learn why a link fails), and
+    for claims with confidential evidence when it quotes none of that evidence (``quotes_none_of``);
     guests never get it."""
     anchors = {str(r["anchor_id"]): c.get("anchor") or {} for r, c in zip(rows, out, strict=True)}
     now_of = current(conn, rows, anchors)
+    secret = {} if guest or not external else confidential_texts(
+        conn, [str(r["id"]) for r, c in zip(rows, out, strict=True)
+               if any(e.get("confidential") for e in c.get("evidence") or [])])
     people = _people(conn, {r.get("reviewed_by") for r in rows})
     for row, claim in zip(rows, out, strict=True):
         orphaned = (claim.get("anchor") or {}).get("state") == "orphaned"
@@ -229,7 +294,9 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
             "at": row.get("reviewed_at"), "self": bool(row.get("review_self")),
             "rule": row.get("review_rule"),
             "original": row.get("review_original")})  # a copy's: reviewed in the original, never current
-        claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok))
+        claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok,
+                                              secret.get(str(row["id"])) if not guest else None,
+                                              (claim.get("anchor") or {}).get("quote") or ""))
 
 
 def require_person(who: Who) -> None:

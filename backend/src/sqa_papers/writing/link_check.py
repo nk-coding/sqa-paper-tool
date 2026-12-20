@@ -69,11 +69,14 @@ Answer with one JSON object and nothing else:
 {"label": "supported" | "partially" | "refuted" | "not_found",
  "checked": "<the words of the claim you judged, verbatim>",
  "evidence": ["<item key>", ...],
- "rationale": "<one or two sentences: what the items say and what is missing>"}
+ "rationale": "<one or two sentences: which part which item (by key) states, which part none states>"}
 - supported: the items state what the checked part says (paraphrase is fine; numbers must match).
 - partially: some of it is stated, other parts are missing, weaker or narrower.
-- refuted: the items contradict it.
+- refuted: the items state the opposite of the checked part. A detail the claim does not mention, or one
+  about something else, is missing information, not a contradiction; when you answer refuted, the
+  rationale names the item and the words of the claim it contradicts and says why they cannot both hold.
 - not_found: the items do not address it.
+In the rationale refer to items by their key and paraphrase them; do not copy their sentences.
 List the decisive item first. Keys exactly as given in brackets, at most 3.
 The user message may give, before the CLAIM, the SECTION it stands in, the CONTEXT before it in its
 paragraph and the whole SENTENCE when the claim is only part of it. Use them only to understand the

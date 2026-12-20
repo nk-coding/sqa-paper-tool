@@ -298,13 +298,20 @@ tools' answers — comes from `claims.list_claims` with the caller's view `claim
 | Caller | Confidential evidence | Item text and evidence notes | Checker rationale and decisive quote |
 |---|---|---|---|
 | member | yes | yes | yes |
-| agent token | yes: link, cite, see, remove | text of open papers only (confidential ones as address + locator); no notes (free text that may quote any paper) | only for claims whose evidence is all open, and only while the result is current |
+| agent token | yes: link, cite, see, remove | text of open papers only (confidential ones as address + locator); no notes (free text that may quote any paper) | rationale: for claims whose evidence is all open, and for claims with confidential evidence when it quotes none of it; only while the result is current. Decisive quote: only when all evidence is open |
 | share-link guest | never (not listed, attach/remove answer 404) | no | never |
 
 Why tokens get the rationale: the external agent works with the checker — it must learn why a link
 fails to fix it — and for open papers it may read the whole paper anyway. The rationale is model text
-written over all of a claim's evidence, so a claim with confidential evidence (or a stale result that
-may describe evidence that has gone since) keeps it back. Confidential item text reaches tokens only
+written over all of a claim's evidence. For a claim with confidential evidence a token gets it only
+when it quotes none of that evidence (`review.quotes_none_of`: no run of six words in a row, case,
+punctuation and citations ignored, or a shorter item quoted whole, appears in a confidential item's
+text; 2026-12-20): without it a `partly` on several items is not actionable for the agent, while the
+judge is told to name items by key and paraphrase, so the rationale says which part which item states
+and which part none does. The decisive quote, the items' own rationales and vision descriptions stay
+back, and a stale result (that may describe evidence that has gone since) keeps everything back.
+The validation report, which leaves the house, keeps the stricter rule (no rationale when anything
+was withheld). Confidential item text reaches tokens only
 through the capped, budgeted paper tools; the simple, consistent choice for claim views is address +
 locator, not a second capped channel. The checker's decisive item and `added` addresses appear only
 when that evidence is in the caller's view. The legacy `verdict` of the manual verify (quotes from any

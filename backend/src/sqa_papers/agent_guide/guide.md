@@ -225,7 +225,9 @@ changed span makes the claim `changed` (re-review), a span whose lines are gone 
 Images are cited by a rectangle in pixels, `src:<key>#rect:x0,y0,x1,y1`; the checker judges them only
 when the server has a vision model, otherwise people do (`cannot_judge` "images are verified by
 people"). Verdict labels and evidence addresses
-are always shown; the checker's rationale only for claims whose evidence is all non-confidential.
+are always shown; the checker's rationale for claims whose evidence is all non-confidential, and for
+claims with confidential evidence when it quotes none of that evidence (otherwise it is left out:
+ask a member to read it in Verify).
 
 ## The project's sources
 

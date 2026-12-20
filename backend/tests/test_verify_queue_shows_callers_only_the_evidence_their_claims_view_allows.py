@@ -1,8 +1,10 @@
 """Guard: the Verify queue and the agents' claim reviews never widen what a caller may see. They show
 exactly the evidence the caller's claims view shows (share-link guests: no confidential papers; agent
 tokens: all of them, text only of open ones), the checker's decisive item only when that evidence is
-visible, never the checker's rationale or quotes to guests, and to agent tokens only for claims whose
-evidence is all non-confidential (decision 2026-12-11). Only members run the internal checker."""
+visible, never the checker's rationale or quotes to guests, and to agent tokens only for current results
+of claims whose evidence is all non-confidential (decision 2026-12-11; a rationale that quotes no
+confidential evidence: test_tokens_read_a_checker_rationale_on_confidential_evidence_only_when_it_quotes_
+none_of_it.py). Only members run the internal checker."""
 # ruff: noqa: F811
 
 import pytest
