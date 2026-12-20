@@ -105,7 +105,9 @@ after changes and fix every error get_project_diagnostics reports. Never mark cl
   `EXTERNAL_MAX_SENTENCES` (10) sentences / `EXTERNAL_MAX_CHARS` (4000) characters, counted against a
   per-user, per-paper budget of `EXTERNAL_BUDGET_CHARS_PER_PAPER` (20000) characters in 24 h, and
   never as PDF or full text: the platform guarantees they never leave in whole. `sqa-refs.bib` read
-  as a file and git clones leave them out; the compiled PDF cites them (deliberately).
+  as a file and git clones keep the entry of one whose DOI or arXiv id is confirmed (published
+  metadata, so your local build resolves it) and leave out the others; the compiled PDF cites them
+  all (deliberately).
 - **Uploads**: 120 per user and hour across all tokens; **verification**: `VERIFY_PER_HOUR`; compiles
   below the editor role are rate-limited like in the UI.
 - **Owner decisions stay with people** (members, links, tokens, archiving), and only people verify

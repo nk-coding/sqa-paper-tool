@@ -42,8 +42,10 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   holds non-confidentially: full text, PDF and figures, no caps or budget. A confidential project
   paper: only capped excerpts (`EXTERNAL_MAX_SENTENCES`, `EXTERNAL_MAX_CHARS`, per-user per-paper
   24 h budget) and single figures/tables; no PDF, no full text, nothing that reassembles it. Every
-  token call is written to `audit_log`. Share-link guests never see confidential papers; git clones,
-  zips and `sqa-refs.bib` stay without them (the compiled PDF/log may cite them, deliberately). An
+  token call is written to `audit_log`. Share-link guests never see confidential papers. The
+  `sqa-refs.bib` that leaves the platform (git clones, zips, token reads) carries a confidential paper's
+  entry only once its DOI/arXiv id is confirmed (published metadata, 2026-12-20, `refs.left_out`;
+  guests' own copies never); the compiled PDF/log may cite them, deliberately. An
   uploaded PDF without a confirmed public identifier starts confidential (identifiers found inside
   the PDF are only suggestions), and so does a paper an agent token adds without uploading its PDF
   itself; only members flip the flag.

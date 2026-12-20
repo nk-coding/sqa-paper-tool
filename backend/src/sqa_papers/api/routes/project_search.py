@@ -1,7 +1,7 @@
 """Project-wide search (viewer) and replace (editor) for the editor's search panel.
 
 See ``projects.search`` for the matching rules and limits. Tokens and guests search
-sqa-refs.bib without the entries of confidential papers. A replace publishes a ``files``
+sqa-refs.bib as it leaves the platform (``writing.refs.left_out``). A replace publishes a ``files``
 event (``action: "replaced"``); the text itself reaches open editors as live updates.
 """
 
@@ -51,9 +51,9 @@ class ReplaceBody(BaseModel):
         return S.Target(files=files, expected=expected, match_from=self.match_from)
 
 
-def _search(pid: str, query: S.Query, external: bool) -> dict:
+def _search(pid: str, query: S.Query, who: Who) -> dict:
     with db.connection() as conn:
-        return agent.search_files(conn, pid, query, external=external)
+        return agent.search_files(conn, pid, query, external=who.is_external, guest=who.hides_confidential)
 
 
 def _replace(pid: str, body: ReplaceBody, target: S.Target, viewer: ProjectViewer) -> dict:
@@ -68,7 +68,7 @@ async def search_project(project_id: UUID, q: str, regex: bool = False, case: bo
     """Matches grouped by file (offsets in UTF-16 code units, lines 1-based), capped."""
     query = S.Query(q=q, regex=regex, case=case, word=word, include=include, exclude=exclude)
     try:
-        return await run_in_threadpool(_search, str(project_id), query, Who.of(viewer).is_external)
+        return await run_in_threadpool(_search, str(project_id), query, Who.of(viewer))
     except ProjectError as exc:
         raise api_error(exc.status, exc.detail, exc.code) from exc
 

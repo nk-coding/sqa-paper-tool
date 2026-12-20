@@ -245,7 +245,8 @@ The editor's search panel ([user guide](../guide/writing-search)) calls
   panel searches again. Each file gets one `ydocs.service.apply_edits` call with the expected
   text at every offset, so live editors receive the edits and anchors on untouched text survive.
   Generated files are skipped (`skipped`); a `files` event (`action: "replaced"`) follows.
-- External callers (tokens, guests) search `sqa-refs.bib` without confidential entries.
+- External callers search `sqa-refs.bib` as it leaves the platform: tokens without the confidential
+  papers that have no confirmed DOI/arXiv id, guests without any confidential paper (`refs.left_out`).
 - The panel's UX follows mdeo-cloud's workbench search panel (EPL-2.0) and VS Code; it was
   reimplemented, no code copied (credited in `results.ts` and `ProjectSearch.vue`).
 

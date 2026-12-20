@@ -52,7 +52,8 @@ Share-link guests (whether or not they are signed in) and [agent tokens](./agent
 - **No paper text through claims**: they see a claim's status and its evidence as addresses
   and page positions, but not the item text or the verdict, and cannot run *Verify against the
   evidence* or *Suggest evidence* ([Claims](./writing-claims#guests-and-agent-tokens)).
-- **Downloads** (ZIP) by a guest or token leave confidential papers out of `sqa-refs.bib`.
+- **Downloads** (ZIP) by a guest leave confidential papers out of `sqa-refs.bib`; a token's keep
+  the entries of confidential papers whose DOI or arXiv id is confirmed (see *Clones* below).
   Compiles inside the platform always use the complete file, so the PDF is the same for
   everyone.
 
@@ -69,8 +70,11 @@ Every project is also a git repository. You can clone it, work locally, and push
   plain URL with user name `share` and the share token as password. View and comment links
   fetch, edit links push.
 
-**Clones leave the platform.** Every git clone, by members too, contains `sqa-refs.bib` without
-the entries of confidential papers and `.sqa/claims.json` without their evidence. Pushing such a
+**Clones leave the platform.** Every git clone, by members too (and by share links), contains
+`sqa-refs.bib` without the entries of confidential papers that have no confirmed DOI or arXiv id, and
+`.sqa/claims.json` without any confidential paper's evidence. A confidential paper with a confirmed DOI
+or arXiv id keeps its entry: that is published metadata, and a build outside the platform needs it
+(its PDF and text stay in the platform). Pushing such a
 file back removes nothing: entries and evidence that were left out stay in the project. Clones
 and ZIP downloads hold only the project's own files: the PDFs of the literature, confidential or
 not, stay in the platform and are never part of either.

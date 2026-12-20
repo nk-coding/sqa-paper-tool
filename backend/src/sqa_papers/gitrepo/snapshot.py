@@ -2,8 +2,9 @@
 
 The tree is built from ``projects.materialize.files`` (all text + binary files, generated
 ones included) plus ``.sqa/claims.json`` from ``writing.sidecar.export_claims``. Clones leave the
-platform, so the tree is the external view: ``sqa-refs.bib`` without confidential papers
-(``writing.refs.external_files``) and the sidecar without their evidence. A commit is
+platform, so the tree is the external view: ``sqa-refs.bib`` without the confidential papers that
+have no confirmed public identifier (``writing.refs.external_files``, ``left_out``) and the sidecar
+without any confidential paper's evidence. A commit is
 made only when that tree differs from main's tree. Authors are the users whose live edits
 since the last snapshot are included (first editor = author, the rest ``Co-authored-by``);
 the committer is always "SQA Paper Tool".
@@ -24,7 +25,7 @@ EMAIL_DOMAIN = "users.sqa-paper-tool.invalid"
 
 
 def collect(conn, project_id) -> dict[str, bytes]:
-    """``{path: bytes}`` of the live project as it should appear in git (confidential papers left out)."""
+    """``{path: bytes}`` of the live project as it should appear in git (the external view)."""
     materialize = bridge.required("sqa_papers.projects.materialize")
     live = materialize.files(conn, str(project_id))
     refs = bridge.optional("sqa_papers.writing.refs")

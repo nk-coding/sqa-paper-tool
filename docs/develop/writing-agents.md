@@ -74,6 +74,14 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   (address and locator; the text only through the capped paper tools), evidence of open papers comes
   with text, and evidence notes stay internal for every paper. Guests keep the view described above
   ([claim verification](./claim-verification#visibility)).
+  *Since 2026-12-20 (docs/PLAN.md §10)* the external `sqa-refs.bib` of tokens, git and downloads keeps
+  the entry of a confidential paper whose public identifier is confirmed (`papers.doi`/`arxiv_id`,
+  `project_papers.has_public_identifier`; identifiers suggested from inside a PDF do not count):
+  published metadata, and a deployed agent's local build showed `[?]` for it. `refs.left_out` decides
+  (`external_bib(guest=…)`, header reason `WHY_UNCONFIRMED`); `GET /bib` for tokens lists those keys.
+  Share-link guests' raw route, ZIP and search still leave out every confidential paper
+  (`WHY_GUEST`); a share link's git clone is the one tree, so it carries the confirmed entries too
+  (guard `test_a_confidential_paper_with_a_public_identifier_keeps_its_entry_in_exported_bibs.py`).
 
 ## Anchors, comments, claims, suggestions
 

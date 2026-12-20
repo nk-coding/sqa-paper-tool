@@ -91,7 +91,9 @@ tokens: non-confidential project papers; share-link guests: never), `access.budg
   (`visibility.hides_confidential`).
 - The compiled manuscript PDF and its log may contain confidential bibliography entries; that is
   deliberate (the manuscript is the project's own output). Git clones, zip downloads and
-  `sqa-refs.bib` read as a file stay the external view without them.
+  `sqa-refs.bib` read as a file stay the external view: without the confidential papers that have no
+  confirmed DOI/arXiv id (with one, the entry is published metadata and stays, 2026-12-20; guests' own
+  copies leave out every confidential paper; `writing.refs.left_out`).
 - New uploads: `project_papers.starts_confidential` — a PDF without a public identifier (DOI,
   arXiv id) starts confidential; papers a member adds by identifier start open, papers a token adds
   without uploading their PDF itself confidential (a member's later upload keeps them so; the token's

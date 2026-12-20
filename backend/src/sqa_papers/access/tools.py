@@ -589,7 +589,8 @@ def read_project_file(conn, viewer: Viewer, path: str, start_line: int = 1,
 
     _row, who = _project(conn, viewer)
     return _project_result(who, agent.read_lines(conn, who.project_id, path, start_line, end_line,
-                                                 external=viewer.external))
+                                                 external=viewer.external,
+                                                 guest=visibility.hides_confidential(viewer)))
 
 
 @tool("write_project_file", "projects:write",

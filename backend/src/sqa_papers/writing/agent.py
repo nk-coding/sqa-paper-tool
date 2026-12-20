@@ -26,14 +26,15 @@ def list_files(conn, project_id: str) -> list[dict]:
 
 
 def read_lines(conn, project_id: str, path: str, start_line: int | None = None,
-               end_line: int | None = None, *, external: bool = False) -> dict:
+               end_line: int | None = None, *, external: bool = False, guest: bool = False) -> dict:
     """Lines ``start_line..end_line`` (1-based, inclusive) of a text file, capped.
 
-    ``external`` (agent tokens): sqa-refs.bib without confidential papers (``refs.visible_text``)."""
+    ``external`` (agent tokens), ``guest`` (share-link guests): sqa-refs.bib as it leaves the platform
+    (``refs.visible_text``)."""
     from . import refs
 
     row = P.text_file(conn, project_id, path=path)
-    text = refs.visible_text(conn, project_id, row, external=external)
+    text = refs.visible_text(conn, project_id, row, external=external, guest=guest)
     lines = text.split("\n")
     first = max(1, int(start_line or 1))
     last = min(len(lines), int(end_line or len(lines)), first + MAX_LINES - 1)
@@ -113,15 +114,16 @@ def _line_hits(matches, text: str):
         yield line, text[text.rfind("\n", 0, at) + 1:end if end >= 0 else len(text)]
 
 
-def search_files(conn, project_id: str, query, *, external: bool) -> dict:
+def search_files(conn, project_id: str, query, *, external: bool, guest: bool = False) -> dict:
     """The search panel's search (``projects.search``: plain/regex, case, word, globs), grouped by file.
-    ``external`` (tokens, guests): sqa-refs.bib without the entries of confidential papers."""
+    ``external`` (tokens), ``guest`` (share-link guests): sqa-refs.bib as it leaves the platform
+    (``refs.visible_text``)."""
     from ..projects import search as S
     from . import refs
 
     pid = str(project_id)
     return S.search(_ext.store().list_files(conn, pid), query,
-                    lambda row: refs.visible_text(conn, pid, row, external=external))
+                    lambda row: refs.visible_text(conn, pid, row, external=external, guest=guest))
 
 
 def replace_files(conn, project_id: str, query, replacement: str, actor, target) -> dict:

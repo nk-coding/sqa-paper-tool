@@ -135,7 +135,8 @@ applied **directly** to the live document (no review step), attributed to the to
 `token`) and land in the project's git history. Every call is audited with its `project_id`.
 Project text is the user's own writing and is not charged against the paper budget; claim
 evidence is returned as addresses only (no paper text, no evidence notes: those are internal), and
-confidential papers stay out of `sqa-refs.bib` as `read_project_file` and a git clone return it.
+`sqa-refs.bib` as `read_project_file` and a git clone return it leaves out confidential papers without a
+confirmed DOI or arXiv id (one with it keeps its entry, so a local build resolves its `\cite`).
 Evidence can only name items of the project's papers or spans of its sources (`src:…`, `file:…`).
 
 | Tool | Scope | Arguments | Returns |
@@ -393,7 +394,8 @@ returns `git_clone_url` (`<base>/git/<slug>.git`); the user name is the token's 
 the token (scope `git`). Keep the token out of `.git/config`, e.g. with a credential helper that
 reads it from the environment. A push is merged three-way into the live documents, so concurrent
 edits survive; a non-fast-forward push is rejected (pull first). Every clone or fetch snapshots the
-live state first. Clones leave confidential papers out of `sqa-refs.bib`.
+live state first. Clones leave confidential papers without a confirmed DOI or arXiv id out of
+`sqa-refs.bib`.
 
 ## REST mirror
 

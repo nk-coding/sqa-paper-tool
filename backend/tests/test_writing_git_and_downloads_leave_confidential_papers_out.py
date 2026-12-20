@@ -1,6 +1,9 @@
 """Guard: confidential papers never leave the platform through the git projection or downloads.
-The committed ``sqa-refs.bib`` omits their entries (its header says how many and why) and
-``.sqa/claims.json`` omits their evidence; a push never removes that evidence and cannot attach any.
+The committed ``sqa-refs.bib`` omits the entries of those without a confirmed public identifier (its
+header says how many and why; with one, the entry is published metadata and stays in, guard
+``test_a_confidential_paper_with_a_public_identifier_keeps_its_entry_in_exported_bibs.py``) and
+``.sqa/claims.json`` omits every confidential paper's evidence; a push never removes that evidence and
+cannot attach any.
 Tokens and guests read the same filtered bib through the raw route and the zip download; members and
 compiles keep the full file. Clones and zips carry only the project's own files: the PDFs of the
 literature (confidential or not) live in the paper store and never appear in either."""

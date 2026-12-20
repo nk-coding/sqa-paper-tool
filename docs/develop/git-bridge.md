@@ -17,8 +17,9 @@ value as a check), never a working tree:
 
 - content: every text and binary file from `projects.materialize` (generated ones included)
   plus `.sqa/claims.json` from `writing.sidecar.export_claims`. Clones leave the platform, so the
-  tree is the external view: `sqa-refs.bib` without confidential papers
-  (`writing.refs.external_files`) and the sidecar without their evidence;
+  tree is the external view: `sqa-refs.bib` without the confidential papers that have no confirmed
+  DOI/arXiv id (`writing.refs.external_files`, `left_out`; with one the entry is published metadata and
+  stays, so a clone builds) and the sidecar without any confidential paper's evidence;
 - a commit only when the tree differs from main's;
 - author: the first user with live edits since the last snapshot, the others as
   `Co-authored-by` trailers (guests have no user and are not named); committer

@@ -31,7 +31,7 @@ class PaperBibtex(BaseModel):
 @router.get("/bib")
 def bibliography(who: Who = Depends(VIEWER)) -> list[dict]:
     with access_errors(), db.connection() as conn:
-        return refs.entries(conn, who.project_id, hide_confidential=who.is_external)
+        return refs.entries(conn, who.project_id, external=who.is_external, guest=who.hides_confidential)
 
 
 @router.post("/bib/add")

@@ -1,6 +1,8 @@
 """Guard: confidential papers stay in the managed bibliography (members compile with it), but agent
-tokens never see them in sqa-refs.bib read through the tools or in ``GET /bib``, and cannot run the
-uncapped internal verification. As claim evidence tokens may use them (decision 2026-12-11), but get
+tokens never see those without a confirmed public identifier in sqa-refs.bib read through the tools or
+in ``GET /bib`` (with one, the entry is published metadata and shows, guard
+``test_a_confidential_paper_with_a_public_identifier_keeps_its_entry_in_exported_bibs.py``), and cannot
+run the uncapped internal verification. As claim evidence tokens may use them (decision 2026-12-11), but get
 their item text only through the capped paper tools: claim views show it as address and locator."""
 # ruff: noqa: F811
 

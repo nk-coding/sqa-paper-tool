@@ -194,13 +194,19 @@ def add_by_sha(conn, project_id: str, sha256: str, *, user_id: str | None, by_ag
     return None
 
 
+def has_public_identifier(paper: dict) -> bool:
+    """A confirmed public identifier: the paper's ``doi`` or ``arxiv_id`` (it was added by it, or the
+    project entered it). Identifiers found inside a PDF stay suggestions (``metadata.suggested``, ADR 3
+    §2) and never count."""
+    return bool(paper.get("doi") or paper.get("arxiv_id"))
+
+
 def starts_confidential(paper: dict) -> bool:
     """The upload rule. Decision 2026-12-11 (docs/PLAN.md §10): an uploaded PDF without a confirmed public
-    identifier (DOI, arXiv id the project entered) starts confidential, so an unpublished manuscript is
-    never handed whole to agent tokens by default. Identifiers found inside a PDF are not confirmed (ADR 3
-    §2). A member's paper added by identifier starts open, an agent token's confidential (2026-12-18,
-    :func:`link`). Members toggle it."""
-    return not (paper.get("doi") or paper.get("arxiv_id"))
+    identifier (:func:`has_public_identifier`) starts confidential, so an unpublished manuscript is
+    never handed whole to agent tokens by default. A member's paper added by identifier starts open, an
+    agent token's confidential (2026-12-18, :func:`link`). Members toggle it."""
+    return not has_public_identifier(paper)
 
 
 def _hold(conn, project_id: str, paper: dict, created: bool, *, user_id: str | None, source: str,
