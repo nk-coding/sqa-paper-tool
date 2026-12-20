@@ -1,11 +1,11 @@
 /**
- * What every annotation view (review margin, claims overview, references tab, toggle) needs:
+ * What every annotation view (review margin, Claims area, references tab, toggle) needs:
  * the editor context, the shared store (attached for the view's lifetime), the user's
  * rights, revealing an annotation in its file, opening evidence in the related-work reader,
  * project events, scrolling to the focused row, a guarded runner for API calls and the
  * re-attach / confirm-position actions of items whose anchor moved. Owner: R5.
  *
- * Needs EDITOR_CTX: the project shell provides it for the editor and for Related work.
+ * Needs EDITOR_CTX: the project shell provides it for the editor, Related work and the Claims area.
  */
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import { useRouter } from "vue-router";

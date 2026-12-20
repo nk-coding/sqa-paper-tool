@@ -44,7 +44,7 @@ test("every top bar stays one line, inside its bar and without overlaps, from 76
     const { id } = await apiProject(api, uniq("A rather long project title that does not fit"), { "main.tex": MAIN });
     const paper = await readySamplePaper(api, id);
     await openProject(page, id, "Hello.");
-    const routes = [`/p/${id}/files`, `/p/${id}/related/${paper.id}`, `/p/${id}/related`, `/p/${id}/sources`, `/p/${id}/verify`, `/p/${id}/chat`, "/"];
+    const routes = [`/p/${id}/files`, `/p/${id}/related/${paper.id}`, `/p/${id}/related`, `/p/${id}/sources`, `/p/${id}/claims`, `/p/${id}/chat`, "/"];
     const problems: string[] = [];
     for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 800 });

@@ -57,12 +57,12 @@ can provide evidence.
 
 ## Verification
 
-A person checks each claim (verified / rejected with a note) in the **Verify mode**; an automatic
+A person checks each claim (verified / rejected with a note) in the **Claims area**; an automatic
 checker judges every link first. See [Verifying claims](./verifying-claims).
 
-*Check again now* (the robot button on a claim card in the review margin and in the claims list)
+*Check again now* (the robot button on a claim card in the review margin and in the Claims area)
 runs that checker on this claim at once, even when nothing changed. The card shows *Checking…*,
-then the checker's verdict and rationale (and the Verify view shows the same); when the check
+then the checker's verdict and rationale (and the Claims area shows the same); when the check
 cannot run it says why on the card, for example when the sentence was deleted (re-attach the claim
 first) or your hourly allowance of model calls is used up. The checker also runs by itself a few
 seconds after every change to the sentence or its evidence. The claim's status follows the
@@ -96,11 +96,11 @@ or *Suggest evidence* and do not see the project agent's reasons for its suggest
   papers only as address and page position — their text reaches agents only through the capped,
   budgeted and logged agent tools.
 
-## Unlinked citations
+## Citations without claim
 
-In the Claims tab, below the claims, *Unlinked citations* lists every `\cite` site without a claim, with its
-sentence. *Create claim* turns the sentence into a citation claim in one click and suggests
-evidence for it.
+In the [Claims area](./verifying-claims#citations-without-claim), the filter *Citations without claim*
+lists every `\cite` site without a claim, with its sentence. It only lists; *Create claim* turns the
+sentence into a citation claim in one click and suggests evidence for it.
 
 ## Orphaned claims
 
@@ -118,13 +118,13 @@ it dashed, and the focused card shows *approximate position · NN %* with two bu
 A claim becomes **orphaned** when its passage cannot be found any more: the text was deleted,
 or rewritten so much that it no longer resembles the original quote. Orphaned claims are listed
 under *Orphaned* with their original quote — pinned at the top of the review margin of their file
-and at the end of the Claims tab; they keep their evidence. They are searched for
+and under *Text deleted* in the Claims area; they keep their evidence. They are searched for
 again after the next push or restore (a passage that came back is found then).
 
 **Re-attach** an orphaned or approximate claim to the new wording: click *Re-attach*, select the
 passage in the editor (any file of the project; the selection menu stays closed meanwhile), check
 the original quote and the new passage in the review margin, and click *Re-attach here*.
-*Re-attach* in the Claims tab opens the claim's file first. The claim keeps
+*Re-attach* in the Claims area opens the claim's file first. The claim keeps
 its evidence and its id. A citation claim takes the cite keys of the new passage; if the text
 differs from the old quote, the status goes back to *unchecked* (the last verdict was about other
 words). Re-attaching claims needs the editor role.

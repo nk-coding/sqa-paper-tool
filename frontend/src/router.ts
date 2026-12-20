@@ -29,6 +29,7 @@ const related = () => import("@/views/project/RelatedWorkView.vue");
 const paper = () => import("@/views/project/RelatedPaperView.vue");
 const sources = () => import("@/views/project/SourcesView.vue");
 const source = () => import("@/views/project/SourceView.vue");
+const claims = () => import("@/views/project/VerifyView.vue");
 
 /** Child routes of the project shell (docs/REORG.md §5); guests of a share link get a subset. */
 function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
@@ -40,15 +41,21 @@ function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
         // The mobile shell's Review tab (ADR 7); the desktop shell shows the review margin instead and
         // treats the address like the project's own.
         { path: "review", name: `${prefix}-review`, component: PanelRoute },
-        { path: "related", name: `${prefix}-related`, component: related, props: true, meta: { section: "related" } },
+        // The Literature overview's former Claims tab lives in the Claims area now.
+        {
+            path: "related", name: `${prefix}-related`, component: related, props: true, meta: { section: "related" },
+            beforeEnter: (to) => (to.query.tab === "claims" ? { name: `${prefix}-verify`, params: to.params } : true),
+        },
         { path: "related/:paperId", name: `${prefix}-paper`, component: paper, props: true, meta: { section: "related" } },
         { path: "sources", name: `${prefix}-sources`, component: sources, meta: { section: "sources" } },
         { path: "sources/:sourceKey", name: `${prefix}-source`, component: source, props: true, meta: { section: "sources" } },
+        // The Claims area (section id `verify`, docs/guide/verifying-claims.md); guests read it.
+        { path: "claims", name: `${prefix}-verify`, component: claims, meta: { section: "verify" } },
+        { path: "verify", redirect: (to) => ({ name: `${prefix}-verify`, params: to.params, query: to.query }) },
     ];
     if (guest) return rows;
     return [
         ...rows,
-        { path: "verify", name: "project-verify", component: () => import("@/views/project/VerifyView.vue"), meta: { section: "verify" } },
         { path: "chat/:chatId?", name: "project-chat", component: () => import("@/views/project/ProjectChatView.vue"), props: true, meta: { section: "chat" } },
         { path: "reports/:reportId", name: "project-report", component: () => import("@/views/project/ProjectReportView.vue"), props: true, meta: { section: "chat" } },
         { path: "history", name: "project-history", component: PanelRoute, meta: { section: "history" } },

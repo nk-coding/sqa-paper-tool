@@ -17,5 +17,5 @@ Every statement the tool makes about a paper points to an item address such as
   *partially*, *refuted* or *not found*, with the evidence sentences and a link into the
   reader so a person can check. A slow check returns a job id after about a minute.
 
-Claims in the manuscript (a sentence ↔ its evidence) are checked by a person in the Verify mode, with
+Claims in the manuscript (a sentence ↔ its evidence) are checked by a person in the Claims area, with
 an automatic checker beforehand: see [Verifying claims](./verifying-claims).

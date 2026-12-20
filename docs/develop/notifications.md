@@ -196,7 +196,7 @@ count across projects), control characters stripped, at most 120 characters.
   `test_an_external_message_carries_no_paper_content.py`). This is the one exception to "nothing but
   identifiers and titles leaves the house" (CLAUDE.md, ADR 6 decision 7).
 - **Links** are built from `PUBLIC_BASE_URL` and ids only: `/p/<project>/files?thread=<id>` (and
-  `suggestion`, `claim`), `/p/<project>/verify?group=<id>`, `/p/<project>?projectSettings=danger` for the
+  `suggestion`, `claim`), `/p/<project>/claims?group=<id>` (the Claims area), `/p/<project>?projectSettings=danger` for the
   archiving notice, and `/?settings=notifications` to change what one receives.
 - **Formats**: plain text and a simple HTML part (everything escaped) for mail; Markdown for Rocket.Chat
   with Markdown and link syntax escaped and `@`/`#` made inert (a quoted mention pings nobody in the chat).

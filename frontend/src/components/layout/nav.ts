@@ -89,8 +89,9 @@ export const SECTIONS: Section[] = [
     { id: "related", icon: LibraryBig, label: "shell.project.related", panel: true, view: true, manuscript: false, guest: true },
     // Project sources (ADR 2 §11): code, notes, … as claim evidence; guests see the open ones read-only.
     { id: "sources", icon: Paperclip, label: "shell.project.sources", panel: true, view: true, manuscript: false, guest: true },
-    // Verify mode (docs/guide/verifying-claims.md): every sentence ↔ evidence link, one by one.
-    { id: "verify", icon: ListChecks, label: "shell.project.verify", panel: false, view: true, manuscript: true, guest: false },
+    // The Claims area (docs/guide/verifying-claims.md): every sentence ↔ evidence link, one by one;
+    // guests read it (no review, edit or check actions).
+    { id: "verify", icon: ListChecks, label: "shell.project.verify", panel: false, view: true, manuscript: true, guest: true },
     { id: "chat", icon: BotMessageSquare, label: "shell.project.chat", panel: false, view: true, manuscript: false, guest: false },
     { id: "history", icon: GitBranch, label: "shell.project.history", panel: true, view: false, manuscript: true, guest: false },
     { id: "share", icon: Share2, label: "shell.project.share", panel: true, view: false, manuscript: false, guest: false },

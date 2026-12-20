@@ -69,7 +69,7 @@ test("screenshots of Literature, the reader, Chat, Verify and Files", async ({ a
     await page.locator("[data-dock-source]").first().tap();
     await page.waitForTimeout(600);
     await shot("chat-citation");
-    await visit(`/p/${id}/verify`, "verify");
+    await visit(`/p/${id}/claims`, "verify");
     await page.locator(`[data-verify-row="${claim}"]`).tap();
     await page.waitForTimeout(2000);
     await shot("verify-claim");

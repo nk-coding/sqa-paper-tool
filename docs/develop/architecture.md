@@ -256,7 +256,7 @@ Sources lists.
 `EditorSession`, editor context and project shell (`createProjectShell`) as the desktop workbench,
 so the stores and deep-link handling run unchanged. Each project route shows one screen:
 
-- A phone screen of its own (`SCREENS`): PDF, Review, the paper reader, Chat, Verify, Files.
+- A phone screen of its own (`SCREENS`): PDF, Review, the paper reader, Chat, Claims (`verify`), Files.
 - Otherwise `MobileScreen`: a top bar over the desktop panel (`PANELS`: Literature, Sources,
   Git & history, Share) or the route's own view.
 
@@ -290,7 +290,7 @@ shows the review margin.
   the field lands before the bar moves the layout. Guards: `theTabBarHidesOnlyWhileTheKeyboardIsUp.test.ts`,
   `mobile-the-tab-bar-is-slim-and-stays-while-the-chat-opens.spec.ts` (the spec raises the keyboard by
   taking the height off the window, `onScreenKeyboard` in `e2e/mobile.ts`).
-- **More** (`MoreSheet`, rows from `SheetRows`) holds Sources, Verify claims, Files, Git & history,
+- **More** (`MoreSheet`, rows from `SheetRows`) holds Sources, Claims, Files, Git & history,
   Share & members, project settings and settings.
 
 **Sheets** (`ui/sheet`). Threads, review items, citations, figures, menus, the page's review items,
@@ -330,14 +330,17 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
 - **Chat.** `MobileChat` and the desktop `ProjectChatView` share their logic (`useProjectChat`).
   Chats and reports sit behind a button in a sheet, and a citation opens `CitationSheet`. The
   composer has a send button on phones.
-- **Verify.** `MobileVerify` shares the queue and history (`useVerifyQueue`, `useVerifyHistory`).
+- **Claims.** `MobileVerify` shares the queue and history (`useVerifyQueue`, `useVerifyHistory`).
   A tapped claim opens its screen on top (`?open=1`) with one tap: the tap only pushes
   `?item=…&open=1`, and the selection follows the address (a sync watcher). Selecting first made
   `useVerifyHistory` replace the address with the new item, and that later navigation cancelled the
   pending push, so the first tap only selected the row. The queue's filter is a 28 px select in a
   `MobileBand`. `MobileClaim` has the tabs Claim · Evidence · PDF (the segmented switch in a band, as
-  in the reader) and the decisions in a 44 px footer of 28 px buttons. Validation groups, adding evidence and re-attaching stay on
-  the desktop.
+  in the reader) and the decisions in a 44 px footer of 28 px buttons; on the Claim tab members *Check
+  now* (*Checking…*, then the verdict or why it failed) and see the original wording. Validation groups,
+  the checker-status and file filters, *Citations without claim*, adding, suggesting and removing
+  evidence, deleting and re-attaching stay on the desktop. Share-link guests read the queue (More →
+  Claims) without the decisions.
 - **Files.** `MobileFiles` shows the project's tree (`MobileFileTree`: `buildTree` and `visibleRows`
   as on the desktop, folders first and indented, a folder row a disclosure button that folds on tap;
   all start open, the folded ones are kept while a file is open). A file opens by its kind: text

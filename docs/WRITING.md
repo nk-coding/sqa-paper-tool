@@ -100,6 +100,8 @@ parallel build: `docs/CONTRACTS-WRITING.md`. Schema: `migrations/005_writing.sql
 - Claims panel: all claims with status pills (unchecked/supported/partial/unsupported/
   contradicted), evidence previews (sentence text, figure crop), "verify", "open in reader",
   "unlinked citations" (cite sites without evidence) with one-click evidence suggestions.
+  (Built differently: the claims live in the rail's **Claims** area, unlinked citations as its filter
+  *Citations without claim*; docs/guide/verifying-claims.md.)
 
 ## 4. Agents
 

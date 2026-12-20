@@ -8,7 +8,7 @@ export default {
         search: "Suchen & ersetzen",
         related: "Literatur",
         sources: "Quellen",
-        verify: "Aussagen prüfen",
+        verify: "Aussagen",
         chat: "Chat",
         history: "Git & Verlauf",
         share: "Teilen & Mitglieder",

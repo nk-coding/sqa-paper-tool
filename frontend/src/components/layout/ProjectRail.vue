@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The project's activity bar (docs/REORG.md §1), in place of the app rail inside a project:
- * Files (+ outline), Search & replace, Related work, Sources, Verify claims, Chat, Git & history, Share & members; at the
+ * Files (+ outline), Search & replace, Related work, Sources, Claims, Chat, Git & history, Share & members; at the
  * bottom the notifications bell (ADR 6), the project settings gear, the global settings gear and the account. Both gears open their
  * dialog over the current section (decision 2026-12-11: settings are dialogs); the logo leads back
  * to the projects. Share-link guests get the reduced set and the global settings (Appearance only).

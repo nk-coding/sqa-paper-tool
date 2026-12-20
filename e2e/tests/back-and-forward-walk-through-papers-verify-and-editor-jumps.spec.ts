@@ -34,7 +34,7 @@ test("Alt+Left walks back through an editor jump, Verify and a paper; Alt+Right 
     await expect(back).toBeDisabled({ timeout: 60_000 });
 
     await railItem(page, "verify").click();
-    await expect(page).toHaveURL(/\/verify$/);
+    await expect(page).toHaveURL(/\/claims$/);
     await expect(back).toBeEnabled();
 
     await railItem(page, "files").click();
@@ -51,13 +51,13 @@ test("Alt+Left walks back through an editor jump, Verify and a paper; Alt+Right 
     await page.keyboard.press("Alt+ArrowLeft");
     await expect(cursorLine(page)).toHaveText(opened, { timeout: 20_000 });
     await page.keyboard.press("Alt+ArrowLeft");
-    await expect(page).toHaveURL(/\/verify$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/claims$/, { timeout: 20_000 });
     await page.keyboard.press("Alt+ArrowLeft");
     await expect(page).toHaveURL(new RegExp(`/related/${paperId}`), { timeout: 20_000 });
     await expect(back).toBeDisabled();
 
     await page.keyboard.press("Alt+ArrowRight");
-    await expect(page).toHaveURL(/\/verify$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/claims$/, { timeout: 20_000 });
     await page.getByTestId("project-main").getByTestId("nav-forward").click(); // Verify: the main bar's buttons
     await page.keyboard.press("Alt+ArrowRight");
     await expect(page).toHaveURL(/\/(files|search)$/, { timeout: 20_000 });

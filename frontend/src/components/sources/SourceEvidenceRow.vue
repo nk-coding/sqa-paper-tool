@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One source span as evidence of a claim (claim cards, the claims overview): kind icon, the source's
+ * One source span as evidence of a claim (claim cards): kind icon, the source's
  * name and the span (`L10-L42 · v3`), *changed* (a newer version changed the span) or *lost* (it could
  * not follow), the cited text; "open in viewer" and, for editors, remove.
  */

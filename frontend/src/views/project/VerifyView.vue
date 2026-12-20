@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Verify mode (docs/guide/verifying-claims.md): every link between a sentence of the manuscript and
- * its evidence, one after the other in reading order. Left the queue (filter, progress), in the middle
+ * The Claims area (docs/guide/verifying-claims.md): every link between a sentence of the manuscript and
+ * its evidence, one after the other in reading order. Left the queue (filter, progress; below the group
+ * bar the checker's status and the file), in the middle
  * the sentence in its source file (or, switched to "PDF", in the compiled manuscript, remembered per
  * browser; with "Mark all claims" every listed item marked in its state's colour, a click on a mark
  * selecting it: the manuscript's coverage, ADR 9)
@@ -10,13 +11,19 @@
  * E open in the editor, A add evidence, D remove a needs-evidence mark, G move to a validation
  * group. Above the queue the group bar (ADR 2 §11): the group switch, "group by group" with header
  * rows (sign off, export), "Groups…"; Ctrl/⌘- and Shift-click select several claims for G.
+ * Editors also suggest evidence, remove an evidence item, confirm an approximate position and delete
+ * the claim (useClaimEdits); members check it again now. The filter "Citations without claim" lists the
+ * `\cite` sites no claim covers, one click makes the claim (CitationSites). Share-link guests read
+ * the area: no review, edit or check actions.
  */
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useEventListener } from "@vueuse/core";
-import { Bot, Check, ChevronLeft, ChevronRight, FilePen, Layers, Link2, Plus, SkipForward, X } from "@lucide/vue";
+import { Bot, Check, ChevronLeft, ChevronRight, Ellipsis, FilePen, Layers, Link2, LoaderCircle, Plus, Quote, RotateCcw, SkipForward, Sparkles, Trash2, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { TooltipHint } from "@/components/ui/tooltip";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { BarItem } from "@/components/layout/bar";
 import VerifyFilterSwitch from "@/components/verify/VerifyFilterSwitch.vue";
@@ -24,26 +31,30 @@ import Segmented from "@/components/editor/shell/Segmented.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
 import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
-import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
 import { reattachInEditor } from "@/components/editor/annotations/reattachInEditor";
+import CitationSites from "@/components/verify/CitationSites.vue";
+import ClaimDetails from "@/components/verify/ClaimDetails.vue";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
 import MarkDetails from "@/components/verify/MarkDetails.vue";
 import QueueList from "@/components/verify/QueueList.vue";
+import QueueRefineBar from "@/components/verify/QueueRefineBar.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
+import { useClaimEdits } from "@/components/verify/useClaimEdits";
+import { useUnlinkedCitations } from "@/components/verify/useUnlinkedCitations";
 import { queueStart, useVerifyHistory } from "@/components/verify/useVerifyHistory";
 import { useVerifyGroups } from "@/components/verify/useVerifyGroups";
 import AssignGroupPopover from "@/components/verify/groups/AssignGroupPopover.vue";
-import GroupPill from "@/components/verify/groups/GroupPill.vue";
 import GroupScopeBar from "@/components/verify/groups/GroupScopeBar.vue";
 import GroupsDialog from "@/components/verify/groups/GroupsDialog.vue";
 import SignOffDialog from "@/components/verify/groups/SignOffDialog.vue";
 import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
 import { useProjectShell } from "@/components/layout/projectShell";
-import { citeCommand } from "@/lib/annotations/display";
+import { itemFiles } from "@/lib/annotations/claimFilters";
+import { inScope } from "@/lib/annotations/groups";
 import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/review";
-import { isSourceEvidence, type Evidence } from "@/lib/annotations/types";
+import { isSourceEvidence, type Evidence, type ScanSite } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import { useDeepLink } from "@/lib/notifications/deepLink";
 import type { Item, Paper } from "@/types";
@@ -65,9 +76,23 @@ useDeepLink(["group"], [() => vg.store.groups], (_key, id) => {
     return true;
 });
 const picking = ref(false);
-const controls = ref<InstanceType<typeof ReviewControls> | null>(null);
-const canReview = computed(() => !a.ctx.shareToken && a.rights.value.comment);
+const details = ref<InstanceType<typeof ClaimDetails> | null>(null);
+/** Share-link guests read the area; members review (commenters) and edit (editors). */
+const member = !a.ctx.shareToken;
+const canReview = computed(() => member && a.rights.value.comment);
+const canEdit = computed(() => member && a.rights.value.claim);
+const edits = useClaimEdits(q);
+const cites = useUnlinkedCitations(a);
+const citations = computed(() => q.filter.value === "citations");
+const toggleCitations = () => (q.filter.value = citations.value ? "open" : "citations");
+const sites = computed(() => cites.unlinked.value.filter((s) => !q.refine.file || s.file_id === q.refine.file));
+const counts = computed(() => ({ ...(q.counts.value ?? {}), citations: sites.value.length }));
+const files = computed(() => itemFiles(q.queue.value?.items ?? [], cites.unlinked.value));
+/** The group switch's items: what the checker-status counts are over. */
+const inGroup = computed(() => (q.queue.value?.items ?? []).filter((i) => inScope(i, q.scope.value)));
 const claim = computed(() => (q.current.value?.type === "claim" ? q.current.value : null));
+const checking = computed(() => !!claim.value && !!edits.checks.get(claim.value.id)?.running);
+const reviewed = computed(() => !!claim.value?.review && claim.value.review.state !== "unverified");
 /** A claim whose sentence was deleted is re-attached, not verified or rejected. */
 const decidable = computed(() => !!claim.value && canDecide(claim.value));
 const sentenceView = useSentenceView();
@@ -124,7 +149,7 @@ function picked(paper: Paper, item: Item) {
 
 const ACTIONS: Record<VerifyAction, () => void> = {
     verify: () => canReview.value && decidable.value && void q.review("verified"),
-    reject: () => canReview.value && decidable.value && void controls.value?.startReject(),
+    reject: () => canReview.value && decidable.value && void details.value?.startReject(),
     skip: () => q.go(1),
     next: () => q.go(1),
     prev: () => q.go(-1),
@@ -155,6 +180,19 @@ function attached(address: string) {
     picking.value = false;
     void q.addEvidence(address, "");
 }
+
+/** A cite site's sentence in the editor (the PDF follows). */
+const openSite = (s: ScanSite) => a.ctx.openFile(s.file_id, { from: s.start, to: s.end }, { pdf: true });
+
+/** "Create claim" on a cite site: the claim is made, the area shows it and suggests evidence. */
+async function createFromSite(site: ScanSite) {
+    const made = await cites.create(site);
+    if (!made) return;
+    q.filter.value = "all";
+    q.currentId.value = made.id;
+    await q.load();
+    void edits.suggest();
+}
 </script>
 
 <template>
@@ -162,7 +200,28 @@ function attached(address: string) {
         <WorkbenchBar>
             <BarItem :priority="30" hideable><span class="text-sm font-medium">{{ t("annotations.verify.title") }}</span></BarItem>
             <BarItem v-slot="{ compact }" :priority="80" compact>
-                <VerifyFilterSwitch v-model="q.filter.value" :counts="q.counts.value" :compact="compact" />
+                <VerifyFilterSwitch v-model="q.filter.value" :counts="counts" :compact="compact" />
+            </BarItem>
+            <BarItem :priority="55" compact>
+                <template #default="{ compact }">
+                    <TooltipHint :text="t('annotations.verify.citations.toggle')">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            class="h-7 gap-1 px-2 text-xs"
+                            :class="citations && 'bg-accent'"
+                            :aria-pressed="citations"
+                            :aria-label="compact ? t('annotations.verify.filter.citations') : undefined"
+                            data-verify-filter="citations"
+                            @click="toggleCitations"
+                        >
+                            <Quote class="size-3.5" /><template v-if="!compact">{{ t("annotations.verify.filter.citations") }}</template><span class="text-muted-foreground tabular-nums">{{ sites.length }}</span>
+                        </Button>
+                    </TooltipHint>
+                </template>
+                <template #menu>
+                    <DropdownMenuItem @select="toggleCitations"><Quote />{{ t("annotations.verify.filter.citations") }} ({{ sites.length }})</DropdownMenuItem>
+                </template>
             </BarItem>
             <BarItem v-slot="{ compact }" :priority="60" compact hideable class="ml-auto gap-2 pl-3" data-verify-progress>
                 <span class="text-xs tabular-nums">{{ t("annotations.verify.progress", { done: q.done.value.done, total: q.done.value.total }) }}</span>
@@ -173,12 +232,18 @@ function attached(address: string) {
         </WorkbenchBar>
         <div class="sheet flex min-h-0 flex-1 overflow-hidden">
             <p v-if="q.loading.value" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
+            <div v-else-if="citations" class="flex min-h-0 flex-1 flex-col">
+                <QueueRefineBar :model-value="q.refine" :items="inGroup" :files="files" :statuses="false" @update:model-value="(v) => Object.assign(q.refine, v)" />
+                <p v-if="a.notice.value" class="px-3 py-1 text-xs text-destructive">{{ a.notice.value }}</p>
+                <CitationSites :sites="sites" :can-create="canEdit" :busy="a.busy.value" :loaded="cites.loaded.value" @open="openSite" @create="createFromSite" @refresh="cites.load()" />
+            </div>
             <div v-else-if="!q.queue.value?.items.length" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
                 <p class="max-w-md">{{ t("annotations.verify.noClaims") }}</p>
             </div>
             <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="splitterSaveId(a.ctx.projectId, 'verify')" class="min-h-0 flex-1">
                 <ResizablePanel :default-size="22" :min-size="14" :max-size="40" class="flex min-h-0 flex-col">
                     <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))" />
+                    <QueueRefineBar :model-value="q.refine" :items="inGroup" :files="files" @update:model-value="(v) => Object.assign(q.refine, v)" />
                     <div v-if="g.selected.value.size > 1" class="flex h-7 shrink-0 items-center gap-1 border-b border-border px-3 text-[11px]" data-verify-selection>
                         <span class="tabular-nums">{{ t("annotations.groups.selected", { n: g.selected.value.size }) }}</span>
                         <Button v-if="vg.canManage.value" size="xs" variant="ghost" class="ml-auto" @click="g.assigning.value = true"><Layers />{{ t("annotations.groups.assignKey") }}<kbd class="ml-1 opacity-70">G</kbd></Button>
@@ -212,7 +277,17 @@ function attached(address: string) {
                             <span class="ml-auto flex items-center gap-0.5">
                                 <Segmented v-model="sentenceView" size="row" class="mr-1" :options="VIEWS" :label="t('annotations.verify.view.label')" data-verify-view-switch />
                                 <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.openEditor') + ' (E)'" @click="openEditor"><FilePen /></TooltipButton>
-                                <TooltipButton v-if="claim && canReview" variant="ghost" size="icon-xs" :disabled="q.busy.value" :tooltip="t('annotations.verification.checkNow')" @click="q.checkNow()"><Bot /></TooltipButton>
+                                <TooltipButton v-if="claim && canReview" variant="ghost" size="icon-xs" :disabled="checking" :tooltip="t('annotations.claims.checkNow')" data-verify-check @click="edits.check()">
+                                    <LoaderCircle v-if="checking" class="animate-spin" /><Bot v-else />
+                                </TooltipButton>
+                                <DropdownMenu v-if="claim && canEdit">
+                                    <DropdownMenuTrigger as-child>
+                                        <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.more')" data-verify-more><Ellipsis /></TooltipButton>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem variant="destructive" :disabled="q.busy.value" data-verify-action="delete" @select="edits.remove()"><Trash2 />{{ t("annotations.claims.remove") }}</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             </span>
                         </div>
                         <div class="flex min-h-0 flex-1 flex-col gap-3 p-3" :class="pdfShown ? 'overflow-hidden' : 'overflow-auto'">
@@ -231,15 +306,26 @@ function attached(address: string) {
                                 @item-click="markClicked"
                             />
                             <div class="shrink-0 space-y-3" :class="pdfShown && 'max-h-[40%] overflow-auto'" data-verify-details>
-                                <MarkDetails v-if="q.current.value.type === 'statement'" :item="q.current.value" hint class="text-xs" />
+                                <MarkDetails v-if="q.current.value.type === 'statement'" :item="q.current.value" :hint="canReview" class="text-xs" />
                                 <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
                                     <DraftCard :draft="sentencePane.draft" :a="a" />
                                 </div>
-                                <p v-if="claim" class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                                    <GroupPill :name="g.currentGroup.value?.name ?? null" class="font-sans" />
-                                    <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
-                                </p>
-                                <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :can-keep="canReview" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
+                                <ClaimDetails
+                                    v-if="claim"
+                                    ref="details"
+                                    :claim="claim"
+                                    :group-name="g.currentGroup.value?.name ?? null"
+                                    :can-keep="canReview"
+                                    :can-edit="canEdit"
+                                    :busy="q.busy.value"
+                                    :manual-check="edits.checks.get(claim.id) ?? null"
+                                    :candidates="edits.candidates.get(claim.id) ?? null"
+                                    @review="(s, n) => q.review(s, n)"
+                                    @confirm="edits.confirmPosition()"
+                                    @reattach="reattach()"
+                                    @open="(id, r, k) => a.openEvidence(id, r, k)"
+                                    @add="edits.addCandidate"
+                                />
                                 <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
                                 <p v-if="q.error.value || a.notice.value || pdfNotice" class="text-xs text-destructive">{{ q.error.value || a.notice.value || pdfNotice }}</p>
                             </div>
@@ -249,10 +335,12 @@ function attached(address: string) {
                             <template v-else-if="claim">
                                 <Button size="xs" :disabled="q.busy.value" data-verify-action="verify" @click="ACTIONS.verify()"><Check />{{ t("annotations.verification.verify") }}<kbd class="ml-1 opacity-70">V</kbd></Button>
                                 <Button size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="reject" @click="ACTIONS.reject()"><X />{{ t("annotations.verification.reject") }}<kbd class="ml-1 opacity-70">R</kbd></Button>
+                                <Button v-if="reviewed" size="xs" variant="ghost" :disabled="q.busy.value" data-verify-action="reset" @click="q.review('unverified')"><RotateCcw />{{ t("annotations.verification.reset") }}</Button>
                             </template>
                             <Button v-else size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="remove-mark" @click="ACTIONS.removeMark()">{{ t("annotations.verify.removeMark") }}<kbd class="ml-1 opacity-70">D</kbd></Button>
                             <Button size="xs" variant="ghost" data-verify-action="skip" @click="ACTIONS.skip()"><SkipForward />{{ t("annotations.verify.skip") }}<kbd class="ml-1 opacity-70">S</kbd></Button>
                             <Button size="xs" variant="ghost" data-verify-action="add" @click="ACTIONS.add()"><Plus />{{ t("annotations.verify.addEvidence") }}<kbd class="ml-1 opacity-70">A</kbd></Button>
+                            <Button v-if="claim && canEdit" size="xs" variant="ghost" :disabled="q.busy.value" data-verify-action="suggest" @click="edits.suggest()"><Sparkles />{{ t("annotations.claims.suggest") }}</Button>
                             <AssignGroupPopover
                                 v-if="vg.canManage.value && (claim || g.selected.value.size)"
                                 v-model:open="g.assigning.value"
@@ -267,13 +355,13 @@ function attached(address: string) {
                             </AssignGroupPopover>
                         </div>
                         <!-- In the PDF view the buttons' key caps say it: the PDF gets the two lines. -->
-                        <p v-if="!pdfShown" class="shrink-0 px-3 py-1 text-[11px] text-muted-foreground">{{ t("annotations.verify.keys") }}</p>
+                        <p v-if="!pdfShown && canReview" class="shrink-0 px-3 py-1 text-[11px] text-muted-foreground">{{ t("annotations.verify.keys") }}</p>
                     </div>
                     <p v-else class="p-6 text-sm text-muted-foreground">{{ t("annotations.verify.empty") }}</p>
                 </ResizablePanel>
                 <ResizableHandle />
                 <ResizablePanel :default-size="40" :min-size="25" class="flex min-h-0 flex-col">
-                    <EvidencePane v-if="q.current.value" :item="q.current.value" @open="openEvidence" />
+                    <EvidencePane v-if="q.current.value" :item="q.current.value" :can-edit="canEdit && !!claim" @open="openEvidence" @remove="edits.removeEvidence" />
                 </ResizablePanel>
             </ResizablePanelGroup>
         </div>

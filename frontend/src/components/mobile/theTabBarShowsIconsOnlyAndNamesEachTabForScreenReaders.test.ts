@@ -84,7 +84,8 @@ describe("each project route marks its tab on a phone", () => {
         expect(mobileRedirect("files", {}, member)).toBeNull();
         expect(mobileRedirect("search", {}, member)).toBe("home");
         expect(mobileRedirect("home", {}, { guest: false, manuscript: false })).toBe("related");
-        expect(mobileRedirect("verify", {}, { guest: true, manuscript: true })).toBe("home");
+        expect(mobileRedirect("chat", {}, { guest: true, manuscript: true })).toBe("home");
+        expect(mobileRedirect("verify", {}, { guest: true, manuscript: true })).toBeNull();
         expect(mobileRedirect("chat", {}, member)).toBeNull();
     });
 

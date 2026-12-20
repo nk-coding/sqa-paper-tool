@@ -98,7 +98,7 @@ An orphaned anchor (the sentence was deleted) has no fingerprint: the claim's de
 **`orphaned`**, whatever its stored state. It is not counted as verified (`counts.done`), it matches
 only the filters `orphaned` and `open` (not `verified`, `disagrees` or `unsupported`: the only useful
 action is to re-attach it), `set_review` answers 409 for anything but `unverified`, and the views
-offer *Re-attach* instead of Verify/Reject (Verify mode, review margin, claims overview; location
+offer *Re-attach* instead of Verify/Reject (the Claims area, review margin; location
 "text deleted"). The stored state is kept: re-attached to the same wording the old review holds
 again, to another one it shows as `changed`. Agents see `orphaned` with a hint to `reattach_claim`.
 Re-attach from the Verify mode switches to the editor and holds the annotations store until the
@@ -782,10 +782,26 @@ over the static text (what the checker judges).
 
 ## Frontend
 
-- `views/project/VerifyView.vue` (rail section `verify`, `components/verify/*`): queue, sentence in
-  context, evidence with `PdfViewer` (focus via the pdf store's `openAt` with the evidence locator),
-  keyboard (`keyAction`).
-- **Comments in Verify's manuscript PDF.** The sentence's *PDF* view (`SentencePane`) offers on a text
+- `views/project/VerifyView.vue`, the **Claims area** (rail section `verify`, route `/claims`, the old
+  `/verify` redirecting with its query; `components/verify/*`): queue, sentence in context, evidence
+  with `PdfViewer` (focus via the pdf store's `openAt` with the evidence locator), keyboard
+  (`keyAction`). It holds what the Literature overview's Claims tab offered until 2026-12-20 (that tab
+  is gone, `related?tab=claims` redirects): the checker-status and file filters (`QueueRefineBar`,
+  `lib/annotations/claimFilters.ts`, applied in `useVerifyQueue.refine`; counts then counted over the
+  loaded items), *Citations without claim* as a filter (`QueueFilter` = the server's filters +
+  `citations`; a toggle beside the tab switch, not a tab, so the switch still fits the bar at 1440 px
+  with the progress; client-side: `useUnlinkedCitations` reads `GET /claims/scan`, reloads a second after
+  `claims`/`files` events, creates nothing until *Create claim*, which makes the citation claim, selects
+  it under *All* and suggests evidence; `CitationSites`), and on the current claim (`useClaimEdits`):
+  check again now per claim (*Checking…*, the stored `check.error`, `CheckStatusLine` shared with the
+  margin cards), suggest evidence (`CandidateList`, shared), remove an evidence item (`EvidencePane`),
+  confirm an approximate position, the original wording (`AnchorOriginNote`), *Mark unverified*, and
+  delete (a menu in the pane's header). Share-link guests get the area read-only: the queue exactly as
+  `GET /verify` returns it for their claim view (the page filters nothing itself), no action bar, no edits or checks, and no drafts from the PDF (`useVerifyPdfDrafts.kinds` is empty for
+  them). Guards `theClaimsAreaNarrowsByCheckerAndFileAndEditsTheCurrentClaimInPlace.test.ts`,
+  `railMarksTheAreaAPageBelongsTo.test.ts` (routes, redirects, guest rail), e2e
+  `claims-area-lists-citations-without-claim-edits-claims-and-guests-read-it.spec.ts`.
+- **Comments in the Claims area's manuscript PDF.** The sentence's *PDF* view (`SentencePane`) offers on a text
   selection what the editor's PDF offers (`PdfDraftActions`: comment, and for editors link claim and
   suggest edit; `rightsOf(role)`). `useVerifyPdfDrafts` places the selection in the LaTeX source with
   the editor's code (`useSelectionDrafts.locateDraft` + `draftOn`: SyncTeX or the build's positions,
@@ -810,7 +826,7 @@ over the static text (what the checker judges).
   titles, and the path of a `.bib` file that shadows a key, which another member chooses (guard
   `theBibHoverEscapesFilePathsAndKeys.test.ts`).
   Claim underlines turn solid when verified and wavy when rejected.
-- Review margin and claims overview: `parts/ReviewControls.vue` in `ClaimRow`.
+- Review margin and the mobile Review sheet: `parts/ReviewControls.vue` in `ClaimRow`.
 - Validation groups: `lib/annotations/groups.ts` (pure: header rows, scope, sign-off rules),
   `lib/annotations/groupsStore.ts` (shared store, reloads on `groups` and `claims` events),
   `components/verify/groups/*` (group bar, header row, *Groups…*, sign-off dialog, assign popover,

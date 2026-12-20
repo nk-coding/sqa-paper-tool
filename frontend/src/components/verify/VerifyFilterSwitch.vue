@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /**
- * Verify's queue filter in the top bar: one tab per filter with its count, or — `compact`, a narrow
- * bar — one select with the same choices, so no filter is cut off.
+ * The Claims area's filter in the top bar: one tab per filter with its count, or — `compact`, a narrow
+ * bar — one select with the same choices, so no filter is cut off. "Citations without claim" is not a
+ * tab (it lists cite sites, not queue items): the desktop's toggle beside the switch sets it, and the
+ * switch then names it (no tab selected).
  */
 import { useI18n } from "vue-i18n";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { VERIFY_FILTERS, type VerifyFilter } from "@/lib/annotations/types";
+import { VERIFY_FILTERS, type QueueFilter } from "@/lib/annotations/types";
 
-defineProps<{ counts: Partial<Record<VerifyFilter, number>> | null; compact?: boolean }>();
-const filter = defineModel<VerifyFilter>({ required: true });
+defineProps<{ counts: Partial<Record<QueueFilter, number>> | null; compact?: boolean }>();
+const filter = defineModel<QueueFilter>({ required: true });
 const { t } = useI18n();
 </script>
 

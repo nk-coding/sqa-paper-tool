@@ -42,8 +42,9 @@ checked (*Checked: "…"*):
 It names the **decisive** passage (starred) and gives a short rationale. When a link does not hold
 and the sentence cites papers of the project, the checker looks for a better passage in them and
 links it itself (shown as *linked by the checker*). It never removes evidence and never changes a
-link a person has verified. *Check now* here, and *Check again now* on a claim card in the editor,
-run it again on demand.
+link a person has verified. *Check again now* (the robot) in the Claims area and on a claim card in
+the editor runs it again on demand: *Checking…* while it runs, then the new verdict, or why the
+check failed.
 
 When you edit the sentence of a claim — or the sentence or two before it that the checker reads as
 context — to answer the checker, the claim is checked again by itself a few seconds after you stop
@@ -59,21 +60,25 @@ missing number holds the verdict at *partly supports* at best.
 
 To flag a statement nobody has backed yet, select it in the editor and pick **Needs evidence** in the
 selection menu; add a note if you like (why, or what source is missing). Agents mark passages the same
-way. Nothing is marked automatically. A marked passage is listed in Verify (amber, filter
+way. Nothing is marked automatically. A marked passage is listed in the Claims area (amber, filter
 *Unsupported*) with its note and who marked it, until claims with evidence cover it — together at
 least half of it, and every `\cite` in it inside one of them. If it needs no evidence after all (it
-describes your own work, say), **Remove mark** (D) in Verify; agents may remove marks too. Removing a
+describes your own work, say), **Remove mark** (D) in the Claims area; agents may remove marks too. Removing a
 mark never changes the text.
 
-## Verify mode
+## The Claims area
 
-**Verify claims** in the project rail (the list-with-checkmarks icon) opens the queue: every claim
-and every passage marked as needing evidence in reading order (the main file from the top, `\input` files where they
-are included).
+**Claims** in the project rail (the list-with-checkmarks icon) holds everything about the project's
+claims. It opens the queue: every claim and every passage marked as needing evidence in reading order
+(the main file from the top, `\input` files where they are included). Links to the old address
+`…/verify` lead here, and so does the Literature overview's former *Claims* tab (`…/related?tab=claims`).
 
-- **Left**: the queue with a filter — *To verify* (unverified, changed or text deleted), *Unverified*,
-  *Changed*, *Text deleted*, *Rejected*, *Verified*, *Checker disagrees*, *Unsupported* (no evidence,
-  plus the passages marked as needing evidence), *All* — and the progress (*12 of 40 verified*).
+- **Left**: the queue with a filter in the top bar — *To verify* (unverified, changed or text deleted),
+  *Unverified*, *Changed*, *Text deleted*, *Rejected*, *Verified*, *Checker disagrees*, *Unsupported*
+  (no evidence, plus the passages marked as needing evidence), *All*; beside it the filter
+  *Citations without claim* (below, with its count; a toggle, as it lists no claims) — and the progress (*12 of 40 verified*). Under the group bar two more filters narrow the queue: the
+  **checker's status** (unchecked, supported, partial, unsupported, contradicted, error; each with its
+  count) and the **file**. The counts of the top bar follow them.
 - **Middle**: the sentence in its source, a few lines around it with the sentence marked, file and
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
   *Source | PDF* in the pane's header shows the sentence in the compiled manuscript instead and
@@ -97,8 +102,12 @@ are included).
   its claim, as in the queue; pointing at one highlights its row. The filter decides what is marked:
   *All* shows every claim, *To verify* only the work left. Select words without a claim to link one
   right there (*Link claim*).
+  Below the sentence: the claim's group and cite keys, *Checking…* or why the last check failed, an
+  **approximate position** (the text moved; editors *Confirm position* or *Re-attach*), the words the
+  claim was **first written about** once they read differently (with the git snapshot of that moment),
+  and the evidence *Suggest evidence* found.
 - **Right**: the evidence — paper, item, page, who linked it — and the PDF page of the selected
-  item with the passage highlighted. A [source](./sources) span shows in its viewer instead, the span
+  item with the passage highlighted. Editors remove an item with the bin on its row. A [source](./sources) span shows in its viewer instead, the span
   marked; one a newer version changed shows as a diff. Evidence marked *lost* cites a sentence that a
   new analysis of the paper's PDF no longer has (an administrator re-analysed it, for example to
   recover its references): it keeps the text it cited, its claim shows *changed*, and it needs to be
@@ -118,8 +127,26 @@ Keys (not while typing in a field):
 | D | (passage marked as needing evidence) remove the mark: it needs no evidence |
 | G | move the claim (or the selected claims) to a validation group |
 
+The action bar under the sentence has the same actions as buttons, and *Mark unverified* for a claim
+someone verified or rejected. Editors also **Suggest evidence** (candidates from the cited papers,
+each with its score: *Add as evidence* links it) and **delete** the claim (*…* in the sentence pane's
+header); the queue moves on to the next item.
+
 Rejecting is not the end: the note is visible to agents (`list_claim_reviews`), so an agent can
 rewrite the sentence or replace the evidence.
+
+### Citations without claim
+
+The filter *Citations without claim* (in the top bar, beside the queue's filters) lists every `\cite` of the manuscript that no claim covers yet
+(file and line, the cite keys, the sentence; the file filter applies). It only lists: nothing is
+created by itself. A row opens the sentence in the editor; **Create claim** (editors) makes a citation
+claim on that sentence in one click, shows it in the queue and suggests evidence from the cited papers.
+
+### Share-link guests
+
+Guests of a share link read the Claims area — the queue, the sentences, the review states, the
+checker's verdict and the evidence as the server shows it to guests — whatever role the link has: no
+review, edit or check actions, and no drafts from a selection in its PDF.
 
 ## Validation groups
 
@@ -138,7 +165,7 @@ says) and a **sign-off**.
 - **In the editor** a claim card shows its group as a pill and *Move to group* (layers icon); the group
   filter under the margin's header lists each group's progress and sign-off, and picking one shows only
   that group's claims (the margin's counts follow, and the editor goes to the group's first claim
-  when none is in view). The claims overview filters by group too.
+  when none is in view).
 
 **Signing off.** Once every claim of a group is verified, a person with the editor role signs it off,
 with an optional note (the dialog lists the claims that still block it, each opens in the queue).
@@ -191,7 +218,7 @@ Each claim line has a mark in the gutter; its icon and colour show the state:
 | circle with a cross (red) | rejected (the claim's underline turns wavy) |
 | clock arrow (blue) | changed since review |
 | triangle (amber) | unverified, and the checker doubts the link |
-| broken link (grey) | text deleted (listed under *Orphaned* in the margin and the claims overview) |
+| broken link (grey) | text deleted (listed under *Orphaned* in the margin, *Text deleted* in the Claims area) |
 
 Hovering the mark or the claim shows the state, the checker's verdict and the evidence, with
 *Verify*, *Reject* and *Show card*. The claim cards in the review margin show the same state with
@@ -200,7 +227,8 @@ verify and reject buttons and the note.
 ## Who may verify
 
 Signed-in project members from the commenter role up. Share-link guests (also when they are signed
-in to an account that is not a member) and agents read the states and notes but cannot set them:
+in to an account that is not a member; they read the Claims area) and agents read the states and
+notes but cannot set them:
 only people verify. Signing off a validation group needs the editor
 role; managing groups and moving claims needs the editor role too (agents with `projects:write` may
 do that, guests only read the groups).

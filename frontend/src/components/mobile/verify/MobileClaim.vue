@@ -4,21 +4,26 @@
  * **Claim** (the sentence in its source, the people's state and the checker's verdict with its
  * rationale), its **Evidence** (the cited pages, passages highlighted) and the manuscript **PDF** at the
  * sentence (a selection there drafts a comment, claim or suggestion, as on the desktop). Below, the
- * decisions: Verify, Reject (with a note), Skip; "Remove mark" for a passage marked as needing evidence. Adding
- * evidence, groups and re-attaching a claim whose sentence is gone stay on the desktop. The switch and the
+ * decisions: Verify, Reject (with a note), Skip; "Remove mark" for a passage marked as needing evidence. On
+ * the Claim tab members check the claim again now ("Checking…", then the verdict or why it failed) and
+ * see the words it was first written about. Adding evidence, groups, deleting and re-attaching a claim
+ * whose sentence is gone stay on the desktop. The switch and the
  * decisions are drawn as on the desktop, small (a 28 px switch, 28 px buttons) in 44 px bands; their tap
  * targets stay 44 px (the `.phone` hit area, index.css).
  */
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Check, ChevronLeft, SkipForward, X } from "@lucide/vue";
+import { Bot, Check, ChevronLeft, SkipForward, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import Segmented from "@/components/editor/shell/Segmented.vue";
 import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
+import AnchorOriginNote from "@/components/editor/annotations/parts/AnchorOriginNote.vue";
+import CheckStatusLine from "@/components/editor/annotations/parts/CheckStatusLine.vue";
 import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
 import MarkDetails from "@/components/verify/MarkDetails.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
+import { useClaimEdits } from "@/components/verify/useClaimEdits";
 import type { useVerifyQueue } from "@/components/verify/useVerifyQueue";
 import MobileBand from "../MobileBand.vue";
 import { citeCommand } from "@/lib/annotations/display";
@@ -37,6 +42,8 @@ const TABS = computed(() => [
 const item = computed(() => props.q.current.value!);
 const claim = computed(() => (item.value.type === "claim" ? item.value : null));
 const decidable = computed(() => !!claim.value && canDecide(claim.value));
+const edits = useClaimEdits(props.q);
+const check = computed(() => (claim.value ? edits.checks.get(claim.value.id) ?? null : null));
 const controls = ref<InstanceType<typeof ReviewControls> | null>(null);
 const pane = ref<InstanceType<typeof SentencePane> | null>(null);
 const pdfNotice = ref<string | null>(null);
@@ -73,6 +80,11 @@ const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a
             <template v-if="tab === 'claim'">
                 <p v-if="claim?.cite_keys.length" class="truncate font-mono text-xs text-muted-foreground">{{ citeCommand(claim.cite_keys) }}</p>
                 <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :can-keep="canReview" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
+                <template v-if="claim">
+                    <CheckStatusLine :claim="claim" :manual-check="check" />
+                    <Button v-if="canReview && decidable" variant="outline" size="xs" :class="SMALL" :disabled="check?.running" data-verify-check @click="edits.check()"><Bot />{{ t("annotations.verification.checkNow") }}</Button>
+                    <AnchorOriginNote :anchor="claim.anchor" :item-id="claim.id" />
+                </template>
                 <p v-if="claim && !decidable" class="text-xs text-muted-foreground">{{ t("mobile.desktopOnly") }}</p>
             </template>
             <p v-if="q.error.value || a.notice.value" class="text-xs text-destructive">{{ q.error.value || a.notice.value }}</p>

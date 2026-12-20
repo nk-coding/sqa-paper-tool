@@ -100,7 +100,7 @@ test("the review margin renders the cards near the view, and the queue the rows 
     await page.getByRole("button", { name: "Compile", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Compiled/ }).first()).toBeVisible({ timeout: 150_000 });
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     const rows = page.locator("[data-verify-row]");
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
     expect(await rows.count()).toBeLessThan(60); // 80 claims

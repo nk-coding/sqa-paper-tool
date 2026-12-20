@@ -2,7 +2,7 @@
 export default {
     title: "Literature",
     count: "{n} paper | {n} papers",
-    tabs: { search: "Search in papers", claims: "Claims", references: "References" },
+    tabs: { search: "Search in papers", references: "References" },
     states: { ready: "ready", processing: "processing", missing: "missing PDF", failed: "failed" },
     filters: { all: "All {n}", state: "State", search: "Filter by title, author, key, DOI …", none: "No paper matches the filter." },
     add: {

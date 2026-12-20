@@ -79,10 +79,10 @@ spell check English with a project dictionary, auto-compile on.
   it was verified). The agent token linked one with `link_evidence` and cited Pynguin with
   `cite_item`; it also wrote a sentence about prior work it has no evidence for and marked it as
   **needing evidence** (with a note), and bob marked an introduction sentence the same way from the
-  selection menu, so the Verify queue lists them under *Unsupported*. Cites without a
-  claim appear as *unlinked citations*. The checker runs on the mock model, so its verdicts are
+  selection menu, so the Claims queue lists them under *Unsupported*. Cites without a
+  claim appear under the filter *Citations without claim*. The checker runs on the mock model, so its verdicts are
   word-overlap placeholders.
-- **More claims** (section `claims_rich`, after `claims`): 15 more, so the Verify queue holds 23
+- **More claims** (section `claims_rich`, after `claims`): 15 more, so the Claims queue holds 23
   claims in introduction, related work, approach and evaluation (10 citation, 13 free).
   - *Evidence*: most have two or three items across sentences, figures (TestPilot's refiner
     example, TestGen-LLM's Sankey diagram, LIBRO's overview), tables (ChatTester's correctness
@@ -170,8 +170,7 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 - [ ] **Literature**: states (ready, missing PDF), notes, lock icon on the confidential report,
       filter by text and state; open a paper → reader with outline, figures, tables, equations,
       references; copy an item address; *BibTeX* of the internal report (hand-edited entry).
-- [ ] Literature overview: *Search in papers*, **Claims** tab (claims, unlinked citations),
-      **References** tab (managed keys, `refs.bib` matches, unresolved `fraser2013whole` → quick fix).
+- [ ] Literature overview: *Search in papers*, **References** tab (managed keys, `refs.bib` matches, unresolved `fraser2013whole` → quick fix).
 - [ ] **Files**: tree with `sections/`, `figures/`, `drafts/`, `notes/` (and `code/`, `data/`, `logs/`
       from `sources`); outline; open `figures/coverage.png`; `sqa-refs.bib` is read-only.
 - [ ] **Editor**: spell check marks *neccessary* (Ctrl+. offers fixes), hover a `\cite` key, KaTeX
@@ -181,8 +180,9 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       states; gutter marks for verified / rejected / changed claims.
 - [ ] **Compile**: PDF with figures and bibliography, Problems panel (undefined citation warning),
       raw log, word count; *Compile target* lists `drafts/internal-report.tex`; SyncTeX both ways.
-- [ ] **Verify claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*;
-      keys V / R / S / E / A / D; *LaTeX | PDF* switch.
+- [ ] **Claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*,
+      *Citations without claim* (one click → claim + suggestions); checker-status and file filters;
+      keys V / R / S / E / A / D; *Source | PDF* switch.
   - [ ] *All* lists 23 claims and 4 passages marked as needing evidence (note and who marked it
         under the sentence) in reading order; the progress reads
         *10 of 23 verified* (*11 of 23* once the `groups` section ran).
@@ -201,7 +201,7 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] *Its authors sum the tool up in one sentence:* holds a quotation inserted by `cite_item`.
   - [ ] Agent view: `list_claim_reviews` with the token shows the claims on the confidential
         report without item text or checker rationale.
-- [ ] **Validation groups** (Verify claims, the group bar above the queue):
+- [ ] **Validation groups** (Claims, the group bar above the queue):
   - [ ] *Group by group* (list-tree button): header rows *RQ1 Coverage numbers* 3/6, *RQ2 Correctness
         and readability* 2/7, *Related work: tool facts* 3/3 *Signed off*, *Bug reproduction* 1/3,
         *Threats to validity* 1/2 *Changed since sign-off*, then *Ungrouped* (two claims and the
@@ -229,7 +229,7 @@ Sign in as `admin` / `admin`, open the demo project, and check:
         (editable, saves a new version), *RQ1 results explorer* and `coverage.png`: CSV, JSON, HTML and
         images still open in the read-only text viewer (their own viewers, the sandboxed HTML frame and
         the image viewer are phase 3), so the HTML shows its static text and the image nothing.
-  - [ ] **Verify claims**, *All*, paragraph *Pilot artefacts* (`sections/evaluation.tex`): the evidence
+  - [ ] **Claims**, *All*, paragraph *Pilot artefacts* (`sections/evaluation.tex`): the evidence
         pane shows each source span in its viewer. *Across the four subjects…* (*Changed since
         review*): *A newer version changed the cited span*, the diff v1 → v2 with *Now* beside it.
         *Before measuring…*: the lost span at v1 and the hint to re-attach it. *On httpie, Pynguin

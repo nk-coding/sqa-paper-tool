@@ -268,7 +268,8 @@ ROWS: tuple[Row, ...] = (
     # ── claims and evidence ────────────────────────────────────────────────────────────
     _r("claims.cite", "Claims", TOOL, "Drop evidence into the text: \\cite + claim with evidence",
        "One call: key, cite and claim.", tools=["cite_item"]),
-    _r("claims.list", "Claims", TOOL, "Claims overview, cite sites",
+    _r("claims.list", "Claims", TOOL,
+       "Claims area: the claims, filtered by review state, checker status and file; citations without claim",
        "Confidential evidence as address and locator only; open papers' items with text.",
        tools=["list_project_claims"], routes=["GET /claims", "GET /claims/scan", "GET /claims/context"]),
     _r("claims.edit", "Claims", TOOL, "Create, edit, delete and re-attach claims",
@@ -288,7 +289,8 @@ ROWS: tuple[Row, ...] = (
        routes=["POST /claims/{claim_id}/check", "POST /claims/{claim_id}/verify", "GET /verify",
                "POST /verify/check", "GET /claims/{claim_id}/review/history"]),
     _r("claims.needs_evidence", "Claims", TOOL,
-       "Mark a passage as needing evidence (selection menu, optional note); remove a mark (Verify, key D)",
+       "Mark a passage as needing evidence (selection menu, optional note); "
+       "remove a mark (Claims area, key D)",
        "Nothing is marked automatically; members and agents set marks and remove them alike.",
        tools=["mark_needs_evidence", "remove_needs_evidence"],
        routes=["POST /statements", "DELETE /statements/{statement_id}"]),
@@ -299,7 +301,8 @@ ROWS: tuple[Row, ...] = (
              "test_tokens_and_guests_are_refused_and_read_the_note"),
     # ── validation groups (ADR 2 §7) ───────────────────────────────────────────────────
     _r("validation.list", "Validation", TOOL, "Validation groups, their progress and sign-off log",
-       "Counts as in Verify; the sign-off status (none, signed, changed) is derived for every reader.",
+       "Counts as in the Claims area; the sign-off status (none, signed, changed) is derived for every "
+       "reader.",
        tools=["list_validation_groups"],
        routes=["GET /validation-groups", "GET /validation-groups/{group_id}/log"]),
     _r("validation.manage", "Validation", TOOL, "Create, rename, describe, reorder and delete groups",
@@ -307,7 +310,7 @@ ROWS: tuple[Row, ...] = (
        tools=["create_validation_group", "update_validation_group", "delete_validation_group"],
        routes=["POST /validation-groups", "PATCH /validation-groups/{group_id}",
                "DELETE /validation-groups/{group_id}"]),
-    _r("validation.assign", "Validation", TOOL, "Assign claims to a group (Verify key G, margin card)",
+    _r("validation.assign", "Validation", TOOL, "Assign claims to a group (Claims area key G, margin card)",
        "Many claim ids at once; null ungroups.", tools=["assign_claims_to_group"],
        routes=["POST /validation-groups/assign"]),
     _r("validation.signoff", "Validation", NO, "Sign off a group or revoke the sign-off",

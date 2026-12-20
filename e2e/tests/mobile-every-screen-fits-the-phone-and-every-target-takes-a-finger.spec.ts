@@ -45,7 +45,7 @@ test("every phone screen fits the width and every control takes a finger", async
     await visit(`/p/${id}/chat/${chat.id}`, "chat", "[data-mobile-chats]");
     await page.locator("[data-mobile-chats]").tap();
     await check("chats sheet");
-    await visit(`/p/${id}/verify`, "verify", "[data-verify-queue]");
+    await visit(`/p/${id}/claims`, "verify", "[data-verify-queue]");
     await page.locator(`[data-verify-row="${claim}"]`).tap();
     await expect(page.locator("[data-verify-current]")).toBeVisible();
     await check("claim");

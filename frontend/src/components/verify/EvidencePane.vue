@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { BookOpen, Paperclip, Star } from "@lucide/vue";
+import { BookOpen, Paperclip, Star, Trash2 } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { EDITOR_CTX } from "@/components/editor/context";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
@@ -17,9 +17,10 @@ import { usePdfStore } from "@/stores/pdf";
  * The evidence of the current claim: one row per item (paper and key, or source and span; text, who
  * linked it; the checker's decisive item starred) and below the selected item: a paper's page with the
  * passage highlighted, a source in its kind's viewer focused on the span (changed spans as a diff).
+ * Editors remove an item from its row (`canEdit`).
  */
-const props = defineProps<{ item: VerifyItem }>();
-const emit = defineEmits<{ open: [ev: Evidence] }>();
+const props = defineProps<{ item: VerifyItem; canEdit?: boolean }>();
+const emit = defineEmits<{ open: [ev: Evidence]; remove: [ev: Evidence] }>();
 const { t } = useI18n();
 const ctx = inject(EDITOR_CTX)!;
 const pdf = usePdfStore();
@@ -78,6 +79,7 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
                     </span>
                     <TooltipButton v-if="isSourceEvidence(e)" variant="ghost" size="icon-xs" :tooltip="t('sources.evidence.open')" @click.stop="emit('open', e)"><Paperclip /></TooltipButton>
                     <TooltipButton v-else variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.openInReader')" @click.stop="emit('open', e)"><BookOpen /></TooltipButton>
+                    <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.removeEvidence')" data-verify-evidence-remove @click.stop="emit('remove', e)" @keydown.enter.stop><Trash2 /></TooltipButton>
                 </div>
             </li>
         </ul>

@@ -5,14 +5,17 @@
  * the filter still lists. Project events (`claims`) update the items they name in place (a burst
  * in one request, lib/annotations/verifyQueueUpdates.ts) or reload the queue, keeping the current item.
  * The order is the one on screen: `arrange` ("group by group", useVerifyGroups) re-sorts the list and
- * hides the items of folded groups from walking (S, →, ←, the move on after a decision).
+ * hides the items of folded groups from walking (S, →, ←, the move on after a decision). Beside the
+ * review filter and the group switch, `refine` narrows by the checker's status and the file
+ * (lib/annotations/claimFilters.ts); counts then are counted here over the loaded items.
  */
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import { errorText } from "@/lib/api";
+import { isRefined, matchesRefine, type ClaimRefine } from "@/lib/annotations/claimFilters";
 import { ALL_GROUPS, inScope, stepThrough } from "@/lib/annotations/groups";
 import { matchesFilter, nextAfter, progress } from "@/lib/annotations/review";
-import { VERIFY_FILTERS, type Claim, type ReviewState, type VerifyFilter, type VerifyItem, type VerifyQueue } from "@/lib/annotations/types";
+import { VERIFY_FILTERS, type Claim, type QueueFilter, type ReviewState, type VerifyItem, type VerifyQueue } from "@/lib/annotations/types";
 import { createQueueUpdater, eventItem, mergeQueue } from "@/lib/annotations/verifyQueueUpdates";
 
 /** Counts like the server's (`verify_queue.counts`) over loaded items. */
@@ -32,14 +35,16 @@ export interface QueueArrangement {
 /** Where the queue opens: the item and filter of the route (back/forward, a link to a claim). */
 export interface QueueStart {
     item?: string | null;
-    filter?: VerifyFilter | null;
+    filter?: QueueFilter | null;
 }
 
 export function useVerifyQueue(start: QueueStart = {}) {
     const a = useAnnotations();
     const api = () => a.store.api();
     const queue = shallowRef<VerifyQueue | null>(null);
-    const filter = ref<VerifyFilter>(start.filter ?? "open");
+    const filter = ref<QueueFilter>(start.filter ?? "open");
+    /** The checker's status and the file (the Claims area's narrowing beside the review filter). */
+    const refine = reactive<ClaimRefine>({ status: null, file: null });
     /** The group switch: every item, one validation group (its id) or the ungrouped ones. */
     const scope = ref<string>(ALL_GROUPS);
     const currentId = ref<string | null>(start.item ?? null);
@@ -49,9 +54,9 @@ export function useVerifyQueue(start: QueueStart = {}) {
     const arrange = shallowRef<QueueArrangement | null>(null);
     const hidden = (i: VerifyItem) => !!arrange.value?.hidden(i);
 
-    /** The items of the group switch's scope (all loaded: counts per scope stay exact). */
-    const scoped = computed(() => (queue.value?.items ?? []).filter((i) => inScope(i, scope.value)));
-    const listed = (i: VerifyItem) => matchesFilter(i, filter.value) && inScope(i, scope.value);
+    /** The items of the group switch's scope and the refinement (all loaded: counts per scope stay exact). */
+    const scoped = computed(() => (queue.value?.items ?? []).filter((i) => inScope(i, scope.value) && matchesRefine(i, refine)));
+    const listed = (i: VerifyItem) => matchesFilter(i, filter.value) && inScope(i, scope.value) && matchesRefine(i, refine);
     /** The filtered list in the order shown; the current item stays listed after a decision until the view moves on. */
     const items = computed(() => {
         const list = scoped.value.filter((i) => matchesFilter(i, filter.value) || i.id === currentId.value);
@@ -59,8 +64,8 @@ export function useVerifyQueue(start: QueueStart = {}) {
     });
     const index = computed(() => Math.max(0, items.value.findIndex((i) => i.id === currentId.value)));
     const current = computed<VerifyItem | null>(() => items.value[index.value] ?? null);
-    /** The server's counts for the whole queue; within one group counted here over the loaded items. */
-    const counts = computed(() => (scope.value === ALL_GROUPS ? (queue.value?.counts ?? null) : scopedCounts(scoped.value)));
+    /** The server's counts for the whole queue; within one group or refined counted here over the loaded items. */
+    const counts = computed(() => (scope.value === ALL_GROUPS && !isRefined(refine) ? (queue.value?.counts ?? null) : scopedCounts(scoped.value)));
     const done = computed(() => progress(counts.value ? { counts: counts.value } : null));
 
     async function load(): Promise<void> {
@@ -99,7 +104,7 @@ export function useVerifyQueue(start: QueueStart = {}) {
         off();
         updater.stop();
     });
-    watch([filter, scope], () => {
+    watch([filter, scope, () => refine.status, () => refine.file], () => {
         if (current.value && listed(current.value)) return;
         currentId.value = items.value.find((i) => listed(i) && !hidden(i))?.id ?? items.value.find(listed)?.id ?? null;
     });
@@ -125,7 +130,7 @@ export function useVerifyQueue(start: QueueStart = {}) {
         queue.value = { ...q, items: q.items.map((i) => (i.id === updated.id ? updated : i)) };
     }
 
-    async function guarded(fn: () => Promise<void>): Promise<boolean> {
+    async function guarded(fn: () => Promise<unknown>): Promise<boolean> {
         busy.value = true;
         error.value = null;
         try {
@@ -178,15 +183,9 @@ export function useVerifyQueue(start: QueueStart = {}) {
         refresh(item.type === "claim" ? item.id : null); // a new claim's place in the queue is the server's
     }
 
-    async function checkNow(): Promise<void> {
-        const item = current.value;
-        if (!item || item.type !== "claim") return;
-        await guarded(async () => {
-            const claim = await api().claims.check(item.id);
-            replace({ ...claim, type: "claim", context: item.context });
-        });
-    }
-
     void load();
-    return { a, queue, filter, currentId, scope, arrange, items, index, current, counts, done, error, busy, loading, load, go, advance, review, removeMark, addEvidence, checkNow };
+    return {
+        a, queue, filter, refine, currentId, scope, arrange, items, index, current, counts, done, error, busy, loading,
+        load, refresh, go, advance, replace, guarded, review, removeMark, addEvidence,
+    };
 }

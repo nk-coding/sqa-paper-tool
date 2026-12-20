@@ -38,7 +38,7 @@ test("the phone's switches, filters and claim buttons are drawn compact and keep
     await openOnly.tap();
     await expect(openOnly).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     const select = page.locator("[data-verify-filter-select]");
     await expect(select).toBeVisible();
     await expectSlim(page, page.locator("[data-verify-progress]"), [select], "verify queue");

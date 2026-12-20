@@ -255,6 +255,10 @@ export type VerifyItem =
 
 export const VERIFY_FILTERS = ["open", "unverified", "changed", "orphaned", "rejected", "verified", "disagrees", "unsupported", "all"] as const;
 export type VerifyFilter = (typeof VERIFY_FILTERS)[number];
+/** The Claims area's filters: the queue's (the server's) plus "citations" — the `\cite` sites no claim
+ *  covers yet (GET /claims/scan), listed only, nothing created until someone asks. */
+export const QUEUE_FILTERS = [...VERIFY_FILTERS, "citations"] as const;
+export type QueueFilter = (typeof QUEUE_FILTERS)[number];
 
 export interface VerifyQueue {
     items: VerifyItem[];

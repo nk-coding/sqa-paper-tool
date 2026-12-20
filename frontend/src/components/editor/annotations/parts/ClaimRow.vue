@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Bot, Layers, LoaderCircle, LocateFixed, Plus, Sparkles, Trash2 } from "@lucide/vue";
+import { Bot, Layers, LocateFixed, Plus, Sparkles, Trash2 } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { citeCommand } from "@/lib/annotations/display";
 import { verdictText } from "@/lib/annotations/status";
@@ -19,6 +19,8 @@ import ReviewPill from "./ReviewPill.vue";
 import EvidenceRow from "./EvidenceRow.vue";
 import AnchorOriginNote from "./AnchorOriginNote.vue";
 import AnchorState from "./AnchorState.vue";
+import CandidateList from "./CandidateList.vue";
+import CheckStatusLine from "./CheckStatusLine.vue";
 import QuoteText from "./QuoteText.vue";
 import StatusPill from "./StatusPill.vue";
 import AssignGroupPopover from "@/components/verify/groups/AssignGroupPopover.vue";
@@ -29,7 +31,7 @@ import type { ManualCheck } from "../claimActions";
 
 /**
  * One claim: status, cite keys, the verdict of the last check, its evidence and — after
- * "suggest evidence" — the candidates to pick from. As a row of the claims overview it also
+ * "suggest evidence" — the candidates to pick from. As a row of a list (the mobile Review sheet) it also
  * shows the file and the quoted passage; as a margin card (`card`) it sits beside its line,
  * so it skips them and shows only a one-line evidence summary until it is `expanded`. A grouped
  * claim shows its validation group as a pill; editors move it to another group ("Move to group").
@@ -70,12 +72,6 @@ const ctx = inject(EDITOR_CTX, null);
 /** Only people verify: signed-in members from commenter up (share-link guests read the state). */
 const canReview = computed(() => !!ctx && !ctx.shareToken && rightsOf(ctx.role.value).comment);
 const full = computed(() => !props.card || props.expanded);
-/** Why the last check failed: the request (shown until the next try), or the checker's stored error. */
-const checkError = computed(() => {
-    if (props.manualCheck?.error) return props.manualCheck.error;
-    const stored = props.claim.check;
-    return stored?.error && !stored.stale ? t("annotations.claims.checkFailed", { error: stored.error }) : null;
-});
 const summary = computed(() => {
     const ev = props.claim.evidence;
     if (!ev.length) return t("annotations.claims.noEvidence");
@@ -135,10 +131,7 @@ function attached(address: string) {
             <p class="truncate font-mono text-[11px] text-muted-foreground">{{ path || claim.anchor.path }}</p>
             <QuoteText :text="claim.anchor.quote" />
         </button>
-        <p v-if="manualCheck?.running" class="flex items-center gap-1 text-xs text-muted-foreground" role="status" data-claim-checking>
-            <LoaderCircle class="size-3 animate-spin" aria-hidden="true" />{{ t("annotations.claims.checking") }}
-        </p>
-        <p v-else-if="checkError" class="text-xs text-destructive" role="alert" data-claim-check-error>{{ checkError }}</p>
+        <CheckStatusLine :claim="claim" :manual-check="manualCheck" />
         <p v-if="!full" class="truncate text-xs text-muted-foreground">{{ summary }}</p>
         <template v-else>
             <GroupPill v-if="group" :name="group.name" />
@@ -166,25 +159,7 @@ function attached(address: string) {
                 </template>
             </ul>
             <p v-else class="text-xs text-muted-foreground">{{ t("annotations.claims.noEvidence") }}</p>
-            <div v-if="candidates" class="rounded-md bg-panel-header px-2 py-1">
-                <p class="text-[11px] font-medium text-muted-foreground">{{ t("annotations.claims.candidates", { n: candidates.length }) }}</p>
-                <ul class="divide-y divide-border">
-                    <EvidenceRow
-                        v-for="c in candidates"
-                        :key="c.paper_ref + c.item_key"
-                        mode="candidate"
-                        :paper-id="c.paper_id"
-                        :paper-ref="c.paper_ref"
-                        :item-key="c.item_key"
-                        :text="c.text"
-                        :title="c.title"
-                        :score="c.score"
-                        :can-edit="canEdit"
-                        @open="emit('open', c.paper_id ?? null, c.paper_ref, c.item_key)"
-                        @add="emit('addEvidence', c.paper_ref, c.item_key)"
-                    />
-                </ul>
-            </div>
+            <CandidateList v-if="candidates" :candidates="candidates" :can-edit="canEdit" @open="(id, r, k) => emit('open', id, r, k)" @add="(r, k) => emit('addEvidence', r, k)" />
             <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
             <Button v-if="!claim.evidence.length && canEdit && !candidates" variant="outline" size="xs" :disabled="busy" @click="emit('suggest')">
                 <Sparkles />{{ t("annotations.claims.suggest") }}

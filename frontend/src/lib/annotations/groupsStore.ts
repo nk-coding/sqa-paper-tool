@@ -1,6 +1,6 @@
 /**
- * The open project's validation groups (ADR 2), shared by the Verify view, the review margin and
- * the claims overview: the groups in order with their progress and sign-off, the ungrouped
+ * The open project's validation groups (ADR 2), shared by the Claims area and the review margin:
+ * the groups in order with their progress and sign-off, the ungrouped
  * counts, and the actions on them. Reloaded on `groups` events (managing, sign-off) and on
  * `claims` events (progress and "changed" follow the claims) while anything is attached.
  */

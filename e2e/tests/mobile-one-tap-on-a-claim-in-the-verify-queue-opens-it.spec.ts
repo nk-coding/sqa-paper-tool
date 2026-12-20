@@ -10,7 +10,7 @@ test("one tap on a claim that is not the selected one opens it", async ({ api, a
     await apiClaimOn(api, id, "main.tex", INTRO);
     const second = await apiClaimOn(api, id, "main.tex", SECOND);
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     const row = page.locator(`[data-verify-row="${second}"]`);
     await expect(row).toBeVisible();
     await expect(row).not.toHaveAttribute("aria-current", "true");

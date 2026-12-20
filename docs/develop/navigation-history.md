@@ -31,17 +31,18 @@ time; the history brings you back to where you were, down to the file and line.
 
 ## Where entries come from
 
-- **Verify** (`components/verify/useVerifyHistory.ts`): the selected item and a filter other than
-  *To verify* are in the route query (`?item=<id>&filter=<f>`, kept with `router.replace`, so
+- **The Claims area** (`/claims`, `components/verify/useVerifyHistory.ts`; the old `/verify` address
+  redirects with its query): the selected item and a filter other than
+  *To verify* are in the route query (`?item=<id>&filter=<f>`, *Citations without claim* too, kept with `router.replace`, so
   walking the queue adds no entries and replaces the current one), the queue's scroll is the entry's
-  view state, taken when Verify is left (`onBeforeRouteLeave` → `record("track")`; *open in the
-  editor* records it as the place left of its jump). Back on Verify the queue opens on that item
+  view state, taken when the area is left (`onBeforeRouteLeave` → `record("track")`; *open in the
+  editor* records it as the place left of its jump). Back in the area the queue opens on that item
   (`useVerifyQueue({item, filter})`) and scroll instead of the first open claim; a link with `?item=`
   opens it too (guards `backToVerifyReopensTheSelectedClaimWhereTheQueueWasScrolled.test.ts`,
   e2e `back-to-verify-reopens-the-selected-claim-where-the-queue-was-scrolled.spec.ts`).
 
 - **Routes**: `router.afterEach` in the shell binding (`components/layout/useNavHistoryBinding.ts`):
-  opening a paper or item (`/related/:paperId?item=…`), Verify, chat, reports, the rail. A push is
+  opening a paper or item (`/related/:paperId?item=…`), the Claims area, chat, reports, the rail. A push is
   `auto`, a replace (`history.state.replaced`) is `replace`, so the reader's search query or the
   shell's default-section redirect do not pile up.
 - **Tabs and PDF page**: watchers on the active file and on the editor PDF's current page.
@@ -49,8 +50,8 @@ time; the history brings you back to where you were, down to the file and line.
   cursor event in the same task as a content change is `track`.
 - **Jumps**: `session.openFile(id, reveal)` (see *Revealing a place*) wraps the reveal in `useNavHistory().jump(…)`, so
   every caller that reveals a place is a jump without its own code: search results, problems,
-  the outline, the references tab, review-margin items, the claims overview, Verify's *E open in
-  editor*. Inverse search (`revealFromPdf`) is a jump too; forward search (`revealInPdf`) calls
+  the outline, the references tab, review-margin items, the Claims area's *E open in
+  editor* and its citations without claim. Inverse search (`revealFromPdf`) is a jump too; forward search (`revealInPdf`) calls
   `recordJump()`, and the PDF page it lands on becomes the new entry. Opening a paper item is a
   route push. A future go-to-definition inside a file is covered by the cursor rule; one that
   opens another file should go through `openFile` with a reveal.
@@ -60,7 +61,7 @@ time; the history brings you back to where you were, down to the file and line.
 `openFile(id, reveal, { pdf })` (`components/editor/shell/navigation.ts`) works from anywhere in the
 project and at any moment, including a cold start (the editor never mounted on this page). A reveal
 used to be lost or misplaced on the way: asked before the file list had arrived it was dropped;
-asked from a view that covers the editor (Related work → Claims, References) it never brought the
+asked from a view that covers the editor (the Claims area, References) it never brought the
 editor forward; and once the editor existed it was applied as soon as the text had synced, while the
 editor was still hidden or growing (the workspace appearing, panels opening around it), so Monaco
 centred the passage in a box a few pixels high and the editor showed the top of the file. Now the
@@ -70,13 +71,13 @@ text synced, and the editor to be on screen with a size that holds for three fra
 `whenLaidOut` in reveal.ts), then selects and centres the passage and focuses the editor.
 
 The PDF follows in one of two ways. A review item (`useAnnotations().reveal`: the review margin,
-Related work → Claims, Verify's *open in the editor* for a claim) is focused in the annotations
+the Claims area's *open in the editor* for a claim) is focused in the annotations
 store, and the PDF marks it like a selected margin card; the store is held until the file's editor
 has placed its items (`holdUntilPlaced`, as for a re-attach), so the focus survives the view that
 asked unmounting first, and the mark is computed again once the focused item's list has loaded (a
 focus from another view can arrive first). An editor that has not synced yet has an empty text, which
 no longer counts as the file's text (the server's is read instead). A plain place with `pdf: true`
-(a project search hit, an unlinked citation site, a references row, a Verify statement) asks for a
+(a project search hit, a citation without claim, a references row, a needs-evidence mark in the Claims area) asks for a
 quiet forward search of its first line once it is revealed (no layout change, no history entry).
 The PDF viewer applies a page jump or a mark only while its pages are on screen (active and with a
 size): a mark asked for while the editor is hidden waits for it instead of scrolling an empty box and
@@ -84,8 +85,9 @@ counting as done.
 
 Guards: `aRevealAskedForBeforeTheEditorIsThereWaitsForIt.test.ts`, the cold-list case in
 `selectingAReviewItemMarksItsPassageInThePdf.test.ts`; e2e
-`writing-open-in-editor-reveals-the-passage-in-the-source-and-the-pdf.spec.ts` (Verify on a fresh
-page, Verify again with the editor mounted but hidden, Related work → Claims on a fresh page).
+`writing-open-in-editor-reveals-the-passage-in-the-source-and-the-pdf.spec.ts` (the Claims area on a
+fresh page, again with the editor mounted but hidden, and through the old `/verify` and
+`related?tab=claims` addresses on a fresh page).
 
 ## API for other parts
 

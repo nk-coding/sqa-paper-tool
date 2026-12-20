@@ -3,7 +3,7 @@
  * verdict look, and the pure logic of the Verify mode (marker state, progress, keyboard). Colour is
  * never the only signal: every state has its own icon (shape) and label.
  */
-import type { CheckVerdict, Claim, ReviewStatus, VerifyFilter, VerifyItem, VerifyQueue } from "./types";
+import type { CheckVerdict, Claim, ReviewStatus, QueueFilter, VerifyItem, VerifyQueue } from "./types";
 import { evidenceSpan, evidenceTitle } from "@/lib/sources/evidence";
 
 /** What a claim's marker shows: the people's state, or — while unverified — that the checker disagrees. */
@@ -81,9 +81,11 @@ export function progress(q: Pick<VerifyQueue, "counts"> | null): { done: number;
     return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
-/** Same rule as the backend's ``verify_queue.matches`` (the view filters its loaded queue). */
-export function matchesFilter(item: VerifyItem, f: VerifyFilter): boolean {
+/** Same rule as the backend's ``verify_queue.matches`` (the view filters its loaded queue); "citations"
+ *  lists cite sites, no queue item. */
+export function matchesFilter(item: VerifyItem, f: QueueFilter): boolean {
     if (f === "all") return true;
+    if (f === "citations") return false;
     if (item.type === "statement") return f === "open" || f === "unsupported";
     const status = item.review?.status ?? "unverified";
     if (status === "orphaned") return f === "open" || f === "orphaned"; // only re-attaching helps

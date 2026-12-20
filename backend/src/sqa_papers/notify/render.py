@@ -44,7 +44,7 @@ def base_url() -> str:
 def target_link(project_id: str, target_type: str, target_id: str) -> str:
     p, t = quote(str(project_id)), quote(str(target_id))
     if target_type == "group":
-        return f"{base_url()}/p/{p}/verify?group={t}"
+        return f"{base_url()}/p/{p}/claims?group={t}"
     if target_type == "project":
         return f"{base_url()}/p/{p}?projectSettings=danger"
     return f"{base_url()}/p/{p}/files?{quote(target_type)}={t}"

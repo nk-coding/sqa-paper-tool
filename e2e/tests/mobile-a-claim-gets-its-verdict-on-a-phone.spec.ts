@@ -16,7 +16,7 @@ test("a claim gets its verdict on a phone", async ({ api, authedPage: page }) =>
     await page.goto(`/p/${id}`);
     await tab(page, "more").tap();
     await sheet(page).locator("[data-more=verify]").tap();
-    await expect(page).toHaveURL(new RegExp(`/p/${id}/verify`));
+    await expect(page).toHaveURL(new RegExp(`/p/${id}/claims`));
     await page.locator(`[data-verify-row="${claim}"]`).tap();
 
     const current = page.locator("[data-verify-current]");

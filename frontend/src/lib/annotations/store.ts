@@ -1,5 +1,5 @@
 /**
- * Annotation state of the open project, shared by the review margin, the claims overview,
+ * Annotation state of the open project, shared by the review margin, the Claims area,
  * the references tab and the Monaco annotation layer of every open editor. Owner: R5.
  *
  * - Data: comment threads, claims, pending suggestions; reloaded on project events

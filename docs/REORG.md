@@ -13,7 +13,7 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 | Papers | A hidden shared store (`papers`, `paper_files`, items, chunks) deduplicates by DOI / arXiv / file sha256. Adding a paper that exists in the store (from another project, not confidential there) shows "This paper was already uploaded — use it?": one click links the existing PDF + analysis. The other project and the uploader stay invisible. Notes, claims, comments, keys stay per project. |
 | Confidential | Per **project paper**: never offered for reuse to other projects, invisible to share-link guests. *Since 2026-12-11 (PLAN §10): agent tokens see confidential papers as capped excerpts only, non-confidential ones whole; an uploaded PDF without a public identifier starts confidential.* |
 | Manuscript | Optional. New project = template (article, ieee, acm, lncs, beamer, thesis) **or** "related work only". A manuscript can be added later. Without one: no files/compile/PDF pane. |
-| Rail | Inside a project the left rail is the project's activity bar: **Files (+ outline), Search & replace, Literature, Sources (ADR 2, list + source view), Verify claims (2026-12-11, its own main view), Chat, Git & history, Share & members**, bottom: project settings, global settings, account (the logo leads back to the projects). Icons only with tooltips, background-only active state. Outside a project: Projects, Admin; bottom: settings, account. 48 px wide, every item a 40 px square (2026-12-11). |
+| Rail | Inside a project the left rail is the project's activity bar: **Files (+ outline), Search & replace, Literature, Sources (ADR 2, list + source view), Claims (2026-12-11 as *Verify claims*, its own main view; 2026-12-20 renamed, it holds everything about claims), Chat, Git & history, Share & members**, bottom: project settings, global settings, account (the logo leads back to the projects). Icons only with tooltips, background-only active state. Outside a project: Projects, Admin; bottom: settings, account. 48 px wide, every item a 40 px square (2026-12-11). |
 | Settings | **Dialogs, not pages** (2026-12-11): global settings (Account, Appearance = theme + language, Agent tokens read-only) via `?settings=<section>` over any page; project settings (General, Manuscript, Agent tokens, Archive and delete) via `?projectSettings=<section>` over the project. Language and theme are no longer rail buttons. |
 | Literature | ONE view per project for everything paper-related: the project's papers (added, found by search, missing PDF = former "wanted"), add by DOI/arXiv/title search/BibTeX/PDF upload, reuse prompt, keys (managed `sqa-refs.bib`), reader. |
 | Comments | An Overleaf-style **review margin** beside the editor (cards aligned with their lines), toggled from the editor toolbar; not a separate area. Claims and suggestions show there too. |
@@ -60,8 +60,9 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 - Right side panel of the editor disappears. Comments, claims and suggestions anchored in the
   text live in the **review margin** (toggle in the editor toolbar; cards aligned with lines;
   filter: comments / claims / suggestions / all; resolved hidden by default).
-- The project-wide **claims overview** (all claims, unlinked citations, orphans) and the
-  **references** (keys, managed bib, unresolved keys + quick fix) become tabs of **Literature**.
+- The **references** (keys, managed bib, unresolved keys + quick fix) become a tab of **Literature**.
+  The project-wide claims overview (all claims, unlinked citations, orphans) was a tab there too
+  until 2026-12-20; it is part of the **Claims** area now (filters, *Citations without claim*).
 - **Project chat** is the Chat rail item (main area), reports open from the chat/related views.
 - History, git clone info, versions → **Git & history** rail panel; share links + members →
   **Share & members** rail panel; engine/main file/auto-compile/spell language/tokens/
@@ -75,7 +76,7 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 | **R2 backend agents** | `auth/tokens.py`, `auth/models.py` (Principal.project_id), `api/routes/{tokens,agent_v1,chats,reports}.py`, `access/tools.py`, `access/verify.py`, `mcp_server.py`, `chat/**`, `writing/**`, `projects/access.py` (token → project), `docs/agents/**`, tests `test_reorg_agents_*` |
 | **R3 frontend shell** | `router.ts`, `App.vue`, `components/layout/**`, `views/{ProjectsView,ProjectShellView,AdminUsersView,LoginView}.vue`, `components/editor/{shell,tree,history,share,problems,pdf}/**`, `components/editor/*.vue`, `lib/writing/**`, `components/settings/**`, i18n `shell`/`editor`/`settings` |
 | **R4 frontend related work** | `views/project/{RelatedWorkView,RelatedPaperView,ProjectChatView,ProjectReportView}.vue`, new `components/related/**`, `components/chat/**`, `components/paper/**`, `components/collections/**` (remove), `lib/api.ts`, `lib/chatApi.ts`, `lib/paper.ts`, `types.ts`, i18n `library`/`collections`/`chat`/`reports`/`pdf` |
-| **R5 review margin** | `components/editor/annotations/**`, `lib/annotations/**`, i18n `annotations`; exports `ReviewMargin.vue` + `reviewMarginToggle` state for R3 to place beside the editor; claims overview + references tabs as components `annotations/ClaimsOverview.vue`, `annotations/ReferencesTab.vue` for R4 to mount in Related work |
+| **R5 review margin** | `components/editor/annotations/**`, `lib/annotations/**`, i18n `annotations`; exports `ReviewMargin.vue` + `reviewMarginToggle` state for R3 to place beside the editor; references tab as component `annotations/ReferencesTab.vue` for R4 to mount in Related work (the claims overview `annotations/ClaimsOverview.vue` was folded into the Claims area, 2026-12-20) |
 
 Backend contract between R1 and R2: `sqa_papers.access.visibility` (R1) exports
 `visible_paper_ids(conn, viewer) -> sql fragment/ids`, `can_see_paper(conn, viewer, paper_id) -> bool`,

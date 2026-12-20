@@ -12,13 +12,13 @@ see [Images](#images)), **web links** (a page fetched once, shown as its text) a
 
 ## The Sources panel
 
-**Sources** in the project rail (the paperclip, between Literature and Verify claims) opens the side
+**Sources** in the project rail (the paperclip, between Literature and Claims) opens the side
 panel with the project's sources, one row each:
 
 - the kind icon and the name, the key (`eval-py`), the project path of a project file and how many
   claims cite it;
 - pills: the version (`v3`), *confidential*, *changed* (a newer version changed spans that claims
-  cite; those claims show *changed* in Verify) and *lost* (a cited span could not follow the newest
+  cite; those claims show *changed* in the Claims area) and *lost* (a cited span could not follow the newest
   version, for example because its lines were deleted).
 
 Filter the list by name, key or path. Hovering a row (or reaching its actions with Tab) shows: copy the
@@ -78,7 +78,7 @@ lines. From there:
 
 The chips at the right of the bar show the spans claims cite already; a chip selects its span.
 
-You can also start from the claim: **Add evidence** on a claim card, or key **A** in Verify, has two
+You can also start from the claim: **Add evidence** on a claim card, or key **A** in the Claims area, has two
 tabs, *Papers* and *Sources*. Under *Sources* pick a source, select a span in its viewer (lines, rows,
 a cell, a JSON node or an image area) and choose **Attach selection** (or **Attach whole source**).
 
@@ -175,12 +175,12 @@ Beside the page, the **Elements** list shows every element that can be cited, wi
 reads: the page's static text, without running its scripts. An element whose text only the page's
 scripts fill says so; the checker cannot judge it, people can. Elements without an `id` on the page get
 a generated key (`p.3`, marked *generated*). Choose an element in the list to cite it (`el:summary`);
-the frame itself never decides what is cited. In Verify the cited element is marked in the list.
+the frame itself never decides what is cited. In the Claims area the cited element is marked in the list.
 **Compare** shows the static text of two versions side by side.
 
-## In Verify
+## In the Claims area
 
-In [Verify mode](./verifying-claims#verify-mode) source evidence is listed with its name, span and
+In the [Claims area](./verifying-claims#the-claims-area) source evidence is listed with its name, span and
 version. Selecting it shows the source in its viewer with the span marked. For a span a newer version
 changed, the pane shows the **diff** from the version the claim was checked against (its span amber)
 to now (blue); *Now* switches to the current text. A lost span shows the version it stays pinned to.

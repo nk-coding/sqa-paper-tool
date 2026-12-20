@@ -1,7 +1,8 @@
 // Guard: a text selection in the Verify view's manuscript PDF offers comment / link claim / suggest
 // edit / needs evidence like the editor's PDF. The selection is placed in the LaTeX source the same way (SyncTeX, the
 // selected words) without opening the editor: the source is the open editor's text or the server's.
-// The draft's form opens in the Verify view; the review margin stays as it was.
+// The draft's form opens in the Verify view; the review margin stays as it was. Share-link guests read the
+// Claims area: their selection offers no drafts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref, shallowRef } from "vue";
 import { createPinia, setActivePinia } from "pinia";
@@ -28,10 +29,10 @@ const { useVerifyPdfDrafts } = await import("./useVerifyPdfDrafts");
 const TEXT = "\\section{A}\nfirst line of text\nsecond line of text\n";
 const SELECTION: PdfSelection = { text: "second line", from: 0, to: 11, start: { page: 1, x: 74, y: 109 }, end: { page: 1, x: 140, y: 109 } };
 
-function setup(role: string, ytext: Y.Text | null = null) {
+function setup(role: string, ytext: Y.Text | null = null, shareToken: string | null = null) {
     const session = {
         files: ref([{ id: "f1", path: "main.tex", kind: "text", generated: false, updated_at: "v7" }]),
-        ctx: { role: ref(role), getYText: () => ytext },
+        ctx: { role: ref(role), getYText: () => ytext, shareToken },
         api: { rawUrl: (id: string, v: string) => `/raw/${id}?v=${v}` },
     } as unknown as EditorSession;
     const fetched = vi.fn(async () => new Response(TEXT));
@@ -71,6 +72,10 @@ describe("a comment on the Verify PDF", () => {
         await drafts.start("suggest", SELECTION);
         expect(fetched).not.toHaveBeenCalled();
         expect(useAnnotationsStore().draft?.range.rel_start).toBeTruthy();
+    });
+
+    it("offers a share-link guest nothing, whatever the link's role", () => {
+        expect(setup("editor", null, "tok").drafts.kinds.value).toEqual([]);
     });
 
     it("says why when the selection is not in the source", async () => {

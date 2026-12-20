@@ -3,9 +3,10 @@
  * Related work overview: the main area while no paper is selected (docs/REORG.md §1, §6).
  * The papers themselves live in ONE list, the side panel (RelatedPanel); selecting one opens
  * it here (`related/:paperId`, RelatedPaperView). Tabs: Search in papers (hybrid search over
- * all of the project's analysed papers, every hit opens the reader at its place), Claims and
- * References (the review stream's overviews, manuscript only), as the main area's part of the
- * workbench's top bar (with the chat toggle). With the side panel collapsed the bar offers "show list".
+ * all of the project's analysed papers, every hit opens the reader at its place) and References
+ * (keys and unresolved citations, manuscript only), as the main area's part of the workbench's top
+ * bar (with the chat toggle). Claims have an area of their own (the rail's Claims; the old
+ * `?tab=claims` address leads there, router.ts). With the side panel collapsed the bar offers "show list".
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -14,7 +15,6 @@ import { watchDebounced } from "@vueuse/core";
 import { Search } from "@lucide/vue";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import ClaimsOverview from "@/components/editor/annotations/ClaimsOverview.vue";
 import ReferencesTab from "@/components/editor/annotations/ReferencesTab.vue";
 import RelatedSearchHits from "@/components/related/RelatedSearchHits.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
@@ -27,7 +27,7 @@ import type { RelatedHit } from "@/types";
 /** Route params arrive as props (the shell's `projectId` among them); the context carries them. */
 defineProps<{ projectId?: string; token?: string }>();
 
-type Tab = "search" | "claims" | "references";
+type Tab = "search" | "references";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -35,7 +35,7 @@ const router = useRouter();
 const pdf = usePdfStore();
 const { ctx, store } = useRelatedPapers();
 
-const tab = ref<Tab>(["claims", "references"].includes(String(route.query.tab)) ? (route.query.tab as Tab) : "search");
+const tab = ref<Tab>(route.query.tab === "references" ? "references" : "search");
 watch(tab, (v) => void router.replace({ query: { ...route.query, tab: v === "search" ? undefined : v } }));
 
 // ---- Search inside the papers (hybrid, whole project) ----------------------------------------
@@ -73,7 +73,6 @@ const ready = computed(() => store.counts.ready);
             <ShowListButton />
             <TabsList class="h-7">
                 <TabsTrigger value="search" class="text-xs">{{ t("library.tabs.search") }}</TabsTrigger>
-                <TabsTrigger v-if="ctx.manuscript.value" value="claims" class="text-xs">{{ t("library.tabs.claims") }}</TabsTrigger>
                 <TabsTrigger v-if="ctx.manuscript.value" value="references" class="text-xs">{{ t("library.tabs.references") }}</TabsTrigger>
             </TabsList>
         </WorkbenchBar>
@@ -105,9 +104,6 @@ const ready = computed(() => store.counts.ready);
                         <ShowListButton text :count="store.papers.length" class="mt-2" />
                     </div>
                 </template>
-            </TabsContent>
-            <TabsContent v-if="ctx.manuscript.value" value="claims" class="flex min-h-0 flex-1 flex-col">
-                <ClaimsOverview />
             </TabsContent>
             <TabsContent v-if="ctx.manuscript.value" value="references" class="flex min-h-0 flex-1 flex-col">
                 <ReferencesTab />

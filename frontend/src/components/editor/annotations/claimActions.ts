@@ -1,7 +1,8 @@
 /**
- * What a claim can do, shared by the claim cards of the review margin and the rows of the
- * claims overview: check again now, suggest evidence (candidates kept per claim), add/remove evidence,
- * delete, jump to the passage, open evidence in the reader (a source span in its viewer), re-attach. Owner: R5.
+ * What a claim can do, shared by the claim cards of the review margin and the mobile Review sheet (the
+ * Claims area has its twin, components/verify/useClaimEdits.ts): check again now, suggest evidence
+ * (candidates kept per claim), add/remove evidence, delete, jump to the passage, open evidence in the
+ * reader (a source span in its viewer), re-attach. Owner: R5.
  */
 import { reactive } from "vue";
 import { errorText } from "@/lib/api";

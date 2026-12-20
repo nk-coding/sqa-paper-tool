@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Verify claims on a phone (ADR 7 §3): the queue (filter, progress) across the screen; a row opens the
+ * The Claims area on a phone (ADR 7 §3): the queue (filter, progress) across the screen; a row opens the
  * claim screen (MobileClaim) with its verdict buttons. The same queue as the desktop's (useVerifyQueue,
  * the selected item and filter in the query, useVerifyHistory); `?open=1` marks the claim screen, so
- * the phone's back goes from a claim to the queue. Validation groups are managed on the desktop.
+ * the phone's back goes from a claim to the queue. Validation groups, the checker-status and file
+ * filters and "Citations without claim" stay on the desktop; share-link guests read the queue.
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";

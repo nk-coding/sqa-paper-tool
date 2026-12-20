@@ -26,7 +26,7 @@ an overflow menu (built separately, before this ADR).
    Chat · More.
 2. **The tabs are icons only**, like the rail (names for screen readers, and shown on long-press).
 3. **A project opens on the PDF tab** on a phone.
-4. **Verify claims works on phones, verdicts included.**
+4. **Verify claims works on phones, verdicts included.** (The area is called *Claims* since 2026-12-20.)
 5. **The source editor stays desktop-only**; on a phone, files are read-only.
 
 ## Decision
@@ -49,7 +49,7 @@ an overflow menu (built separately, before this ADR).
   does not focus its composer on a phone. (Revised 2026-12-18 after the owner tried it: the first bar
   was 56 px with 24 px icons and "huge", the Chat tab hid it, and then tapping the chat's text box
   still did.)
-- **More** opens a sheet: Sources, Verify claims, Files (read-only), Git & history, Share & members,
+- **More** opens a sheet: Sources, Verify claims (*Claims* since 2026-12-20), Files (read-only), Git & history, Share & members,
   Project settings, Settings, Account.
 - **Outside a project** (project list, settings): no tab bar.
 

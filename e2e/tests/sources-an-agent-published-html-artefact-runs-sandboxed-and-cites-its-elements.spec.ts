@@ -98,7 +98,7 @@ test("an agent's HTML artefact runs sandboxed without a way out, and its element
         return claims.find((c) => c.id === claimId)!.evidence.map((e) => `${e.source_key}#${e.selector}`);
     }, { timeout: 15_000 }).toEqual([`${key}#el:summary`]);
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimId, { timeout: 30_000 });
     const pane = page.locator("[data-verify-source]");
     const cited = pane.locator("[data-artefact-element='summary']");

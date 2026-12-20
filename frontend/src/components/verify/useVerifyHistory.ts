@@ -7,21 +7,21 @@
  */
 import { nextTick, onBeforeUnmount, watch, type Ref } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter, type LocationQuery } from "vue-router";
-import { VERIFY_FILTERS, type VerifyFilter } from "@/lib/annotations/types";
+import { QUEUE_FILTERS, type QueueFilter } from "@/lib/annotations/types";
 import { useNavHistory } from "@/stores/navHistory";
 import type { QueueStart, useVerifyQueue } from "./useVerifyQueue";
 
-const DEFAULT_FILTER: VerifyFilter = "open";
+const DEFAULT_FILTER: QueueFilter = "open";
 
 /** The queue's start from a route query. */
 export function queueStart(query: LocationQuery): QueueStart {
     const item = typeof query.item === "string" && query.item ? query.item : null;
-    const filter = VERIFY_FILTERS.find((f) => f === query.filter) ?? null;
+    const filter = QUEUE_FILTERS.find((f) => f === query.filter) ?? null;
     return { item, filter };
 }
 
 /** The query for an item and filter (the default filter left out), other keys kept. */
-export function queueQuery(query: LocationQuery, item: string | null, filter: VerifyFilter): LocationQuery {
+export function queueQuery(query: LocationQuery, item: string | null, filter: QueueFilter): LocationQuery {
     const out: LocationQuery = { ...query };
     delete out.item;
     delete out.filter;

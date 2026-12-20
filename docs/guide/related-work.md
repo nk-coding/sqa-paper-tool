@@ -7,7 +7,7 @@ has two parts:
 - the **side panel** holds the project's one paper list: the add field, a filter, the states
   as pills and the rows. Selecting a row opens the paper in the main area.
 - the **main area** shows the selected paper in the reader or, with none selected, the
-  overview: *Search in papers* and — in projects with a manuscript — *Claims* and *References*.
+  overview: *Search in papers* and — in projects with a manuscript — *References*.
 
 Clicking the active rail item folds the side panel away; the main area then offers
 **Show the paper list** to bring it back.
@@ -92,12 +92,12 @@ a web address opens in a new tab. Ctrl+wheel or a pinch zooms around the pointer
 paper's BibTeX entry as `sqa-refs.bib` holds it, to copy; editors change it there, the key
 included, for this project only ([References](./writing-references)).
 
-## Claims and references
+## References
 
-In projects with a manuscript, the **Claims** tab lists every claim with its evidence,
-unlinked citations and orphans; the **References** tab shows the keys, the managed
-`sqa-refs.bib` (all papers of the project) and unresolved keys with a quick fix. See
-[Claims](./writing-claims) and [References](./writing-references).
+In projects with a manuscript, the **References** tab shows the keys, the managed
+`sqa-refs.bib` (all papers of the project) and unresolved keys with a quick fix
+([References](./writing-references)). The claims have an area of their own, **Claims** in the rail
+([Verifying claims](./verifying-claims#the-claims-area)); the overview's former *Claims* tab leads there.
 
 ## What leaves the house
 

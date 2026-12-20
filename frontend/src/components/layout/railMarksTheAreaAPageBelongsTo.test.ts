@@ -31,8 +31,8 @@ describe("the project rail is the project's activity bar", () => {
         expect(defaultSection(true)).toBe("files");
     });
 
-    it("gives share-link guests files, search, related work and sources only", () => {
-        expect(ids(true, true)).toEqual(["files", "search", "related", "sources"]);
+    it("gives share-link guests files, search, related work, sources and the claims (read-only)", () => {
+        expect(ids(true, true)).toEqual(["files", "search", "related", "sources", "verify"]);
     });
 });
 
@@ -48,8 +48,20 @@ describe("links inside a project work for members and share-link guests", () => 
         ["source", false, { projectId: "p1", sourceKey: "eval-py" }, "/p/p1/sources/eval-py"],
         ["source", true, { token: "t", sourceKey: "notes" }, "/s/t/sources/notes"],
         ["paper", true, { token: "t", paperId: "x" }, "/s/t/related/x"],
+        ["verify", false, { projectId: "p1" }, "/p/p1/claims"],
+        ["verify", true, { token: "t" }, "/s/t/claims"],
     ] as const)("%s (guest: %s)", (target, guest, params, path) => {
         expect(router.resolve({ name: shellRouteName(target, guest), params }).path).toBe(path);
+    });
+
+    it("sends old Verify links, with their query, and the old Claims tab of Literature to the Claims area", () => {
+        type Hook = (to: ReturnType<typeof router.resolve>) => unknown;
+        const redirect = (path: string) => { const r = router.resolve(path); return (r.matched.at(-1)?.redirect as unknown as Hook)(r); };
+        const enter = (path: string) => { const r = router.resolve(path); return (r.matched.at(-1)?.beforeEnter as unknown as Hook)(r); };
+        expect(redirect("/p/p1/verify?item=c1&filter=all")).toEqual({ name: "project-verify", params: { projectId: "p1" }, query: { item: "c1", filter: "all" } });
+        expect(redirect("/s/t/verify")).toMatchObject({ name: "shared-verify", params: { token: "t" } });
+        expect(enter("/p/p1/related?tab=claims")).toEqual({ name: "project-verify", params: { projectId: "p1" } });
+        expect(enter("/p/p1/related?tab=references")).toBe(true);
     });
 
     it("sends old areas to the project list and old editor links into the project", () => {

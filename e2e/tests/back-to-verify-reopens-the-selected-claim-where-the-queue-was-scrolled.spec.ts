@@ -12,7 +12,7 @@ test("Back from the editor reopens Verify on the claim that was selected, the qu
     const ids: string[] = [];
     for (let n = 1; n <= COUNT; n++) ids.push(await apiClaimOn(api, id, "main.tex", sentence(n)));
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     const queue = page.locator("[data-verify-queue]");
     const current = page.locator("[data-verify-current]");
     await expect(current).toHaveAttribute("data-verify-id", ids[0], { timeout: 120_000 });
@@ -22,7 +22,7 @@ test("Back from the editor reopens Verify on the claim that was selected, the qu
     const picked = ids[24];
     await page.locator(`[data-verify-row="${picked}"]`).click();
     await expect(current).toHaveAttribute("data-verify-id", picked);
-    await expect(page).toHaveURL(new RegExp(`/verify\\?item=${picked}$`));
+    await expect(page).toHaveURL(new RegExp(`/claims\\?item=${picked}$`));
     const top = await queue.evaluate((el) => el.scrollTop);
     expect(top).toBeGreaterThan(800);
 
@@ -31,7 +31,7 @@ test("Back from the editor reopens Verify on the claim that was selected, the qu
     await expect(page).toHaveURL(/\/files/);
 
     await page.keyboard.press("Alt+ArrowLeft");
-    await expect(page).toHaveURL(new RegExp(`/verify\\?item=${picked}$`), { timeout: 20_000 });
+    await expect(page).toHaveURL(new RegExp(`/claims\\?item=${picked}$`), { timeout: 20_000 });
     await expect(current).toHaveAttribute("data-verify-id", picked, { timeout: 30_000 });
     await expect(page.locator(`[data-verify-row="${picked}"]`)).toHaveAttribute("aria-current", "true");
     await expect.poll(() => queue.evaluate((el) => el.scrollTop)).toBeGreaterThan(top - 2);

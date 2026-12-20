@@ -66,7 +66,7 @@ moved card to its line.
   button shows them.
 - **New items**: *Comment*, *Link claim…*, *Suggest edit* and *Needs evidence* in the selection menu
   open a new card at the selection's line, with the cursor in it (Esc cancels). A needs-evidence mark
-  takes an optional note and then shows in Verify, not in the margin.
+  takes an optional note and then shows in the Claims area, not in the margin.
 - **Orphaned** items of the file — their text is gone — are pinned at the top as
   *Orphaned (n)* with their original quote and *Re-attach* (see
   [Orphaned claims](./writing-claims#orphaned-claims)).

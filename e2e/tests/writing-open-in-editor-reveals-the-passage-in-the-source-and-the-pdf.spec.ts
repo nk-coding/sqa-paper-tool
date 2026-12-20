@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { test, expect, uniq, apiProject, apiClaimOn, openProject, cursorLine, editorText } from "../fixtures";
 
-// "Open in editor" from outside the editor (Verify, Related work → Claims) on a page where the
-// editor has not been mounted yet: the file opens, the passage is selected and in view, and the PDF
-// scrolls to its mark. Compiles through the dev compiler container; the machine may be busy.
+// "Open in editor" from outside the editor (the Claims area, reached directly, through the rail and
+// through the old Verify and Literature → Claims addresses) on a page where the editor has not been
+// mounted yet: the file opens, the passage is selected and in view, and the PDF scrolls to its mark. Compiles through the dev compiler container; the machine may be busy.
 test.setTimeout(300_000);
 
 const TARGET = "Platypuses hunt their prey by electroreception.";
@@ -33,13 +33,13 @@ test("open in editor reveals the passage in the source and the PDF, also from a 
     await openProject(page, id, "Paragraph 1 ");
     await compile(page);
 
-    // Verify on a fresh page: the editor has never been mounted.
-    await page.goto(`/p/${id}/verify`);
+    // The Claims area on a fresh page: the editor has never been mounted.
+    await page.goto(`/p/${id}/claims`);
     await expect(page.locator(`[data-verify-current][data-verify-id='${claim}']`)).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Open in editor" }).click();
     await expectRevealed(page);
 
-    // Warm: back to the top, then Verify through the rail (the editor stays mounted, hidden) and again.
+    // Warm: back to the top, then the Claims area through the rail (the editor stays mounted, hidden) and again.
     await page.keyboard.press("Control+Home");
     await expect(cursorLine(page)).toHaveText("1");
     await page.getByTestId("project-rail").locator('[data-section="verify"]').click();
@@ -47,8 +47,12 @@ test("open in editor reveals the passage in the source and the PDF, also from a 
     await page.getByRole("button", { name: "Open in editor" }).click();
     await expectRevealed(page);
 
-    // Related work → Claims on a fresh page: a claim row opens it in the editor as well.
+    // The old addresses (Verify, the Literature overview's Claims tab) lead to the Claims area.
+    await page.goto(`/p/${id}/verify?item=${claim}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${id}/claims\\?item=${claim}$`));
     await page.goto(`/p/${id}/related?tab=claims`);
-    await page.locator(`[data-annot-row='${claim}'] button`, { hasText: "Platypuses" }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${id}/claims`));
+    await expect(page.locator(`[data-verify-current][data-verify-id='${claim}']`)).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Open in editor" }).click();
     await expectRevealed(page);
 });

@@ -21,7 +21,7 @@ test("Verify's PDF marks every claim and a click on a mark selects it", async ({
     await page.getByRole("button", { name: "Compile", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Compiled/ }).first()).toBeVisible({ timeout: 150_000 });
 
-    await page.goto(`/p/${id}/verify?filter=all`);
+    await page.goto(`/p/${id}/claims?filter=all`);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", first, { timeout: 60_000 });
     await page.locator("[data-verify-view-switch]").getByRole("radio", { name: "PDF", exact: true }).click();
     await expect(page.locator("[data-verify-sentence]")).toHaveAttribute("data-verify-view", "pdf", { timeout: 60_000 });

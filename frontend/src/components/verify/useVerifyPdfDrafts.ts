@@ -33,8 +33,9 @@ export function useVerifyPdfDrafts(opts: {
     flash: (key: string) => void;
 }) {
     const store = useAnnotationsStore();
-    /** The draft kinds the role allows (as the editor's selection menu). */
-    const kinds = computed(() => draftKinds(opts.session.value?.ctx.role.value, !!opts.session.value?.ctx.shareToken));
+    /** The draft kinds the role allows (as the editor's selection menu); none for share-link guests,
+     *  who read the Claims area. */
+    const kinds = computed(() => (opts.session.value?.ctx.shareToken ? [] : draftKinds(opts.session.value?.ctx.role.value)));
     const made = shallowRef<Draft | null>(null);
     /** The store's draft while it is the one made here (saving or cancelling clears it). */
     const draft = computed(() => (store.draft && made.value && toRaw(store.draft) === made.value ? store.draft : null));

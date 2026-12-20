@@ -101,7 +101,7 @@ test("verify mode shows the claim's sentence in the compiled PDF and remembers t
     await openProject(page, id, "Wombats");
     await compile(page);
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     const sentence = page.locator("[data-verify-sentence]");
     await expect(sentence).toHaveAttribute("data-verify-view", "source");
     await page.locator("[data-verify-view-switch]").getByRole("radio", { name: "PDF" }).click();

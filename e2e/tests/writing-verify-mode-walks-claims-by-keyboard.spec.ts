@@ -39,7 +39,7 @@ async function reviewOf(api: APIRequestContext, projectId: string): Promise<Reco
 test("Verify mode: V verifies, R rejects with a note, S skips; progress and inline marks follow", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("Verify"), { "main.tex": MAIN });
     // Load the project shell while the paper is analysed (a cold dev server takes a while).
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     await expect(page.locator("[data-verify-view]")).toBeVisible({ timeout: 120_000 });
     const paper = await readySamplePaper(api, id);
     const [a, b, c] = await linkClaims(api, id, paper.id);
@@ -88,7 +88,7 @@ test("Verify mode: V verifies, R rejects with a note, S skips; progress and inli
         await page.locator(".annot-vmark.is-rejected").hover();
         await expect(page.locator(".monaco-hover").filter({ hasText: "Rejected" }).first()).toBeVisible();
         await page.screenshot({ path: `${SHOTS}/verify-inline-markers-dark.png` });
-        await page.goto(`/p/${id}/verify`);
+        await page.goto(`/p/${id}/claims`);
         await expect(progress(page)).toContainText("1 of 3 verified");
         await expect(page.locator("[data-verify-evidence-row]").first()).toBeVisible();
         await expect(page.locator("[data-verify-pdf] canvas").first()).toBeVisible({ timeout: 90_000 });

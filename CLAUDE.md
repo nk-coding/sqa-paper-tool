@@ -116,7 +116,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   (`TOP_BAR`, layout/topBar.ts) every shell page starts with, so logo, title and bar share a
   centre line and the sheets start with the first rail item (docs/develop/architecture.md). Outside a project the **app rail** (`AppRail`): logo,
   Projects, Admin; bottom: settings gear, account. Inside a project the **project activity bar**
-  (`ProjectRail`): Files (+ outline), Search & replace, Literature, Sources, Verify claims, Chat, Git &
+  (`ProjectRail`): Files (+ outline), Search & replace, Literature, Sources, Claims, Chat, Git &
   history, Share & members; bottom: project settings gear, settings gear, account (logo = back to projects).
 - **Settings are dialogs, not pages** (2026-12-11; `components/settings/`, `dialogQuery.ts`):
   global settings (Account, Appearance = theme + language, Agent tokens) at `?settings=<section>`

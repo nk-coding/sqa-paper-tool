@@ -22,7 +22,7 @@ test("a comment on a selection in Verify's manuscript PDF is written beside the 
     await page.getByRole("button", { name: "Compile", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Compiled/ }).first()).toBeVisible({ timeout: 150_000 });
 
-    await page.goto(`/p/${id}/verify`);
+    await page.goto(`/p/${id}/claims`);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claim, { timeout: 60_000 });
     await page.locator("[data-verify-view-switch]").getByRole("radio", { name: "PDF", exact: true }).click();
     await expect(pdfText(page, "Wombats")).toBeVisible({ timeout: 60_000 });
@@ -41,7 +41,7 @@ test("a comment on a selection in Verify's manuscript PDF is written beside the 
     await page.keyboard.press("Control+Enter");
     await expect(draft).toHaveCount(0, { timeout: 10_000 });
 
-    await expect(page).toHaveURL(new RegExp(`/verify\\?item=${claim}$`));
+    await expect(page).toHaveURL(new RegExp(`/claims\\?item=${claim}$`));
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claim);
     const threads: { anchor: { quote: string }; comments: { body: string }[] }[] = await (await api.get(`/api/projects/${id}/threads`)).json();
     const made = threads.find((t) => t.comments.some((c) => c.body === "Do wombats really do that?"));
