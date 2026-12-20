@@ -17,12 +17,13 @@ Inside a project the rail becomes the project's **activity bar**, like in VS Cod
 |---|---|
 | **Files** | the file tree and the outline beside the editor |
 | **Search & replace** | the project-wide search beside the editor (also Ctrl+Shift+F) |
+| **Review** | comments, claims and suggestions as a list beside the editor and the PDF; its badge counts what waits |
 | **Literature** | the project's papers: add, search, read, keys and claims |
 | **Chat** | the project chat and its reports |
 | **Git & history** | clone URL, named versions, commits with diffs and restore |
 | **Share & members** | members and their roles, share links, git clone for members |
 
-Files, Search, Git & history and Share & members open a **side panel** next to the editor;
+Files, Search, Review, Git & history and Share & members open a **side panel** next to the editor;
 clicking the highlighted icon again hides or shows the panel. Literature and Chat fill the
 main area. At the bottom of the rail are the **project settings** (title, copy, engine, main
 file, auto-compile, spell check, agent tokens, archive and delete), the global **settings** and

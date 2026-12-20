@@ -1,10 +1,12 @@
 # ADR 11: Review in a side panel of the project rail
 
-Status: proposed (2026-12-20). The choices under "Decided by the user" were made that day, in answer to
-"comments in the middle are annoying; put them in the left side panel, similar to Overleaf". This
+Status: accepted (2026-12-20); phase 1 built the same day. The choices under "Decided by the user" were
+made that day, in answer to "comments in the middle are annoying; put them in the left side panel,
+similar to Overleaf", and the user accepted the record with the defaults of its open points. This
 record replaces ADR 5's aligned rail (§1, §2, §5 there) and its "Not on the left" (ADR 5, decided 2);
-ADR 5's whole-document listing, item placement and PDF marks carry over (§3 here). It is built after
-the user accepts it.
+ADR 5's whole-document listing, item placement and PDF marks carry over (§3 here). Where the code
+lives and how it works: docs/develop/architecture.md, "Review panel"; user guide:
+docs/guide/writing-review.md.
 
 The click change in §6 was built ahead of this record (2026-12-20). It does not depend on where the
 list lives.
@@ -57,7 +59,8 @@ A new project section `review` in `nav.ts`: `panel: true`, `view: false`, `manus
 `guest: true`, icon `MessagesSquare`. It sits directly after Search, because Files, Search and Review
 all work on the manuscript beside the editor. Like every rail item it is an icon only, with its name as
 a tooltip. It carries a small **count badge** (open threads, pending suggestions, and claims that need
-work, in the current scope). The badge replaces the count pill of `ReviewToggle`, which leaves the
+work, in the current scope; "need work" = rejected, changed since the review, orphaned, or the checker
+disagrees: unverified claims are the Claims area's queue, not a call for attention). The badge replaces the count pill of `ReviewToggle`, which leaves the
 top bar. Clicking the active item collapses the panel, as for every panel (VS Code).
 
 `reviewMargin.open` becomes "the Review panel is the open side panel": one remembered state per
@@ -73,8 +76,10 @@ one menu when narrow, as `MarginFilterBar` does now), the validation-group filte
 the review-all menu (accept or reject all, per file; with *Document*, in each file group's header).
 
 **Rows** follow the list rules (`useRowListKeys`, `row-focus`, `data-row`): kind icon (`KindIcon`), the
-author or the claim's status pill, the first line of the text, the line number, and hover actions
-overlaid at the end (resolve, accept/reject). Rows are in **reading order**: by file in document order
+author or the claim's status pill, the quoted passage and the first words of the text, when, and hover
+actions overlaid at the end (resolve, accept/reject). Built without a line number: it needs each
+file's text, and the group header and the quote already place the row. A claim's row takes paper
+items and source spans dragged from the literature as evidence, as the margin's claim cards did. Rows are in **reading order**: by file in document order
 (the order the build typesets the files, from the position build; files it does not typeset come after,
 by path), then by offset. This is the order of `reviewList.ts`, which the phone's Review tab already
 uses, so both shells share it.
@@ -141,7 +146,7 @@ rights decide what a row offers, and nothing names an item they cannot already s
 
 1. Review section with badge; the list (scope toggle, file groups, pinned group, filters,
    previous/next); rows expanding in place; the table in §3; the margin column, the PDF rail and
-   the top-bar toggle removed. Drafts open as rows in the panel for now.
+   the top-bar toggle removed. Drafts open in the panel (at its top) for now. **Built 2026-12-20.**
 2. Popover drafts for *Comment* and *Suggest edit*, from the editor and from the PDF (§4).
 3. Remove the aligned-layout code and its guards that phase 1 left unused (§5).
 
@@ -156,10 +161,10 @@ rights decide what a row offers, and nothing names an item they cannot already s
 - A comment from a selection is written in a popover, and the side panel stays as it was.
 - A plain click in a highlight only places the caret (built, §6).
 
-## Open points (defaults chosen; say if you want otherwise)
+## Open points
 
-- **Position in the rail**: after Search (default) or directly after Files.
-- **Badge**: a count (default) or only a dot when something waits.
-- **Keyboard**: a shortcut that toggles the Review panel. Ctrl+Shift+M is taken on macOS (Monaco's
-  tab-focus mode), so the pick is checked against Monaco and the shell when it is built.
-- **Scope default**: *Document*, remembered per project (the user asked for the toggle; the default is ours).
+Accepted with the defaults (2026-12-20): the Review item sits **after Search**; the badge is a
+**count**; the scope starts at ***Document*** and is remembered per project.
+
+Still open: a **keyboard shortcut** that toggles the Review panel. Ctrl+Shift+M is taken on macOS
+(Monaco's tab-focus mode); none is bound yet.

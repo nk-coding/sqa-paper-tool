@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
  * The slim bar on top of the editor and PDF: compile (+ auto-compile), build status, first error,
- * track changes, presence, layout switch with the review margin's toggle beside it (in every layout:
- * the margin follows the editor, in the PDF layout the PDF, ADR 5) and downloads; while the PDF is
+ * track changes, presence, layout switch and downloads (comments, claims and suggestions are the
+ * rail's Review panel, ADR 11); while the PDF is
  * open in a window of its own, a notice with "Show here" takes the layout switch's place — the main area's part
  * of the workbench's top bar (WorkbenchBar adds the project name and the chat toggle). The word count
  * is in the Compile menu. Members, share links, history and project settings
  * live in the project rail (docs/REORG.md §6).
  * Narrow (a fitting bar, priorities below): presence and the role pill go first, downloads, track
  * changes and the first-error jump move into "…", compile, the build status and the layout switch
- * lose their words; compile, the layout switch and the review toggle stay.
+ * lose their words; compile and the layout switch stay.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -28,7 +28,6 @@ import Segmented from "./Segmented.vue";
 import WorkbenchBar from "./WorkbenchBar.vue";
 import { useDownloads } from "./useDownloads";
 import { TrackChangesToggle } from "../trackChanges";
-import { ReviewToggle } from "../annotations";
 import { useSession } from "./inject";
 import PdfWindowNotice from "../pdf/PdfWindowNotice.vue";
 
@@ -75,7 +74,6 @@ function gotoFirstError() {
             <BarItem v-else v-slot="{ compact }" :priority="80" compact>
                 <Segmented v-model="session.layout.value" size="bar" :options="layouts(compact)" :icon-only="compact" :label="t('editor.layout.label')" />
             </BarItem>
-            <BarItem :priority="75"><ReviewToggle :document="session.shownLayout.value === 'pdf'" /></BarItem>
             <BarItem :priority="40">
                 <DownloadMenu :downloads="downloads" />
                 <template #menu><DownloadMenuItems :downloads="downloads" /></template>

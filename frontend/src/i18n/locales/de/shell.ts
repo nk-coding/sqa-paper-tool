@@ -6,6 +6,7 @@ export default {
         rail: "Projekt",
         files: "Dateien",
         search: "Suchen & ersetzen",
+        review: "Review",
         related: "Literatur",
         sources: "Quellen",
         verify: "Aussagen",

@@ -9,7 +9,7 @@ The bell at the bottom of the left rail (above the settings gear) shows a dot wh
 notifications; its tooltip says how many. Click it for your inbox: who did what, in which project and
 file, a short excerpt and when. Unread rows are bold. *Unread* / *All* switches the list, the double
 check mark marks everything as read. Clicking a row opens the project there: the file at the passage
-with its card focused in the review margin (a validation group opens in the *Claims* area), and the row
+with its row open in the Review panel (a validation group opens in the *Claims* area), and the row
 counts as read. Arrow keys move through the rows, Enter opens one.
 
 The list refreshes when you open it, when you come back to the window and every minute. Read

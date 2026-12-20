@@ -5,13 +5,13 @@
  * meanwhile), mirrors the focused item, reports live ranges back so panels reveal moved
  * text, and turns clicks on gutter dots, review marks and accept/reject buttons, and Ctrl/Cmd+clicks
  * on highlights, into store actions. A plain click in the text only places the caret: it never opens
- * the margin, and while the margin is open the card of the item under the caret is marked
- * (`caretItem`). Threads and suggestions get hover cards while the review margin is closed and mark
- * their card while it is open (hover.ts). Owner: M3.
+ * the Review panel, and while the panel is open the row of the item under the caret is marked
+ * (`caretItem`). Threads and suggestions get hover cards while the panel is closed and mark their
+ * row while it is open (hover.ts). Owner: M3.
  *
  * Nothing is placed before the file's text has synced (`args.synced`): the model starts empty,
  * every anchor would clamp to offset 0, and the arriving text — one insert — would stretch those
- * decorations over the whole file (a dot on every line, the card at the last line) until the next
+ * decorations over the whole file (a dot on every line) until the next
  * re-read. Once synced, the sticky positions decode against the real text.
  */
 import type * as Monaco from "monaco-editor";
@@ -55,7 +55,7 @@ export function clickHandler(args: ContributionArgs, store: Store, hooks: LayerH
             return;
         }
         // A plain click in the text only places the caret (editing inside a highlight must not open
-        // the margin); Ctrl/Cmd+click opens the item, as the gutter dot and the hover card's link do.
+        // the Review panel); Ctrl/Cmd+click opens the item, as the gutter dot and the hover card's link do.
         if (t.type !== T.CONTENT_TEXT || !(e.event.ctrlKey || e.event.metaKey)) return;
         const injected = ref ? list.find((p) => p.id === ref.id && p.kind === "suggestion") : undefined;
         const hit = injected ?? pickAt(list, model.getOffsetAt(t.position))[0];
@@ -63,7 +63,7 @@ export function clickHandler(args: ContributionArgs, store: Store, hooks: LayerH
     });
 }
 
-/** Re-place when the data changes, redraw when focus, role or the margin's state do; returns stop. */
+/** Re-place when the data changes, redraw when focus, role or the Review panel's state do; returns stop. */
 function watchStore(args: ContributionArgs, store: Store, place: () => void, draw: () => void): () => void {
     const scope = effectScope(true);
     scope.run(() => {

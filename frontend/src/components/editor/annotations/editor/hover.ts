@@ -1,10 +1,10 @@
 /**
  * Hover cards on comment and suggestion highlights (claims have their own review hover, see
- * decorations.ts). While the review margin is closed, hovering a highlighted thread or pending
+ * decorations.ts). While the rail's Review panel is closed, hovering a highlighted thread or pending
  * suggestion shows it as a Monaco markdown hover (lib/annotations/hoverCard.ts) — read it without
- * opening the margin; its links show it there, resolve, accept or reject. While the margin is
- * open the hover stays away (the card is right beside the text) and the card of the item under
- * the mouse is marked instead (`hoveredItem`; the PDF's item marks set it too, PdfPane.vue).
+ * opening the panel; its links show it there, resolve, accept or reject. While the panel is open the
+ * hover stays away and the row of the item under the mouse is marked instead (`hoveredItem`; the
+ * PDF's item marks set it too, PdfPane.vue).
  */
 import type * as Monaco from "monaco-editor";
 import { ref } from "vue";
@@ -23,10 +23,10 @@ type Store = ReturnType<typeof useAnnotationsStore>;
 /** Hover of one placed thread or suggestion, if it has one now. */
 export type ItemHover = (p: Placed) => Monaco.IMarkdownString | undefined;
 
-/** The annotation under the mouse in an editor, or its mark in the PDF, while the review margin is open (its card is marked). */
+/** The annotation under the mouse in an editor, or its mark in the PDF, while the Review panel is open (its row is marked). */
 export const hoveredItem = ref<string | null>(null);
 
-/** The annotation under the caret of the focused editor while the review margin is open: its card is
+/** The annotation under the caret of the focused editor while the Review panel is open: its row is
  *  marked like a hovered one, without taking focus or moving anything (a plain click opens nothing). */
 export const caretItem = ref<string | null>(null);
 
@@ -58,7 +58,7 @@ export function hoverContext(): HoverContext {
     };
 }
 
-/** The cards of the store's threads and suggestions; none while the review margin is open. */
+/** The cards of the store's threads and suggestions; none while the Review panel is open. */
 export function itemHovers(store: Store, rights: () => ItemHoverRights, ctx: () => HoverContext = hoverContext): ItemHover {
     return (p) => {
         if (reviewMargin.open) return undefined;
@@ -74,7 +74,7 @@ export function itemHovers(store: Store, rights: () => ItemHoverRights, ctx: () 
     };
 }
 
-/** Track the item under the mouse for the margin (only while it is open). */
+/** Track the item under the mouse for the Review panel (only while it is open). */
 export function hoverTracker({ monaco, editor, model }: ContributionArgs, placed: () => readonly Placed[]): Monaco.IDisposable[] {
     const T = monaco.editor.MouseTargetType;
     const set = (id: string | null) => {
@@ -92,7 +92,7 @@ export function hoverTracker({ monaco, editor, model }: ContributionArgs, placed
     ];
 }
 
-/** Track the item under the caret of this editor for the margin (only while it is open and the editor has focus). */
+/** Track the item under the caret of this editor for the Review panel (only while it is open and the editor has focus). */
 export function caretTracker({ editor, model }: ContributionArgs, placed: () => readonly Placed[]): Monaco.IDisposable[] {
     const set = (id: string | null) => {
         if (caretItem.value !== id) caretItem.value = id;

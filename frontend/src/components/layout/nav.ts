@@ -3,7 +3,7 @@
  *
  * - Outside a project the app rail (AppRail) lists the global areas: Projects, Admin.
  * - Inside a project the project rail (ProjectRail) is the project's activity bar: Files (+ outline),
- *   Search & replace, Related work, Sources, Claims, Chat, Git & history, Share & members. A section may have
+ *   Search & replace, Review, Related work, Sources, Claims, Chat, Git & history, Share & members. A section may have
  *   a side panel (`panel`) and either keeps the manuscript in the main area or brings its own main view
  *   (`view`): Related work and Sources have both, their list beside their view / reader.
  * - Settings are dialogs, not areas or sections (decision 2026-12-11): the gears at the foot of the
@@ -11,7 +11,7 @@
  */
 import type { Component } from "vue";
 import {
-    BotMessageSquare, Files, FolderKanban, GitBranch, LibraryBig, ListChecks, Paperclip, Search, Settings, Settings2, Share2, ShieldUser,
+    BotMessageSquare, Files, FolderKanban, GitBranch, LibraryBig, ListChecks, MessagesSquare, Paperclip, Search, Settings, Settings2, Share2, ShieldUser,
 } from "@lucide/vue";
 
 /**
@@ -66,7 +66,7 @@ export function areaOf(path: string): Area | null {
 
 // ---- Project sections --------------------------------------------------------------------------
 
-export type SectionId = "files" | "search" | "related" | "sources" | "verify" | "chat" | "history" | "share";
+export type SectionId = "files" | "search" | "review" | "related" | "sources" | "verify" | "chat" | "history" | "share";
 
 export interface Section {
     id: SectionId;
@@ -86,6 +86,9 @@ export interface Section {
 export const SECTIONS: Section[] = [
     { id: "files", icon: Files, label: "shell.project.files", panel: true, view: false, manuscript: true, guest: true },
     { id: "search", icon: Search, label: "shell.project.search", panel: true, view: false, manuscript: true, guest: true },
+    // Comments, claims and suggestions as a list beside the editor and the PDF (ADR 11); its rail item
+    // carries a count of what needs someone (ReviewBadge).
+    { id: "review", icon: MessagesSquare, label: "shell.project.review", panel: true, view: false, manuscript: true, guest: true },
     { id: "related", icon: LibraryBig, label: "shell.project.related", panel: true, view: true, manuscript: false, guest: true },
     // Project sources (ADR 2 §11): code, notes, … as claim evidence; guests see the open ones read-only.
     { id: "sources", icon: Paperclip, label: "shell.project.sources", panel: true, view: true, manuscript: false, guest: true },

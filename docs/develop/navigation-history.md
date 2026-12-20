@@ -70,9 +70,9 @@ own gives way to *Files*, `showEditorArea` in session.ts), the file's editor to 
 text synced, and the editor to be on screen with a size that holds for three frames (up to 5 s,
 `whenLaidOut` in reveal.ts), then selects and centres the passage and focuses the editor.
 
-The PDF follows in one of two ways. A review item (`useAnnotations().reveal`: the review margin,
+The PDF follows in one of two ways. A review item (`useAnnotations().reveal`: the Review panel,
 the Claims area's *open in the editor* for a claim) is focused in the annotations
-store, and the PDF marks it like a selected margin card; the store is held until the file's editor
+store, and the PDF marks it like an opened review row; the store is held until the file's editor
 has placed its items (`holdUntilPlaced`, as for a re-attach), so the focus survives the view that
 asked unmounting first, and the mark is computed again once the focused item's list has loaded (a
 focus from another view can arrive first). An editor that has not synced yet has an empty text, which

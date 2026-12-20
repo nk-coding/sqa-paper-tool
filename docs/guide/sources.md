@@ -73,7 +73,7 @@ lines. From there:
 - **drag** the address into the manuscript: the sentence at the drop place becomes a claim with the
   span as evidence (or the span joins the claim already there). Nothing is inserted into the text:
   sources have no `\cite`.
-- **drag** it onto a claim card in the review margin: the span joins that claim's evidence;
+- **drag** it onto a claim's row in the Review panel: the span joins that claim's evidence;
 - **Link to claim…** picks one of the project's claims from a list;
 - **copy** the address, for an agent or a sidecar.
 

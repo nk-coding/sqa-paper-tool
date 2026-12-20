@@ -55,7 +55,7 @@ export function useOpenSuggestion() {
         const anchor = known?.anchor;
         if (anchor?.file_id && anchor.state !== "orphaned") ctx?.openFile(anchor.file_id, revealRange(anchor, annotations.liveRange(known!.id)));
         else ctx?.openPath(link.path);
-        reviewMargin.setOpen(true);
+        await reviewMargin.setOpen(true);
         if (link.id) annotations.focusItem("suggestion", link.id);
     };
 }

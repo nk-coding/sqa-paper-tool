@@ -9,8 +9,9 @@ const SECOND = "Wombats produce cubic droppings and dig long burrows.";
 const OTHER = "Echidnas lay eggs although they are mammals of a kind.";
 const MAIN = ["\\documentclass{article}", "\\begin{document}", `${FIRST} ${SECOND}`, "", OTHER, "\\end{document}", ""].join("\n");
 
-const margin = (page: Page) => page.locator("[data-review-margin]");
-const marks = (page: Page) => page.getByTestId("pdf-pane").locator(".pdf-mark");
+const margin = (page: Page) => page.locator("[data-review-panel]");
+/** The selected item's mark (the faint marks of every listed item are `.pdf-mark-item`). */
+const marks = (page: Page) => page.getByTestId("pdf-pane").locator(".pdf-mark:not(.pdf-mark-item)");
 
 async function mainFileId(api: APIRequestContext, projectId: string): Promise<string> {
     const files: { id: string; path: string }[] = await (await api.get(`/api/projects/${projectId}/files`)).json();
@@ -37,19 +38,19 @@ async function overlaps(a: Locator, b: Locator): Promise<boolean> {
     return !!x && !!y && x.x < y.x + y.width && y.x < x.x + x.width && x.y < y.y + y.height && y.y < x.y + x.height;
 }
 
-test("a selected review item is marked over its words in the PDF, and the margin steps through its items", async ({ api, authedPage: page }) => {
+test("a selected review item is marked over its words in the PDF, and the Review panel steps through its items", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("PdfMark"), { "main.tex": MAIN });
     const fileId = await mainFileId(api, id);
     await annotate(api, id, fileId, SECOND, "threads");
     await annotate(api, id, fileId, OTHER, "threads");
     await openProject(page, id, "Wombats");
     await compile(page);
+    await page.getByTestId("project-rail").locator('[data-section="review"]').click();
     await expect(margin(page)).toBeVisible();
 
-    // Cards that select something on click show the pointer.
-    const cards = margin(page).locator("[data-margin-card]");
-    await expect(cards).toHaveCount(2);
-    expect(await cards.first().evaluate((el) => getComputedStyle(el).cursor)).toBe("pointer");
+    // One row per item; while the panel is open each item is marked faintly in the PDF, none selected.
+    await expect(margin(page).locator("[data-review-item]")).toHaveCount(2);
+    await expect(page.getByTestId("pdf-pane").locator(".pdf-mark-item").first()).toBeVisible({ timeout: 20_000 });
     await expect(marks(page)).toHaveCount(0);
 
     // Next: the first item in the text is selected and its sentence marked, starting mid-line after FIRST.
@@ -75,12 +76,11 @@ test("a selected review item is marked over its words in the PDF, and the margin
     await page.keyboard.press("Shift+Alt+F9");
     await expect(margin(page).locator("[data-margin-position]")).toHaveText("2/2");
 
-    // Deselecting clears the mark.
-    await margin(page).locator("[data-margin-card][data-focused]").waitFor();
-    const body = margin(page).locator("[data-margin-card]").first().locator("xpath=../..");
-    // Top right: the margin's left edge is its resize sash (MarginResizeHandle).
-    const box = await body.boundingBox();
-    await body.click({ position: { x: box!.width - 4, y: 4 } });
+    // Folding the open row (a click on the empty list) clears the mark.
+    await margin(page).locator("[data-review-item][data-expanded]").waitFor();
+    const list = margin(page).locator("[data-review-list]");
+    const box = await list.boundingBox();
+    await list.click({ position: { x: box!.width / 2, y: box!.height - 8 } });
     await expect(margin(page).locator("[data-margin-position]")).toHaveText("–/2");
     await expect(marks(page)).toHaveCount(0);
 

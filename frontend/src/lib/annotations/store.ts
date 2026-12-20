@@ -1,21 +1,21 @@
 /**
- * Annotation state of the open project, shared by the review margin, the Claims area,
+ * Annotation state of the open project, shared by the Review panel (ADR 11), the Claims area,
  * the references tab and the Monaco annotation layer of every open editor. Owner: R5.
  *
  * - Data: comment threads, claims, pending suggestions; reloaded on project events
  *   (`comments`, `claims`, `suggestions`) while anything is attached.
- * - Focus: the annotation the user is looking at. The margin moves its card to its line,
- *   editors draw it stronger; `nonce` re-triggers for the same item. Focusing with `show`
- *   (a click on a highlight) opens the review margin.
- * - `draft`: a selection turned into "new comment / claim / suggestion / needs evidence"; the margin opens and
- *   shows the form at the selection's line.
+ * - Focus: the annotation the user is looking at. The Review panel expands its row, editors
+ *   draw it stronger, the PDF marks it; `nonce` re-triggers for the same item. Focusing with `show`
+ *   (a Ctrl/Cmd+click on a highlight) opens the Review panel.
+ * - `draft`: a selection turned into "new comment / claim / suggestion / needs evidence"; the Review
+ *   panel opens and shows the form.
  * - Live ranges: where each open editor currently draws an annotation (not reactive), so a
  *   card can reveal the moved text instead of the anchor's last saved offsets. `placedIn(file)`
  *   (reactive) says an editor has placed that file's annotations against its synced text; until
- *   then the margin lays out no cards (an empty, unsynced model would put them all on line 1).
+ *   then nothing is drawn for it (an empty, unsynced model would put everything on line 1).
  * - `reattaching`: an orphaned/fuzzy annotation waiting for a new passage; while it is set the
  *   editors report their selection as `picked` (instead of opening the selection menu) and
- *   the margin shows old and new text side by side until the user confirms.
+ *   the Review panel shows old and new text side by side until the user confirms.
  * - Own tracked changes: each editor that tracks typing publishes its changes as a local layer
  *   (`setLocal`) over the server's list (`remote`), so `suggestions` shows them at once; deciding
  *   one first lets its editor save it (`localSync`). docs/develop/track-changes.md.
@@ -152,19 +152,19 @@ export const useAnnotationsStore = defineStore("annotations", () => {
 
     function focusItem(kind: AnnotKind, id: string, show = true): void {
         focus.value = { kind, id, nonce: ++nonce };
-        if (show) reviewMargin.setOpen(true);
+        if (show) void reviewMargin.setOpen(true);
     }
 
     function clearFocus(): void {
         focus.value = null;
     }
 
-    /** A new item on a selection; `inMargin`: the review margin opens to show its form (the Verify view
+    /** A new item on a selection; `inMargin`: the Review panel opens to show its form (the Verify view
      *  shows the form itself). */
     function startDraft(d: Draft, inMargin = true): void {
         cancelReattach();
         draft.value = d;
-        if (inMargin) reviewMargin.setOpen(true);
+        if (inMargin) void reviewMargin.setOpen(true);
     }
 
     /** An editor reports where it draws its file's annotations now (only once its text is synced), and

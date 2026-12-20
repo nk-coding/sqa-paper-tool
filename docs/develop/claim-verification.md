@@ -98,7 +98,7 @@ An orphaned anchor (the sentence was deleted) has no fingerprint: the claim's de
 **`orphaned`**, whatever its stored state. It is not counted as verified (`counts.done`), it matches
 only the filters `orphaned` and `open` (not `verified`, `disagrees` or `unsupported`: the only useful
 action is to re-attach it), `set_review` answers 409 for anything but `unverified`, and the views
-offer *Re-attach* instead of Verify/Reject (the Claims area, review margin; location
+offer *Re-attach* instead of Verify/Reject (the Claims area, Review panel; location
 "text deleted"). The stored state is kept: re-attached to the same wording the old review holds
 again, to another one it shows as `changed`. Agents see `orphaned` with a hint to `reattach_claim`.
 Re-attach from the Verify mode switches to the editor and holds the annotations store until the
@@ -827,8 +827,8 @@ over the static text (what the checker judges).
   then the selected words in the text) but without opening the editor: the file's text is the open
   editor's (with Yjs sticky positions) or the server's current version (`rawUrl`, offsets; the
   server anchors offsets against the same text). The draft is the annotations store's ordinary
-  `draft`, started without opening the review margin (`startDraft(d, false)`), and its form
-  (`DraftCard`, the margin's own) opens in the Verify view under the sentence (`[data-verify-draft]`,
+  `draft`, started without opening the Review panel (`startDraft(d, false)`), and its form
+  (`DraftCard`, the panel's own) opens in the Verify view under the sentence (`[data-verify-draft]`,
   focused). Why there and not in the margin: the margin belongs to the editor, which Verify does not
   show; switching away would lose the claim being verified, while the card keeps the claim, its
   evidence and the PDF in view. Saving creates the thread, claim or suggestion through the same API
@@ -845,7 +845,7 @@ over the static text (what the checker judges).
   titles, and the path of a `.bib` file that shadows a key, which another member chooses (guard
   `theBibHoverEscapesFilePathsAndKeys.test.ts`).
   Claim underlines turn solid when verified and wavy when rejected.
-- Review margin and the mobile Review sheet: `parts/ReviewControls.vue` in `ClaimRow`.
+- Review panel and the mobile Review sheet: `parts/ReviewControls.vue` in `ClaimRow`.
 - Validation groups: `lib/annotations/groups.ts` (pure: header rows, scope, sign-off rules),
   `lib/annotations/groupsStore.ts` (shared store, reloads on `groups` and `claims` events),
   `components/verify/groups/*` (group bar, header row, *Groups…*, sign-off dialog, assign popover,
@@ -854,10 +854,9 @@ over the static text (what the checker judges).
   on after a decision and the position counter follow the rows on screen, items of folded groups are
   skipped (unless nothing else is left), and the switch set to one group shows only its header row.
   Only people who may sign off get *Sign off* on a header row; the others see the state spelled out.
-  The margin's group filter (`margin/MarginGroupFilter.vue`, `reviewMargin.group`: one menu with each
-  group's progress and sign-off) narrows the margin's counts (`countsFor(…, group)`) and, when none of
-  the group's cards is in view, scrolls the editor to the first one; the group pill and *Move to
-  group* live in `ClaimRow` (on a folded card the pill goes before the cite command).
+  The Review panel's group filter (`margin/MarginGroupFilter.vue`, `reviewMargin.group`: one menu with
+  each group's progress and sign-off) narrows the panel's rows and counts (`countsFor(…, group)`,
+  `documentCounts(…, group)`); the group pill and *Move to group* live in `ClaimRow`.
 - Sources (ADR 2 F1, `components/sources/`, guide [Sources](../guide/sources)): rail section `sources`
   (lucide `Paperclip`, panel and view, guests too) with `SourcesPanel` (rows `SourceRow`, pills from
   `kinds.ts` `sourcePills`, add menu, file drops) and the view `views/project/SourceView.vue` at

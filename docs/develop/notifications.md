@@ -105,8 +105,8 @@ A project route takes `?thread=<id>`, `?suggestion=<id>`, `?claim=<id>` (manuscr
 (Verify). `lib/notifications/deepLink.ts` (`useDeepLink`) waits until the view's data holds the target,
 opens it, and removes the parameter (replace, no history entry); a target that never turns up (deleted,
 not visible) is given up after 10 s. The manuscript (`useReviewDeepLink`, mounted by `EditorWorkspace`)
-opens the item's file at its passage, opens the review margin and focuses the card; a decided suggestion
-has no card and opens at its passage. Verify sets its group switch to the group. The archiving notice
+opens the item's file at its passage, opens the Review panel and opens the item's row; a decided suggestion
+has no row and opens at its passage. Verify sets its group switch to the group. The archiving notice
 links to Project settings → *Archive and delete*.
 
 ## Channels and verification

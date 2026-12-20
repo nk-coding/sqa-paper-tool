@@ -1,13 +1,12 @@
 /**
  * Annotation layer of one open file (contract: docs/CONTRACTS-WRITING.md): comment and
  * claim highlights (fuzzy positions dashed), suggestions as tracked changes, a selection menu,
- * gutter markers, click-to-focus into the review margin and — while an annotation is being
- * re-attached — the selection reported as its new passage. Owner: M3.
+ * gutter markers, Ctrl/Cmd+click-to-focus into the rail's Review panel (ADR 11) and — while an
+ * annotation is being re-attached — the selection reported as its new passage. Owner: M3.
  *
  * For the Monaco host (M1): `annotationContributions` for every editor
- * (`@/components/editor/monaco/types`), `<ReviewMargin :file-id>` beside the editor,
- * `<ReviewToggle />` in the editor top bar, `reviewMargin` (open state, per project) and
- * `countsFor` for badges.
+ * (`@/components/editor/monaco/types`), `reviewMargin` (the Review panel's open state and filters) and
+ * `countsFor` for counts.
  */
 import type * as Monaco from "monaco-editor";
 import type { ContributionArgs, EditorContribution } from "@/components/editor/monaco/types";
@@ -26,8 +25,6 @@ import { relRange } from "./editor/rel";
 import { ensureAnnotationStyles } from "./editor/theme";
 
 export { countsFor, reviewMargin, type MarginCounts, type MarginFilter } from "@/lib/annotations/margin";
-export { default as ReviewMargin } from "./ReviewMargin.vue";
-export { default as ReviewToggle } from "./ReviewToggle.vue";
 
 type Store = ReturnType<typeof useAnnotationsStore>;
 

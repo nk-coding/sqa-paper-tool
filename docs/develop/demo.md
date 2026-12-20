@@ -175,9 +175,10 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       from `sources`); outline; open `figures/coverage.png`; `sqa-refs.bib` is read-only.
 - [ ] **Editor**: spell check marks *neccessary* (Ctrl+. offers fixes), hover a `\cite` key, KaTeX
       preview on the equation, autocompletion of cite keys.
-- [ ] **Review margin** (toolbar button): comment threads with replies, the resolved one behind the
-      eye button, pending suggestions as tracked changes (accept/reject), claim cards with their
-      states; gutter marks for verified / rejected / changed claims.
+- [ ] **Review panel** (rail, below Search; badge with a count): comment threads with replies, the
+      resolved one behind the eye button, pending suggestions as tracked changes (accept/reject),
+      claims with their states; *Document* / *This file*; gutter marks for verified / rejected /
+      changed claims.
 - [ ] **Compile**: PDF with figures and bibliography, Problems panel (undefined citation warning),
       raw log, word count; *Compile target* lists `drafts/internal-report.tex`; SyncTeX both ways.
 - [ ] **Claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*,
@@ -216,9 +217,9 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] Export (download icon) as Markdown, LaTeX, HTML or zip: the confidential evidence of
         *Threats to validity* is listed with *excerpt withheld (confidential)*, the zip's `evidence/`
         holds the excerpts of open papers only.
-  - [ ] Editor, review margin: the group filter under the margin's header (each group's progress,
+  - [ ] Editor, Review panel: the group filter under the panel's header (each group's progress,
         *Signed off*, *Changed since sign-off*); pick *Related work: tool facts* to see only its
-        cards (the counts follow); each claim card shows its group pill and *Move to group*.
+        claims (the counts follow); each open claim shows its group pill and *Move to group*.
 - [ ] **Sources** (paperclip in the rail; section `sources`):
   - [ ] The panel lists ten sources with kind icons, `v1`/`v2` pills, *changed* on `results.json`,
         *lost* on `run_pilot.sh`, *confidential* on `partner-ci.log`; the web link shows its page title

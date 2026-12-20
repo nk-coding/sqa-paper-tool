@@ -27,8 +27,7 @@ export default {
         notInHistory: "No commit contains this passage yet.",
     },
     margin: {
-        resize: "Resize the review margin",
-        title: "Review margin",
+        title: "Review filters",
         all: "All",
         filterMenu: "Show",
         comments: "Comments",
@@ -36,7 +35,6 @@ export default {
         suggestions: "Suggestions",
         showResolved: "Show resolved comments ({n})",
         hideResolved: "Hide resolved comments",
-        close: "Hide the review margin",
         prev: "Previous comment, claim or suggestion",
         next: "Next comment, claim or suggestion",
         orphaned: "Orphaned ({n}) — text no longer found",
@@ -46,10 +44,12 @@ export default {
         empty: "Nothing to review in this file.",
         emptyHint: "Nothing to review in this file. Select text and choose “Comment”, “Link claim…” or “Suggest edit”.",
     },
-    toggle: {
-        show: "Show the review margin",
-        hide: "Hide the review margin",
-        counts: "{comments} comments · {claims} claims · {suggestions} suggestions in this file",
+    panel: {
+        scope: "What the list shows",
+        document: "Document",
+        file: "This file",
+        empty: "Nothing to review here.",
+        emptyHint: "Nothing to review here. Select text and choose “Comment”, “Link claim…” or “Suggest edit”.",
     },
     menu: {
         comment: "Comment",
@@ -79,7 +79,7 @@ export default {
         item: "Search sentences (empty: figures and tables)",
     },
     hoverCard: {
-        open: "Show in review margin",
+        open: "Show in the Review panel",
         suggestion: "suggested change",
         noChange: "no change",
     },

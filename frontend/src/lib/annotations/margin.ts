@@ -1,17 +1,18 @@
 /**
- * State of the review margin beside the editor (Overleaf-style rail of comment, claim and
- * suggestion cards). Owner: R5.
+ * State of the review list: the Review panel of the project rail (ADR 11) on desktop, the Review tab on
+ * a phone (ADR 7). Owner: R5.
  *
- * - `reviewMargin.open` is remembered per project in localStorage. Closed by default; it opens
- *   by itself the first time a file with items (comments, claims, suggestions) is shown in the
- *   project (`autoOpen`), never for a file without any. Once opened or closed — by that, the
- *   toolbar toggle, focusing an annotation or starting a draft — the choice is remembered and
- *   nothing opens it automatically again.
- * - `filter` / `showResolved` are the margin's chips (session only, reset per project). The filter is
+ * - `reviewMargin.open` says whether the Review panel is the side panel on screen. The project shell
+ *   owns that (the rail's section and the side panel's open state, both remembered like every other
+ *   panel's): it registers an `opener`, and `setOpen` / `toggle` go through it. Without one (the phone,
+ *   tests) `setOpen` only sets the flag. Nothing opens the panel by itself: only a click on an item
+ *   (Ctrl/Cmd+click on a highlight, its gutter dot, a PDF mark, the hover card's link), a draft or a
+ *   deep link does.
+ * - `filter` / `showResolved` are the list's chips (session only, reset per project). The filter is
  *   the set of kinds shown; it starts with comments and suggestions (`DEFAULT_MARGIN_FILTER`):
  *   claims and their evidence show once chosen, or when a claim gets focus (`reveal`).
- * - `countsFor` gives the per-file numbers for the toggle's badge (and, narrowed to the group filter,
- *   for the margin's own chips); `documentCounts` the whole document's, for the PDF layout (ADR 5).
+ * - `countsFor` gives one file's numbers, `documentCounts` the whole document's (the chips of the
+ *   *This file* and *Document* scopes).
  */
 import { reactive } from "vue";
 import { inScope } from "./groups";
@@ -40,25 +41,8 @@ export interface MarginCounts {
     suggestions: number;
     /** What waits for someone: open comments and pending suggestions. */
     pending: number;
-    /** All items of the file (the toggle's badge). */
+    /** All items of the file. */
     total: number;
-}
-
-/** localStorage key prefix (`sqa-papers-` convention of lib/storageKeys.ts). */
-export const MARGIN_KEY_PREFIX = "sqa-papers-review-margin-";
-
-function storage(): Storage | null {
-    try {
-        return typeof localStorage === "undefined" ? null : localStorage;
-    } catch {
-        return null;
-    }
-}
-
-/** The remembered choice of the project: true/false, or null when nothing was decided yet. */
-function load(projectId: string): boolean | null {
-    const raw = storage()?.getItem(MARGIN_KEY_PREFIX + projectId);
-    return raw == null ? null : raw === "1";
 }
 
 interface MarginState {
@@ -68,14 +52,15 @@ interface MarginState {
     /** The validation-group filter: only that group's claims (null: no group filter). */
     group: string | null;
     showResolved: boolean;
-    /** Nothing remembered for this project yet: the first file with items opens the margin. */
-    undecided: boolean;
-    /** Use the margin of this project (loads its remembered open state). Idempotent. */
+    /** Opens or closes the Review panel (the project shell's; may return its navigation); null: none registered. */
+    opener: ((open: boolean) => unknown) | null;
+    /** Use the list of this project (resets its chips). Idempotent. */
     bind(projectId: string): void;
-    setOpen(open: boolean): void;
+    /** Register the shell's opener; returns its removal. */
+    attach(opener: (open: boolean) => unknown): () => void;
+    /** Resolves once the shell has opened or closed it (a route change may be on its way). */
+    setOpen(open: boolean): Promise<void>;
     toggle(): void;
-    /** Open the margin if this project never decided and the shown file has `items` > 0. */
-    autoOpen(items: number): void;
     /** Make sure `kind` is shown (an item of it got focus), keeping the other chosen kinds. */
     reveal(kind: AnnotKind): void;
 }
@@ -86,27 +71,26 @@ export const reviewMargin: MarginState = reactive({
     filter: DEFAULT_MARGIN_FILTER,
     group: null as string | null,
     showResolved: false,
-    undecided: true,
+    opener: null as ((open: boolean) => unknown) | null,
     bind(projectId: string) {
         if (reviewMargin.projectId === projectId) return;
         reviewMargin.projectId = projectId;
-        const remembered = load(projectId);
-        reviewMargin.open = remembered ?? false;
-        reviewMargin.undecided = remembered == null;
         reviewMargin.filter = DEFAULT_MARGIN_FILTER;
         reviewMargin.group = null;
         reviewMargin.showResolved = false;
     },
-    setOpen(open: boolean) {
-        reviewMargin.open = open;
-        reviewMargin.undecided = false;
-        if (reviewMargin.projectId) storage()?.setItem(MARGIN_KEY_PREFIX + reviewMargin.projectId, open ? "1" : "0");
+    attach(opener: (open: boolean) => unknown) {
+        reviewMargin.opener = opener;
+        return () => {
+            if (reviewMargin.opener === opener) reviewMargin.opener = null;
+        };
+    },
+    async setOpen(open: boolean) {
+        if (reviewMargin.opener) await reviewMargin.opener(open);
+        else reviewMargin.open = open;
     },
     toggle() {
-        reviewMargin.setOpen(!reviewMargin.open);
-    },
-    autoOpen(items: number) {
-        if (reviewMargin.undecided && items > 0 && reviewMargin.projectId) reviewMargin.setOpen(true);
+        void reviewMargin.setOpen(!reviewMargin.open);
     },
     reveal(kind: AnnotKind) {
         if (!reviewMargin.filter.includes(kind)) reviewMargin.filter = toggledFilter(reviewMargin.filter, kind);

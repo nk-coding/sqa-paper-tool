@@ -50,7 +50,7 @@ and sends it with the number of the build it was found in; the window shows it o
 build, so boxes of another build are never painted. A double-click sends the page point and the
 text around it; the tab runs its inverse search and opens the source. A text selection offers the
 drafts the tab's role allows; the tab places the selection in its source (`useSelectionDrafts`) and
-opens the draft in its review margin. Notices the pane would show (no SyncTeX, not found, passage
+opens the draft in its Review panel. Notices the pane would show (no SyncTeX, not found, passage
 not found) appear in the window while it shows the PDF.
 
 ## Protocol

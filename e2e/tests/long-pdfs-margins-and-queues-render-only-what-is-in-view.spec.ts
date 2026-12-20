@@ -3,7 +3,8 @@ import { test, expect, uniq, apiProject, openProject } from "../fixtures";
 
 /**
  * Perf smoke (docs/develop/architecture.md, "Long PDFs and margins"; claim-verification.md, "Large queues"):
- * the DOM stays bounded however long the document, the margin or the queue. Bounds are counts, not
+ * the DOM stays bounded however long the document or the queue, and the Review panel's rows stay
+ * compact (a bounded number of elements per row; ADR 11). Bounds are counts, not
  * timings, so a loaded machine cannot make it flaky; they are generous (a regression to "render
  * everything" is ten times over them).
  */
@@ -80,7 +81,7 @@ test("a 400-page PDF mounts only the pages near the view, from the first page to
     await expect(column.locator("[data-page='1'][data-page-placeholder]")).toHaveCount(1);
 });
 
-test("the review margin renders the cards near the view, and the queue the rows in view; the mark of a later page is scrolled to", async ({ api, authedPage: page }) => {
+test("the Review panel renders one compact row per item, and the queue the rows in view; the mark of a later page is scrolled to", async ({ api, authedPage: page }) => {
     // 120 sentences, ten per page: comments on all, claims on the first 80.
     const lines = Array.from({ length: 120 }, (_, n) => `Sentence ${n} says something about wombats.${n % 10 === 9 ? "\n\\clearpage" : "\n"}`);
     const body = lines.join("\n");
@@ -91,11 +92,13 @@ test("the review margin renders the cards near the view, and the queue the rows 
     await annotateLines(api, id, ids["main.tex"], main, "claims", 80);
 
     await openProject(page, id, "Sentence 0 says");
-    const cards = page.locator("[data-review-margin] [data-margin-card]");
-    await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-    expect(await cards.count()).toBeLessThan(100); // 200 items in the file
-    const marginDom = await page.locator("[data-review-margin]").evaluate((el) => el.getElementsByTagName("*").length);
-    expect(marginDom).toBeLessThan(1500);
+    await page.getByTestId("project-rail").locator('[data-section="review"]').click();
+    const reviewRows = page.locator("[data-review-panel] [data-review-item]");
+    await expect(reviewRows).toHaveCount(120, { timeout: 30_000 }); // the comments (claims are filtered out by default)
+    // Rows, not cards: a bounded number of elements per row, no card body but the open one.
+    const listDom = await page.locator("[data-review-panel] [data-review-list]").evaluate((el) => el.getElementsByTagName("*").length);
+    expect(listDom / 120).toBeLessThan(30);
+    await expect(page.locator("[data-review-panel] [data-review-body]")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Compile", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Compiled/ }).first()).toBeVisible({ timeout: 150_000 });

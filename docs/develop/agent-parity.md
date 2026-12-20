@@ -167,7 +167,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Validation | Assign claims to a group (Claims area key G, margin card) | tool | projects:write | `assign_claims_to_group` | Many claim ids at once; null ungroups. |
 | Validation | Sign off a group or revoke the sign-off | excluded | – | – | Only people verify and sign off (editor role, every member verified; same guard family as claims.verify): no tool, and the routes refuse tokens. |
 | Validation | Export a validation report (md, LaTeX, HTML, zip) | tool | projects:read | `export_validation_report` | Confidential evidence is listed without its excerpt whoever exports; share-link guests get no export. |
-| Review | Read comment threads | tool | projects:read | `list_comments` | Review margin. |
+| Review | Read comment threads | tool | projects:read | `list_comments` | Review panel. |
 | Review | See what a comment or claim was first written about | tool | projects:read | `get_annotation_origin` | Original words on every anchor; the passage in the git snapshot of that moment. |
 | Review | Comment on a passage, reply | tool | projects:write | `add_comment`, `reply_comment` | Passages by path + unique quote. |
 | Review | Edit or delete own comments | tool | projects:write | `update_comment` | Own comments only. |

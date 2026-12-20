@@ -27,8 +27,7 @@ export default {
         notInHistory: "Noch kein Commit enthält diese Stelle.",
     },
     margin: {
-        resize: "Breite des Review-Rands ändern",
-        title: "Review-Rand",
+        title: "Review-Filter",
         all: "Alle",
         filterMenu: "Anzeigen",
         comments: "Kommentare",
@@ -36,7 +35,6 @@ export default {
         suggestions: "Vorschläge",
         showResolved: "Erledigte Kommentare zeigen ({n})",
         hideResolved: "Erledigte Kommentare ausblenden",
-        close: "Review-Rand ausblenden",
         prev: "Vorheriges Element (Kommentar, Aussage, Vorschlag)",
         next: "Nächstes Element (Kommentar, Aussage, Vorschlag)",
         orphaned: "Verwaist ({n}) – Text nicht mehr gefunden",
@@ -46,10 +44,12 @@ export default {
         empty: "In dieser Datei gibt es nichts zu prüfen.",
         emptyHint: "In dieser Datei gibt es nichts zu prüfen. Markiere Text und wähle „Kommentieren“, „Aussage verknüpfen …“ oder „Änderung vorschlagen“.",
     },
-    toggle: {
-        show: "Review-Rand einblenden",
-        hide: "Review-Rand ausblenden",
-        counts: "{comments} Kommentare · {claims} Aussagen · {suggestions} Vorschläge in dieser Datei",
+    panel: {
+        scope: "Was die Liste zeigt",
+        document: "Dokument",
+        file: "Diese Datei",
+        empty: "Hier gibt es nichts zu prüfen.",
+        emptyHint: "Hier gibt es nichts zu prüfen. Markiere Text und wähle „Kommentieren“, „Aussage verknüpfen …“ oder „Änderung vorschlagen“.",
     },
     menu: {
         comment: "Kommentieren",
@@ -79,7 +79,7 @@ export default {
         item: "Sätze suchen (leer: Abbildungen und Tabellen)",
     },
     hoverCard: {
-        open: "Im Review-Rand zeigen",
+        open: "Im Review-Panel zeigen",
         suggestion: "Änderungsvorschlag",
         noChange: "keine Änderung",
     },

@@ -51,9 +51,11 @@ export interface Build {
 /** A selection to reveal: character offsets or a 1-based line (+ optional column). */
 export type Reveal = { from: number; to?: number } | { line: number; column?: number };
 
-/** How a file is opened: `pdf` — the PDF follows the revealed passage (a search hit, a citation site). */
+/** How a file is opened: `pdf` — the PDF follows the revealed passage (a search hit, a citation site);
+ *  `keepFocus` — the keyboard stays where it is (a row of the Review panel), the editor only scrolls and selects. */
 export interface OpenOptions {
     pdf?: boolean;
+    keepFocus?: boolean;
 }
 
 /** Project event from GET /api/projects/{id}/events (SSE), see CONTRACTS-WRITING.md. */

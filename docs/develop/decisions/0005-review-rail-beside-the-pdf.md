@@ -1,6 +1,6 @@
 # ADR 5: The review rail beside the PDF
 
-Status: accepted (2026-12-16). *ADR 11 (proposed 2026-12-20) would replace the aligned rail (§1, §2, §5) and decided point 2 with a review list in a side panel of the project rail.* The choices in "Decided by the user" were made that day; the user
+Status: accepted (2026-12-16). *ADR 11 (accepted and built 2026-12-20) replaces the aligned rail (§1, §2, §5) and decided point 2 with a review list in a side panel of the project rail; the PDF placement and marks carry over.* The choices in "Decided by the user" were made that day; the user
 accepted the whole record the same day. **All three phases are built** (2026-12-16); how they work
 is described in docs/develop/architecture.md ("Review margin") and docs/guide/writing-review.md.
 

@@ -39,8 +39,8 @@ new passage still wants to see what it was first about). Anchors from before mig
 their quote and file at that migration, and from the creation time of their thread, claim, suggestion
 or statement.
 
-The review margin compares the two (`lib/annotations/origin.ts`): while the passage reads as it did
-(whitespace aside) nothing is shown; otherwise comment and claim cards show the original words (a word
+The Review panel compares the two (`lib/annotations/origin.ts`): while the passage reads as it did
+(whitespace aside) nothing is shown; otherwise opened comments and claims show the original words (a word
 diff against today's text), the file they were in if it moved, or the original words of an orphan.
 `GET /api/projects/{id}/anchors/{anchor_id}/origin` (viewer, `writing/anchor_origin.py`) finds the git
 snapshot that shows the passage: among the file's commits, the first at or after `created_at` whose

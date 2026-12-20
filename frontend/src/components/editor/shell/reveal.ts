@@ -17,7 +17,7 @@ export function revealRange(model: Model, reveal: Reveal): { from: number; to: n
     return { from: pos, to: pos };
 }
 
-export function applyReveal(editor: Editor, reveal: Reveal): void {
+export function applyReveal(editor: Editor, reveal: Reveal, focus = true): void {
     const model = editor.getModel();
     if (!model) return;
     const { from, to } = revealRange(model, reveal);
@@ -28,7 +28,7 @@ export function applyReveal(editor: Editor, reveal: Reveal): void {
         positionLineNumber: b.lineNumber, positionColumn: b.column,
     });
     editor.revealRangeInCenterIfOutsideViewport({ startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column });
-    editor.focus();
+    if (focus) editor.focus();
 }
 
 /** Line + column of an inverse search, the column found from the text around the PDF click. */

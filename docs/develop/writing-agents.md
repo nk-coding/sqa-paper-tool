@@ -150,7 +150,7 @@ Guard: `test_chat_turns_are_limited_per_user_and_name_only_allowed_models.py`.
 
 **SSE**: besides the chat events (`chat/engine.py`), a chat of a project with a manuscript emits
 `{"type": "suggestion", "id", "path", "status": "pending", "turn_id"}` when `propose_edit` created a
-suggestion, so the review margin can refresh. It is live-only (not stored in the turn's steps; the
+suggestion, so the Review panel can refresh. It is live-only (not stored in the turn's steps; the
 `propose_edit` tool step is) and unknown to the chat reducer, which ignores it. The
 project event stream sends `suggestions` as well.
 

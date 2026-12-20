@@ -7,6 +7,7 @@
  * to the projects. Share-link guests get the reduced set and the global settings (Appearance only).
  *
  * Clicking the active item of a section with a side panel collapses / reopens the panel (VS Code).
+ * A section's item may carry a badge (slot `badge`, given the section id): the Review item's count.
  * Icons only, names as tooltips, the active item marked by its background only.
  *
  * A paper item dragged from the literature (`@/lib/evidenceDrag`) that rests on an item whose section
@@ -80,7 +81,7 @@ function select(s: Section, e: MouseEvent) {
                     @select="select(s, $event)"
                     @dragover="dragOver(s, $event)"
                     @dragleave="dragLeave"
-                />
+                ><slot name="badge" :section="s.id" /></RailItem>
             </li>
         </ul>
         <div :class="RAIL_FOOT">

@@ -38,9 +38,8 @@ function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
         { path: "", name: prefix, component: PanelRoute },
         { path: "files", name: `${prefix}-files`, component: PanelRoute, meta: { section: "files" } },
         { path: "search", name: `${prefix}-search`, component: PanelRoute, meta: { section: "search" } },
-        // The mobile shell's Review tab (ADR 7); the desktop shell shows the review margin instead and
-        // treats the address like the project's own.
-        { path: "review", name: `${prefix}-review`, component: PanelRoute },
+        // The Review panel of the rail (ADR 11); on a phone the Review tab (ADR 7).
+        { path: "review", name: `${prefix}-review`, component: PanelRoute, meta: { section: "review" } },
         // The Literature overview's former tabs: Claims lives in the Claims area now; References was
         // folded into the editor's Problems panel (unresolved citations), so it leads to the editor.
         {

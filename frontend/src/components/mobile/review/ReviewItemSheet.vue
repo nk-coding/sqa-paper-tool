@@ -4,8 +4,8 @@
  * claim — or a draft from a PDF selection. It follows the annotations store like the review margin:
  * the focused item opens it (a tapped mark in the PDF, a row of the Review tab, a notification's deep
  * link, a proposed edit in the chat), a draft opens it; closing it clears the focus (or drops the draft).
- * The body is the margin's card body, expanded (ThreadCard, SuggestionCard, ClaimRow, DraftCard), so
- * features land in both shells. Moving elsewhere (evidence opened in the reader, "Show in the PDF")
+ * The body is the desktop Review panel's expanded row (ReviewItemBody, DraftCard), so features land in
+ * both shells. Moving elsewhere (evidence opened in the reader, "Show in the PDF")
  * leaves the sheet but keeps the item focused, so the PDF still marks it.
  *
  * What only the editor can do here (re-attaching a passage, jumping into the source) says so instead.
@@ -18,25 +18,20 @@ import { FileText } from "@lucide/vue";
 import { Sheet } from "@/components/ui/sheet";
 import { useClaimActions } from "@/components/editor/annotations/claimActions";
 import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
-import { groupOf, suggestionHandlers, threadHandlers } from "@/components/editor/annotations/margin/handlers";
-import SuggestionCard from "@/components/editor/annotations/margin/SuggestionCard.vue";
-import ThreadCard from "@/components/editor/annotations/margin/ThreadCard.vue";
-import ClaimRow from "@/components/editor/annotations/parts/ClaimRow.vue";
+import { suggestionHandlers, threadHandlers } from "@/components/editor/annotations/margin/handlers";
+import ReviewItemBody from "@/components/editor/annotations/panel/ReviewItemBody.vue";
 import QuoteText from "@/components/editor/annotations/parts/QuoteText.vue";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
 import { useProjectShell } from "@/components/layout/projectShell";
 import type { MarginEntry } from "@/lib/annotations/marginEntries";
-import { useAuthStore } from "@/stores/auth";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const shell = useProjectShell();
 const a = useAnnotations();
-const { ctx, store, rights, busy } = a;
+const { ctx, store } = a;
 const claimActions = useClaimActions(a);
-const auth = useAuthStore();
-const meId = computed(() => (ctx.shareToken ? null : (auth.me?.id ?? null)));
 const notice = ref<string | null>(null);
 
 /** The focused item as a margin entry (null: none, or not loaded yet). */
@@ -115,39 +110,7 @@ function showInPdf() {
             <DraftCard v-if="store.draft" :draft="store.draft" :a="a" />
             <template v-else-if="entry">
                 <QuoteText v-if="entry.kind === 'thread' && entry.item.anchor.quote" :text="entry.item.anchor.quote" :lines="3" />
-                <ThreadCard
-                    v-if="entry.kind === 'thread'"
-                    :thread="entry.item"
-                    expanded
-                    :can-comment="rights.comment"
-                    :me-id="meId"
-                    :busy="busy === entry.key"
-                    :focus-reply="false"
-                    v-on="handlersOf(entry)"
-                />
-                <ClaimRow
-                    v-else-if="entry.kind === 'claim'"
-                    card
-                    expanded
-                    active
-                    :claim="entry.item"
-                    :path="path"
-                    :can-edit="rights.claim"
-                    :can-pick="!ctx.shareToken"
-                    :busy="busy === entry.key"
-                    :candidates="claimActions.candidates.get(entry.key) ?? null"
-                    :manual-check="claimActions.checks.get(entry.key) ?? null"
-                    v-on="handlersOf(entry)"
-                />
-                <SuggestionCard
-                    v-else
-                    :suggestion="entry.item"
-                    expanded
-                    :can-decide="rights.decide"
-                    :busy="busy === entry.key"
-                    :group="groupOf(store.pending, entry.item).length"
-                    v-on="handlersOf(entry)"
-                />
+                <ReviewItemBody :entry="entry" :a="a" :claim-actions="claimActions" :on="handlersOf(entry)" :path="path" :focus-reply="false" />
             </template>
         </div>
     </Sheet>

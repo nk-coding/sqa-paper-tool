@@ -331,7 +331,7 @@ ROWS: tuple[Row, ...] = (
        "export.",
        tools=["export_validation_report"], routes=["GET /validation-groups/report"]),
     # ── comments and suggestions ───────────────────────────────────────────────────────
-    _r("comments.read", "Review", TOOL, "Read comment threads", "Review margin.",
+    _r("comments.read", "Review", TOOL, "Read comment threads", "Review panel.",
        tools=["list_comments"], routes=["GET /threads"]),
     _r("comments.origin", "Review", TOOL, "See what a comment or claim was first written about",
        "Original words on every anchor; the passage in the git snapshot of that moment.",

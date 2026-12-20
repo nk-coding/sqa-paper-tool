@@ -2,7 +2,7 @@
 
 Word / Google Docs "suggesting" mode for the LaTeX editor: with **Track changes** on, what a person
 types does not change the text for anybody; it becomes their own pending change that an editor
-accepts or rejects. User guide: [Comments, suggestions and the review margin](../guide/writing-review#track-changes).
+accepts or rejects. User guide: [Comments, suggestions and the Review panel](../guide/writing-review#track-changes).
 Code: `frontend/src/components/editor/trackChanges/`, `frontend/src/lib/trackChanges/`,
 `backend/src/sqa_papers/writing/tracked.py`; migration `016_tracked_changes.sql`.
 
@@ -117,13 +117,14 @@ or rejected, or that went stale, is dropped on its `suggestions` event.
   `revise_suggestion`, `withdraw_suggestion`, `review_all_suggestions`,
   `update_project_settings(track_changes)`.
 
-## In the review margin
+## In the Review panel
 
 Tracked changes are suggestion cards (a pen icon marks them) and hover cards ("Tracked change"),
 drawn in their author's colour (`annot-tone-a<n>`: the project agent keeps red/green, people get one
 of four colours by a hash of their id). Their inline accept/reject buttons show only on the focused
-change, so typing is not interrupted by buttons; the hover card and the margin card have them. The
-margin's *Accept or reject all* menu (editors) acts on this file, on one author in this file, or on
+change, so typing is not interrupted by buttons; the hover card and the panel's row have them. The
+panel's *Accept or reject all* menu (editors; under the header with *This file*, in each file group's
+header with *Document*) acts on this file, on one author in this file, or on
 the whole project.
 
 ## Limitations

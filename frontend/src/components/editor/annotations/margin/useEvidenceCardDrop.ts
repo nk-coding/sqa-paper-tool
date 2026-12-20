@@ -1,5 +1,5 @@
 /**
- * A claim card of the review margin as a drop target for paper items dragged from the literature
+ * A claim's row in the Review panel as a drop target for paper items dragged from the literature
  * (`@/lib/evidenceDrag`): the item joins the claim's evidence. Only for people who may edit claims,
  * never for share-link guests, never for items of another project. A PDF selection is looked up by
  * its text first (as in the editor); a source span (`src:` address) is attached as it is.

@@ -13,8 +13,8 @@ files stay clean: claims are stored next to the text, not as macros in it.
   suggestions search the project's papers.
 
 Create one by selecting text and choosing *Link claim…* in the menu above the selection
-(editors). The [review margin](./writing-review#the-review-margin) then opens a *New claim* card
-at that line, already set up from the text around it:
+(editors). The [Review panel](./writing-review#the-review-panel) then opens with a *New claim*
+form, already set up from the text around it:
 
 - The selection contains `\cite`-like commands (`\cite`, `\citep`, `\parencite`, `\textcite`,
   …; not `\nocite`, not commented out): the kind is *Citation claim* and the cite keys are filled
@@ -32,10 +32,10 @@ lists the candidates under the claim.
 
 Claims show up in two places:
 
-- **In the review margin** beside the text, as a card on the claim's line: the status pill, the
-  cite keys and a one-line evidence summary (how many items, the first paper). Click the
-  claim's dotted underline or its card to focus it; the focused card shows the verdict, every
-  piece of evidence (sentence text, figure or table) and the actions below.
+- **In the Review panel** of the project rail, as a row with the status pill (switch on the claims
+  filter). Ctrl/Cmd+click the claim's dotted underline, or click its row, to open it; the open row
+  shows the cite keys, the verdict, every piece of evidence (sentence text, figure or table) and the
+  actions below.
 - **In the *Claims* tab of [Literature](./related-work)**: all claims of the project with
   their file and quoted passage, filterable by status and file, followed by the unlinked
   citations and the orphaned claims.
@@ -60,7 +60,7 @@ can provide evidence.
 A person checks each claim (verified / rejected with a note) in the **Claims area**; an automatic
 checker judges every link first. See [Verifying claims](./verifying-claims).
 
-*Check again now* (the robot button on a claim card in the review margin and in the Claims area)
+*Check again now* (the robot button on an open claim in the Review panel and in the Claims area)
 runs that checker on this claim at once, even when nothing changed. The card shows *Checking…*,
 then the checker's verdict and rationale (and the Claims area shows the same); when the check
 cannot run it says why on the card, for example when the sentence was deleted (re-attach the claim
@@ -117,13 +117,13 @@ it dashed, and the focused card shows *approximate position · NN %* with two bu
 
 A claim becomes **orphaned** when its passage cannot be found any more: the text was deleted,
 or rewritten so much that it no longer resembles the original quote. Orphaned claims are listed
-under *Orphaned* with their original quote — pinned at the top of the review margin of their file
+under *Orphaned* with their original quote — pinned at the top of the Review panel
 and under *Text deleted* in the Claims area; they keep their evidence. They are searched for
 again after the next push or restore (a passage that came back is found then).
 
 **Re-attach** an orphaned or approximate claim to the new wording: click *Re-attach*, select the
 passage in the editor (any file of the project; the selection menu stays closed meanwhile), check
-the original quote and the new passage in the review margin, and click *Re-attach here*.
+the original quote and the new passage in the Review panel, and click *Re-attach here*.
 *Re-attach* in the Claims area opens the claim's file first. The claim keeps
 its evidence and its id. A citation claim takes the cite keys of the new passage; if the text
 differs from the old quote, the status goes back to *unchecked* (the last verdict was about other

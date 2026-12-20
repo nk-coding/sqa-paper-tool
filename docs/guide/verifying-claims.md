@@ -100,7 +100,7 @@ claims. It opens the queue: every claim and every passage marked as needing evid
   Select words in that PDF to **comment** on them or mark them as **needing evidence** (editors may
   also *Link claim* or *Suggest edit*),
   as in the editor's PDF: the form opens right under the sentence, so you stay on the claim; the
-  comment is anchored on the LaTeX source of the words and shows in the editor's review margin.
+  comment is anchored on the LaTeX source of the words and shows in the editor's Review panel.
   **Mark all claims**, the switch above the PDF (on by default, remembered in this browser), is for
   seeing **where claims are missing**: every sentence the queue lists is marked in the colour of its state, as its pill in the queue (verified green,
   unverified grey, changed blue, rejected red, checker disagrees amber; a passage marked as needing
@@ -133,7 +133,7 @@ Keys (not while typing in a field):
 | R | reject: type a note (what is wrong, what should change), Ctrl+Enter |
 | S or → | skip to the next |
 | ← | back |
-| E | open the sentence in the editor: selected there, its card focused in the review margin, marked in the PDF |
+| E | open the sentence in the editor: selected there, its row open in the Review panel, marked in the PDF |
 | A | add evidence: search the project's papers and pick an item, or (tab *Sources*) select a span of a source |
 | D | (passage marked as needing evidence) remove the mark: it needs no evidence |
 | G | move the claim (or the selected claims) to a validation group |
@@ -234,7 +234,7 @@ Each claim line has a mark in the gutter; its icon and colour show the state:
 | broken link (grey) | text deleted (listed under *Orphaned* in the margin, *Text deleted* in the Claims area) |
 
 Hovering the mark or the claim shows the state, the checker's verdict and the evidence, with
-*Verify*, *Reject* and *Show card*. The claim cards in the review margin show the same state with
+*Verify*, *Reject* and *Show card*. An open claim in the Review panel shows the same state with
 verify and reject buttons and the note.
 
 ## Who may verify

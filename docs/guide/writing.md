@@ -112,13 +112,14 @@ an account work through [share links](./writing-sharing).
 Inside a project the side rail is the project's activity bar (see
 [Getting started](./getting-started#finding-your-way)). **Files** opens the side panel with the
 file tree (headed by the project title) and the **Outline** below it; **Search & replace**,
-**Git & history** and **Share & members** open their panels in the same place. Click the
+**Review** (comments, claims and suggestions), **Git & history** and **Share & members** open their
+panels in the same place. Click the
 highlighted rail icon again to hide or show the panel.
 
 Above the editor sits a slim toolbar: *Compile* (its menu holds the compile target, *Word count…*
 and auto-compile), the build status, *First error*, presence (initials of everyone else with a file
 of the project open; they spread apart on hover and the hint names the files they are in), the
-layout switch, the review margin toggle and downloads. A running build and a build newer than the
+layout switch and downloads. A running build and a build newer than the
 PDF shown are also shown at the left end of the PDF's own bar.
 
 In a narrow window every top bar and panel header stays one line, folding its least important
@@ -128,11 +129,10 @@ project name shortens with an ellipsis. Widen the window and they come back.
 
 The columns, all resizable and remembered per project:
 
-- the **side panel** of the rail (Files + Outline, Search, Git & history, Share & members),
-- **Source**: tabs of open files with the editor, the **review margin** with comments, claims
-  and suggestions beside it, and the *Problems* panel below,
-- **PDF** of the latest build; in the *PDF* layout with the review margin on, the margin sits right
-  of the PDF and holds the whole document's comments, claims and suggestions.
+- the **side panel** of the rail (Files + Outline, Search, Review, Git & history, Share & members);
+  **Review** lists the comments, claims and suggestions ([the Review panel](./writing-review#the-review-panel)),
+- **Source**: tabs of open files with the editor and the *Problems* panel below,
+- **PDF** of the latest build.
 
 Rename the project, change engine, main file, auto-compile and spell check, manage agent tokens,
 archive or delete in the **project settings** (gear at the foot of the rail). Literature and
@@ -243,8 +243,8 @@ Drag a piece of the literature into a `.tex` file to cite it where it belongs:
   loads `csquotes`, else ``` ``…'' ```, with LaTeX special characters escaped and at most 400
   characters (longer text ends in `\ldots`).
 - **Undo**: one **Ctrl+Z** takes the inserted text back (the claim stays and can be deleted in
-  the review margin).
-- **Claim cards**: dropping an item on a claim card of the review margin adds it to that claim's
+  the Review panel).
+- **Claim rows**: dropping an item on a claim's row in the Review panel adds it to that claim's
   evidence.
 
 Only people who may edit the manuscript can drag and drop items (viewers and commenters cannot;
@@ -292,13 +292,12 @@ While the window is open, the editor uses the whole width and the layout switch 
   there; the selected comment, claim or suggestion and the draft being written are marked too;
 - a **double-click** in the window opens the source at that place in the editor tab;
 - a **text selection** in the window offers *Comment*, *Link claim*, *Suggest edit* and *Needs evidence*; the draft
-  opens in the editor tab's review margin, where you finish it.
+  opens in the editor tab's Review panel, where you finish it.
 
 With several editor tabs of the project open, the window works with the one you used last.
 **Show here** (in the editor) or **Show the PDF in the editor again** (in the window) closes the
 window and brings the PDF back at the page you were reading; closing the window does the same.
-Share-link guests can open the window too. The review rail beside the PDF (the *PDF* layout with
-the review margin on) is not shown in the window; the margin stays beside the editor.
+Share-link guests can open the window too. The Review panel stays in the editor tab.
 
 ## Back and forward
 
@@ -306,7 +305,7 @@ The two arrows at the left of the top bar, next to the project name, go back and
 the places you visited in the project, as in VS Code: papers and items in the literature reader,
 the Claims area, chats, and in the editor the file and line you were at. A jump records a place: opening a
 cited paper from the editor, the outline, SyncTeX in either direction (the PDF page too), a search result,
-a problem, a comment or claim from the review margin, the Claims area's *open in the editor*, and a cursor
+a problem, a comment or claim from the Review panel, the Claims area's *open in the editor*, and a cursor
 move of more than ten lines or into another file. Typing and small moves do not. Back in the Claims area you
 land on the claim you had selected, the queue scrolled as you left it (the address names that claim:
 `…/claims?item=<id>`). Keys: **Alt+←** /

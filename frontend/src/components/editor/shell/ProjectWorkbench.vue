@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
  * One open project (docs/REORG.md §5): the project rail (activity bar), the side panel of the
- * current section (Files + outline, Search, Related-work list, Git & history, Share & members;
+ * current section (Files + outline, Search, Review, Related-work list, Git & history, Share & members;
  * resizable, collapsed by clicking the active rail item) and the main area — the manuscript
- * (editor + PDF + review margin), or the section's own view (related work, paper reader, chat,
+ * (editor + PDF), or the section's own view (related work, paper reader, chat,
  * reports) from the child route. The editor stays mounted behind those
  * views once shown, so open documents keep their state.
  *
  * Provides EDITOR_SESSION / EDITOR_CTX (editor parts) and PROJECT_SHELL (the hosted views).
  */
-import { computed, defineAsyncComponent, provide, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import { useEventListener } from "@vueuse/core";
@@ -20,6 +20,8 @@ import { useNavHistoryBinding } from "@/components/layout/useNavHistoryBinding";
 import { defaultSection, sectionById, visibleSections, type SectionId } from "@/components/layout/nav";
 import { createProjectShell, PROJECT_SHELL, type ProjectShell } from "@/components/layout/projectShell";
 import { splitterSaveId } from "@/lib/writing/prefs";
+import { reviewMargin } from "@/lib/annotations/margin";
+import ReviewBadge from "../annotations/panel/ReviewBadge.vue";
 import { EDITOR_CTX } from "../context";
 import { selectedText } from "../monaco/edit";
 import { loadEditorKit } from "../monaco/loader";
@@ -75,6 +77,19 @@ watch(editorShown, (v) => v && (editorMounted.value = true), { immediate: true }
 // Monaco (+ the LaTeX layer) starts loading as soon as the project is known to have a manuscript,
 // not when the file list has arrived and the first editor mounts.
 watch(() => !!s.project.value && s.manuscript.value, (v) => v && void loadEditorKit().catch(() => undefined), { immediate: true });
+
+// The Review panel (ADR 11) is open while it is the side panel on screen; whatever opens an item
+// (Ctrl/Cmd+click on a highlight, a PDF mark, a draft, a deep link) opens it through the rail's section.
+watch(() => panelShown.value && sectionId.value === "review", (open) => (reviewMargin.open = open), { immediate: true });
+onBeforeUnmount(reviewMargin.attach((open) => {
+    if (!open) {
+        if (sectionId.value === "review") s.sidePanel.value = false;
+        return;
+    }
+    s.sidePanel.value = true;
+    if (sectionId.value !== "review" && s.manuscript.value) return router.push(to("review"));
+}));
+onBeforeUnmount(() => (reviewMargin.open = false));
 
 // `/p/:id` alone, or a section this viewer does not have (no manuscript, guest): the default section
 // (keeping the query, e.g. an open settings dialog `?projectSettings=…`).
@@ -132,7 +147,9 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
             :route-for="(id) => to(id)"
             @toggle-panel="s.sidePanel.value = !s.sidePanel.value"
             @open-panel="s.sidePanel.value = true"
-        />
+        >
+            <template #badge="{ section: id }"><ReviewBadge v-if="id === 'review'" /></template>
+        </ProjectRail>
         <!-- SHELL_PAD = the rail's padding: the top bar is the logo's cell (layout/topBar.ts). -->
         <div class="flex min-w-0 flex-1 flex-col" :class="SHELL_PAD">
             <ResizablePanelGroup direction="horizontal" :auto-save-id="splitterSaveId(s.ctx.projectId, 'shell')" class="min-h-0 flex-1">

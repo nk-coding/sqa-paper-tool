@@ -9,7 +9,7 @@
  */
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import { useRouter } from "vue-router";
-import { EDITOR_CTX } from "@/components/editor/context";
+import { EDITOR_CTX, type OpenOptions } from "@/components/editor/context";
 import { errorText } from "@/lib/api";
 import { revealRange, type AnnotKind } from "@/lib/annotations/ranges";
 import { rightsOf } from "@/lib/annotations/roles";
@@ -33,11 +33,11 @@ export function useAnnotations() {
      * follows the focused item's mark); orphans open the file only. The store is held until the
      * file's editor has placed its items, so the focus survives this view unmounting first.
      */
-    function reveal(kind: AnnotKind, id: string, anchor: Anchor): void {
+    function reveal(kind: AnnotKind, id: string, anchor: Anchor, opts?: OpenOptions): void {
         if (anchor.file_id) holdUntilPlaced(store, ctx!, anchor.file_id);
         store.focusItem(kind, id, false);
         if (!anchor.file_id) return;
-        ctx!.openFile(anchor.file_id, anchor.state === "orphaned" ? undefined : revealRange(anchor, store.liveRange(id)));
+        ctx!.openFile(anchor.file_id, anchor.state === "orphaned" ? undefined : revealRange(anchor, store.liveRange(id)), opts);
     }
 
     /** Evidence opens in the project's related-work reader (old paper refs: the context's fallback). */

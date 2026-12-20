@@ -60,7 +60,7 @@ export function useNavigation(deps: NavigationDeps) {
         const ed = await registry.waitFor(fileId);
         await ed.synced;
         await whenLaidOut(ed.editor);
-        applyReveal(ed.editor, reveal);
+        applyReveal(ed.editor, reveal, !opts.keepFocus);
         const model = ed.editor.getModel();
         if (opts.pdf && model) followInPdf(file.path, model.getPositionAt(revealRange(model, reveal).from).lineNumber);
     }

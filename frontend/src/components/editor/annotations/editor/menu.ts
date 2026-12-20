@@ -1,7 +1,7 @@
 /**
  * The selection menu: select text → "Comment", "Link claim…", "Suggest edit", "Needs evidence", "Ask the agent",
  * as far as the role allows — a Monaco content widget above the selection. Picking a draft kind
- * turns the selection into a draft (range + Yjs sticky positions + quote) that the review margin
+ * turns the selection into a draft (range + Yjs sticky positions + quote) that the Review panel
  * completes; "Ask the agent" hands the selection to the chat dock. Either way the selection
  * collapses so the menu closes. While an annotation is being re-attached
  * (`suspended`) the menu stays closed: the selection is the new passage. It shows only while the
@@ -47,7 +47,7 @@ export function selectionMenu(monaco: MonacoApi, editor: Monaco.editor.IStandalo
     dom.dataset.state = "open";
     dom.dataset.side = "top";
     dom.setAttribute("role", "toolbar");
-    // Overflowing the editor it would sit under the review margin (later in the DOM).
+    // Overflowing the editor it would sit under what follows it in the DOM (the PDF pane).
     dom.style.zIndex = zVar("popover");
     let at: Monaco.IPosition | null = null;
     let shown = false;

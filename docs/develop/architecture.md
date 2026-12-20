@@ -116,7 +116,7 @@ Home/End, Delete closes). `Segmented` switches stay segmented.
 area, invisible at rest, filled in the focus blue after 150 ms of hover and while dragging, and
 only along the sheets (`--sash-top` clips handles whose columns start with the top bar).
 **Hidden panels collapse, they do not unmount**: the side panel, the chat panel, Source/PDF of the
-layout switch and the review margin keep their content (Monaco editors, outline, PDF zoom and
+layout switch and the Review panel keep their content (Monaco editors, outline, PDF zoom and
 scroll, the dock's composer); reka's `collapse()`/`expand()` restores the previous split.
 
 Settings are **dialogs, not pages** (2026-12-11): changing a setting should not take the user
@@ -189,7 +189,7 @@ adds beside the installed app's window controls count as taken) and takes a step
 is wider, gives the last one back once the room also holds what that step saved (measured when it
 was taken). In `WorkbenchBar` everything that may shrink sits in one `flex-auto min-w-0` group, so
 only the `flex` items truncate; "…" and the chat toggle keep the right end. Bars whose content is
-fixed and known (the PDF toolbar, the review margin's filter bar, the Problems head) fold by
+fixed and known (the PDF toolbar, the Review panel's filter bar, the Problems head) fold by
 container queries instead. Guards: `aBarMakesRoomLowestPriorityFirstCompactBeforeHidden.test.ts`,
 `aTopBarKeepsOneLineByFoldingItsLeastImportantItems.test.ts` (measured widths),
 `top-bars-stay-one-line-at-every-window-width.spec.ts` (768–1400 px, the desktop shell; no bar spills,
@@ -219,8 +219,8 @@ floats over what comes from one ordered list, used as `z-(--z-<layer>)`:
 
 | Layer | Value | What |
 |---|---|---|
-| `raised` | 10 | a part lifted over its siblings inside one component (focused margin card, row overlay) |
-| `sticky` | 20 | sticky headers of a scroller, margin resize handle |
+| `raised` | 10 | a part lifted over its siblings inside one component (row overlay) |
+| `sticky` | 20 | sticky headers of a scroller (the Review panel's file groups) |
 | `scroll-thumb` | 30 | drawn scrollbars of page boxes (`ScrollThumbLayer`) |
 | `panel` | 40 | side panels that overlay the content (drawers) |
 | `dialog` | 50 | modal dialogs and their veil |
@@ -282,8 +282,7 @@ what a phone cannot show:
 - A notification's `files?thread=` opens the PDF tab with the thread's sheet.
 - Search opens the PDF tab.
 
-Review is a new child route (`review`); the desktop shell treats it like the project's own address and
-shows the review margin.
+Review is a child route (`review`); on the desktop it is the rail's Review panel (ADR 11).
 
 - **Top bar** (`MobileTopBar`, 52 px plus the safe area): back (up one level or to the project
   list), title and subtitle, the bell (`MobileBell`), and one context action. Outside a project the
@@ -330,7 +329,7 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
 - **Review.** `ReviewTab` lists what waits, in reading order (`reviewList.ts`). One slim band over
   the list holds its filter: the switch Comments & suggestions (default) · Claims · All at the start,
   "open only" as an icon toggle at the end (pressed while on, its name on long-press; it was a lone
-  text button in the top bar). A row opens `ReviewItemSheet` with the margin's card body.
+  text button in the top bar). A row opens `ReviewItemSheet` with the desktop Review panel's expanded row (`ReviewItemBody`).
 - **Literature reader.** `MobilePaperReader` shows **Text** (default) or **PDF**. Text comes from
   `GET /api/projects/{pid}/papers/{paper_id}/text` (members only; `access/items.reading_text`).
   It returns the analysis's sections, paragraphs with their sentences, figures, tables and equations
@@ -482,7 +481,7 @@ keeps one more gap of the grey desk under its window, so a page cut off at the b
 off by the window, not as a page that runs on (the owner's report, 2026-12-20); viewers that fill
 their sheet end at its edge as before.
 
-**Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected margin item
+**Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected review item
 or Verify sentence and a citation's evidence are brought into view in two steps that repeat until
 they settle: the page is jumped to (its box exists even when it is not mounted), then the mark is
 located — its SyncTeX boxes on the page's box, its painted boxes once the page is rendered — and
@@ -500,45 +499,50 @@ spans several), are centred on it at once and then shown, at most 1 s later (the
 or as soon as the reader scrolls. Later marks in the open document scroll there smoothly
 (`aJustOpenedPdfShowsItsMarkAtOnceAndLaterMarksScrollThere.test.ts`).
 
-**Review margin** (`ReviewMargin.vue`, `lib/annotations/marginWindow.ts`). The layout of all items
-stays (it is pure and cheap, and a card far down still pushes the ones after it), but only the
-cards within one screen above and below the visible band are rendered, plus the focused card,
-the draft, the card being re-attached and the claim card under a drag. Card heights are measured
-once rendered and kept per item and state (`useCardHeights`: folded and expanded separately), so
-the stack does not jump when a card comes back; unmeasured cards use a guess. A card that is
-focused or unfocused keeps its element but changes key, and is observed afresh under the new key:
-otherwise its folded size (a new reply, a folded reply list) lands under the expanded key and the
-cards below overlap it. The layout is
-memoised on the items' lines and heights (a keystroke that moves no card re-renders nothing), and
-the rendered set only changes when a card enters or leaves the band; scrolling itself only moves
-one transform per frame.
+**Review panel** (ADR 11; `annotations/panel/`, `lib/annotations/reviewPanel.ts`). Comments, claims
+and suggestions are a side panel of the project rail (section `review`, after Search), not a column
+between the editor and the PDF: the editor and the PDF keep their width, and the list renders rows,
+not cards aligned to lines. `reviewMargin.open` means "the Review panel is the side panel on screen":
+the workbench sets it from the route's section and the side panel's state, and registers an opener
+(`reviewMargin.attach`) through which `setOpen` goes, so a Ctrl/Cmd+click on a highlight, a PDF mark,
+a draft or a deep link switches the side panel to Review (`router.push(to("review"))`). Nothing opens
+it by itself. `useReviewPanel` derives the rows: the scope (*Document* grouped by file, *This file*;
+the *PDF* layout always the document), the reading order shared with the phone's Review tab
+(`inReadingOrder`: files in the order the shown build typesets them, `fileRanks` from its positions
+via `useFileRanks`, then by path; then by offset), the pinned group (orphans; in the *PDF* layout the
+items the PDF does not place, from `pdfShows`, which the PDF pane fills), and watchers that keep the
+focused row listed, open and in view. A row click focuses the item and, in the source layouts,
+opens its file at the passage with `openFile(…, { keepFocus: true })` (`applyReveal` selects without
+focusing the editor); in the *PDF* layout the focus alone moves the PDF (the review mark). The
+expanded row is `ReviewItemBody`, which the phone's item sheet uses too. The rail badge
+(`ReviewBadge`, the rail item's `badge` slot) counts `attentionCount`: open comments, pending
+suggestions and claims whose review needs work. Guards: `theProjectRailHasAReviewPanelAfterSearchWithABadge.test.ts`,
+`theReviewPanelListsTheDocumentsItemsByFileInReadingOrder.test.ts`,
+`theScopeToggleShowsOnlyInTheSourceLayouts.test.ts`, `clickingAReviewRowExpandsItAndRevealsItsPassage.test.ts`,
+`ctrlClickingAHighlightSwitchesTheSidePanelToReview.test.ts`,
+`theEditorAndThePdfKeepTheirFullWidthWhileReviewItemsAreListed.test.ts`,
+`theReviewPanelOpensThroughTheShellAndNeverByItself.test.ts`.
 
-The margin's filter (`reviewMargin.filter`, `lib/annotations/margin.ts`) is a set of kinds, not one
+The Review panel's filter (`reviewMargin.filter`, `lib/annotations/margin.ts`) is a set of kinds, not one
 choice: the chips toggle independently, the last kind cannot be switched off, and each project starts
 with `DEFAULT_MARGIN_FILTER` (comments and suggestions; claims carry their evidence and are the
 Verify view's business). An item of a hidden kind that gets focus adds its kind (`reveal`), and so
 does picking a validation group (claims). Guard:
 `theReviewMarginShowsCommentsAndSuggestionsUntilClaimsAreChosen.test.ts`.
 
-What the margin is aligned to is a **geometry** (`margin/geometry.ts`, ADR 5): beside the editor,
-an entry's line is the top of its passage's line in Monaco (`useMarginGeometry`); in the PDF layout
-the same component sits right of the PDF (`PdfPane.vue`, `ReviewMargin` with `pdf`), lists the whole
-document (`documentEntries`, `documentCounts`) and places each item at its passage's first line in
-the PDF (`usePdfGeometry` over the viewer's exposed page tops, zoom and scroller). The places come
-from the shown build (`usePdfPlaces`, `lib/annotations/pdfPlaces.ts`): the position build's exact
-item positions by anchor id, else SyncTeX on the anchor's source lines; files that are not open are
-read from the server once per version (`useDocumentTexts`), which also lets the PDF mark the focused
-item of a closed file. Items without a place are pinned as *Not in the PDF*. Positions and SyncTeX
-are loaded only while that rail is shown (`usePdfSources`). Every listed card's passage is also
-marked faintly in the PDF (`useItemMarks`, `itemMarkOf` in `reviewMark.ts`: the same exact-else-word
-mark as the focused item's, `PdfViewer` prop `items`). The highlight layer takes no pointer events,
-so text stays selectable: `PdfPage` keeps the painted boxes and hit-tests the pointer itself
-(`markKeyAt`, the smallest box wins), emitting `itemHover` (sets `hoveredItem`, which marks the card)
-and `itemClick` (only when no text is selected; focuses the card). A draft from a PDF selection
-opens in that rail (`useSelectionDrafts` with `inRail`): its file is opened with
-`openSource(path, { background: true })`, which opens the tab in the collapsed source pane without
-leaving the *PDF* layout (the draft's anchor needs the live Y.Text), and the card is placed at the
-selection's start (`draftPlace`, kept only while the store's draft is that one; `MarginGeometry.draftTop`).
+**Review items in the PDF** (ADR 5 §2, §6, carried over by ADR 11). While the Review panel is open,
+the PDF pane places every item (`usePdfPlaces`, `lib/annotations/pdfPlaces.ts`): the position build's
+exact item positions by anchor id, else SyncTeX on the anchor's source lines; files that are not open
+are read from the server once per version (`useDocumentTexts`), which also lets the PDF mark the
+focused item of a closed file. Positions and SyncTeX are loaded only while the panel is open
+(`usePdfSources`). Every listed item's passage is marked faintly in the PDF (`useItemMarks`,
+`itemMarkOf` in `reviewMark.ts`: the same exact-else-word mark as the focused item's, `PdfViewer` prop
+`items`). The highlight layer takes no pointer events, so text stays selectable: `PdfPage` keeps the
+painted boxes and hit-tests the pointer itself (`markKeyAt`, the smallest box wins), emitting
+`itemHover` (sets `hoveredItem`, which marks the row) and `itemClick` (only when no text is selected;
+opens the row). A draft from a PDF selection opens in the panel (`useSelectionDrafts`): its file is
+opened with `openSource(path, { background: true })`, which opens the tab in the collapsed source pane
+without leaving the *PDF* layout (the draft's anchor needs the live Y.Text).
 
 Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,

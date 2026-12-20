@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The side panel of the project rail's current section: Files (+ outline), Search & replace,
- * Related work (compact paper list + add), Sources (compact source list + add), Git & history, Share & members. A panel stays mounted once shown (search results, scroll
+ * Review (comments, claims, suggestions; ADR 11), Related work (compact paper list + add), Sources (compact source list + add), Git & history, Share & members. A panel stays mounted once shown (search results, scroll
  * positions and forms survive switching sections).
  */
 import { reactive, watch, type Component } from "vue";
@@ -11,6 +11,7 @@ import SharePanel from "../share/SharePanel.vue";
 import FilesPanel from "./FilesPanel.vue";
 import RelatedPanel from "./RelatedPanel.vue";
 import SearchPanel from "./SearchPanel.vue";
+import ReviewPanel from "../annotations/panel/ReviewPanel.vue";
 import SourcesPanel from "@/components/sources/SourcesPanel.vue";
 
 const props = defineProps<{ section: SectionId }>();
@@ -18,6 +19,7 @@ const props = defineProps<{ section: SectionId }>();
 const PANELS: Partial<Record<SectionId, Component>> = {
     files: FilesPanel,
     search: SearchPanel,
+    review: ReviewPanel,
     related: RelatedPanel,
     sources: SourcesPanel,
     history: HistoryPanel,

@@ -1,4 +1,4 @@
-# Comments, suggestions and the review margin
+# Comments, suggestions and the Review panel
 
 Select text in the editor and a small menu appears above the selection: *Comment*,
 *Link claim…* ([claims](./writing-claims)), *Suggest edit* and *Needs evidence*
@@ -10,72 +10,72 @@ The same are offered on a text selection in the **compiled PDF**. The comment is
 placed in the source: the selected words are looked up in the LaTeX around the place the build
 records for them (the build's positions, else SyncTeX). Citations, references and inline math
 between those words are part of the passage, and a group the selection cuts is closed
-(`\emph{multi-agent}`, not `\emph{multi`). The file then opens beside the PDF, and the new card
-opens at that passage; in the *PDF* layout with the review margin on, the card opens in the margin
-beside the PDF instead, level with the selection, and the layout stays. While you write, the passage is marked in the PDF. A selection the source does
-not spell out, such as a formula, a citation label or a page header, gives a notice instead.
+(`\emph{multi-agent}`, not `\emph{multi`). The source file opens in the background (the layout
+stays), and the new item's form opens in the Review panel. While you write, the passage is marked in
+the PDF. A selection the source does not spell out, such as a formula, a citation label or a page
+header, gives a notice instead.
 
-## The review margin
+## The Review panel
 
-Comments, claims and suggestions live in the **review margin**, a column right of the editor
-(as in Overleaf). The speech-bubble button in the editor toolbar, next to *Source / Both / PDF*,
-shows and hides it in every layout; its pill counts what the margin shows (amber while something
-waits: open comments, pending suggestions). Whether the margin is open is remembered per project.
-Drag its left edge to make it wider or narrower (arrow keys when the edge has the focus, double-click
-for the initial width); the width is remembered and holds for the PDF layout's margin too.
+Comments, claims and suggestions are listed in the **Review panel**, a side panel of the project
+rail on the left (the speech-bubble icon right below *Search*), as in Overleaf. It opens where the
+file tree is, so the editor and the PDF keep their full width; click the icon again (or the panel's
+collapse button) to close it. Its badge counts what waits for someone: open comments, pending
+suggestions and claims whose review needs work (rejected, changed since the review, text deleted, or
+the checker disagrees). Nothing opens the panel by itself; opening an item does (see *Focus*).
 
-In the **PDF** layout the margin sits right of the PDF instead and holds the whole document: one
-card for every comment, claim and suggestion of every file the PDF is built from, level with where
-its passage is typed, scrolling and zooming with the PDF. Cards work as beside the editor (replies,
-resolving, review); focusing one marks its passage in the PDF without opening the source. Items the
-PDF does not show (a file the build does not typeset, a passage it leaves out, orphaned ones, or one
-added after the last build where no SyncTeX data places it) are listed under *Not in the PDF* at the
-top, with their file; clicking one opens its file beside the PDF. While this margin is open, every
-card's passage is marked faintly in the PDF, tinted like its card (comments amber, claims blue,
-suggestions green): pointing at one marks its card, clicking it focuses the card (dragging over it
-still selects text). A comment, claim or suggestion on a PDF selection is written right there: its
-card opens in this margin at the selection, the source file is opened behind the PDF.
-
-The margin shows the open file only. Every comment thread, claim and pending suggestion is a
-card level with the line it belongs to and scrolls with the text; scrolling over the margin
-scrolls the editor. When cards would overlap they stack downward, and a thin line joins each
-moved card to its line.
-
-- **Focus**: a plain click in highlighted text only places the cursor, so you can edit there
-  without anything opening. To open an item, Ctrl+click (Cmd+click on a Mac) its highlight, click
-  its dot in the gutter, or use *Show in review margin* in its hover card. While the margin is open, the card of
-  the item the cursor is in gets a ring, but it does not expand and nothing moves. Click
-  a card and its passage is highlighted. The focused card shows everything (full texts, the
-  reply box, evidence, the reason of a suggestion) and sits exactly on its line; the other
-  cards make room. Click the empty margin to unfocus.
-- **Hover**: with the margin hidden, the highlights stay in the text; rest the mouse on a
-  comment or a suggestion to read it in a small card: author, date and text (the first comment
-  and the latest replies), or for a suggestion what it would change and why. Its links show it in
-  the margin, resolve the comment or accept / reject the suggestion (as far as your role allows).
-  Claims have their own hover (review state and evidence). With the margin open there is no card;
-  hovering a highlight marks its card in the margin instead.
-- **In the PDF**: the focused comment, claim or suggestion is also marked in the compiled PDF,
-  over the words of its passage like a text selection, and the PDF scrolls there if the passage
-  is off-screen (not while you are scrolling the PDF yourself), also for items of files that are not
-  open. Unfocusing clears the mark; in the *Source* layout, or without a build that has SyncTeX
-  data, nothing is marked.
-- **Previous / next**: the arrows in the margin's header (or Alt+F9 / Shift+Alt+F9 in the editor,
-  also in its context menu) step through the items the filter shows, in the order of the text,
-  and wrap at the ends; *n/total* says where you are. Orphaned items are skipped.
-- **Filters** at the top: *All*, comments, claims, suggestions (with their numbers in this
-  file). Each kind switches on and off on its own; a project starts with comments and suggestions,
-  so claims and their evidence show once you switch them on (or open a claim, or pick a validation
-  group). The choice holds while you stay in the project. Resolved comments are hidden; the eye
-  button shows them.
+- **Document or this file**: the switch in the panel's header lists the whole document, one group
+  per file in the order the PDF typesets them (files the build does not typeset come after them), or
+  only the file of the active tab. With *Document*, the active file's group opens and comes into view
+  when you switch tabs; click a group's header to fold it. The choice is remembered per project. In
+  the *PDF* layout the panel always lists the whole document.
+- **Rows**: each item is one row in the order of the text: its kind, author or review state, when,
+  the quoted passage and the first words of the comment or the suggested text. Pointing at a row
+  shows its quick actions at the row's end: resolve a comment, accept or reject a suggestion (as far
+  as your role allows). Arrow keys move between rows, Enter opens one.
+- **Open a row**: click it and it expands into the full item (replies and the reply box, evidence
+  and the checker, the reason of a suggestion and accept / reject); only one row is open at a time.
+  Its passage is shown: in *Source* and *Both* its file opens at the passage, selected, while the
+  keyboard stays in the list; in the *PDF* layout the PDF scrolls to it. Click the open row again,
+  press Esc on it, or click the empty list to fold it.
+- **Focus from the text**: a plain click in highlighted text only places the cursor, so you can
+  edit there without anything opening. To open an item, Ctrl+click (Cmd+click on a Mac) its
+  highlight, click its dot in the gutter, or use *Show in the Review panel* in its hover card: the
+  side panel switches to Review and the item's row opens and scrolls into view (with *This file*, an
+  item of another file switches the list to *Document*). While the panel is open, the row of the item
+  the cursor is in is marked, but it does not open and nothing moves.
+- **Hover**: with the panel closed, rest the mouse on a comment or a suggestion to read it in a small
+  card: author, date and text (the first comment and the latest replies), or for a suggestion what it
+  would change and why. Its links show it in the panel, resolve the comment or accept / reject the
+  suggestion (as far as your role allows). Claims have their own hover (review state and evidence).
+  With the panel open there is no card; hovering a highlight marks its row instead.
+- **In the PDF**: the opened comment, claim or suggestion is also marked in the compiled PDF, over
+  the words of its passage like a text selection, and the PDF scrolls there if the passage is
+  off-screen (not while you are scrolling the PDF yourself), also for items of files that are not
+  open. Folding the row clears the mark; in the *Source* layout, or without a build that has SyncTeX
+  data, nothing is marked. While the panel is open, every listed item's passage is also marked
+  faintly in the PDF, tinted by kind (comments amber, claims blue, suggestions green): pointing at
+  one marks its row, clicking it opens the row (dragging over it still selects text).
+- **Previous / next**: the arrows under the panel's header step through the listed rows in reading
+  order and wrap at the ends; *n/total* says where you are. Alt+F9 / Shift+Alt+F9 in the editor (also
+  in its context menu) step through the items of the open file. Orphaned items are skipped.
+- **Filters** under the header: *All*, comments, claims, suggestions (with their numbers in the
+  listed scope). Each kind switches on and off on its own; a project starts with comments and
+  suggestions, so claims and their evidence show once you switch them on (or open a claim, or pick a
+  validation group). The choice holds while you stay in the project. Resolved comments are hidden;
+  the eye button shows them.
 - **New items**: *Comment*, *Link claim…*, *Suggest edit* and *Needs evidence* in the selection menu
-  open a new card at the selection's line, with the cursor in it (Esc cancels). A needs-evidence mark
-  takes an optional note and then shows in the Claims area, not in the margin.
-- **Orphaned** items of the file — their text is gone — are pinned at the top as
-  *Orphaned (n)* with their original quote and *Re-attach* (see
-  [Orphaned claims](./writing-claims#orphaned-claims)).
-
-The margin is beside the source editor, or beside the PDF in the *PDF* layout; never beside images
-(an item made on the PDF opens its source file).
+  open the side panel on Review with the new item's form at the top and the cursor in it (Esc
+  cancels). A needs-evidence mark takes an optional note and then shows in the Claims area, not in
+  the panel.
+- **Pinned**: items whose text is gone are pinned at the top as *Orphaned (n)*; open one for its
+  original quote and *Re-attach* (see [Orphaned claims](./writing-claims#orphaned-claims)). In the
+  *PDF* layout, items the PDF does not show (a file the build does not typeset, a passage it leaves
+  out, or one added after the last build where no SyncTeX data places it) are pinned there too, as
+  *Not in the PDF (n)*; opening one opens its file beside the PDF, and an open row offers *Show in
+  source*.
+- **Evidence by drag and drop**: drag a paper item or a source span from the literature onto a
+  claim's row (hold it over the Review icon to open the panel) and it joins that claim's evidence.
 
 ## Comments
 
@@ -145,9 +145,10 @@ history and downloads contain only accepted text.
   guests cannot track changes; when everyone tracks, a guest's editor is read-only.
 - **Reviewing**: tracked changes are suggestions with a pen icon on their card. Editors accept or
   reject one on its card, in its hover card or with the buttons next to the focused change, and all
-  at once with the *Accept or reject all* menu at the top of the review margin: everything in this
-  file, everything of one author in this file, or everything in the project. Changes whose passage
-  someone else changed meanwhile turn stale and are skipped.
+  at once with the *Accept or reject all* menu in the Review panel (under its header with *This file*,
+  in each file's group header with *Document*): everything in this file, everything of one author
+  in this file, or everything in the project. Changes whose passage someone else changed meanwhile
+  turn stale and are skipped.
 - Your own inserted text is edited from its end (typing, Backspace, Undo); to rewrite it in the
   middle, reject it or let an editor do so and type again.
 
@@ -159,7 +160,7 @@ files. On top of the paper tools the agent can
 - list, read and search the project's files,
 - read the diagnostics of the latest build and compile,
 - list claims and attach evidence to them,
-- propose edits, which arrive as suggestions in the review margin.
+- propose edits, which arrive as suggestions in the Review panel.
 
 Ask it to write text for the paper ("write a paragraph about X", "extend the related work") and
 it proposes that text in the manuscript as a suggestion: at your selection or cursor if you sent

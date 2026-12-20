@@ -21,8 +21,6 @@ export const STORAGE_KEYS = {
     autoSignInAt: "sqa-papers-auto-sign-in-at",
     /** Editor: "Track changes" switched on by this person, per project (+ project id; lib/trackChanges/mode.ts). */
     trackChangesPrefix: "sqa-papers-track-changes-",
-    /** Width in px of the review margin beside the editor and of the PDF review rail, one for both (lib/annotations/marginWidth.ts). */
-    marginWidth: "sqa-papers-margin-width",
     /** Prefix; + project id: the editor outline's collapsed rows per root document (latex/outlineFold.ts). */
     outlineFolds: "sqa-papers-outline-folds-",
     /** Prefix; + user id: the project list's tag filter, grouping and collapsed groups (lib/projectTags.ts). */

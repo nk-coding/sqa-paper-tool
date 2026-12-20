@@ -16,7 +16,7 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 | Rail | Inside a project the left rail is the project's activity bar: **Files (+ outline), Search & replace, Literature, Sources (ADR 2, list + source view), Claims (2026-12-11 as *Verify claims*, its own main view; 2026-12-20 renamed, it holds everything about claims), Chat, Git & history, Share & members**, bottom: project settings, global settings, account (the logo leads back to the projects). Icons only with tooltips, background-only active state. Outside a project: Projects, Admin; bottom: settings, account. 48 px wide, every item a 40 px square (2026-12-11). |
 | Settings | **Dialogs, not pages** (2026-12-11): global settings (Account, Appearance = theme + language, Agent tokens read-only) via `?settings=<section>` over any page; project settings (General, Manuscript, Agent tokens, Archive and delete) via `?projectSettings=<section>` over the project. Language and theme are no longer rail buttons. |
 | Literature | ONE view per project for everything paper-related: the project's papers (added, found by search, missing PDF = former "wanted"), add by DOI/arXiv/title search/BibTeX/PDF upload, reuse prompt, keys (managed `sqa-refs.bib`), reader. |
-| Comments | An Overleaf-style **review margin** beside the editor (cards aligned with their lines), toggled from the editor toolbar; not a separate area. Claims and suggestions show there too. |
+| Comments | A **Review panel** of the project rail (ADR 11, 2026-12-20; it replaced the Overleaf-style margin beside the editor): comments, claims and suggestions as a list beside the editor and the PDF; not a separate area. |
 | Visual editor | Dropped (no good permissive implementation; Overleaf's is AGPL). |
 | Agent tokens | Created **inside a project**, see only that project (papers, files, claims); tools need no project parameter. Existing user-wide tokens are revoked by the migration. |
 | Migration | Real migration: each collection → a "related work only" project (members: owner = collection owner, editors = collection editors); chats/reports of a collection → that project; papers in no collection → a "Library (migrated)" project per uploader (requester for registered-only papers); writing projects get their linked collections' papers. |
@@ -52,14 +52,14 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 ## 5. Frontend structure
 
 - Routes: `/` project list; `/p/:projectId` project shell with child routes `files` (default when manuscript), `related` (default otherwise), `related/:paperId` (reader), `chat`, `chat/:chatId`, `reports/:reportId`, `history`, `share`; `/admin/users` and `/admin/projects` (pill tabs in the admin header); guests `/s/:token` (same shell, reduced rail). Settings are dialogs addressed by query (`?settings=…`, `?projectSettings=…`); the old `/settings[/<section>]` and `/p/:projectId/settings[/<section>]` redirect to them.
-- Project shell: rail (activity bar) → side panel (Files tree + outline, Search, Literature list, Git & history, Share & members) + main area (editor + PDF with review margin, or paper reader, or chat). Side panel and main area both resizable; side panel collapses when the active rail item is clicked again (VS Code behaviour).
+- Project shell: rail (activity bar) → side panel (Files tree + outline, Search, Review, Literature list, Git & history, Share & members) + main area (editor + PDF, or paper reader, or chat). Side panel and main area both resizable; side panel collapses when the active rail item is clicked again (VS Code behaviour).
 - Remove: LibraryView, CollectionsView/CollectionView, WantedView, global ChatView/ReportsView routes (their components are reused inside the project).
 
 ## 6. Where the old panels go
 
 - Right side panel of the editor disappears. Comments, claims and suggestions anchored in the
-  text live in the **review margin** (toggle in the editor toolbar; cards aligned with lines;
-  filter: comments / claims / suggestions / all; resolved hidden by default).
+  text live in the rail's **Review panel** (ADR 11; filter: comments / claims / suggestions / all;
+  resolved hidden by default).
 - The **references** (keys, managed bib, unresolved keys + quick fix) become a tab of **Literature**.
   (2026-12-20: folded away. Keys show on the paper rows and in each paper's BibTeX; unresolved keys
   with their quick fix are warnings in the editor's Problems panel.)
@@ -78,7 +78,7 @@ Supersedes the global library / collections / wanted / chat / reports areas. Rea
 | **R2 backend agents** | `auth/tokens.py`, `auth/models.py` (Principal.project_id), `api/routes/{tokens,agent_v1,chats,reports}.py`, `access/tools.py`, `access/verify.py`, `mcp_server.py`, `chat/**`, `writing/**`, `projects/access.py` (token → project), `docs/agents/**`, tests `test_reorg_agents_*` |
 | **R3 frontend shell** | `router.ts`, `App.vue`, `components/layout/**`, `views/{ProjectsView,ProjectShellView,AdminUsersView,LoginView}.vue`, `components/editor/{shell,tree,history,share,problems,pdf}/**`, `components/editor/*.vue`, `lib/writing/**`, `components/settings/**`, i18n `shell`/`editor`/`settings` |
 | **R4 frontend related work** | `views/project/{RelatedWorkView,RelatedPaperView,ProjectChatView,ProjectReportView}.vue`, new `components/related/**`, `components/chat/**`, `components/paper/**`, `components/collections/**` (remove), `lib/api.ts`, `lib/chatApi.ts`, `lib/paper.ts`, `types.ts`, i18n `library`/`collections`/`chat`/`reports`/`pdf` |
-| **R5 review margin** | `components/editor/annotations/**`, `lib/annotations/**`, i18n `annotations`; exports `ReviewMargin.vue` + `reviewMarginToggle` state for R3 to place beside the editor. Folded away on 2026-12-20: the references tab (into the editor's Problems panel, `editor/problems/UnresolvedCites.vue`) and the claims overview `annotations/ClaimsOverview.vue` (into the Claims area) |
+| **R5 review margin** | `components/editor/annotations/**`, `lib/annotations/**`, i18n `annotations`; exported `ReviewMargin.vue` + `reviewMarginToggle` state for R3 to place beside the editor, until ADR 11 (2026-12-20) made it the rail's Review panel (`annotations/panel/`). Folded away on 2026-12-20: the references tab (into the editor's Problems panel, `editor/problems/UnresolvedCites.vue`) and the claims overview `annotations/ClaimsOverview.vue` (into the Claims area) |
 
 Backend contract between R1 and R2: `sqa_papers.access.visibility` (R1) exports
 `visible_paper_ids(conn, viewer) -> sql fragment/ids`, `can_see_paper(conn, viewer, paper_id) -> bool`,

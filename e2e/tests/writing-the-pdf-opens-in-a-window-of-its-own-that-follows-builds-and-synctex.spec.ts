@@ -55,10 +55,10 @@ test("the manuscript PDF opens in a window of its own that follows builds and Sy
     await pdfText(win, "Quokkas").dblclick();
     await expect(cursorLine(page)).toHaveText(String(FIRST_LINE), { timeout: 20_000 });
 
-    // A selection in the window drafts a comment in the editor tab's review margin.
+    // A selection in the window drafts a comment in the editor tab's Review panel.
     await selectWord(win, "Quokkas");
     await win.locator("[data-pdf-draft=comment]").click();
-    await expect(page.locator('[data-margin-card="draft"]')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-review-panel] [data-review-draft]")).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press("Escape");
 
     // A new build reaches the window by itself.

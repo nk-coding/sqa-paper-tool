@@ -6,7 +6,7 @@ const MAIN = ["\\documentclass{article}", "\\begin{document}", QUOTED, "\\end{do
 
 /**
  * ADR 6: a member mentions you in a comment → the bell in the rail shows an unread dot → the inbox row
- * opens the project with that thread's card focused in the review margin, the mention a pill. A reply
+ * opens the project with that thread's row open in the rail's Review panel, the mention a pill. A reply
  * picks a member from the @-autocomplete, and that member is notified.
  */
 test("a mention rings the bell and its row opens the focused thread", async ({ api, playwright, page }) => {
@@ -35,8 +35,8 @@ test("a mention rings the bell and its row opens the focused thread", async ({ a
         await expect(row).toContainText("Ben Kurz mentioned you");
         await row.click();
 
-        await expect(page).toHaveURL(new RegExp(`/p/${id}/files$`));
-        const card = page.locator("[data-review-margin] [data-margin-card][data-focused]");
+        await expect(page).toHaveURL(new RegExp(`/p/${id}/review$`));
+        const card = page.locator("[data-review-panel] [data-review-item][data-expanded]");
         await expect(card).toContainText("can you check this?");
         await expect(card.locator("[data-mention=e2e]")).toBeVisible();
         await expect(page.getByTestId("project-rail").locator("[data-testid=notifications-dot]")).toHaveCount(0);

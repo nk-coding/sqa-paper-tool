@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { Check, ChevronDown, ChevronUp, Eye, EyeOff, PanelRightClose } from "@lucide/vue";
+import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -9,9 +9,9 @@ import { ALL_MARGIN_KINDS, reviewMargin, showsAll, toggledFilter } from "@/lib/a
 import type { MarginKind } from "@/lib/annotations/marginEntries";
 import KindIcon from "./KindIcon.vue";
 
-/** The margin's slim header: filter chips (all / comments / claims / suggestions; the kind chips toggle
- *  independently, comments and suggestions on by default), previous / next item with "n / total" of the
- *  listed items, resolved on/off, close. */
+/** The Review panel's slim bar under its header (ADR 11 §2): filter chips (all / comments / claims /
+ *  suggestions; the kind chips toggle independently, comments and suggestions on by default), previous /
+ *  next item with "n / total" of the listed items, resolved on/off. The panel header collapses it. */
 const props = defineProps<{ counts: MarginCounts; resolved: number; position: { n: number; total: number } }>();
 const emit = defineEmits<{ step: [d: 1 | -1] }>();
 const { t } = useI18n();
@@ -90,6 +90,5 @@ const chip = (pressed: boolean) =>
         >
             <Eye v-if="reviewMargin.showResolved" /><EyeOff v-else />
         </TooltipButton>
-        <TooltipButton variant="ghost" size="icon-xs" class="@max-[17.5rem]/marginbar:size-5" side="bottom" align="end" :tooltip="t('annotations.margin.close')" @click="reviewMargin.setOpen(false)"><PanelRightClose /></TooltipButton>
     </div>
 </template>

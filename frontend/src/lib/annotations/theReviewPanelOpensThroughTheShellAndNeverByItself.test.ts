@@ -1,55 +1,40 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { countsFor, DEFAULT_MARGIN_FILTER, MARGIN_KEY_PREFIX, reviewMargin } from "./margin";
+import { countsFor, DEFAULT_MARGIN_FILTER, reviewMargin } from "./margin";
 import type { AnnotationData } from "./ranges";
-
-function memoryStorage(): Storage {
-    const m = new Map<string, string>();
-    return {
-        get length() {
-            return m.size;
-        },
-        clear: () => m.clear(),
-        getItem: (k) => m.get(k) ?? null,
-        key: (i) => [...m.keys()][i] ?? null,
-        removeItem: (k) => void m.delete(k),
-        setItem: (k, v) => void m.set(k, String(v)),
-    };
-}
 
 const anchor = (file_id: string) => ({ file_id }) as AnnotationData["threads"][number]["anchor"];
 
-describe("review margin state", () => {
+/** ADR 11 §1: the Review panel is a side panel of the rail; the shell opens and closes it. */
+describe("review panel state", () => {
     beforeEach(() => {
-        Object.defineProperty(globalThis, "localStorage", { value: memoryStorage(), configurable: true });
         reviewMargin.projectId = null;
+        reviewMargin.open = false;
+        reviewMargin.opener = null;
     });
 
-    it("is closed by default and remembers a toggle per project", () => {
-        reviewMargin.bind("p1");
-        expect(reviewMargin.open).toBe(false);
+    it("opens and closes through the shell's opener, which alone sets what is on screen", () => {
+        const asked: boolean[] = [];
+        const detach = reviewMargin.attach((open) => asked.push(open));
+        reviewMargin.setOpen(true);
         reviewMargin.toggle();
-        expect(localStorage.getItem(`${MARGIN_KEY_PREFIX}p1`)).toBe("1");
-        reviewMargin.bind("p2");
+        expect(asked).toEqual([true, true]);
         expect(reviewMargin.open).toBe(false);
-        reviewMargin.bind("p1");
+        reviewMargin.open = true; // the shell: the Review panel is on screen now
+        reviewMargin.toggle();
+        expect(asked).toEqual([true, true, false]);
+        detach();
+        expect(reviewMargin.opener).toBeNull();
+    });
+
+    it("only sets the flag without a shell (the phone, tests)", () => {
+        reviewMargin.setOpen(true);
         expect(reviewMargin.open).toBe(true);
     });
 
-    it("opens by itself only for the first file with items, once per project", () => {
+    it("has nothing that opens it by itself", () => {
         reviewMargin.bind("p1");
-        reviewMargin.autoOpen(0);
         expect(reviewMargin.open).toBe(false);
-        reviewMargin.autoOpen(2);
-        expect(reviewMargin.open).toBe(true);
-        reviewMargin.setOpen(false);
-        reviewMargin.autoOpen(3);
-        expect(reviewMargin.open).toBe(false);
-        reviewMargin.bind("p2");
-        reviewMargin.toggle();
-        reviewMargin.toggle();
-        reviewMargin.bind("p1");
-        reviewMargin.autoOpen(1);
-        expect(reviewMargin.open).toBe(false);
+        expect("autoOpen" in reviewMargin).toBe(false);
     });
 
     it("resets the filter chips when the project changes", () => {

@@ -9,12 +9,12 @@
  * offers (comment, link claim, suggest edit): the passage is found in the source and drafted there
  * (useSelectionDrafts.ts).
  *
- * In the PDF layout, with the review margin on, the review rail sits right of the viewer: every item
- * of the document level with where its passage is typed (ReviewMargin with `pdf`, ADR 5), and every
- * card's passage marked faintly in the PDF (hovering one marks its card, clicking it focuses the
- * card). A selection's comment, claim or suggestion then opens as a draft card in that rail, the
- * source opened in the background (useSelectionDrafts). Items of files that are not open are marked
- * and placed from the server's text (useDocumentTexts).
+ * While the rail's Review panel is open (ADR 11), in every layout, every listed item's passage is
+ * marked faintly in the PDF: hovering one marks its row, clicking it opens the row. The items the PDF
+ * places are handed to the panel (`pdfShows`), which pins the others in the PDF layout. A selection's
+ * comment, claim or suggestion opens as a draft in the panel, the source opened in the background
+ * (useSelectionDrafts). Items of files that are not open are marked and placed from the server's
+ * text (useDocumentTexts).
  *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
  * band and as high as the editor's tab strip; a running build (spinner) and a newer build than the
@@ -25,7 +25,7 @@
  * collapsed and has no viewer, but keeps working for the window: forward search, the review mark,
  * double-clicks and selection drafts there go through it (pdfWindowBridge.ts), its notices go there.
  */
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { PictureInPicture2 } from "@lucide/vue";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
@@ -44,11 +44,8 @@ import { useSelectionDrafts } from "./useSelectionDrafts";
 import { useManuscriptPdf } from "./useManuscriptPdf";
 import { hoveredItem } from "../annotations/editor/hover";
 import { documentEntries } from "@/lib/annotations/marginEntries";
-import ReviewMargin from "../annotations/ReviewMargin.vue";
-import MarginResizeHandle from "../annotations/margin/MarginResizeHandle.vue";
-import { marginWidthStyle } from "@/lib/annotations/marginWidth";
-import type { PdfRail } from "../annotations/margin/geometry";
 import { reviewMargin } from "@/lib/annotations/margin";
+import { pdfShows } from "@/lib/annotations/reviewPanel";
 import PdfDraftActions from "./PdfDraftActions.vue";
 import { TooltipButton } from "@/components/ui/button";
 import type { PagePoint } from "@/components/pdf/selection";
@@ -71,29 +68,24 @@ const detached = pdfWindow.detached;
 const markLayout = computed<EditorLayout>(() => (detached.value ? "both" : session.layout.value));
 
 const annotations = useAnnotationsStore();
-/** The review rail beside the PDF (PDF layout, margin on, a PDF there); kept mounted once shown, like the editor's. */
-const railWanted = computed(() => session.layout.value === "pdf" && !detached.value && reviewMargin.open);
-/** The rail's cards (as ReviewMargin lists them), each marked faintly over its passage: hover marks the card, a click focuses it. */
-const railListed = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
-const m = useManuscriptPdf({ session, markLayout, itemsShown: () => railWanted.value, listed: () => railListed.value });
+/** The Review panel is open: the PDF marks its items faintly and places them for it (any layout with the PDF here). */
+const itemsShown = computed(() => !detached.value && reviewMargin.open);
+/** The panel's items (its kind, resolved and group filters), each marked faintly over its passage: hover marks the row, a click opens it. */
+const listedItems = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
+const m = useManuscriptPdf({ session, markLayout, itemsShown: () => itemsShown.value, listed: () => listedItems.value });
 const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, reviewMark, itemMarks } = m;
-const railShown = computed(() => railWanted.value && !!pdfUrl.value);
-const railMounted = ref(false);
-watch(railShown, (v) => v && (railMounted.value = true), { immediate: true });
-/** Drafts from a PDF selection; with the rail shown they open in it, the source in the background. */
-const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, inRail: () => railShown.value });
-const rail: PdfRail = {
-    viewer: computed(() => viewer.value?.geometry ?? null),
-    places: m.places,
-    draftPlace: drafts.draftPlace,
-};
+/** What the PDF places, for the panel's "not in the PDF" group (nothing known before anything is placed). */
+watch([() => m.places.value, itemsShown], ([places, on]) => (pdfShows.value = on && places.size ? new Set(places.keys()) : null), { immediate: true });
+onBeforeUnmount(() => (pdfShows.value = null));
+/** Drafts from a PDF selection open in the Review panel, the source in the background (the layout stays). */
+const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, inRail: () => true });
 
 function onItemHover(key: string | null) {
     hoveredItem.value = key;
 }
 
 function onItemClick(key: string) {
-    const e = railListed.value.find((x) => x.key === key);
+    const e = listedItems.value.find((x) => x.key === key);
     if (e) annotations.focusItem(e.kind, key, false);
 }
 /** The last forward search's line, until a margin item is selected (that mark takes over). */
@@ -213,15 +205,6 @@ bridgePdfWindow({
                 <PdfCiteCard :card="cite.card.value" :can-open="true" @open="openCited" @enter="cite.cardEnter" @leave="cite.cardLeave" />
                 <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">
                     <span v-if="notice" class="rounded-full bg-popover px-2.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border">{{ notice }}</span>
-                </div>
-            </div>
-            <!-- Hidden, not unmounted, once shown: replies being typed survive the toggle and the layout.
-                 The band on top continues the PDF's bar, as the tab strip runs over the editor's margin. -->
-            <div v-if="railMounted" v-show="railShown" class="relative flex min-h-0 min-w-52 shrink-0 flex-col" :style="marginWidthStyle()" data-testid="pdf-review-rail">
-                <MarginResizeHandle />
-                <div class="h-10 shrink-0 bg-tab-band" />
-                <div class="flex min-h-0 flex-1 flex-col border-l border-border">
-                    <ReviewMargin :file-id="null" :pdf="rail" />
                 </div>
             </div>
         </div>

@@ -30,7 +30,7 @@ A guest opening the link (`/s/…`) is asked for a name once; others see it next
 cursor and comments. Members who open a link keep their own role. Anyone else who opens it is a
 guest of the link, **signed in or not**: a signed-in visitor uses their account name and stays the
 author of what they write, but gets exactly what an anonymous guest of the same link gets (no
-paper text or confidential source content, no verifying, no sign-off). A guest's rail has **Files**, **Search & replace** and **Literature** only:
+paper text or confidential source content, no verifying, no sign-off). A guest's rail has **Files**, **Search & replace**, **Review**, **Literature**, **Sources** and **Claims** only:
 no chat, history, members, share links or settings.
 Every request made with a share link is written to the audit log.
 
