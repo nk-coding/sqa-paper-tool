@@ -110,7 +110,7 @@ test("the review margin renders the cards near the view, and the queue the rows 
     await queue.evaluate((el) => (el.scrollTop = el.scrollHeight * (65 / 80) - 100));
     await page.locator("[data-verify-row]", { hasText: "Sentence 65 says" }).first().click();
     await page.locator("[data-verify-view-switch]").getByRole("radio", { name: "PDF" }).click();
-    const mark = page.locator("[data-verify-sentence-pdf] .pdf-mark").first();
+    const mark = page.locator("[data-verify-sentence-pdf] .pdf-mark:not(.pdf-mark-item)").first();
     await expect(mark).toBeAttached({ timeout: 30_000 });
     const viewer = page.locator("[data-verify-sentence-pdf] [data-page='1']").locator("xpath=../..");
     await expect.poll(async () => {

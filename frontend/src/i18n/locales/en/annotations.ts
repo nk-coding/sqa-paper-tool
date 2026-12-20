@@ -217,11 +217,12 @@ export default {
         rejectTitle: "Reject this link",
         view: {
             label: "Show the sentence as",
-            latex: "LaTeX",
+            source: "Source",
             pdf: "PDF",
-            document: "Document",
-            notInPdf: "{n} not in this PDF",
-            noPdf: "No compiled PDF with this sentence yet; showing the LaTeX source.",
+            markAll: "Mark all claims",
+            countNotInPdf: "{n} not in this PDF",
+            noPdf: "No compiled PDF yet; showing the source.",
+            notInPdf: "This sentence of {path} is not in the compiled PDF; showing its source.",
         },
     },
     groups: {

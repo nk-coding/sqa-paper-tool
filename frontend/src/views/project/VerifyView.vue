@@ -2,9 +2,9 @@
 /**
  * Verify mode (docs/guide/verifying-claims.md): every link between a sentence of the manuscript and
  * its evidence, one after the other in reading order. Left the queue (filter, progress), in the middle
- * the sentence in its source (or, switched to "PDF", in the compiled manuscript; "Document": the whole
- * manuscript with every listed item marked in its state's colour, a click selecting it, ADR 9;
- * remembered per browser)
+ * the sentence in its source file (or, switched to "PDF", in the compiled manuscript, remembered per
+ * browser; with "Mark all claims" every listed item marked in its state's colour, a click on a mark
+ * selecting it: the manuscript's coverage, ADR 9)
  * with the people's state and the checker's verdict, right the evidence
  * with its page and the passage highlighted. Keys: V verify, R reject (+ note), S or → skip, ← back,
  * E open in the editor, A add evidence, D dismiss an unsupported statement, G move to a validation
@@ -89,14 +89,13 @@ async function drafted() {
     card?.querySelector<HTMLElement>("textarea, input")?.focus();
 }
 const VIEWS = computed(() => [
-    { value: "latex" as const, label: t("annotations.verify.view.latex") },
+    { value: "source" as const, label: t("annotations.verify.view.source") },
     { value: "pdf" as const, label: t("annotations.verify.view.pdf") },
-    { value: "document" as const, label: t("annotations.verify.view.document") },
 ]);
-/** The item whose mark is under the pointer in the Document view: its queue row is highlighted. */
+/** The item whose mark is under the pointer in the PDF: its queue row is highlighted. */
 const hoveredId = ref<string | null>(null);
 
-/** A mark clicked in the Document view (ADR 9): select its item, as a click on its queue row. */
+/** A claim's mark clicked in the PDF (ADR 9): select its item, as a click on its queue row. */
 function markClicked(id: string) {
     picking.value = false;
     g.select(id, "one");

@@ -103,9 +103,9 @@ test("verify mode shows the claim's sentence in the compiled PDF and remembers t
 
     await page.goto(`/p/${id}/verify`);
     const sentence = page.locator("[data-verify-sentence]");
-    await expect(sentence).toHaveAttribute("data-verify-view", "latex");
+    await expect(sentence).toHaveAttribute("data-verify-view", "source");
     await page.locator("[data-verify-view-switch]").getByRole("radio", { name: "PDF" }).click();
-    const pdfMarks = page.locator("[data-verify-sentence-pdf] .pdf-mark");
+    const pdfMarks = page.locator("[data-verify-sentence-pdf] .pdf-mark:not(.pdf-mark-item)");
     await expect(pdfMarks.first()).toBeVisible({ timeout: 30_000 });
     const first = await page.locator("[data-verify-current]").getAttribute("data-verify-id");
 

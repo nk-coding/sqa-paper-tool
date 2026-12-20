@@ -1,5 +1,5 @@
 /**
- * Verify's Document view (ADR 9): every item the queue lists marked in the compiled manuscript, a
+ * Verify's PDF with "Mark all claims" on (ADR 9): every item the queue lists marked in the manuscript, a
  * claim in its marker state's colour (as its pill in the queue), an unsupported statement amber with
  * a dashed underline; text without a claim stays plain, so gaps show by eye. Placed like the
  * editor's PDF rail (ADR 5): exact from the build's positions, else SyncTeX and the file's text

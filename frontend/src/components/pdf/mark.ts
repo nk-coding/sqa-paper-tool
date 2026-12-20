@@ -7,7 +7,7 @@
 import type { PageRects } from "@/lib/synctex";
 
 /** The margin item kinds, and `cursor`: the editor line sent to the PDF ("Show this line in the PDF");
- *  `current`: the selected item over its own coloured mark (Verify's Document view, ADR 9), a ring. */
+ *  `current`: the selected item over its own coloured mark (Verify's PDF with every claim marked, ADR 9), a ring. */
 export type MarkTone = "thread" | "claim" | "suggestion" | "cursor" | "current";
 
 export interface PdfMark {
@@ -63,9 +63,9 @@ export interface ItemMark {
     segments: string[];
     tone: MarkTone;
     exact?: boolean;
-    /** A colour (CSS colour or `var(--…)`) over the tone's: a claim's state in Verify's Document view (ADR 9). */
+    /** A colour (CSS colour or `var(--…)`) over the tone's: a claim's state in Verify's PDF with every claim marked (ADR 9). */
     color?: string;
-    /** `coverage`: a shade stronger than the rail's faint marks (Verify's Document view, ADR 9);
+    /** `coverage`: a shade stronger than the rail's faint marks (Verify's PDF with every claim marked, ADR 9);
      *  `statement`: the same with a dashed underline (an unsupported sentence). */
     look?: ItemLook;
 }

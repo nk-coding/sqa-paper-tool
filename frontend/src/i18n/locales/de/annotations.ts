@@ -217,11 +217,12 @@ export default {
         rejectTitle: "Diese Verknüpfung ablehnen",
         view: {
             label: "Satz zeigen als",
-            latex: "LaTeX",
+            source: "Quelle",
             pdf: "PDF",
-            document: "Dokument",
-            notInPdf: "{n} nicht in diesem PDF",
-            noPdf: "Noch kein kompiliertes PDF mit diesem Satz; die LaTeX-Quelle wird gezeigt.",
+            markAll: "Alle Aussagen markieren",
+            countNotInPdf: "{n} nicht in diesem PDF",
+            noPdf: "Noch kein kompiliertes PDF; die Quelle wird gezeigt.",
+            notInPdf: "Dieser Satz aus {path} ist nicht im kompilierten PDF; seine Quelle wird gezeigt.",
         },
     },
     groups: {

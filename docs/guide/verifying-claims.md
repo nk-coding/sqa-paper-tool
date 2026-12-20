@@ -69,18 +69,20 @@ are included).
   plus the unsupported statements), *All* — and the progress (*12 of 40 verified*).
 - **Middle**: the sentence in its source, a few lines around it with the sentence marked, file and
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
-  *LaTeX | PDF | Document* in the pane's header shows the sentence in the compiled manuscript instead, its
-  words marked, and follows the queue as you walk it; the choice is remembered in this browser.
+  *Source | PDF* in the pane's header shows the sentence in the compiled manuscript instead and
+  follows the queue as you walk it; the choice is remembered in this browser.
   The PDF takes the pane's whole free height; the claim's details sit in a strip below it (at most
   two fifths of the pane, scrolling on its own).
-  Without a build that has a PDF and SyncTeX data for the sentence, the source is shown with a hint.
+  When the PDF cannot show the sentence (no build yet, or its file is not part of the PDF), the
+  source is shown with a note saying why.
   Select words in that PDF to **comment** on them (editors may also *Link claim* or *Suggest edit*),
   as in the editor's PDF: the form opens right under the sentence, so you stay on the claim; the
   comment is anchored on the LaTeX source of the words and shows in the editor's review margin.
-  **Document** shows the whole manuscript for seeing **where claims are missing**: every sentence the
-  queue lists is marked in the colour of its state, as its pill in the queue (verified green,
+  **Mark all claims**, the switch above the PDF (on by default, remembered in this browser), is for
+  seeing **where claims are missing**: every sentence the queue lists is marked in the colour of its state, as its pill in the queue (verified green,
   unverified grey, changed blue, rejected red, checker disagrees amber; an unsupported statement amber
-  with a dashed underline). Text without a claim stays plain. The line above the page names each
+  with a dashed underline), the current one ringed. Text without a claim stays plain. Switch it off
+  to see only the current sentence marked. The line above the page names each
   colour (point at its icon) with its count, and how many listed items this PDF does not show
   (written after the build, text deleted, or in a file it does not typeset). Click a mark to select
   its claim, as in the queue; pointing at one highlights its row. The filter decides what is marked:

@@ -10,7 +10,7 @@ import type { DraftKind } from "@/lib/annotations/store";
 import type { VerifyItem } from "@/lib/annotations/types";
 import DocumentLegend from "./DocumentLegend.vue";
 import { useDocumentMarks } from "./useDocumentMarks";
-import { useSentenceMark, type SentenceView } from "./useSentenceMark";
+import { useMarkAllClaims, useSentenceMark, type SentenceView } from "./useSentenceMark";
 import { useVerifyPdfDrafts } from "./useVerifyPdfDrafts";
 
 /**
@@ -20,9 +20,11 @@ import { useVerifyPdfDrafts } from "./useVerifyPdfDrafts";
  * comment / link claim / suggest edit as in the editor's PDF (useVerifyPdfDrafts); the form opens in
  * the Verify view (`drafts.draft`, shown by VerifyView), notices go to `notice`. The PDF takes the
  * height the parent gives the pane (`showPdf` tells VerifyView to give it the free height of its column).
- * The "document" view (ADR 9) shows the same PDF with every `listed` item marked in its state's colour
- * (useDocumentMarks) and a legend above it; it needs a PDF with SyncTeX, not a place for the current
- * item. Pointing at a mark emits `itemHover`, clicking one `itemClick` (the queue selects it).
+ * With `listed` (the desktop queue) and "Mark all claims" on (ADR 9), the PDF also marks every listed
+ * item in its state's colour (useDocumentMarks), the current one ringed, with a legend above it:
+ * the coverage of the manuscript. Pointing at a mark emits `itemHover`, clicking one `itemClick` (the
+ * queue selects it). A sentence the PDF does not place (its file is not typeset, or it is newer than
+ * the build) shows as source with a note.
  */
 const props = defineProps<{ item: VerifyItem; view: SentenceView; projectId: string; listed?: readonly VerifyItem[] }>();
 const emit = defineEmits<{ notice: [key: string]; drafted: []; itemHover: [id: string | null]; itemClick: [id: string] }>();
@@ -30,10 +32,12 @@ const { t } = useI18n();
 const lines = computed(() => (props.item.context ? highlightLines(props.item.context, props.item.anchor.quote) : []));
 const { pdfUrl, synctexUrl, positionsUrl, session, mark, state } = useSentenceMark(toRef(props, "item"), toRef(props, "view"));
 const drafts = useVerifyPdfDrafts({ session, synctexUrl, positionsUrl, flash: (key) => emit("notice", key) });
-const isDocument = computed(() => props.view === "document");
+const markAll = useMarkAllClaims();
+/** Every listed claim is marked: the desktop queue's PDF view with "Mark all claims" on. */
+const coverage = computed(() => props.view === "pdf" && !!props.listed && markAll.value);
 const doc = useDocumentMarks({
     session: useProjectShell()?.session ?? computed(() => null), synctexUrl, positionsUrl,
-    listed: () => props.listed ?? [], enabled: () => isDocument.value && !!pdfUrl.value,
+    listed: () => props.listed ?? [], enabled: () => coverage.value && !!pdfUrl.value,
 });
 
 async function pick(kind: DraftKind, selection: () => PdfSelection | null, close: () => void) {
@@ -42,28 +46,28 @@ async function pick(kind: DraftKind, selection: () => PdfSelection | null, close
     if (sel && (await drafts.start(kind, sel))) emit("drafted");
 }
 
-/** In the Document view the current item is ringed, not filled: its state's colour stays readable. */
-const shownMark = computed(() => (isDocument.value && mark.value ? { ...mark.value, tone: "current" as const } : mark.value));
-const showPdf = computed(() =>
-    isDocument.value ? !!pdfUrl.value && !!synctexUrl.value : props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none",
-);
+/** With every claim marked, the current one is ringed, not filled: its state's colour stays readable. */
+const shownMark = computed(() => (coverage.value && mark.value ? { ...mark.value, tone: "current" as const } : mark.value));
+const showPdf = computed(() => props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none");
+/** Why the PDF view shows the source: no compiled PDF yet, or this sentence is not in it. */
+const fallback = computed(() => (props.view !== "pdf" || state.value !== "none" ? null : pdfUrl.value && synctexUrl.value ? "notInPdf" : "noPdf"));
 defineExpose({ draft: drafts.draft, showPdf });
 </script>
 
 <template>
-    <section class="flex flex-col gap-1.5" data-verify-sentence :data-verify-view="showPdf ? view : 'latex'">
+    <section class="flex flex-col gap-1.5" data-verify-sentence :data-verify-view="showPdf ? 'pdf' : 'source'">
         <p class="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
             <span class="font-medium uppercase tracking-wide">{{ t("annotations.verify.inContext") }}</span>
             <span class="font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
         </p>
-        <DocumentLegend v-if="showPdf && isDocument" :counts="doc.counts.value" />
+        <DocumentLegend v-if="showPdf && listed" v-model:mark-all="markAll" :counts="doc.counts.value" />
         <div v-if="showPdf" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md" data-verify-sentence-pdf>
             <PdfViewer
                 :kind="`project:${projectId}:verify`"
                 :url="pdfUrl"
                 :active="true"
                 :mark="shownMark"
-                :items="isDocument ? doc.marks.value : undefined"
+                :items="coverage ? doc.marks.value : undefined"
                 keep-view
                 @item-hover="(id) => emit('itemHover', id)"
                 @item-click="(id) => emit('itemClick', id)"
@@ -74,7 +78,7 @@ defineExpose({ draft: drafts.draft, showPdf });
             </PdfViewer>
         </div>
         <template v-else>
-            <p v-if="view !== 'latex' && (state === 'none' || isDocument)" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t("annotations.verify.view.noPdf") }}</p>
+            <p v-if="fallback" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t(`annotations.verify.view.${fallback}`, { path: item.anchor.path }) }}</p>
             <div v-if="lines.length" class="overflow-x-auto rounded-md bg-muted/50 py-1.5 font-mono text-xs leading-5">
                 <div v-for="l in lines" :key="l.no" class="flex">
                     <span class="w-10 shrink-0 pr-2 text-right text-muted-foreground select-none">{{ l.no }}</span>

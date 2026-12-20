@@ -636,7 +636,7 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
 .pdf-mark-item[data-hovered] {
     background: color-mix(in oklch, var(--pdf-mark-tone) 22%, transparent);
 }
-/* Verify's Document view (ADR 9): every listed claim in its state's colour, readable at a glance;
+/* Verify's PDF with every claim marked (ADR 9): every listed claim in its state's colour, readable at a glance;
    an unsupported sentence with a dashed underline. */
 .pdf-mark-item.pdf-mark-coverage {
     background: color-mix(in oklch, var(--pdf-mark-tone) 20%, transparent);
@@ -652,7 +652,7 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
 .pdf-page-on-item .pdf-text-layer span {
     cursor: pointer;
 }
-/* The selected item in Verify's Document view: a ring, so its own state colour stays visible. */
+/* The selected item in Verify's PDF with every claim marked: a ring, so its own state colour stays visible. */
 .pdf-mark-current {
     background: transparent;
     box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 75%, transparent);

@@ -66,7 +66,7 @@ const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a
             <div v-if="item.type === 'statement'" class="rounded-md bg-accent-amber/10 px-3 py-2 text-sm" data-verify-statement>
                 <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
             </div>
-            <SentencePane ref="pane" :item="item" :view="tab === 'pdf' ? 'pdf' : 'latex'" :project-id="a.ctx.projectId" @notice="notice" />
+            <SentencePane ref="pane" :item="item" :view="tab === 'pdf' ? 'pdf' : 'source'" :project-id="a.ctx.projectId" @notice="notice" />
             <p v-if="pdfNotice" class="text-xs text-muted-foreground">{{ pdfNotice }}</p>
             <div v-if="pane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
                 <DraftCard :draft="pane.draft" :a="a" />

@@ -22,7 +22,7 @@ import { useRowWindow } from "@/lib/rowWindow";
 const props = defineProps<{
     items: VerifyItem[];
     currentId: string | null;
-    /** The item whose mark the pointer is on in the Document view (ADR 9): its row is highlighted. */
+    /** The item whose mark the pointer is on in the PDF (ADR 9): its row is highlighted. */
     hoveredId?: string | null;
     rows?: QueueRow[] | null;
     selected?: ReadonlySet<string>;

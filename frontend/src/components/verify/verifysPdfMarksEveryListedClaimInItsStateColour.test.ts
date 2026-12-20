@@ -3,9 +3,11 @@ import type { ItemMark } from "@/components/pdf/mark";
 import { markerLook } from "@/lib/annotations/review";
 import type { Anchor, Claim, VerifyItem } from "@/lib/annotations/types";
 import { STATEMENT_COLOR, coverageCounts, coverageMarks } from "./useDocumentMarks";
+import { sentenceViewOf } from "./useSentenceMark";
 
-/** ADR 9: Verify's Document view marks every listed item in its marker state's colour (a statement
- *  amber and dashed), names each colour in a legend with its count, and counts what the PDF lacks. */
+/** ADR 9: with "Mark all claims", Verify's PDF marks every listed item in its marker state's colour (a
+ *  statement amber and dashed), names each colour in a legend with its count, and counts what the PDF
+ *  lacks. The view is Source or PDF; the names stored before (LaTeX, Document) open the same. */
 const anchor: Anchor = { id: "a", file_id: "f", path: "main.tex", start: 0, end: 5, quote: "Hello", state: "ok", confidence: 1, rel_start: null, rel_end: null };
 const claim = (id: string, status: "unverified" | "verified" | "rejected" | "changed" = "unverified", check: Claim["check"] = null): VerifyItem => ({
     id, type: "claim", context: null, anchor, kind: "citation", cite_keys: [], status: "unchecked", verdict: null, note: "", evidence: [],
@@ -14,7 +16,14 @@ const claim = (id: string, status: "unverified" | "verified" | "rejected" | "cha
 const statement = (id: string): VerifyItem => ({ id, type: "statement", context: null, anchor, sentence: "s", written_via: "token", reason: "", created_at: "" });
 const placed = (key: string): ItemMark => ({ key, pages: [{ page: 1, rects: [[0, 0, 10, 10]] }], segments: ["x"], tone: "claim" });
 
-describe("the Document view in Verify", () => {
+describe("Verify's PDF with every claim marked", () => {
+    it("reads the views stored before ADR 9 as Source and PDF", () => {
+        expect(sentenceViewOf("latex")).toBe("source");
+        expect(sentenceViewOf("document")).toBe("pdf");
+        expect(sentenceViewOf("pdf")).toBe("pdf");
+        expect(sentenceViewOf(null)).toBe("source");
+    });
+
     const doubted = { verdict: "does_not_support" as const, decisive: null, items: [], added: [], checked_at: null, stale: false };
     const items = [claim("v", "verified"), claim("r", "rejected"), claim("u"), claim("d", "unverified", doubted), claim("c", "changed"), statement("s")];
 

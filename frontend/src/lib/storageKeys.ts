@@ -6,8 +6,11 @@ export const STORAGE_KEYS = {
     theme: "sqa-papers-theme",
     language: "sqa-papers-language",
     libraryFilters: "sqa-papers-library-filters",
-    /** Verify mode: the sentence as LaTeX source or in the compiled PDF ("latex" | "pdf"). */
+    /** Verify mode: the sentence in its source or in the compiled PDF ("source" | "pdf"; older values
+     *  "latex" | "document" are read as these, useSentenceMark.ts). */
     verifySentenceView: "sqa-papers-verify-sentence-view",
+    /** Verify's PDF view marks every listed claim in its state's colour (ADR 9). */
+    verifyMarkAll: "sqa-papers-verify-mark-all",
     /** Verify mode: the queue grouped under a header row per validation group ("1") or flat. */
     verifyByGroup: "sqa-papers-verify-by-group",
     /** Project settings → Agent tokens: the agent client whose connection snippet is shown (lib/agentClients.ts). */
