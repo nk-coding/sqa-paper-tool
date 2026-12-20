@@ -56,9 +56,10 @@ defineExpose({ draft: drafts.draft, showPdf });
 
 <template>
     <section class="flex flex-col gap-1.5" data-verify-sentence :data-verify-view="showPdf ? 'pdf' : 'source'">
-        <p class="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+        <!-- One line whatever the path, so the PDF below starts at the same height for every item. -->
+        <p class="flex min-w-0 shrink-0 items-center gap-2 text-[11px] whitespace-nowrap text-muted-foreground">
             <span class="font-medium uppercase tracking-wide">{{ t("annotations.verify.inContext") }}</span>
-            <span class="font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
+            <span class="min-w-0 truncate font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
         </p>
         <DocumentLegend v-if="showPdf && listed" v-model:mark-all="markAll" :counts="doc.counts.value" />
         <div v-if="showPdf" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md" data-verify-sentence-pdf>

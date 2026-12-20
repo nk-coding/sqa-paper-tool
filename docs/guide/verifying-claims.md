@@ -71,8 +71,9 @@ are included).
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
   *Source | PDF* in the pane's header shows the sentence in the compiled manuscript instead and
   follows the queue as you walk it; the choice is remembered in this browser.
-  The PDF takes the pane's whole free height; the claim's details sit in a strip below it (at most
-  two fifths of the pane, scrolling on its own).
+  The PDF takes the pane's whole free height; the claim's details (for an unsupported statement, its
+  note) sit in a strip below it (at most two fifths of the pane, scrolling on its own), so the PDF
+  stays in place as you step through the queue.
   When the PDF cannot show the sentence (no build yet, or its file is not part of the PDF), the
   source is shown with a note saying why.
   Select words in that PDF to **comment** on them (editors may also *Link claim* or *Suggest edit*),

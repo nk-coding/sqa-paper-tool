@@ -215,10 +215,8 @@ function attached(address: string) {
                             </span>
                         </div>
                         <div class="flex min-h-0 flex-1 flex-col gap-3 p-3" :class="pdfShown ? 'overflow-hidden' : 'overflow-auto'">
-                            <div v-if="q.current.value.type === 'statement'" class="shrink-0 rounded-md bg-accent-amber/10 px-3 py-2 text-xs" data-verify-statement>
-                                <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
-                                <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
-                            </div>
+                            <!-- Nothing that comes and goes per item stands above the sentence: stepping through the
+                                 queue never moves the PDF (the statement note is in the details below). -->
                             <SentencePane
                                 ref="sentencePane"
                                 :class="pdfShown ? 'min-h-48 flex-1' : 'shrink-0'"
@@ -232,6 +230,10 @@ function attached(address: string) {
                                 @item-click="markClicked"
                             />
                             <div class="shrink-0 space-y-3" :class="pdfShown && 'max-h-[40%] overflow-auto'" data-verify-details>
+                                <div v-if="q.current.value.type === 'statement'" class="rounded-md bg-accent-amber/10 px-3 py-2 text-xs" data-verify-statement>
+                                    <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
+                                    <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
+                                </div>
                                 <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
                                     <DraftCard :draft="sentencePane.draft" :a="a" />
                                 </div>
