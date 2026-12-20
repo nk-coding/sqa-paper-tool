@@ -41,7 +41,10 @@ card level with the line it belongs to and scrolls with the text; scrolling over
 scrolls the editor. When cards would overlap they stack downward, and a thin line joins each
 moved card to its line.
 
-- **Focus**: click a highlight in the text (or its dot in the gutter) and its card opens; click
+- **Focus**: a plain click in highlighted text only places the cursor, so you can edit there
+  without anything opening. To open an item, Ctrl+click (Cmd+click on a Mac) its highlight, click
+  its dot in the gutter, or use *Show in review margin* in its hover card. While the margin is open, the card of
+  the item the cursor is in gets a ring, but it does not expand and nothing moves. Click
   a card and its passage is highlighted. The focused card shows everything (full texts, the
   reply box, evidence, the reason of a suggestion) and sits exactly on its line; the other
   cards make room. Click the empty margin to unfocus.
@@ -79,7 +82,7 @@ The margin is beside the source editor, or beside the PDF in the *PDF* layout; n
 *Comment* opens a new thread on the selected passage (Ctrl+Enter saves). The passage is
 highlighted in the editor. Every card shows its replies under the first comment; *Hide replies*
 folds them away for this session (*Show n replies* brings them back). Clicking a card puts the
-cursor into its reply box (a highlight clicked in the text leaves it in the editor). Write a
+cursor into its reply box (a highlight Ctrl+clicked in the text leaves it in the editor). Write a
 reply and press Enter or the send button (Shift+Enter starts a new line); the box grows with
 your text. The check mark at the top right of the card resolves the thread (on a card that is
 not focused it shows on hover); the reopen arrow in the same place brings a resolved one back.

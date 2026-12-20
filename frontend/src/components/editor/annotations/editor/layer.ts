@@ -3,8 +3,10 @@
  * file's annotations from their Yjs sticky positions whenever the data changes and shortly
  * after edits (local or remote — both reach the model; Monaco moves the decorations
  * meanwhile), mirrors the focused item, reports live ranges back so panels reveal moved
- * text, and turns clicks on highlights, gutter dots and accept/reject buttons into store
- * actions. Threads and suggestions get hover cards while the review margin is closed and mark
+ * text, and turns clicks on gutter dots, review marks and accept/reject buttons, and Ctrl/Cmd+clicks
+ * on highlights, into store actions. A plain click in the text only places the caret: it never opens
+ * the margin, and while the margin is open the card of the item under the caret is marked
+ * (`caretItem`). Threads and suggestions get hover cards while the review margin is closed and mark
  * their card while it is open (hover.ts). Owner: M3.
  *
  * Nothing is placed before the file's text has synced (`args.synced`): the model starts empty,
@@ -20,7 +22,7 @@ import { reviewMargin } from "@/lib/annotations/margin";
 import { pickAt, placementsFor, type Placed } from "@/lib/annotations/ranges";
 import type { useAnnotationsStore } from "@/lib/annotations/store";
 import { layerDecorations, refOf, type ClaimHover, type Decision } from "./decorations";
-import { hoverTracker, withItemHovers, type ItemHover } from "./hover";
+import { caretTracker, hoverTracker, withItemHovers, type ItemHover } from "./hover";
 
 type Store = ReturnType<typeof useAnnotationsStore>;
 
@@ -36,7 +38,8 @@ export interface LayerHooks {
 /** Quiet time after an edit before positions are re-read from the CRDT. */
 const RESOLVE_DELAY_MS = 400;
 
-function clickHandler(args: ContributionArgs, store: Store, hooks: LayerHooks, placed: () => Placed[]) {
+/** Clicks on the layer (exported for its guard). */
+export function clickHandler(args: ContributionArgs, store: Store, hooks: LayerHooks, placed: () => Placed[]) {
     const { monaco, editor, model } = args;
     const T = monaco.editor.MouseTargetType;
     return editor.onMouseDown((e) => {
@@ -51,7 +54,9 @@ function clickHandler(args: ContributionArgs, store: Store, hooks: LayerHooks, p
             if (hit) store.focusItem(hit.kind, hit.id);
             return;
         }
-        if (t.type !== T.CONTENT_TEXT) return;
+        // A plain click in the text only places the caret (editing inside a highlight must not open
+        // the margin); Ctrl/Cmd+click opens the item, as the gutter dot and the hover card's link do.
+        if (t.type !== T.CONTENT_TEXT || !(e.event.ctrlKey || e.event.metaKey)) return;
         const injected = ref ? list.find((p) => p.id === ref.id && p.kind === "suggestion") : undefined;
         const hit = injected ?? pickAt(list, model.getOffsetAt(t.position))[0];
         if (hit) store.focusItem(hit.kind, hit.id);
@@ -118,6 +123,7 @@ export function annotationLayer(args: ContributionArgs, store: Store, hooks: Lay
         model.onDidChangeContent(follow),
         clickHandler(args, store, hooks, () => placed),
         ...hoverTracker(args, () => placed),
+        ...caretTracker(args, () => placed),
         {
             dispose() {
                 alive = false;

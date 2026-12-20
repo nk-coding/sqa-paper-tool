@@ -58,6 +58,7 @@ function fakeEditor() {
             clear: () => void drawn.push([]),
         }),
         onMouseDown: disposable, onMouseMove: disposable, onMouseLeave: disposable,
+        onDidChangeCursorPosition: disposable, onDidFocusEditorText: disposable, onDidBlurEditorText: disposable,
     };
     return { editor, drawn };
 }

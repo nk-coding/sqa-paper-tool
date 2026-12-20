@@ -26,6 +26,10 @@ export type ItemHover = (p: Placed) => Monaco.IMarkdownString | undefined;
 /** The annotation under the mouse in an editor, or its mark in the PDF, while the review margin is open (its card is marked). */
 export const hoveredItem = ref<string | null>(null);
 
+/** The annotation under the caret of the focused editor while the review margin is open: its card is
+ *  marked like a hovered one, without taking focus or moving anything (a plain click opens nothing). */
+export const caretItem = ref<string | null>(null);
+
 /** Give the range decorations of threads and suggestions their hover card (in place). */
 export function withItemHovers(built: LayerDecorations, placed: readonly Placed[], hover?: ItemHover): LayerDecorations {
     if (!hover) return built;
@@ -84,6 +88,24 @@ export function hoverTracker({ monaco, editor, model }: ContributionArgs, placed
             set(pickAt(placed(), model.getOffsetAt(t.position))[0]?.id ?? refOf(t.element)?.id ?? null);
         }),
         editor.onMouseLeave(() => set(null)),
+        { dispose: () => set(null) },
+    ];
+}
+
+/** Track the item under the caret of this editor for the margin (only while it is open and the editor has focus). */
+export function caretTracker({ editor, model }: ContributionArgs, placed: () => readonly Placed[]): Monaco.IDisposable[] {
+    const set = (id: string | null) => {
+        if (caretItem.value !== id) caretItem.value = id;
+    };
+    const update = () => {
+        const at = editor.getPosition();
+        if (!editor.hasTextFocus() || !reviewMargin.open || !at) return;
+        set(pickAt(placed(), model.getOffsetAt(at))[0]?.id ?? null);
+    };
+    return [
+        editor.onDidChangeCursorPosition(update),
+        editor.onDidFocusEditorText(update),
+        editor.onDidBlurEditorText(() => set(null)),
         { dispose: () => set(null) },
     ];
 }
