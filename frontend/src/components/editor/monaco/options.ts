@@ -44,6 +44,8 @@ export function editorOptions(fontFamily: string, readOnly: boolean, readOnlyMes
         selectionHighlight: true,
         stickyScroll: { enabled: false },
         contextmenu: true,
+        // The context menu in the page, not a shadow root: monaco.css can then draw it like the app's menus.
+        useShadowDOM: false,
         tabSize: 2,
         insertSpaces: true,
         detectIndentation: false,

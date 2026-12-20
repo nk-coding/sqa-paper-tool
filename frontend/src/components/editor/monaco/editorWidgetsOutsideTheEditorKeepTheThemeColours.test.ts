@@ -1,6 +1,6 @@
 // Guard: Monaco declares its theme colours (--vscode-menu-background, …) only on `.monaco-editor`,
-// `.monaco-diff-editor` and `.monaco-component`. The context menu renders in a shadow root next to the
-// editor (and overflow widgets are fixed), so the editor's host must be a `.monaco-component`, or the
+// `.monaco-diff-editor` and `.monaco-component`. The context menu renders next to the editor (in the page,
+// `useShadowDOM: false`; overflow widgets are fixed), so the editor's host must be a `.monaco-component`, or the
 // right-click menu has no background, separators or shortcut colours.
 import { describe, expect, it } from "vitest";
 import source from "../CodeEditor.vue?raw";

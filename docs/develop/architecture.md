@@ -241,6 +241,18 @@ over the dialog, a select's options over the select, still under the next layer)
 (the scale is complete and ordered, the overlay kit uses it, no raw z-index at or above the
 scroll-thumb layer).
 
+**Monaco's own widgets** (`editor/monaco/monaco.css`, `theme.ts`, `hintLayer.ts`). The editor's
+themes are built from the app's tokens, and its widgets are drawn like the app's: find/replace and
+hovers as popovers, the context menu as a dropdown menu, and button hints (find widget, toggles) as
+tooltips. Two placements matter. Monaco's hover service puts its hints into the layout service's
+container, which in the standalone editor is the editor's host. That host clips, so a hint at the
+editor's top edge was cut off and laid over its own button, and it flickered open and shut as the
+pointer moved between them. `setup.ts` points that container at one fixed, pointer-transparent
+`monaco-component` layer on `<body>` (`--z-tooltip`). The context menu renders in the page
+(`useShadowDOM: false`), not in a shadow root, so the stylesheet reaches it; its colours also come from
+the theme's `menu.*` entries. Guard:
+`monacoHintsAndMenusRenderOutsideTheClippedEditorInTheAppLook.test.ts`.
+
 ## Mobile shell
 
 Below 768 px the app uses a shell of its own (ADR 7, `components/mobile/`); tablets and small

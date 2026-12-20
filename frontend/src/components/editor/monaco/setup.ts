@@ -52,6 +52,9 @@ import "monaco-editor/editor/standalone/browser/quickAccess/standaloneCommandsQu
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.js";
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoSymbolQuickAccess.js";
 import "monaco-editor/basic-languages/monaco.contribution.js";
+import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";
+import { ILayoutService } from "monaco-editor/platform/layout/browser/layoutService.js";
+import { liftHints, type LayoutLike } from "./hintLayer";
 import { registerJson } from "./json";
 import "./monaco.css";
 
@@ -60,5 +63,7 @@ import "./monaco.css";
 };
 
 registerJson(monaco);
+// Monaco's button hints into an unclipped layer (hintLayer.ts).
+liftHints(StandaloneServices.get(ILayoutService) as unknown as LayoutLike);
 
 export { monaco };
