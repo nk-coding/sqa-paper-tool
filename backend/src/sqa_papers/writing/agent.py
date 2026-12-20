@@ -168,6 +168,61 @@ def edit_file(conn, who: Who, path: str, find: str, replace: str, expected_sha25
             "line": latex.line_of(text, start), "sha256": text_sha256(text)}
 
 
+MAX_BATCH_EDITS = 200
+
+
+def _batch_plan(conn, who: Who, edits: list[dict], expected: dict) -> dict[str, dict]:
+    """path → ``{row, before, ranges}`` for ``edit_files``, every edit located and checked before any
+    is applied: ``find`` occurs exactly once in its file as it is before the call, and no two edits of
+    a file overlap. Errors name the edit (1-based)."""
+    plan: dict[str, dict] = {}
+    for n, edit in enumerate(edits, 1):
+        if not isinstance(edit, dict) or not isinstance(edit.get("path"), str) \
+                or not isinstance(edit.get("find"), str) or not isinstance(edit.get("replace"), str):
+            raise AccessError(f"edit {n}: give path, find and replace as strings", "invalid", 422)
+        path = edit["path"].strip().lstrip("/")
+        if path not in plan:
+            row = P.text_file(conn, who.project_id, path=path)
+            P.require_writable(row)
+            check_version(conn, row, expected.get(path) or expected.get(row["path"]))
+            plan[path] = {"row": row, "before": P.read_text(conn, row["id"]), "ranges": []}
+        try:
+            start = find_unique(plan[path]["before"], edit["find"])
+        except AccessError as exc:
+            raise AccessError(f"edit {n} ({path}): {exc.detail}; nothing was changed", exc.code,
+                              exc.status) from None
+        for other, (s, e, _r) in plan[path]["ranges"]:
+            if start < e and s < start + len(edit["find"]):
+                raise AccessError(f"edits {other} and {n} overlap in {path}; nothing was changed",
+                                  "overlap", 409)
+        plan[path]["ranges"].append((n, (start, start + len(edit["find"]), edit["replace"])))
+    return plan
+
+
+def edit_files(conn, who: Who, edits: list[dict], expected_sha256: dict[str, str] | None = None) -> dict:
+    """Several exact find/replace edits across files, all or none (one transaction; nothing is written
+    until every edit is located). Each ``find`` is looked up in its file as it is before the call."""
+    who.require("editor")
+    if not edits or len(edits) > MAX_BATCH_EDITS:
+        raise AccessError(f"give 1 to {MAX_BATCH_EDITS} edits", "invalid", 422)
+    plan = _batch_plan(conn, who, list(edits), dict(expected_sha256 or {}))
+    out = []
+    for path, item in plan.items():
+        row, ranges = item["row"], [r for _n, r in item["ranges"]]
+        try:
+            update_id = _ext.ydocs().apply_edits(conn, str(row["id"]), ranges, who.actor(),
+                                                 expect={s: item["before"][s:e] for s, e, _r in ranges})
+        except ValueError as exc:
+            raise AccessError(f"{path} changed meanwhile; read it again (nothing was changed)",
+                              "conflict", 409) from exc
+        statements.record_diff(conn, who, str(row["id"]), item["before"])
+        text = P.read_text(conn, row["id"])
+        out.append({"path": row["path"], "file_id": str(row["id"]), "update_id": update_id,
+                    "edits": len(ranges), "lines": sorted(latex.line_of(text, s) for s, _e, _r in ranges),
+                    "sha256": text_sha256(text)})
+    return {"files": out, "edits": len(edits)}
+
+
 def write_file(conn, who: Who, path: str, content: str, expected_sha256: str | None = None) -> dict:
     """Replace a text file's content (minimal diff, so anchors survive) or create the file."""
     who.require("editor")

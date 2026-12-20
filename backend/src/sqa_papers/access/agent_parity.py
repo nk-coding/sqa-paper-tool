@@ -128,7 +128,7 @@ ROWS: tuple[Row, ...] = (
     _r("files.edit", "Files", TOOL, "Type in the editor",
        "Writes merge into the live document (minimal diff or exact find/replace); expected_sha256 "
        "refuses to overwrite a concurrent edit.",
-       tools=["write_project_file", "edit_project_file"]),
+       tools=["write_project_file", "edit_project_file", "edit_project_files"]),
     _r("files.live", "Files", API, "Live collaboration, cursors and presence",
        "Tool writes reach every open editor live; the raw Yjs websocket is for browsers.",
        routes=["WS /ws/{file_id}"], scope="projects:read"),

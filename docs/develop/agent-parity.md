@@ -115,7 +115,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Project | Live updates of the project (event stream) | REST only | projects:read | – | Server-sent events; MCP has no streams, agents re-read instead. |
 | Files | File tree | tool | projects:read | `list_project_files` | Orientation. |
 | Files | Open a file | tool | projects:read | `read_project_file` | Text by lines with its version (sha256); binary files via the raw route. |
-| Files | Type in the editor | tool | projects:write | `write_project_file`, `edit_project_file` | Writes merge into the live document (minimal diff or exact find/replace); expected_sha256 refuses to overwrite a concurrent edit. |
+| Files | Type in the editor | tool | projects:write | `write_project_file`, `edit_project_file`, `edit_project_files` | Writes merge into the live document (minimal diff or exact find/replace); expected_sha256 refuses to overwrite a concurrent edit. |
 | Files | Live collaboration, cursors and presence | REST only | projects:read | – | Tool writes reach every open editor live; the raw Yjs websocket is for browsers. |
 | Files | New file, new folder, new HyLiMo or draw.io diagram | tool | projects:write | `write_project_file`, `create_project_folder` | write_project_file creates missing files (a diagram is a .hyl or .drawio text file). |
 | Files | Upload files, images, zips | tool | projects:write | `upload_project_file` | Base64 through the tool (≤ 25 MB) or multipart REST; rate-limited per user. |

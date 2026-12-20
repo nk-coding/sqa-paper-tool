@@ -619,6 +619,20 @@ def edit_project_file(conn, viewer: Viewer, path: str, find: str, replace: str,
     return _project_result(who, agent.edit_file(conn, who, path, find, replace, expected_sha256))
 
 
+@tool("edit_project_files", "projects:write",
+      "Several exact find/replace edits, across files, applied all or none: `edits` = "
+      "[{path, find, replace}, …] (at most 200). Every `find` must occur exactly once in its file as it is "
+      "before the call, and edits of one file must not overlap; otherwise nothing changes (the error names "
+      "the edit). `expected_sha256` (optional): {path: sha256 from read_project_file}. Claims and comments "
+      "stay attached as with edit_project_file.")
+def edit_project_files(conn, viewer: Viewer, edits: list[dict],
+                       expected_sha256: dict[str, str] | None = None) -> Result:
+    from ..writing import agent
+
+    _row, who = _project(conn, viewer, "editor")
+    return _project_result(who, agent.edit_files(conn, who, edits, expected_sha256))
+
+
 @tool("compile_project", "projects:read",
       "Compile the project's main file, or the root document `main_path` (see list_compile_targets). "
       "wait=true (default): blocks up to ~90 s and returns the build with status and diagnostics; "
