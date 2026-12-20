@@ -60,7 +60,7 @@ describe("selecting a review item marks its passage in the pdf", () => {
         src.focus = { kind: "thread", id: "t1", nonce: 1 };
         await settle();
         expect(mark.value?.pages.map((p) => p.page)).toEqual([1, 2]);
-        expect(mark.value?.segments).toEqual(["The first sentence. The second one"]);
+        expect(mark.value?.segments).toEqual(["The first sentence. The second one", ""]);
         expect(mark.value?.tone).toBe("thread");
         src.focus = null;
         await settle();

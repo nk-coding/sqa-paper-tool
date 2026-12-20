@@ -36,6 +36,20 @@ describe("pdf mark follows the words of the source passage", () => {
         expect(hit).not.toContain("Other text");
     });
 
+    it("takes in the citation a passage ends or starts with", () => {
+        // The source passage ends with its cite; the page shows the numbers after the last word.
+        const page = "in general [14]. They retrieve through embeddings [10], [12], [14] or knowledge graphs [11], [13] in fixed pipelines";
+        const runs = passageSegments("They retrieve through embeddings~\\cite{a,b,c}");
+        expect(runs).toEqual(["They retrieve through embeddings", ""]);
+        expect(slice(page, matchPassage(page, runs))).toBe("They retrieve through embeddings [10], [12], [14]");
+        const lead = passageSegments("\\citet{x} retrieve through embeddings in fixed pipelines.");
+        expect(lead[0]).toBe("");
+        expect(slice("as Smith et al. (2024) retrieve through embeddings in fixed pipelines.", matchPassage("as Smith et al. (2024) retrieve through embeddings in fixed pipelines.", lead))).toBe("(2024) retrieve through embeddings in fixed pipelines.");
+        expect(slice("is shown in Section 3.2 here", matchPassage("is shown in Section 3.2 here", passageSegments("is shown in Section~\\ref{sec:x}.")))).toBe("is shown in Section 3.2");
+        // Math at the end renders unpredictably: no empty run, the mark stops at the words.
+        expect(passageSegments("the value of $x^2$")).toEqual(["the value of"]);
+    });
+
     it("matches ligature glyphs to the letters of the source", () => {
         const page = "We find the eﬀect of ﬁne-grained decisions.";
         expect(slice(page, matchPassage(page, passageSegments("the effect of fine-grained decisions")))).toBe("the eﬀect of ﬁne-grained decisions");

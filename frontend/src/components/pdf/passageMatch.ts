@@ -10,7 +10,9 @@
  *   reading order inside the region; a run cut by a page or column break is found by its longest
  *   prefix or suffix of words;
  * - the mark spans from the first to the last run found, so a rendered citation between two runs
- *   is part of it.
+ *   is part of it; a citation or reference at the passage's start or end (`embeddings~\cite{…}`)
+ *   stays as an empty run there, and the mark takes in the marker the page shows beside it
+ *   (`[10], [12], [14]`, `(Smith, 2024)`, `3.2`).
  *
  * Pure (no DOM). The painter turns the range into one rect per line fragment (`mergeLineRects`).
  */
@@ -21,18 +23,52 @@ import { normalizeLoose, type LooseMatch } from "./looseMatch";
 const OPAQUE =
     /\\(?:[a-zA-Z]*cite[a-zA-Z]*|[a-zA-Z]*ref|footnote|url|label|includegraphics)\*?(?:\[[^\]]*\]){0,2}\{[^{}]*\}|\$\$[\s\S]*?\$\$|\$[^$]*\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g;
 
+/** A citation or reference: what an empty run at a passage's edge stands for. */
+const MARKER_COMMAND = /^\\[a-zA-Z]*(?:cite|ref)/;
+
+/** How a citation or reference renders: bracket groups, one parenthesis, or a number. */
+const MARKER = String.raw`(?:\[[^\][\n]{1,60}\](?:\s*[,;–-]?\s*\[[^\][\n]{1,60}\])*|\([^()\n]{1,100}\)|[A-Z]?\d+(?:\.\d+)*[a-z]?)`;
+const MARKER_AFTER = new RegExp(String.raw`^\s*${MARKER}`);
+const MARKER_BEFORE = new RegExp(String.raw`${MARKER}\s*$`);
+
 /** A run shorter than this (compared loosely) is too common to find on its own. */
 const MIN_RUN = 4;
 /** A prefix or suffix of a cut run must be at least this long (compared loosely). */
 const MIN_PART = 12;
 
-/** The runs of plain text a LaTeX passage renders, in order. */
+const renders = (piece: string) => normalizeLoose(plainText(piece).replace(/---?/g, " ")).norm.length >= MIN_RUN;
+
+/**
+ * The runs of plain text a LaTeX passage renders, in order; an empty run first or last where the
+ * passage starts or ends with a citation or reference (only punctuation beyond it).
+ */
 export function passageSegments(latex: string): string[] {
     const source = latex.replace(/(^|[^\\])%.*$/gm, "$1");
-    return source
+    const runs = source
         .split(OPAQUE)
         .map((piece) => plainText(piece).replace(/---?/g, " "))
         .filter((piece) => normalizeLoose(piece).norm.length >= MIN_RUN);
+    const opaque = [...source.matchAll(OPAQUE)];
+    if (!runs.length || !opaque.length) return runs;
+    const first = opaque[0];
+    const last = opaque[opaque.length - 1];
+    const lead = MARKER_COMMAND.test(first[0]) && !renders(source.slice(0, first.index));
+    const tail = MARKER_COMMAND.test(last[0]) && !renders(source.slice(last.index + last[0].length));
+    return [...(lead ? [""] : []), ...runs, ...(tail ? [""] : [])];
+}
+
+/** `range` of `text` widened over the citation markers that stand where `segments` has empty edge runs. */
+function withMarkers(text: string, segments: readonly string[], range: LooseMatch): LooseMatch {
+    let { start, end } = range;
+    if (segments[0] === "") {
+        const before = text.slice(Math.max(0, start - 200), start).match(MARKER_BEFORE);
+        if (before) start -= before[0].length;
+    }
+    if (segments.length > 1 && segments[segments.length - 1] === "") {
+        const after = text.slice(end, end + 200).match(MARKER_AFTER);
+        if (after) end += after[0].length;
+    }
+    return { start, end };
 }
 
 interface Hay {
@@ -74,6 +110,7 @@ export function matchPassage(text: string, segments: readonly string[], allowed:
     let last = -1;
     let wanted = 0;
     for (const run of segments) {
+        if (!run) continue;
         const pin = normalizeLoose(run).norm;
         wanted += pin.length;
         const at = find(hay, pin, cursor);
@@ -86,7 +123,7 @@ export function matchPassage(text: string, segments: readonly string[], allowed:
     if (first < 0) return null;
     // Runs found far apart are not one passage (a run matched somewhere else on the page).
     if (last - first + 1 > wanted * 2 + 200) return null;
-    return { start: hay.map[first], end: hay.map[last] + 1 };
+    return withMarkers(text, segments, { start: hay.map[first], end: hay.map[last] + 1 });
 }
 
 export interface Box {
