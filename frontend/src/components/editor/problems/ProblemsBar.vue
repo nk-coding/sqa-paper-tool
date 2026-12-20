@@ -1,15 +1,15 @@
 <script setup lang="ts">
-/** The collapsed Problems panel: counts of the latest build, click to open it. */
+/** The collapsed Problems panel: counts of the latest build (unresolved citations as warnings), click to open it. */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronUp } from "@lucide/vue";
-import { countsOf } from "@/lib/writing/diagnostics";
+import { countsWithCites } from "@/lib/writing/diagnostics";
 import { useSession } from "../shell/inject";
 import SeverityCounts from "./SeverityCounts.vue";
 
 const { t } = useI18n();
 const session = useSession();
-const counts = computed(() => countsOf(session.builds.lastBuild.value));
+const counts = computed(() => countsWithCites(session.builds.lastBuild.value, session.cites.list.value.map((u) => u.key)));
 </script>
 
 <template>

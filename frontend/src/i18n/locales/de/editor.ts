@@ -289,6 +289,8 @@ export default {
         noBuild: "Noch nichts kompiliert.",
         none: "Keine Probleme.",
         noFile: "Ohne Datei",
+        unresolvedCites: "Zitate, die keine .bib-Datei definiert",
+        unresolvedHint: "Zitierte Schlüssel, die weder sqa-refs.bib noch deine eigenen .bib-Dateien enthalten. Der Schraubenschlüssel verknüpft ein Paper des Projekts mit dem Schlüssel oder fügt eines per DOI, arXiv-ID oder Titel hinzu.",
         line: "Zeile {n}",
         searchLog: "Im Log suchen",
         prevHit: "Vorheriger Treffer",

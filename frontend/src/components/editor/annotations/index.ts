@@ -28,7 +28,6 @@ import { ensureAnnotationStyles } from "./editor/theme";
 export { countsFor, reviewMargin, type MarginCounts, type MarginFilter } from "@/lib/annotations/margin";
 export { default as ReviewMargin } from "./ReviewMargin.vue";
 export { default as ReviewToggle } from "./ReviewToggle.vue";
-export { default as ReferencesTab } from "./ReferencesTab.vue";
 
 type Store = ReturnType<typeof useAnnotationsStore>;
 

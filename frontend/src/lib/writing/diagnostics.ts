@@ -67,3 +67,31 @@ export function firstError(list: Diagnostic[]): Diagnostic | null {
 export function diagnosticsFor(list: Diagnostic[], path: string): Diagnostic[] {
     return list.filter((d) => d.file === path && d.line);
 }
+
+const MISSING_CITE = /Cannot find citation `([^`]+)`|No bib entry found for '([^']+)'|I didn't find a database entry for ["']([^"']+)["']/;
+
+/** The key of a "citation undefined" warning of LaTeX, BibTeX or Biber, else null. */
+export function missingCiteKey(d: Diagnostic): string | null {
+    const m = MISSING_CITE.exec(d.message);
+    return m ? (m[1] ?? m[2] ?? m[3]) : null;
+}
+
+/**
+ * The build's diagnostics without the "citation undefined" warnings of keys the unresolved list
+ * already names (that list says where each key is cited and offers the fix), and how many left.
+ */
+export function withoutListedCites(list: Diagnostic[], listed: Iterable<string>): { shown: Diagnostic[]; hidden: number } {
+    const keys = new Set(listed);
+    const shown = list.filter((d) => {
+        const key = missingCiteKey(d);
+        return !(key && keys.has(key));
+    });
+    return { shown, hidden: list.length - shown.length };
+}
+
+/** {@link countsOf} with the unresolved citation keys counted as warnings (and the build's own warnings of them once). */
+export function countsWithCites(build: Build | null, keys: string[]): { errors: number; warnings: number; badboxes: number } {
+    const counts = countsOf(build);
+    const { hidden } = withoutListedCites(build?.diagnostics ?? [], keys);
+    return { ...counts, warnings: Math.max(0, counts.warnings - hidden) + keys.length };
+}

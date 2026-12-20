@@ -289,6 +289,8 @@ export default {
         noBuild: "Nothing compiled yet.",
         none: "No problems.",
         noFile: "Without a file",
+        unresolvedCites: "Citations no .bib file defines",
+        unresolvedHint: "Cited keys that neither sqa-refs.bib nor your own .bib files contain. The wrench links a paper of the project to the key or adds one by its DOI, arXiv id or title.",
         line: "line {n}",
         searchLog: "Search the log",
         prevHit: "Previous match",

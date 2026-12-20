@@ -7,8 +7,8 @@ has two parts:
 - the **side panel** holds the project's one paper list: the add field, a filter, the states
   as pills and the rows. Selecting a row opens the paper in the main area.
 - the **main area** shows the selected paper in the reader or, with none selected, the
-  overview: *Search in papers* and — in projects with a manuscript — *References*. **Overview** (first
-  in the reader's bar) leads from a paper back to it.
+  overview, *Search in papers*. **Overview** (first in the reader's bar) leads from a paper back
+  to it.
 
 Clicking the active rail item folds the side panel away; the main area then offers
 **Show the paper list** to bring it back.
@@ -95,10 +95,11 @@ included, for this project only ([References](./writing-references)).
 
 ## References
 
-In projects with a manuscript, the **References** tab shows the keys, the managed
-`sqa-refs.bib` (all papers of the project) and unresolved keys with a quick fix
-([References](./writing-references)). The claims have an area of their own, **Claims** in the rail
-([Verifying claims](./verifying-claims#the-claims-area)); the overview's former *Claims* tab leads there.
+Every paper of the project is in the generated `sqa-refs.bib` under the key its row shows
+([References](./writing-references)). Citations no `.bib` file defines are warnings in the editor's
+**Problems** panel, with a quick fix. The claims have an area of their own, **Claims** in the rail
+([Verifying claims](./verifying-claims#the-claims-area)). The overview's former *Claims* tab leads
+there, its former *References* tab to the editor.
 
 ## What leaves the house
 

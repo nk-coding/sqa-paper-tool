@@ -170,7 +170,7 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 - [ ] **Literature**: states (ready, missing PDF), notes, lock icon on the confidential report,
       filter by text and state; open a paper → reader with outline, figures, tables, equations,
       references; copy an item address; *BibTeX* of the internal report (hand-edited entry).
-- [ ] Literature overview: *Search in papers*, **References** tab (managed keys, `refs.bib` matches, unresolved `fraser2013whole` → quick fix).
+- [ ] Literature overview: *Search in papers*. Editor **Problems** panel: unresolved `fraser2013whole` among the warnings → quick fix.
 - [ ] **Files**: tree with `sections/`, `figures/`, `drafts/`, `notes/` (and `code/`, `data/`, `logs/`
       from `sources`); outline; open `figures/coverage.png`; `sqa-refs.bib` is read-only.
 - [ ] **Editor**: spell check marks *neccessary* (Ctrl+. offers fixes), hover a `\cite` key, KaTeX

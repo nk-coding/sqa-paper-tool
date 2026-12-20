@@ -41,10 +41,15 @@ function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
         // The mobile shell's Review tab (ADR 7); the desktop shell shows the review margin instead and
         // treats the address like the project's own.
         { path: "review", name: `${prefix}-review`, component: PanelRoute },
-        // The Literature overview's former Claims tab lives in the Claims area now.
+        // The Literature overview's former tabs: Claims lives in the Claims area now; References was
+        // folded into the editor's Problems panel (unresolved citations), so it leads to the editor.
         {
             path: "related", name: `${prefix}-related`, component: related, props: true, meta: { section: "related" },
-            beforeEnter: (to) => (to.query.tab === "claims" ? { name: `${prefix}-verify`, params: to.params } : true),
+            beforeEnter: (to) => {
+                if (to.query.tab === "claims") return { name: `${prefix}-verify`, params: to.params };
+                if (to.query.tab === "references") return { name: prefix, params: to.params };
+                return true;
+            },
         },
         { path: "related/:paperId", name: `${prefix}-paper`, component: paper, props: true, meta: { section: "related" } },
         { path: "sources", name: `${prefix}-sources`, component: sources, meta: { section: "sources" } },

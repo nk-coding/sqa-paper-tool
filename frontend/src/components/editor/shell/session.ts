@@ -22,6 +22,8 @@ import { setProjectTracking } from "@/lib/trackChanges/mode";
 import { createDiagramSweep } from "../diagrams/sweep";
 import { PdfWindowEditor } from "../pdf/pdfWindowEditor";
 import { useBuilds } from "./builds";
+import { createAnnotationsApi } from "@/lib/annotations/api";
+import { useUnresolvedCites } from "../problems/unresolvedCites";
 import { EditorRegistry, type OpenEditor } from "./registry";
 import { useNavigation } from "./navigation";
 import { useTabs } from "./tabs";
@@ -239,6 +241,9 @@ export function createEditorSession(opts: SessionOptions) {
         user: opts.user, canEdit, canComment, mainPath, refreshFiles,
     };
 
+    /** `\cite` keys no .bib defines: warnings in the Problems panel, with their quick fix. */
+    const cites = useUnresolvedCites({ api: createAnnotationsApi(ctx), manuscript: state.manuscript, lastBuild: builds.lastBuild, onEvent: ctx.onEvent });
+
     watch(() => state.project.value?.settings?.spell_lang, (lang) => setSpellLanguage(ctx, lang ?? "off"), { immediate: true });
     watch(() => state.project.value?.settings?.track_changes, (on) => setProjectTracking(ctx, on), { immediate: true });
 
@@ -254,6 +259,7 @@ export function createEditorSession(opts: SessionOptions) {
         });
         events.on("positions", () => positionsChanged());
         feeds.listen();
+        cites.listen();
         for (const type of ["project", "members"]) events.on(type, () => void state.loadProject());
         events.start();
         // A manuscript added later (project settings) loads its files and builds then.
@@ -268,7 +274,7 @@ export function createEditorSession(opts: SessionOptions) {
 
     return {
         ctx, api, project: state.project, manuscript: state.manuscript, missing: state.missing, files, error, tabs, builds, registry, ...view,
-        pdfWindow, shownLayout, pdfRequest: nav.pdfRequest, revealFromPdf: nav.revealFromPdf, openSource: nav.openSource, showFile: nav.showFile, gitConflict: feeds.gitConflict,
+        cites, pdfWindow, shownLayout, pdfRequest: nav.pdfRequest, revealFromPdf: nav.revealFromPdf, openSource: nav.openSource, showFile: nav.showFile, gitConflict: feeds.gitConflict,
         updateProject: state.updateProject, loadProject: state.loadProject, autoCompile: state.autoCompile,
         start, dispose, refreshFiles,
     };

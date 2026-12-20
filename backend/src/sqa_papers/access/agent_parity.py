@@ -257,11 +257,12 @@ ROWS: tuple[Row, ...] = (
        "Self-contained page, shown sandboxed without network; external references are listed as blocked.",
        tools=["publish_artefact"]),
     # ── references ─────────────────────────────────────────────────────────────────────
-    _r("refs.bib", "References", TOOL, "References tab: keys and the managed sqa-refs.bib",
+    _r("refs.bib", "References", TOOL, "Keys (Literature rows, BibTeX entry) and the managed sqa-refs.bib",
        "Keys come with the literature list; the file reads like any other (without confidential papers "
        "that have no confirmed DOI/arXiv id).",
        tools=["list_project_papers", "read_project_file"], routes=["GET /bib"]),
-    _r("refs.unresolved", "References", TOOL, "Unresolved \\cite keys and their quick fix",
+    _r("refs.unresolved", "References", TOOL,
+       "Unresolved \\cite keys (Problems panel warnings) and their quick fix",
        "List the sites, then give a paper exactly that key.",
        tools=["list_unresolved_citations", "assign_citation_key"],
        routes=["GET /bib/unresolved", "POST /bib/add"]),

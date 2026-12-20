@@ -2,7 +2,7 @@
 export default {
     title: "Literatur",
     count: "{n} Paper | {n} Paper",
-    tabs: { search: "In Papern suchen", references: "Literaturverzeichnis" },
+    tabs: { search: "In Papern suchen" },
     states: { ready: "bereit", processing: "in Analyse", missing: "PDF fehlt", failed: "fehlgeschlagen" },
     filters: { all: "Alle {n}", state: "Zustand", search: "Nach Titel, Autor, Schlüssel, DOI filtern …", none: "Kein Paper passt zum Filter." },
     add: {

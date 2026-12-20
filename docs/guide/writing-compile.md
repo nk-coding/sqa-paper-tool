@@ -66,6 +66,13 @@ diagnostics appear in the editor's gutter. *First error* (also the red icon in t
 jumps to the first error. Messages raised inside a TeX Live package are attributed to the
 project file that loaded it, without a line.
 
+Its warnings start with **citations no .bib file defines**: `\cite` keys that neither
+`sqa-refs.bib` nor your own `.bib` files contain, each with every place it is cited and, for
+editors, a quick fix ([References](./writing-references#unresolved-citations)). They are there
+before the first build and update after each one; the collapsed panel counts them as warnings.
+LaTeX's, BibTeX's and Biber's own "citation undefined" warnings for those keys are not listed
+again.
+
 The **Raw log** tab shows the full log: the LaTeX `.log`, then the `.blg` of BibTeX/Biber, then
 the output of latexmk. It is searchable (Enter: next match, Shift+Enter: previous).
 

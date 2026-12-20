@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * Diagnostics of the latest build grouped by file (click → source line), filtered by
- * severity, and the raw log of the build.
+ * severity, and the raw log of the build. The warnings start with the `\cite` keys no .bib file
+ * defines (UnresolvedCites, with their quick fix); the build's own "citation undefined" warnings
+ * of those keys are left out, so each key shows once.
  *
  * The header is ONE row that never wraps (a size container): Problems | Raw log, the severity
  * filters (label + count badge), "First error", collapse. As the pane narrows it folds in steps:
@@ -16,12 +18,13 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useRowListKeys } from "@/lib/rowList";
-import { countsOf, firstError, groupDiagnostics, type DiagnosticFilter } from "@/lib/writing/diagnostics";
+import { countsWithCites, firstError, groupDiagnostics, withoutListedCites, type DiagnosticFilter } from "@/lib/writing/diagnostics";
 import type { Diagnostic } from "@/lib/writing/types";
 import { useSession } from "../shell/inject";
 import Segmented from "../shell/Segmented.vue";
 import type { SegmentedOption } from "../shell/segmented";
 import RawLog from "./RawLog.vue";
+import UnresolvedCites from "./UnresolvedCites.vue";
 import { SeverityIcon, severityIcon } from "./severity";
 
 const { t } = useI18n();
@@ -33,12 +36,14 @@ const list = ref<HTMLElement | null>(null);
 useRowListKeys(list);
 
 const build = computed(() => session.builds.lastBuild.value);
-const all = computed(() => build.value?.diagnostics ?? []);
+const citeKeys = computed(() => session.cites.list.value.map((u) => u.key));
+const all = computed(() => withoutListedCites(build.value?.diagnostics ?? [], citeKeys.value).shown);
 const groups = computed(() => groupDiagnostics(all.value, filter.value));
-const counts = computed(() => countsOf(build.value));
+const counts = computed(() => countsWithCites(build.value, citeKeys.value));
+const showCites = computed(() => filter.value === "all" || filter.value === "warning");
 const tabs = computed(() => (["problems", "log"] as const).map((v) => ({ value: v, label: t(`editor.problems.tab.${v}`) })));
 const filters = computed<SegmentedOption<DiagnosticFilter>[]>(() => [
-    { value: "all", label: t("editor.problems.filter.all"), count: all.value.length },
+    { value: "all", label: t("editor.problems.filter.all"), count: all.value.length + citeKeys.value.length },
     ...(["error", "warning", "badbox"] as const).map((v) => ({
         value: v,
         label: t(`editor.problems.filter.${v}`),
@@ -122,8 +127,9 @@ function jumpFirstError() {
 
         <RawLog v-if="tab === 'log'" />
         <div v-else ref="list" class="min-h-0 flex-1 overflow-auto text-xs">
-            <p v-if="!build" class="p-3 text-muted-foreground">{{ t("editor.problems.noBuild") }}</p>
-            <p v-else-if="!groups.length" class="p-3 text-muted-foreground">{{ t("editor.problems.none") }}</p>
+            <UnresolvedCites v-if="showCites" />
+            <p v-if="!build && !(showCites && citeKeys.length)" class="p-3 text-muted-foreground">{{ t("editor.problems.noBuild") }}</p>
+            <p v-else-if="build && !groups.length && !(showCites && citeKeys.length)" class="p-3 text-muted-foreground">{{ t("editor.problems.none") }}</p>
             <section v-for="g in groups" :key="g.file ?? ''" class="border-b border-border last:border-b-0">
                 <button type="button" class="row-focus flex w-full items-center gap-1.5 px-2 py-1 font-medium hover:bg-accent/60" data-row @click="toggle(g.file)">
                     <component :is="collapsed.has(g.file ?? '') ? ChevronRight : ChevronDown" class="size-3.5 text-muted-foreground" />
