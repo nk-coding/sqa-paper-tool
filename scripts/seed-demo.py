@@ -1070,22 +1070,39 @@ def seed_claims(ctx: Ctx) -> None:
                 log("  edited a verified sentence -> 'changed since review'")
     seed_cite_item(ctx)
     seed_unsupported(ctx)
+    mark_by_person(ctx, "bob", INTRO, "Writing unit tests is tedious, and many projects ship with low coverage.",
+                   "\"Many projects ship with low coverage\" needs a study, e.g. a large-scale coverage survey.")
     try:
         ctx.admin.post(ctx.p("/verify/check"))
     except ApiError as exc:
         ctx.note(f"checker not queued: {exc}")
-    dismiss_statement(ctx, "Section~\\ref{sec:related} summarises")
 
 
-def dismiss_statement(ctx: Ctx, starts: str, user: str = "bob") -> None:
-    """A person dismisses an unsupported statement (it needs no evidence, e.g. it describes the paper
-    itself)."""
-    queue = ctx.admin.get(ctx.p("/verify?filter=unsupported"))
-    for item in queue.get("items") or []:
-        quote = item.get("quote") or (item.get("anchor") or {}).get("quote") or ""
-        if item.get("type") == "statement" and quote.startswith(starts):
-            ctx.users[user].post(ctx.p(f"/statements/{item['id']}/dismiss"))
-            log(f"  {user} dismissed an unsupported statement")
+def mark_by_person(ctx: Ctx, user: str, path: str, quote: str, note: str) -> None:
+    """A person marks a passage as needing evidence (the editor's selection menu); again: the same mark."""
+    try:
+        ctx.users[user].post(ctx.p("/statements"), {**span(ctx, path, quote), "note": note})
+        log(f"  {user} marked a passage as needing evidence")
+    except (ApiError, RuntimeError) as exc:
+        ctx.note(f"mark by {user} skipped: {exc}")
+
+
+def mark_by_agent(ctx: Ctx, path: str, quote: str, note: str, user: str = "admin") -> str | None:
+    """An agent marks a passage it cannot back yet (``mark_needs_evidence``); returns the mark's id."""
+    try:
+        made = ctx.agent(user).tool("mark_needs_evidence", path=path, quote=quote, note=note)
+    except ApiError as exc:
+        ctx.note(f"agent mark skipped: {exc}")
+        return None
+    log("  agent marked a passage as needing evidence")
+    return made["statement"]
+
+
+def remove_mark(ctx: Ctx, statement: str | None, user: str) -> None:
+    """A person removes a mark (Verify: "Remove mark"; the text stays)."""
+    if statement:
+        ctx.users[user].delete(ctx.p(f"/statements/{statement}"))
+        log(f"  {user} removed a needs-evidence mark")
 
 
 def seed_cite_item(ctx: Ctx) -> None:
@@ -1108,16 +1125,17 @@ UNSUPPORTED = ("Prior work has shown that search-based tools still reach higher 
 
 
 def seed_unsupported(ctx: Ctx) -> None:
-    """An agent writes a literature statement without evidence: the checker lists it as unsupported."""
+    """An agent writes a literature statement it has no evidence for yet and marks it as needing
+    evidence, so it is listed in Verify."""
     path = "sections/related-work.tex"
-    if UNSUPPORTED in file_text(ctx, path):
-        return
-    anchor = "Whole-suite generation remains the strongest search-based baseline for Java"
     text = file_text(ctx, path)
-    line_end = text.index("\n", text.index(anchor))
-    ctx.agent("admin").tool("edit_project_file", path=path, find=text[text.index(anchor):line_end],
-                            replace=text[text.index(anchor):line_end] + "\n" + UNSUPPORTED)
-    log("  agent wrote an unsupported statement")
+    if UNSUPPORTED not in text:
+        anchor = "Whole-suite generation remains the strongest search-based baseline for Java"
+        line_end = text.index("\n", text.index(anchor))
+        ctx.agent("admin").tool("edit_project_file", path=path, find=text[text.index(anchor):line_end],
+                                replace=text[text.index(anchor):line_end] + "\n" + UNSUPPORTED)
+        log("  agent wrote a statement without evidence")
+    mark_by_agent(ctx, path, UNSUPPORTED, "No paper in the project compares both on stateful classes yet.")
 
 
 # ── a richer Verify queue (section claims_rich) ────────────────────────────────────────────────
@@ -1127,8 +1145,8 @@ INTRO, RELATED, APPROACH, EVAL = (f"sections/{n}.tex" for n in ("introduction", 
 RICH_U3 = "Selecting tests greedily by coverage gain has been studied for decades in test-suite minimisation."
 
 # New sentences: (file, the line they follow, writer, lines). "agent:<user>" writes through that user's
-# token (minimal diff: the sentences are recorded as agent-written and classified, so uncited literature
-# sentences become unsupported statements); "alice" types them (search & replace as a person).
+# token; "alice" types them (search & replace as a person). The uncited literature sentences are marked
+# as needing evidence by the agent (RICH_MARKS); alice removes the mark on RICH_U3 (textbook knowledge).
 RICH_TEXT = [
     (INTRO, "Generators based on \\acp{LLM} promise", "agent:admin", [
         "Earlier studies found that developers rarely keep generated tests without editing them first."]),
@@ -1154,6 +1172,13 @@ RICH_TEXT = [
         "Most flaky tests in the pilot depended on the system clock, on hash map iteration order or on shared temporary files~\\cite{@@internal@@}.",
         "The share of flaky tests ranged from 4.4\\% for commons-lang to 14.6\\% for httpie~\\cite{@@internal@@}.",
         "Previous work has shown that flaky tests erode developers' trust in the whole test suite."]),
+]
+
+RICH_MARKS = [
+    (INTRO, "Earlier studies found that developers rarely keep generated tests without editing them first.",
+     "Needs a developer study; none of the project's papers measures this."),
+    (EVAL, "Previous work has shown that flaky tests erode developers' trust in the whole test suite.",
+     "Find a flaky-test survey to cite."),
 ]
 
 # Claims on those sentences (and two existing ones). by: a user (claim route), "agent:<user>"
@@ -1336,7 +1361,8 @@ def seed_claims_rich(ctx: Ctx) -> None:
     items each (sentences, figures, tables, an equation; some not supporting), citation and free claims,
     made by people, agent tokens (link_evidence, cite_item, one quoting) on open and confidential papers;
     reviews by admin, alice and bob (verified, rejected with notes, unverified), two changed after their
-    review (reworded; evidence added), one orphaned; more unsupported statements, one dismissed."""
+    review (reworded; evidence added), one orphaned; passages the agent marked as needing evidence, one
+    mark removed by alice."""
     log("claims (rich)")
     refresh_papers(ctx)
     missing = rich_items_missing(ctx)
@@ -1361,13 +1387,9 @@ def seed_claims_rich(ctx: Ctx) -> None:
         claim = rich_find(ctx, spec)
         if claim:
             rich_after(ctx, spec, claim)
-    try:  # classified by the check job right after the claims; already dismissed on a re-run
-        wait_for("the statement to be classified", lambda: any(
-            (i.get("anchor") or {}).get("quote", "").startswith(RICH_U3)
-            for i in ctx.admin.get(ctx.p("/verify?filter=unsupported"))["items"]), 30)
-        dismiss_statement(ctx, RICH_U3, user="alice")
-    except TimeoutError:
-        pass
+    for path, quote, note in RICH_MARKS:
+        mark_by_agent(ctx, path, quote, note)
+    remove_mark(ctx, mark_by_agent(ctx, APPROACH, RICH_U3, "Which minimisation study?"), "alice")
     ctx.admin.post(ctx.p("/verify/check"))
     snapshot(ctx, "richer claims")
 

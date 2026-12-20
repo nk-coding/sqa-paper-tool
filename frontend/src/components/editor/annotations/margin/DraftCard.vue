@@ -8,10 +8,12 @@ import type { Draft } from "@/lib/annotations/store";
 import DraftForm from "../parts/DraftForm.vue";
 import type { useAnnotations } from "../useAnnotations";
 import ClaimDraft from "./ClaimDraft.vue";
+import NeedsEvidenceDraft from "./NeedsEvidenceDraft.vue";
 
 /**
  * The new-item card the selection menu opens at the selection's line: a comment, a claim
- * (ClaimDraft) or a suggested edit. Saving focuses the new item's card.
+ * (ClaimDraft), a suggested edit or a needs-evidence mark (NeedsEvidenceDraft). Saving focuses the new
+ * item's card.
  */
 const props = defineProps<{ draft: Draft; a: ReturnType<typeof useAnnotations> }>();
 const { t } = useI18n();
@@ -46,6 +48,7 @@ async function saveSuggestion() {
 
 <template>
     <ClaimDraft v-if="draft.kind === 'claim'" :draft="draft" :a="a" />
+    <NeedsEvidenceDraft v-else-if="draft.kind === 'needsEvidence'" :draft="draft" :a="a" />
     <DraftForm
         v-else-if="draft.kind === 'comment'"
         :draft="draft"

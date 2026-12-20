@@ -13,7 +13,7 @@
 import { computed, shallowRef, toRaw, type Ref } from "vue";
 import type { PdfPlace } from "@/lib/annotations/pdfPlaces";
 import type { PdfSelection } from "@/components/pdf/selection";
-import { rightsOf } from "@/lib/annotations/roles";
+import { guestRights, rightsOf } from "@/lib/annotations/roles";
 import type { ProjectRole } from "../context";
 import { useAnnotationsStore, type Draft, type DraftKind } from "@/lib/annotations/store";
 import { loadPositions } from "@/lib/positions/load";
@@ -24,11 +24,11 @@ import type { EditorFile } from "@/lib/writing/types";
 import type { EditorSession } from "../shell/session";
 import { lineStart, locateSelection, sentenceBefore } from "./selectionSource";
 
-const KINDS: DraftKind[] = ["comment", "claim", "suggest"];
+const KINDS: DraftKind[] = ["comment", "claim", "suggest", "needsEvidence"];
 
-/** The draft kinds a role may start on a selection (the selection menu's actions). */
-export function draftKinds(role: ProjectRole | null | undefined): DraftKind[] {
-    const rights = rightsOf(role);
+/** The draft kinds a role may start on a selection (the selection menu's actions); `guest`: through a share link. */
+export function draftKinds(role: ProjectRole | null | undefined, guest = false): DraftKind[] {
+    const rights = guestRights(rightsOf(role), guest);
     return KINDS.filter((k) => rights[k]);
 }
 /** Half a line of text (PDF points): a selection's start is the middle of its first line. */
@@ -100,7 +100,7 @@ export function useSelectionDrafts(opts: {
 }) {
     const annotations = useAnnotationsStore();
     /** The draft kinds the role allows (as the editor's selection menu). */
-    const kinds = computed(() => draftKinds(opts.session.ctx.role.value));
+    const kinds = computed(() => draftKinds(opts.session.ctx.role.value, !!opts.session.ctx.shareToken));
     /** The draft made here for the rail, and where its selection began in the PDF. */
     const made = shallowRef<{ draft: object; place: PdfPlace } | null>(null);
     /** Where the rail puts the draft card: while the store's draft is the one made here. */

@@ -1,6 +1,7 @@
 """Guard: only people verify claims. Agent tokens (REST route or any agent tool), share-link guests and
-the project chat agent cannot set a review state or dismiss an unsupported statement; agents read the
-states and the reviewers' notes (so they can fix rejected links), and no agent tool sets them."""
+the project chat agent cannot set a review state; agents read the states and the reviewers' notes (so
+they can fix rejected links), and no agent tool sets them. (Needs-evidence marks are no verification:
+agents set and remove them like members, test_people_and_agents_can_remove_a_needs_evidence_mark.py.)"""
 # ruff: noqa: F811
 
 import inspect
@@ -31,11 +32,10 @@ def test_no_agent_tool_or_chat_tool_sets_a_review_state():
     for spec in TOOLS.values():
         source = inspect.getsource(spec.fn)
         assert "set_review" not in source and "review_state" not in source, spec.name
-        assert "dismiss" not in source, spec.name
     for package in (Path(access.__file__).parent, Path(chat.__file__).parent):
         for path in package.rglob("*.py"):
             text = path.read_text()
-            assert "set_review(" not in text and "statements.dismiss(" not in text, path
+            assert "set_review(" not in text, path
             # Signing off a validation group is the same human judgement (ADR 2 §7).
             assert "groups.sign_off(" not in text and "groups.revoke(" not in text, path
 

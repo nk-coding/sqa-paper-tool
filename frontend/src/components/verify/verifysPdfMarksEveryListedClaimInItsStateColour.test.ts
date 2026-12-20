@@ -13,7 +13,7 @@ const claim = (id: string, status: "unverified" | "verified" | "rejected" | "cha
     id, type: "claim", context: null, anchor, kind: "citation", cite_keys: [], status: "unchecked", verdict: null, note: "", evidence: [],
     updated_at: "", review: { state: status === "changed" ? "verified" : status, status, note: "", by: null, at: null }, check,
 });
-const statement = (id: string): VerifyItem => ({ id, type: "statement", context: null, anchor, sentence: "s", written_via: "token", reason: "", created_at: "" });
+const statement = (id: string): VerifyItem => ({ id, type: "statement", context: null, anchor, sentence: "s", written_via: "token", note: "", set_by: null, created_at: "" });
 const placed = (key: string): ItemMark => ({ key, pages: [{ page: 1, rects: [[0, 0, 10, 10]] }], segments: ["x"], tone: "claim" });
 
 describe("Verify's PDF with every claim marked", () => {

@@ -97,9 +97,9 @@ describe("annotation decorations", () => {
 
 describe("selection menu", () => {
     it("offers what the role allows, and asking the agent only to members", () => {
-        expect(menuKinds({ ...rightsOf("editor"), ask: true })).toEqual(["comment", "claim", "suggest", "ask"]);
-        expect(menuKinds({ ...rightsOf("commenter"), ask: true })).toEqual(["comment", "ask"]);
-        expect(menuKinds({ ...rightsOf("commenter"), ask: false })).toEqual(["comment"]);
+        expect(menuKinds({ ...rightsOf("editor"), ask: true })).toEqual(["comment", "claim", "suggest", "needsEvidence", "ask"]);
+        expect(menuKinds({ ...rightsOf("commenter"), ask: true })).toEqual(["comment", "needsEvidence", "ask"]);
+        expect(menuKinds({ ...rightsOf("commenter"), needsEvidence: false, ask: false })).toEqual(["comment"]);
         expect(menuKinds({ ...rightsOf("viewer"), ask: false })).toEqual([]);
     });
 });

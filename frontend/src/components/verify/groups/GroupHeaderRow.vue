@@ -18,7 +18,7 @@ import SignoffPill from "./SignoffPill.vue";
  * click folds it; hover actions (Sign off for those who may, Export) overlay its end; the others
  * read the sign-off from the spelled-out pill (who and when in its tooltip). `group` null: "Ungrouped".
  * On the panel-header band the track and pill take their tone from the foreground (`--muted` is
- * nearly the band's colour); "Ungrouped" with no claim (only unsupported statements) shows no 0/0.
+ * nearly the band's colour); "Ungrouped" with no claim (only needs-evidence marks) shows no 0/0.
  */
 const props = defineProps<{
     group: ValidationGroup | null;

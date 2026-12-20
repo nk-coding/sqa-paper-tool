@@ -1,5 +1,5 @@
 /**
- * The selection menu: select text → "Comment", "Link claim…", "Suggest edit", "Ask the agent",
+ * The selection menu: select text → "Comment", "Link claim…", "Suggest edit", "Needs evidence", "Ask the agent",
  * as far as the role allows — a Monaco content widget above the selection. Picking a draft kind
  * turns the selection into a draft (range + Yjs sticky positions + quote) that the review margin
  * completes; "Ask the agent" hands the selection to the chat dock. Either way the selection
@@ -29,6 +29,7 @@ const ENTRIES: { kind: MenuKind; right: keyof MenuRights }[] = [
     { kind: "comment", right: "comment" },
     { kind: "claim", right: "claim" },
     { kind: "suggest", right: "suggest" },
+    { kind: "needsEvidence", right: "needsEvidence" },
     { kind: "ask", right: "ask" },
 ];
 

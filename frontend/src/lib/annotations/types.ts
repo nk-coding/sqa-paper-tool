@@ -229,13 +229,17 @@ export interface Claim {
     group_id?: string | null;
 }
 
-/** A literature statement an agent wrote without evidence (Verify queue). */
+/** A passage a member or an agent marked as needing evidence, not yet covered by claims with evidence
+ *  (Verify queue, type `statement`, filter `unsupported`). */
 export interface UnsupportedStatement {
     id: string;
     anchor: Anchor;
     sentence: string;
-    written_via: "token" | "agent";
-    reason: string;
+    /** Why, or what evidence is missing ("" = no note). */
+    note: string;
+    /** Who set it: a member in the browser, an agent token, the project chat. */
+    written_via: "user" | "token" | "agent";
+    set_by: { id: string; display_name: string } | null;
     created_at: string;
 }
 

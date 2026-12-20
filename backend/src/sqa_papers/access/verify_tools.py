@@ -4,7 +4,8 @@
 Registered in the one tool registry of :mod:`.tools` (MCP and REST alike; imported at its end).
 An agent links every sentence it writes that states something about the literature, reads the
 checker's verdicts and the people's review states and notes, fixes rejected or unsupported links and
-asks for a new check. There is deliberately no tool that sets a review state: only people verify
+asks for a new check. It marks passages that still need evidence and removes such marks, as members do
+(``writing.statements``). There is deliberately no tool that sets a review state: only people verify
 (guard ``test_verify_agents_can_read_but_never_set_verified.py``).
 """
 
@@ -80,12 +81,47 @@ def link_evidence(conn, viewer: Viewer, path: str, evidence: list[str], quote: s
     return _project_result(who, _brief_claim(conn, who, claim_id))
 
 
+@tool("mark_needs_evidence", "projects:write",
+      "Mark a passage of a text file as needing evidence: `quote` = its exact text, unique in `path`; "
+      "`note` (optional) = why, or what evidence is missing. It is listed in the Verify queue (filter "
+      "unsupported) until claims with evidence cover it (link_evidence). Nothing is marked automatically: "
+      "mark what you cannot back yet instead of leaving it unlinked. The same passage marked again returns "
+      "the existing mark.")
+def mark_needs_evidence(conn, viewer: Viewer, path: str, quote: str, note: str = "") -> Result:
+    from ..writing import statements
+    from .project_tools.common import text_offset
+
+    _row, who = _project(conn, viewer, "commenter")
+    row, start, end = text_offset(conn, who, path, quote)
+    out = statements.mark(conn, who, file_id=str(row["id"]), start=start, end=end, note=note)
+    return _project_result(who, _brief_mark(out))
+
+
+@tool("remove_needs_evidence", "projects:write",
+      "Remove a needs-evidence mark (`statement` = its id from list_claim_reviews or mark_needs_evidence), "
+      "e.g. when the passage describes your own work and needs no evidence. The text stays. `reason` is "
+      "kept in the audit log.")
+def remove_needs_evidence(conn, viewer: Viewer, statement: str, reason: str = "") -> Result:
+    from ..writing import statements
+
+    _row, who = _project(conn, viewer, "commenter", manuscript=False)
+    statements.remove(conn, who, statement)
+    return _project_result(who, {"statement": statement, "removed": True, "reason": reason})
+
+
+def _brief_mark(mark: dict) -> dict:
+    a = mark.get("anchor") or {}
+    return {"statement": str(mark["id"]), "path": a.get("path"), "sentence": a.get("quote"),
+            "note": mark.get("note") or "", "existing": mark.get("existing", False)}
+
+
 @tool("list_claim_reviews", "projects:read",
       "The Verify queue in reading order: every claim (sentence ↔ evidence) with the people's review "
       "state (unverified | verified | rejected | changed = edited since the review | orphaned = its "
       "sentence was deleted, never counted as verified: reattach_claim or delete_claim) and note, and the "
       "checker's verdict (supports | partly | does_not_support | cannot_judge, decisive evidence), plus "
-      "unsupported statements (literature sentences an agent wrote without evidence). `filter`: open "
+      "passages marked as needing evidence that no claim with evidence covers yet (type statement, with "
+      "the mark's note and who set it). `filter`: open "
       "(default) | unverified | changed | orphaned | rejected | verified | disagrees | unsupported | all; "
       "`ids` limits the items (not the counts) to these claims/statements; `group` (a validation group's id "
       "or name, or 'none' = ungrouped) limits items and counts to one group. Fix rejected "
@@ -112,8 +148,10 @@ def _compact(item: dict) -> dict:
     base = {"type": item["type"], "id": str(item["id"]), "path": a.get("path"), "line": ctx.get("line"),
             "sentence": a.get("quote"), "anchor_state": a.get("state")}
     if item["type"] == "statement":
-        return {**base, "written_via": item.get("written_via"),
-                "hint": "states something about the literature without evidence: link_evidence"}
+        return {**base, "note": item.get("note") or "", "written_via": item.get("written_via"),
+                "set_by": (item.get("set_by") or {}).get("display_name"),
+                "hint": "marked as needing evidence: link_evidence on it, or remove_needs_evidence if it "
+                        "needs none"}
     check = item.get("check") or {}
     # The rationale tells the agent why a link fails; review._check_view already leaves it out
     # where the caller may not see it (confidential evidence, stale results, guests).

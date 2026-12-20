@@ -286,10 +286,14 @@ ROWS: tuple[Row, ...] = (
        tools=["request_claim_check", "list_claim_reviews"],
        routes=["POST /claims/{claim_id}/check", "POST /claims/{claim_id}/verify", "GET /verify",
                "POST /verify/check", "GET /claims/{claim_id}/review/history"]),
+    _r("claims.needs_evidence", "Claims", TOOL,
+       "Mark a passage as needing evidence (selection menu, optional note); remove a mark (Verify, key D)",
+       "Nothing is marked automatically; members and agents set marks and remove them alike.",
+       tools=["mark_needs_evidence", "remove_needs_evidence"],
+       routes=["POST /statements", "DELETE /statements/{statement_id}"]),
     _r("claims.verify", "Claims", NO, "Verify a claim (verified / rejected with a note)",
-       "Only humans verify: agents never set a review state or dismiss an unsupported statement (no tool; "
-       "the routes refuse tokens).",
-       routes=["PUT /claims/{claim_id}/review", "POST /statements/{statement_id}/dismiss"],
+       "Only humans verify: agents never set a review state (no tool; the route refuses tokens).",
+       routes=["PUT /claims/{claim_id}/review"],
        guard="test_verify_agents_can_read_but_never_set_verified.py::"
              "test_tokens_and_guests_are_refused_and_read_the_note"),
     # ── validation groups (ADR 2 §7) ───────────────────────────────────────────────────

@@ -10,7 +10,7 @@ import hashlib
 
 from .. import db
 from ..access.common import AccessError, jsonable
-from . import _ext, claims, latex, statements, suggestions
+from . import _ext, claims, latex, suggestions
 from . import project as P
 from .project import Who
 
@@ -155,14 +155,12 @@ def edit_file(conn, who: Who, path: str, find: str, replace: str, expected_sha25
     row = P.text_file(conn, who.project_id, path=path)
     P.require_writable(row)
     check_version(conn, row, expected_sha256)
-    before = P.read_text(conn, row["id"])
-    start = find_unique(before, find)
+    start = find_unique(P.read_text(conn, row["id"]), find)
     try:
         update_id = _ext.ydocs().apply_edits(conn, str(row["id"]), [(start, start + len(find), replace)],
                                              who.actor(), expect={start: find})
     except ValueError as exc:
         raise AccessError("the file changed meanwhile; read it again", "conflict", 409) from exc
-    statements.record_diff(conn, who, str(row["id"]), before)  # agent sentences → evidence check
     text = P.read_text(conn, row["id"])
     return {"path": row["path"], "file_id": str(row["id"]), "update_id": update_id,
             "line": latex.line_of(text, start), "sha256": text_sha256(text)}
@@ -215,7 +213,6 @@ def edit_files(conn, who: Who, edits: list[dict], expected_sha256: dict[str, str
         except ValueError as exc:
             raise AccessError(f"{path} changed meanwhile; read it again (nothing was changed)",
                               "conflict", 409) from exc
-        statements.record_diff(conn, who, str(row["id"]), item["before"])
         text = P.read_text(conn, row["id"])
         out.append({"path": row["path"], "file_id": str(row["id"]), "update_id": update_id,
                     "edits": len(ranges), "lines": sorted(latex.line_of(text, s) for s, _e, _r in ranges),
@@ -231,15 +228,12 @@ def write_file(conn, who: Who, path: str, content: str, expected_sha256: str | N
     if row is None:
         with _ext.project_errors():
             created = _ext.store().create_text_file(conn, who.project_id, path, content, who.actor())
-        statements.record_diff(conn, who, str(created["id"]), "")
         return {"path": path, "file_id": str(created["id"]), "created": True, "sha256": text_sha256(content)}
     if row["kind"] != "text":
         raise AccessError(f"{path} is not a text file", "invalid", 422)
     P.require_writable(row)
     check_version(conn, row, expected_sha256)
-    before = P.read_text(conn, row["id"])
     update_id = _ext.ydocs().replace_text(conn, str(row["id"]), content, who.actor())
-    statements.record_diff(conn, who, str(row["id"]), before)
     return {"path": path, "file_id": str(row["id"]), "created": False, "changed": update_id is not None,
             "sha256": text_sha256(P.read_text(conn, row["id"]))}
 

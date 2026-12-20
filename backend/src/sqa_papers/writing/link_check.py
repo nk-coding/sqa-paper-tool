@@ -475,10 +475,8 @@ def _announce(project_id: str, claim_ids: list[str]) -> None:
 
 
 def check_project(project_id: str, claim_ids: list[str] | None = None, *, background: bool = True) -> dict:
-    """Check the given claims (always) or every due claim of the project, then classify the
-    sentences agents wrote (``statements``)."""
+    """Check the given claims (always) or every due claim of the project."""
     from ..sources import project_files
-    from . import statements
 
     project_files.snapshot_project(project_id)  # cited project files edited since: new versions follow
     with db.connection() as conn:
@@ -493,8 +491,7 @@ def check_project(project_id: str, claim_ids: list[str] | None = None, *, backgr
     if len(todo) > MAX_PER_RUN:
         with db.connection() as conn:  # the rest: due again at the next sweep
             conn.execute("UPDATE projects SET claims_changed_at = now() WHERE id = %s", (str(project_id),))
-    classified = statements.classify_pending(project_id, background=background)
-    return {"checked": len(done), "remaining": max(0, len(todo) - MAX_PER_RUN), "classified": classified}
+    return {"checked": len(done), "remaining": max(0, len(todo) - MAX_PER_RUN)}
 
 
 def enqueue(project_id: str, claim_ids: list[str] | None = None, conn=None) -> int | None:
@@ -527,8 +524,7 @@ WHERE id = (
     WHERE {_CHANGED} > {_SWEPT}
       AND ({_CHANGED} <= now() - make_interval(secs => %(debounce)s)
            OR coalesce(p.claims_checked_at, p.created_at) <= now() - make_interval(secs => %(max)s))
-      AND (EXISTS (SELECT 1 FROM claims c WHERE c.project_id = p.id AND c.deleted_at IS NULL)
-           OR EXISTS (SELECT 1 FROM written_statements w WHERE w.project_id = p.id AND w.state = 'pending'))
+      AND EXISTS (SELECT 1 FROM claims c WHERE c.project_id = p.id AND c.deleted_at IS NULL)
     ORDER BY {_CHANGED} LIMIT 1 FOR UPDATE SKIP LOCKED)
 RETURNING id
 """

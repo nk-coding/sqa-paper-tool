@@ -1,10 +1,12 @@
 # Comments, suggestions and the review margin
 
 Select text in the editor and a small menu appears above the selection: *Comment*,
-*Link claim…* ([claims](./writing-claims)) and *Suggest edit*, as far as your role allows.
-Commenters may comment; editors may do all three.
+*Link claim…* ([claims](./writing-claims)), *Suggest edit* and *Needs evidence*
+([verifying claims](./verifying-claims#passages-that-need-evidence)), as far as your role allows.
+Commenters may comment and mark passages as needing evidence; editors may do all four. Guests of a
+share link do not mark passages.
 
-The same three are offered on a text selection in the **compiled PDF**. The comment is still
+The same are offered on a text selection in the **compiled PDF**. The comment is still
 placed in the source: the selected words are looked up in the LaTeX around the place the build
 records for them (the build's positions, else SyncTeX). Citations, references and inline math
 between those words are part of the passage, and a group the selection cuts is closed
@@ -62,8 +64,9 @@ moved card to its line.
   so claims and their evidence show once you switch them on (or open a claim, or pick a validation
   group). The choice holds while you stay in the project. Resolved comments are hidden; the eye
   button shows them.
-- **New items**: *Comment*, *Link claim…* and *Suggest edit* in the selection menu open a new
-  card at the selection's line, with the cursor in it (Esc cancels).
+- **New items**: *Comment*, *Link claim…*, *Suggest edit* and *Needs evidence* in the selection menu
+  open a new card at the selection's line, with the cursor in it (Esc cancels). A needs-evidence mark
+  takes an optional note and then shows in Verify, not in the margin.
 - **Orphaned** items of the file — their text is gone — are pinned at the top as
   *Orphaned (n)* with their original quote and *Re-attach* (see
   [Orphaned claims](./writing-claims#orphaned-claims)).

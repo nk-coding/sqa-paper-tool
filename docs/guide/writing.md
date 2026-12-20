@@ -291,7 +291,7 @@ While the window is open, the editor uses the whole width and the layout switch 
 - **Ctrl+Alt+Enter** (or the `›` in the gutter) marks the cursor's line in the window and scrolls
   there; the selected comment, claim or suggestion and the draft being written are marked too;
 - a **double-click** in the window opens the source at that place in the editor tab;
-- a **text selection** in the window offers *Comment*, *Link claim* and *Suggest edit*; the draft
+- a **text selection** in the window offers *Comment*, *Link claim*, *Suggest edit* and *Needs evidence*; the draft
   opens in the editor tab's review margin, where you finish it.
 
 With several editor tabs of the project open, the window works with the one you used last.

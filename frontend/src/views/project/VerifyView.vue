@@ -7,7 +7,7 @@
  * selecting it: the manuscript's coverage, ADR 9)
  * with the people's state and the checker's verdict, right the evidence
  * with its page and the passage highlighted. Keys: V verify, R reject (+ note), S or → skip, ← back,
- * E open in the editor, A add evidence, D dismiss an unsupported statement, G move to a validation
+ * E open in the editor, A add evidence, D remove a needs-evidence mark, G move to a validation
  * group. Above the queue the group bar (ADR 2 §11): the group switch, "group by group" with header
  * rows (sign off, export), "Groups…"; Ctrl/⌘- and Shift-click select several claims for G.
  */
@@ -27,6 +27,7 @@ import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
 import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
 import { reattachInEditor } from "@/components/editor/annotations/reattachInEditor";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
+import MarkDetails from "@/components/verify/MarkDetails.vue";
 import QueueList from "@/components/verify/QueueList.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
@@ -129,7 +130,7 @@ const ACTIONS: Record<VerifyAction, () => void> = {
     prev: () => q.go(-1),
     editor: openEditor,
     add: () => canReview.value && (picking.value = true),
-    dismiss: () => canReview.value && void q.dismiss(),
+    removeMark: () => canReview.value && void q.removeMark(),
     group: () => vg.canManage.value && g.targets.value.length > 0 && (g.assigning.value = true),
 };
 
@@ -230,10 +231,7 @@ function attached(address: string) {
                                 @item-click="markClicked"
                             />
                             <div class="shrink-0 space-y-3" :class="pdfShown && 'max-h-[40%] overflow-auto'" data-verify-details>
-                                <div v-if="q.current.value.type === 'statement'" class="rounded-md bg-accent-amber/10 px-3 py-2 text-xs" data-verify-statement>
-                                    <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
-                                    <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
-                                </div>
+                                <MarkDetails v-if="q.current.value.type === 'statement'" :item="q.current.value" hint class="text-xs" />
                                 <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
                                     <DraftCard :draft="sentencePane.draft" :a="a" />
                                 </div>
@@ -252,7 +250,7 @@ function attached(address: string) {
                                 <Button size="xs" :disabled="q.busy.value" data-verify-action="verify" @click="ACTIONS.verify()"><Check />{{ t("annotations.verification.verify") }}<kbd class="ml-1 opacity-70">V</kbd></Button>
                                 <Button size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="reject" @click="ACTIONS.reject()"><X />{{ t("annotations.verification.reject") }}<kbd class="ml-1 opacity-70">R</kbd></Button>
                             </template>
-                            <Button v-else size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="dismiss" @click="ACTIONS.dismiss()">{{ t("annotations.verify.dismiss") }}<kbd class="ml-1 opacity-70">D</kbd></Button>
+                            <Button v-else size="xs" variant="outline" :disabled="q.busy.value" data-verify-action="remove-mark" @click="ACTIONS.removeMark()">{{ t("annotations.verify.removeMark") }}<kbd class="ml-1 opacity-70">D</kbd></Button>
                             <Button size="xs" variant="ghost" data-verify-action="skip" @click="ACTIONS.skip()"><SkipForward />{{ t("annotations.verify.skip") }}<kbd class="ml-1 opacity-70">S</kbd></Button>
                             <Button size="xs" variant="ghost" data-verify-action="add" @click="ACTIONS.add()"><Plus />{{ t("annotations.verify.addEvidence") }}<kbd class="ml-1 opacity-70">A</kbd></Button>
                             <AssignGroupPopover

@@ -16,7 +16,7 @@ import { useChatDock } from "@/components/chat/useChatDock";
 import { i18n } from "@/i18n";
 import { entryPos, orderedEntries, stepEntry } from "@/lib/annotations/marginNav";
 import { hoverMarkdown, REVIEW_COMMANDS } from "@/lib/annotations/review";
-import { rightsOf } from "@/lib/annotations/roles";
+import { guestRights, rightsOf } from "@/lib/annotations/roles";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import { toMonacoRange } from "./editor/decorations";
 import { itemHovers, registerHoverCommands } from "./editor/hover";
@@ -97,7 +97,7 @@ export const annotationContribution: EditorContribution = (args) => {
     const detach = store.attach(ctx);
     const t = i18n.global.t;
     const rights = () => {
-        const r = rightsOf(ctx.role.value);
+        const r = guestRights(rightsOf(ctx.role.value), !!ctx.shareToken);
         // A generated file (read-only for everybody) takes comments and claims, not edits.
         const own = readOnly && file.generated ? { ...r, suggest: false, decide: false } : r;
         // The project chat is for members; share-link guests have none.

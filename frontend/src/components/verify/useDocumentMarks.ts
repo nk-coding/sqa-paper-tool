@@ -1,6 +1,6 @@
 /**
  * Verify's PDF with "Mark all claims" on (ADR 9): every item the queue lists marked in the manuscript, a
- * claim in its marker state's colour (as its pill in the queue), an unsupported statement amber with
+ * claim in its marker state's colour (as its pill in the queue), a needs-evidence mark amber with
  * a dashed underline; text without a claim stays plain, so gaps show by eye. Placed like the
  * editor's PDF rail (ADR 5): exact from the build's positions, else SyncTeX and the file's text
  * (usePdfPlaces.ts). Loads nothing until the view is shown (`enabled`).
@@ -13,7 +13,7 @@ import { useItemMarks, usePdfSources } from "@/components/editor/pdf/usePdfPlace
 import { MARKER_STATES, markerLook, markerState, type MarkerState } from "@/lib/annotations/review";
 import type { VerifyItem } from "@/lib/annotations/types";
 
-/** An unsupported statement's colour: its queue badge's. */
+/** A needs-evidence mark's colour: its queue badge's. */
 export const STATEMENT_COLOR = "var(--accent-amber)";
 
 /** The colour and look of each placed item's mark (`raw`: the marks by item id, in any order). */

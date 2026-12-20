@@ -94,7 +94,7 @@ def _writing(client, pid: str, cited: str) -> dict:
 
 def _side_rows(pid: str, user_id: str, papers: dict, writing: dict) -> None:
     """Rows without a handy route here: a chat with a turn, messages and sources, a report shared with the
-    owner, a build with its PDF, a build target, a git push, a written statement, a mention, an editor."""
+    owner, a build with its PDF, a build target, a git push, a needs-evidence mark, a mention, an editor."""
     paper = str(papers["open"]["id"])
     with db.connection() as conn:
         chat = conn.execute("INSERT INTO chats (owner_id, project_id, title, paper_ids) VALUES (%s, %s,"
@@ -118,8 +118,8 @@ def _side_rows(pid: str, user_id: str, papers: dict, writing: dict) -> None:
                      " VALUES (%s, NULL, %s, %s)", (pid, "a" * 40, user_id))
         anchor = conn.execute("SELECT anchor_id FROM claims WHERE id = %s",
                               (writing["claims"][CLAIMED],)).fetchone()["anchor_id"]
-        conn.execute("INSERT INTO written_statements (project_id, anchor_id, written_via, user_id) VALUES"
-                     " (%s, %s, 'agent', %s)", (pid, anchor, user_id))
+        conn.execute("INSERT INTO written_statements (project_id, anchor_id, written_via, user_id, note)"
+                     " VALUES (%s, %s, 'user', %s, 'Which study?')", (pid, anchor, user_id))
         comment = conn.execute("SELECT id FROM comments WHERE thread_id = %s ORDER BY created_at LIMIT 1",
                                (writing["thread"],)).fetchone()["id"]
         conn.execute("INSERT INTO comment_mentions (comment_id, user_id) VALUES (%s, %s)", (comment, user_id))

@@ -104,7 +104,7 @@ export function queuePlace(item: Pick<VerifyItem, "anchor" | "context">, t: Tran
     return `${item.anchor.path ?? "?"}:${item.context?.line ?? "–"}`;
 }
 
-export type VerifyAction = "verify" | "reject" | "skip" | "prev" | "next" | "editor" | "add" | "dismiss" | "group";
+export type VerifyAction = "verify" | "reject" | "skip" | "prev" | "next" | "editor" | "add" | "removeMark" | "group";
 
 /** Keyboard of the Verify mode (no modifiers; ignored while typing in a field). */
 export function keyAction(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): VerifyAction | null {
@@ -117,7 +117,7 @@ export function keyAction(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" |
         case "ArrowLeft": case "k": return "prev";
         case "e": return "editor";
         case "a": return "add";
-        case "d": return "dismiss";
+        case "d": return "removeMark";
         case "g": return "group";
         default: return null;
     }

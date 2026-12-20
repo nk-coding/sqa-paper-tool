@@ -108,7 +108,7 @@ export function itemTarget(
     };
 }
 
-const DRAFT_TONE: Record<DraftKind, MarkTone> = { comment: "thread", claim: "claim", suggest: "suggestion" };
+const DRAFT_TONE: Record<DraftKind, MarkTone> = { comment: "thread", claim: "claim", suggest: "suggestion", needsEvidence: "thread" };
 /** One nonce per draft (negative, never a focus nonce): a draft scrolls the PDF once. */
 const draftNonces = new WeakMap<object, number>();
 let lastDraftNonce = -1_000_000_000;

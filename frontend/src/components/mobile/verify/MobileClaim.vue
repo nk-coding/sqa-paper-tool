@@ -4,7 +4,7 @@
  * **Claim** (the sentence in its source, the people's state and the checker's verdict with its
  * rationale), its **Evidence** (the cited pages, passages highlighted) and the manuscript **PDF** at the
  * sentence (a selection there drafts a comment, claim or suggestion, as on the desktop). Below, the
- * decisions: Verify, Reject (with a note), Skip; "No evidence needed" for an agent's statement. Adding
+ * decisions: Verify, Reject (with a note), Skip; "Remove mark" for a passage marked as needing evidence. Adding
  * evidence, groups and re-attaching a claim whose sentence is gone stay on the desktop. The switch and the
  * decisions are drawn as on the desktop, small (a 28 px switch, 28 px buttons) in 44 px bands; their tap
  * targets stay 44 px (the `.phone` hit area, index.css).
@@ -17,6 +17,7 @@ import Segmented from "@/components/editor/shell/Segmented.vue";
 import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
 import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
+import MarkDetails from "@/components/verify/MarkDetails.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import type { useVerifyQueue } from "@/components/verify/useVerifyQueue";
 import MobileBand from "../MobileBand.vue";
@@ -63,9 +64,7 @@ const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a
             <EvidencePane :item="item" @open="openEvidence" />
         </div>
         <div v-else class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-            <div v-if="item.type === 'statement'" class="rounded-md bg-accent-amber/10 px-3 py-2 text-sm" data-verify-statement>
-                <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
-            </div>
+            <MarkDetails v-if="item.type === 'statement'" :item="item" class="text-sm" />
             <SentencePane ref="pane" :item="item" :view="tab === 'pdf' ? 'pdf' : 'source'" :project-id="a.ctx.projectId" @notice="notice" />
             <p v-if="pdfNotice" class="text-xs text-muted-foreground">{{ pdfNotice }}</p>
             <div v-if="pane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
@@ -85,7 +84,7 @@ const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a
                     <Button size="xs" :class="SMALL" :disabled="q.busy.value" data-verify-action="verify" @click="q.review('verified')"><Check />{{ t("annotations.verification.verify") }}</Button>
                     <Button variant="outline" size="xs" :class="SMALL" :disabled="q.busy.value" data-verify-action="reject" @click="reject"><X />{{ t("annotations.verification.reject") }}</Button>
                 </template>
-                <Button v-else-if="!claim" variant="outline" size="sm" :disabled="q.busy.value" data-verify-action="dismiss" @click="q.dismiss()">{{ t("annotations.verify.dismiss") }}</Button>
+                <Button v-else-if="!claim" variant="outline" size="sm" :disabled="q.busy.value" data-verify-action="remove-mark" @click="q.removeMark()">{{ t("annotations.verify.removeMark") }}</Button>
             </template>
             <Button variant="ghost" size="xs" :class="[SMALL, 'ml-auto']" data-verify-action="skip" @click="q.go(1)"><SkipForward />{{ t("annotations.verify.skip") }}</Button>
         </div>

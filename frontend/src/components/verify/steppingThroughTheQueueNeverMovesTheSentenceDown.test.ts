@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 /** In Verify's middle column the sentence (and its PDF) comes first: nothing that appears for some
- *  items only (the statement note, drafts, errors) stands above it, so stepping through the queue
+ *  items only (a needs-evidence mark's note, drafts, errors) stands above it, so stepping through the queue
  *  never moves the PDF; the context line above it stays one line whatever the path. */
 const { readFileSync } = (globalThis as unknown as {
     process: { getBuiltinModule(id: "node:fs"): { readFileSync(path: string, encoding: "utf8"): string } };
@@ -16,7 +16,7 @@ describe("stepping through the queue never moves the sentence down", () => {
         const body = view.slice(view.indexOf("data-verify-current"));
         const above = body.slice(body.indexOf("gap-3 p-3"), body.indexOf("<SentencePane"));
         expect(above.replace(/<!--[\s\S]*?-->/g, "")).not.toMatch(/<[a-zA-Z]/);
-        expect(body.indexOf("data-verify-statement")).toBeGreaterThan(body.indexOf("data-verify-details"));
+        expect(body.indexOf("<MarkDetails")).toBeGreaterThan(body.indexOf("data-verify-details"));
     });
 
     it("keeps the context line above the PDF on one line", () => {

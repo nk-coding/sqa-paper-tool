@@ -5,6 +5,8 @@
   (ADR 3 §7): shown with the name, never current. Nobody's name is put under a decision they did not make.
 - Work that was running when the archive was made has no job any more: a running build ends as
   ``error``, a running chat turn as ``cancelled``, an analysis that had not finished as ``failed``.
+- A hook may drop a row (``None``): a ``written_statements`` row of an archive made before migration 038
+  (it has a ``state``) was recorded automatically, and those are gone (docs/develop/claim-verification.md).
 """
 
 from __future__ import annotations
@@ -45,9 +47,14 @@ def _unfinished(column: str, running: tuple[str, ...], end: str, extra: dict | N
     return hook
 
 
-HOOKS: dict[str, Callable[[dict, object], dict]] = {
+def _statements(row: dict, _people) -> dict | None:
+    return None if "state" in row else row
+
+
+HOOKS: dict[str, Callable[[dict, object], dict | None]] = {
     "claims": _claims,
     "validation_groups": _groups,
+    "written_statements": _statements,
     "project_builds": _unfinished("status", ("running",), "error"),
     "chat_turns": _unfinished("status", ("running",), "cancelled"),
     "paper_files": _unfinished("status", ("queued", "processing"), "failed",

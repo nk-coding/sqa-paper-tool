@@ -1,5 +1,5 @@
 // Guard: a text selection in the Verify view's manuscript PDF offers comment / link claim / suggest
-// edit like the editor's PDF. The selection is placed in the LaTeX source the same way (SyncTeX, the
+// edit / needs evidence like the editor's PDF. The selection is placed in the LaTeX source the same way (SyncTeX, the
 // selected words) without opening the editor: the source is the open editor's text or the server's.
 // The draft's form opens in the Verify view; the review margin stays as it was.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,7 +49,7 @@ describe("a comment on the Verify PDF", () => {
 
     it("is drafted on its source passage read from the server, its form in the Verify view", async () => {
         const { drafts, fetched, flash } = setup("commenter");
-        expect(drafts.kinds.value).toEqual(["comment"]); // a commenter: no claims, no edits
+        expect(drafts.kinds.value).toEqual(["comment", "needsEvidence"]); // a commenter: no claims, no edits
         expect(await drafts.start("comment", SELECTION)).toBe(true);
         expect(flash).not.toHaveBeenCalled();
         expect(fetched).toHaveBeenCalledWith("/raw/f1?v=v7", { credentials: "include" });
@@ -67,7 +67,7 @@ describe("a comment on the Verify PDF", () => {
         const ytext = doc.getText("t");
         ytext.insert(0, TEXT);
         const { drafts, fetched } = setup("editor", ytext);
-        expect(drafts.kinds.value).toEqual(["comment", "claim", "suggest"]);
+        expect(drafts.kinds.value).toEqual(["comment", "claim", "suggest", "needsEvidence"]);
         await drafts.start("suggest", SELECTION);
         expect(fetched).not.toHaveBeenCalled();
         expect(useAnnotationsStore().draft?.range.rel_start).toBeTruthy();

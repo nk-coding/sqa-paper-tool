@@ -1,6 +1,6 @@
 /**
  * State of the Verify mode (docs/guide/verifying-claims.md): the project's queue of claims and
- * unsupported statements in reading order, the filter, the current item and what can be done to it.
+ * passages marked as needing evidence in reading order, the filter, the current item and what can be done to it.
  * Decisions go to the server and update the item in place, then the view moves on to the next item
  * the filter still lists. Project events (`claims`) update the items they name in place (a burst
  * in one request, lib/annotations/verifyQueueUpdates.ts) or reload the queue, keeping the current item.
@@ -150,10 +150,11 @@ export function useVerifyQueue(start: QueueStart = {}) {
         refresh(item.id); // counts and progress; after a 409 `moved` the claim as it is now
     }
 
-    async function dismiss(): Promise<void> {
+    /** Remove the current needs-evidence mark (the text stays). */
+    async function removeMark(): Promise<void> {
         const item = current.value;
         if (!item || item.type !== "statement") return;
-        if (await guarded(() => api().verify.dismissStatement(item.id))) {
+        if (await guarded(() => api().verify.removeMark(item.id))) {
             advance();
             refresh(item.id);
         }
@@ -187,5 +188,5 @@ export function useVerifyQueue(start: QueueStart = {}) {
     }
 
     void load();
-    return { a, queue, filter, currentId, scope, arrange, items, index, current, counts, done, error, busy, loading, load, go, advance, review, dismiss, addEvidence, checkNow };
+    return { a, queue, filter, currentId, scope, arrange, items, index, current, counts, done, error, busy, loading, load, go, advance, review, removeMark, addEvidence, checkNow };
 }

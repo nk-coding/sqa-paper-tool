@@ -1,4 +1,4 @@
-"""The Verify queue: every claim (sentence ↔ evidence link) and every unsupported statement of the
+"""The Verify queue: every claim (sentence ↔ evidence link) and every uncovered needs-evidence mark of the
 project in reading order (``doc_order``), each with a few source lines around its sentence, plus
 counts and progress. The Verify mode, the ``list_claim_reviews`` agent tool and its filters share it.
 """
@@ -90,7 +90,7 @@ def _evidence_only(item: dict) -> bool:
 
 
 def in_group(item: dict, group: str) -> bool:
-    """``group``: a group id, or ``none`` (ungrouped claims and the unsupported statements)."""
+    """``group``: a group id, or ``none`` (ungrouped claims and the needs-evidence marks)."""
     gid = item.get("group_id") if item["type"] == "claim" else None
     return str(gid) == group if group != "none" else gid is None
 
@@ -98,10 +98,10 @@ def in_group(item: dict, group: str) -> bool:
 def queue(conn, project_id: str, *, external: bool = False, guest: bool | None = None, flt: str = "all",
           path: str | None = None, ids: list[str] | None = None, group: str | None = None) -> dict:
     """``{items, counts}``; items are claims (``type: claim``, in the caller's claim view: ``external``,
-    ``guest`` as for ``claims.list_claims``) and unsupported statements. ``ids`` limits the items
-    (not the counts, which stay exact) to these claims and statements: the Verify mode updates the
-    items an event names instead of reloading the queue. ``path`` and ``group`` (a validation group id
-    or ``none``) limit items and counts alike."""
+    ``guest`` as for ``claims.list_claims``) and uncovered needs-evidence marks (``statement``). ``ids``
+    limits the items (not the counts, which stay exact) to these claims and statements: the Verify mode
+    updates the items an event names instead of reloading the queue. ``path`` and ``group`` (a validation
+    group id or ``none``) limit items and counts alike."""
     rows = [{**c, "type": "claim"}
             for c in claims.list_claims(conn, project_id, external=external, guest=guest)]
     rows += [{**s, "type": "statement"} for s in statements.unsupported(conn, project_id)]

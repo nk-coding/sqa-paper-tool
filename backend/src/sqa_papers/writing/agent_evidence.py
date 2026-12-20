@@ -3,9 +3,7 @@
 The agent never writes text directly, so it cannot link a sentence that does not exist yet. It names
 the evidence per sentence of its replacement (``[{sentence, address}]``, stored on the suggestion);
 when a person accepts the suggestion, each sentence becomes a claim with that evidence, attributed
-to the agent (``created_via`` / ``added_via`` = ``agent``, ``created_by`` = the chat's owner). The
-accepted text is also recorded as agent-written (``statements.record``) so literature statements
-the agent left without evidence show up as unsupported.
+to the agent (``created_via`` / ``added_via`` = ``agent``, ``created_by`` = the chat's owner).
 """
 
 from __future__ import annotations
@@ -14,7 +12,7 @@ import logging
 
 from ..access.common import AccessError
 from ..sources.address import is_source_address
-from . import claims, statements
+from . import claims
 from .project import Who
 
 log = logging.getLogger(__name__)
@@ -45,12 +43,11 @@ def _agent(who: Who, row: dict) -> Who:
 
 
 def on_accept(conn, who: Who, row: dict, file_id: str, start: int) -> int:
-    """Link the accepted suggestion's evidence and record its sentences; returns the links made."""
+    """Link the accepted suggestion's evidence; returns the links made."""
     if row.get("author_kind") != "agent":
         return 0
     agent = _agent(who, row)
     replacement = row.get("replacement") or ""
-    statements.record(conn, agent, file_id, [(start, start + len(replacement))])
     made = 0
     for link in row.get("evidence") or []:
         at = replacement.find(link.get("sentence") or "")

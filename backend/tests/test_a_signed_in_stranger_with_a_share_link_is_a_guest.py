@@ -3,9 +3,9 @@ share link, or is anonymous. A signed-in account that is not a member of the pro
 its share tokens is a guest of that link: for viewer, commenter and editor links it gets exactly what an
 anonymous guest of the same link gets — no confidential source, paper, evidence text, verdict,
 bibliography entry or agent rationale, no validation report, none of the uncapped internal checks, and
-it never verifies, dismisses, signs off or manages groups. Its account stays the author of what it
-writes (``origin`` ``guest`` with ``user_id`` and ``share_link_id``). A member who also sends a share
-token keeps the membership role and the member view."""
+it never verifies, sets or removes needs-evidence marks, signs off or manages groups. Its account stays
+the author of what it writes (``origin`` ``guest`` with ``user_id`` and ``share_link_id``). A member who
+also sends a share token keeps the membership role and the member view."""
 # ruff: noqa: F811
 
 import io
@@ -139,8 +139,11 @@ def test_a_signed_in_stranger_gets_no_internal_checks_and_never_verifies(app, fa
         assert _same(anon, stranger, "POST", base + path).status_code == 403, path
     review = _same(anon, stranger, "PUT", f"{base}/claims/{cid}/review", json={"state": "verified"})
     assert review.status_code == 403
-    gone = _same(anon, stranger, "POST", f"{base}/statements/{uuid.uuid4()}/dismiss")
-    assert gone.status_code == 403
+    gone = _same(anon, stranger, "DELETE", f"{base}/statements/{uuid.uuid4()}")
+    assert gone.status_code == 403  # nor set or remove a needs-evidence mark
+    marked = _same(anon, stranger, "POST", f"{base}/statements", json={"file_id": str(uuid.uuid4()),
+                                                                        "start": 0, "end": 5})
+    assert marked.status_code == 403
     with db.connection() as conn:
         state = conn.execute("SELECT review_state FROM claims WHERE id = %s", (cid,)).fetchone()
     assert (state["review_state"] or "unverified") == "unverified"

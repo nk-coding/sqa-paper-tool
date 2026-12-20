@@ -66,14 +66,13 @@ CASES = {
         extract.markdown_blocks("# " + "# " * 150_000 + "a")
         extract.markdown_blocks("# a" + " " * 300_000 + "b")
     """,
-    "a tex file with long whitespace runs after section, caption, usepackage and newcommand": """
+    "a tex file with long whitespace runs after section, usepackage and newcommand": """
         from sqa_papers.builds import texscan
         from sqa_papers.writing import citing, latex, outline
-        names = ("section", "caption", "usepackage", "newcommand")
+        names = ("section", "usepackage", "newcommand")
         runs = {c: "\\\\" + c + " " * 300_000 + "x" for c in names}
         start()
         outline.outline({"main.tex": runs["section"]}, "main.tex")
-        latex.float_parts(runs["caption"])
         citing.loads_csquotes(runs["usepackage"])
         texscan.user_macros([runs["newcommand"]])
         latex.strip_cites("a" + " " * 300_000 + "b")

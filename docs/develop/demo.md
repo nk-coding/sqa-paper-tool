@@ -77,8 +77,9 @@ spell check English with a project dictionary, auto-compile on.
   figure of the papers (one to the confidential report). Reviews: verified (several reviewers),
   rejected with a note, unverified, and one *changed since review* (the sentence was edited after
   it was verified). The agent token linked one with `link_evidence` and cited Pynguin with
-  `cite_item`; it also wrote a sentence about prior work without evidence, so the Verify queue
-  lists **unsupported statements** (bob dismissed one that needs no evidence). Cites without a
+  `cite_item`; it also wrote a sentence about prior work it has no evidence for and marked it as
+  **needing evidence** (with a note), and bob marked an introduction sentence the same way from the
+  selection menu, so the Verify queue lists them under *Unsupported*. Cites without a
   claim appear as *unlinked citations*. The checker runs on the mock model, so its verdicts are
   word-overlap placeholders.
 - **More claims** (section `claims_rich`, after `claims`): 15 more, so the Verify queue holds 23
@@ -97,8 +98,8 @@ spell check English with a project dictionary, auto-compile on.
     irrelevant figure among the evidence; a wrong number, 215 instead of 251), unverified; two
     more *changed since review* (alice reworded one, the agent added evidence to the other) and
     one **orphaned** (alice deleted its verified sentence: listed last, without location).
-  - *Unsupported statements*: the agent tokens wrote three sentences about prior work without
-    evidence (introduction, approach, evaluation); alice dismissed the one in the approach.
+  - *Needs evidence*: the agent token marked three uncited sentences about prior work
+    (introduction, approach, evaluation) with notes; alice removed the mark in the approach.
   - Not covered: claims made by the project chat (the mock model never proposes edits) and by
     share-link guests (the seed keeps no share-link secret).
 - **Validation groups** (section `groups`, after `claims_rich`): five groups in order, every claim
@@ -182,7 +183,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       raw log, word count; *Compile target* lists `drafts/internal-report.tex`; SyncTeX both ways.
 - [ ] **Verify claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*;
       keys V / R / S / E / A / D; *LaTeX | PDF* switch.
-  - [ ] *All* lists 23 claims and 5 unsupported statements in reading order; the progress reads
+  - [ ] *All* lists 23 claims and 4 passages marked as needing evidence (note and who marked it
+        under the sentence) in reading order; the progress reads
         *10 of 23 verified* (*11 of 23* once the `groups` section ran).
   - [ ] Claims with three evidence items: *Generators based on \acp{LLM} promise…* (two papers,
         sentence + figure), *LIBRO injects each generated test…* (equation, sentence, figure),
@@ -203,7 +205,7 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] *Group by group* (list-tree button): header rows *RQ1 Coverage numbers* 3/6, *RQ2 Correctness
         and readability* 2/7, *Related work: tool facts* 3/3 *Signed off*, *Bug reproduction* 1/3,
         *Threats to validity* 1/2 *Changed since sign-off*, then *Ungrouped* (two claims and the
-        unsupported statements); click a header to fold it.
+        needs-evidence marks); click a header to fold it.
   - [ ] Hover a header → *Sign off*: *RQ2* lists the five blocking claims and cannot be signed;
         *tool facts* shows alice's note, *Revoke sign-off* and the history; *Threats to validity*
         names the reworded claim that blocks a new sign-off. As `bob` (commenter) the dialog only

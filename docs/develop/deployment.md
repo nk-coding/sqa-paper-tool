@@ -273,7 +273,7 @@ GROBID was unreachable (`ready`, but [partial](./ingest#a-partial-analysis): no 
 with `sqa-papers reanalyse <paper> --wait`, all of them with `sqa-papers reanalyse --partial`
 ([Ingest → Re-analysing a file](./ingest#re-analysing-a-file)); claim evidence follows its sentences, and
 the command prints what moved and what was lost. Short background
-calls (claim checker, statement classifier, figure descriptions) switch thinking off with both
+calls (claim checker, figure descriptions) switch thinking off with both
 template dialects (`enable_thinking: false` for Qwen 3.x, `reasoning_effort: "off"` for Qwen 4,
 which refuses the former next to its default effort) and retry the proxy's 502/503/504 ("no
 upstream inference server is reachable") three times (2, 5, 10 s).

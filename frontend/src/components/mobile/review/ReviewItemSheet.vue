@@ -68,7 +68,7 @@ function leave() {
 }
 watch(() => route.path, leave);
 
-const KIND_TITLE = { comment: "mobile.review.newComment", claim: "mobile.review.newClaim", suggest: "mobile.review.newSuggestion" } as const;
+const KIND_TITLE = { comment: "mobile.review.newComment", claim: "mobile.review.newClaim", suggest: "mobile.review.newSuggestion", needsEvidence: "mobile.review.newNeedsEvidence" } as const;
 const path = computed(() => (entry.value ? a.pathOf(entry.value.item.anchor.file_id) || entry.value.item.anchor.path || "" : ""));
 const title = computed(() => {
     if (store.draft) return t(KIND_TITLE[store.draft.kind]);

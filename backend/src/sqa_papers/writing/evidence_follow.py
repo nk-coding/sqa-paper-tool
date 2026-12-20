@@ -294,7 +294,7 @@ def _rename_checks(conn, ref: str, report: list[dict]) -> None:
 
 def _rename_suggestions(conn, ref: str, suggested: list[dict], units: dict[str, Cited], found: dict) -> None:
     """A suggestion links its evidence when accepted: an address whose sentence is gone becomes a lost
-    address, which accepting skips (the sentence then shows as an unsupported statement)."""
+    address, which accepting skips (the sentence is then left without that evidence)."""
     addresses = {f"{ref}#{k}": f"{ref}#{found[u].key}" if found[u] else f"{ref}#{LOST}{k}"
                  for k, u in units.items()}
     for row in suggested:

@@ -55,34 +55,42 @@ When a claim cites data (a CSV, JSON or log source) and its sentence states numb
 Below the rationale it lists the numbers *not in the cited data* (in red) and those *found*; a
 missing number holds the verdict at *partly supports* at best.
 
-The checker also reads the sentences agents wrote: a sentence that reads like a statement about
-other work but has no evidence is listed as an **unsupported statement**.
+## Passages that need evidence
+
+To flag a statement nobody has backed yet, select it in the editor and pick **Needs evidence** in the
+selection menu; add a note if you like (why, or what source is missing). Agents mark passages the same
+way. Nothing is marked automatically. A marked passage is listed in Verify (amber, filter
+*Unsupported*) with its note and who marked it, until claims with evidence cover it — together at
+least half of it, and every `\cite` in it inside one of them. If it needs no evidence after all (it
+describes your own work, say), **Remove mark** (D) in Verify; agents may remove marks too. Removing a
+mark never changes the text.
 
 ## Verify mode
 
 **Verify claims** in the project rail (the list-with-checkmarks icon) opens the queue: every claim
-and unsupported statement in reading order (the main file from the top, `\input` files where they
+and every passage marked as needing evidence in reading order (the main file from the top, `\input` files where they
 are included).
 
 - **Left**: the queue with a filter — *To verify* (unverified, changed or text deleted), *Unverified*,
   *Changed*, *Text deleted*, *Rejected*, *Verified*, *Checker disagrees*, *Unsupported* (no evidence,
-  plus the unsupported statements), *All* — and the progress (*12 of 40 verified*).
+  plus the passages marked as needing evidence), *All* — and the progress (*12 of 40 verified*).
 - **Middle**: the sentence in its source, a few lines around it with the sentence marked, file and
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
   *Source | PDF* in the pane's header shows the sentence in the compiled manuscript instead and
   follows the queue as you walk it; the choice is remembered in this browser.
-  The PDF takes the pane's whole free height; the claim's details (for an unsupported statement, its
-  note) sit in a strip below it (at most two fifths of the pane, scrolling on its own), so the PDF
+  The PDF takes the pane's whole free height; the claim's details (for a passage marked as needing evidence,
+  its note and who marked it) sit in a strip below it (at most two fifths of the pane, scrolling on its own), so the PDF
   stays in place as you step through the queue.
   When the PDF cannot show the sentence (no build yet, or its file is not part of the PDF), the
   source is shown with a note saying why.
-  Select words in that PDF to **comment** on them (editors may also *Link claim* or *Suggest edit*),
+  Select words in that PDF to **comment** on them or mark them as **needing evidence** (editors may
+  also *Link claim* or *Suggest edit*),
   as in the editor's PDF: the form opens right under the sentence, so you stay on the claim; the
   comment is anchored on the LaTeX source of the words and shows in the editor's review margin.
   **Mark all claims**, the switch above the PDF (on by default, remembered in this browser), is for
   seeing **where claims are missing**: every sentence the queue lists is marked in the colour of its state, as its pill in the queue (verified green,
-  unverified grey, changed blue, rejected red, checker disagrees amber; an unsupported statement amber
-  with a dashed underline), the current one ringed. Text without a claim stays plain. Switch it off
+  unverified grey, changed blue, rejected red, checker disagrees amber; a passage marked as needing
+  evidence amber with a dashed underline), the current one ringed. Text without a claim stays plain. Switch it off
   to see only the current sentence marked. The line above the page names each
   colour (point at its icon) with its count, and how many listed items this PDF does not show
   (written after the build, text deleted, or in a file it does not typeset). Click a mark to select
@@ -107,7 +115,7 @@ Keys (not while typing in a field):
 | ← | back |
 | E | open the sentence in the editor: selected there, its card focused in the review margin, marked in the PDF |
 | A | add evidence: search the project's papers and pick an item, or (tab *Sources*) select a span of a source |
-| D | (unsupported statement) dismiss: it needs no evidence |
+| D | (passage marked as needing evidence) remove the mark: it needs no evidence |
 | G | move the claim (or the selected claims) to a validation group |
 
 Rejecting is not the end: the note is visible to agents (`list_claim_reviews`), so an agent can

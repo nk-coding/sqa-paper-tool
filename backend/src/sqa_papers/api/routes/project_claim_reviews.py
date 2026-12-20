@@ -3,7 +3,8 @@ verdict on a claim (``PUT …/claims/{id}/review``: signed-in members ≥ commen
 tokens, share-link guests or the project chat agent), the link checker on demand (internal: members
 only, it may read confidential papers; ``hourly_limits.USER_MODEL_CALLS_PER_HOUR`` per user), queueing
 a sweep (commenters; a share link's holders together at most ``hourly_limits.LINK_CHECKS_PER_HOUR``
-an hour, ADR 3 §10) and dismissing unsupported statements (people only).
+an hour, ADR 3 §10) and "needs evidence" marks (``writing.statements``): members ≥ commenter and agent
+tokens set and remove them, share-link guests do neither.
 
 External callers read the queue with their claim view (``claims.views``): share-link guests without
 confidential evidence, item text or checker rationale; agent tokens with all evidence, text only of
@@ -19,10 +20,14 @@ from pydantic import BaseModel, Field
 from ... import db, hourly_limits, llm_usage
 from ...api.errors import api_error
 from ...writing import claims, link_check, review, statements, verify_queue
-from ...writing.deps import COMMENTER, VIEWER, access_errors
+from ...writing.deps import COMMENTER, VIEWER, Range, access_errors
 from ...writing.project import Who
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["writing"])
+
+
+class MarkBody(Range):
+    note: str = Field(default="", max_length=statements.MAX_NOTE)
 
 
 class ReviewBody(BaseModel):
@@ -98,7 +103,15 @@ def check_project(who: Who = Depends(COMMENTER)) -> dict:
         return {"job_id": job_id}
 
 
-@router.post("/statements/{statement_id}/dismiss", status_code=204)
-def dismiss_statement(statement_id: UUID, who: Who = Depends(COMMENTER)) -> None:
+@router.post("/statements", status_code=201)
+def mark_needs_evidence(body: MarkBody, who: Who = Depends(COMMENTER)) -> dict:
+    """Mark a passage as needing evidence; listed in Verify until claims with evidence cover it."""
     with access_errors(), db.connection() as conn:
-        statements.dismiss(conn, who, str(statement_id))
+        return statements.mark(conn, who, **body.anchor_args(), note=body.note)
+
+
+@router.delete("/statements/{statement_id}", status_code=204)
+def remove_needs_evidence(statement_id: UUID, who: Who = Depends(COMMENTER)) -> None:
+    """Remove a mark (the text stays)."""
+    with access_errors(), db.connection() as conn:
+        statements.remove(conn, who, str(statement_id))

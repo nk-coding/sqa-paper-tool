@@ -2,8 +2,8 @@
 uploads code, writes notes, cites a project file (``add_source`` or a ``file:<path>#L…`` address), reads
 them by selector, and links, replaces and removes source evidence with the existing evidence tools
 (``src:`` addresses, any version); it removes sources. A cited project file is snapshotted again when the
-checker runs, so a later edit moves (or changes) the evidence. Source evidence alone settles a flagged
-literature statement, like paper evidence. Every call is audited."""
+checker runs, so a later edit moves (or changes) the evidence. Source evidence alone covers a passage
+marked as needing evidence, like paper evidence. Every call is audited."""
 # ruff: noqa: F811
 
 import base64
@@ -90,12 +90,12 @@ def test_bad_addresses_and_kinds_are_refused_with_reasons(app, fakes):
     assert binary.status_code == 422
 
 
-def test_source_evidence_alone_settles_an_unsupported_statement(app, fakes):
+def test_source_evidence_alone_settles_a_needs_evidence_mark(app, fakes):
     s = setup(app, fakes)
     claimed = "Recent studies show that transformers dominate machine translation benchmarks."
     _ok(tool(s["token"], "edit_project_file", path="main.tex", find="We build a new tool.",
                   replace=claimed + " We build a new tool."))
-    link_check.check_project(s["pid"], background=False)
+    _ok(tool(s["token"], "mark_needs_evidence", path="main.tex", quote=claimed))
 
     def flagged():
         items = _ok(tool(s["token"], "list_claim_reviews", filter="unsupported"))["items"]

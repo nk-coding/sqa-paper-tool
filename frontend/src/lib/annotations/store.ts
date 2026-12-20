@@ -7,7 +7,7 @@
  * - Focus: the annotation the user is looking at. The margin moves its card to its line,
  *   editors draw it stronger; `nonce` re-triggers for the same item. Focusing with `show`
  *   (a click on a highlight) opens the review margin.
- * - `draft`: a selection turned into "new comment / claim / suggestion"; the margin opens and
+ * - `draft`: a selection turned into "new comment / claim / suggestion / needs evidence"; the margin opens and
  *   shows the form at the selection's line.
  * - Live ranges: where each open editor currently draws an annotation (not reactive), so a
  *   card can reveal the moved text instead of the anchor's last saved offsets. `placedIn(file)`
@@ -30,7 +30,8 @@ import { confirmBody, type PickedPassage, type Reattach } from "./reattach";
 import { mergeLocal, type LocalLayer } from "@/lib/trackChanges/overlay";
 import type { Anchor, Claim, DecideAllResult, RangeBody, Suggestion, Thread } from "./types";
 
-export type DraftKind = "comment" | "claim" | "suggest";
+/** `needsEvidence`: mark the passage as needing evidence (listed in Verify until claims with evidence cover it). */
+export type DraftKind = "comment" | "claim" | "suggest" | "needsEvidence";
 export type DataKind = "threads" | "claims" | "suggestions";
 
 export interface AttachSource extends ProjectAuthSource {

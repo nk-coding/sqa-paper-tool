@@ -19,7 +19,7 @@ const claim = (id: string, groupId: string | null, status: "unverified" | "verif
     id, type: "claim", context: null, group_id: groupId, anchor, kind: "free", cite_keys: [], status: "unchecked", verdict: null, note: "", evidence: [],
     updated_at: "", review: { state: status === "verified" ? "verified" : "unverified", status, note: "", by: null, at: null },
 }) as VerifyItem;
-const statement = (id: string): VerifyItem => ({ id, type: "statement", context: null, anchor, sentence: "s", written_via: "token", reason: "", created_at: "" });
+const statement = (id: string): VerifyItem => ({ id, type: "statement", context: null, anchor, sentence: "s", written_via: "token", note: "", set_by: null, created_at: "" });
 
 describe("validation groups in the Verify mode", () => {
     const groups = [group("rq1"), group("threats")];

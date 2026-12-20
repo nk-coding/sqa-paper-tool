@@ -40,6 +40,7 @@ export default {
         newComment: "New comment",
         newClaim: "New claim",
         newSuggestion: "Suggested edit",
+        newNeedsEvidence: "Needs evidence",
         showInPdf: "Show in the PDF",
     },
     reader: {

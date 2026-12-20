@@ -79,12 +79,17 @@ class Rewriter:
             self.ids.add(table, old, new)
 
     def row(self, p: Plan, row: dict) -> dict | None:
+        hook = HOOKS.get(p.info.name)
+        kept = hook(row, self.people) if hook else row
+        if kept is None:
+            if p.key is not None:
+                self.ids.discard(p.info.name, _key_of(row.get(p.key)))
+            return None
+        row = kept
         unknown = set(row) - set(p.info.columns)
         if unknown:
             raise Refused(f"{p.info.name} has columns this instance does not know: "
                           + ", ".join(sorted(unknown)))
-        hook = HOOKS.get(p.info.name)
-        row = hook(row, self.people) if hook else row
         out, names = {}, {}
         for name, value in row.items():
             if name not in p.kinds:

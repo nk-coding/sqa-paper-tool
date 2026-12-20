@@ -71,7 +71,7 @@ service's `viewer_of` and `access.visibility`.
   internal checks (`/claims/{id}/verify`, `/suggest-evidence`, `/check`). On the access-layer path
   (`visibility.visible_ids_sql`) a guest sees the link project's open papers; only tokens are checked
   for their user's membership.
-- **Only people** verify, dismiss statements and sign off or revoke groups: `Who.is_person` (not
+- **Only people** verify and sign off or revoke groups: `Who.is_person` (not
   external, `origin = 'user'`, so neither guests, tokens nor the chat agent), checked by
   `review.require_person`. Guests never manage validation groups or change sources and papers.
 - **Attribution**: `access.common.origin_of` gives `token`, `guest` for every share-link visitor,

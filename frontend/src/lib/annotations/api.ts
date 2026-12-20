@@ -9,7 +9,8 @@ import { writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { Item, Page, Paper } from "@/types";
 import type {
     AnchorOrigin, BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, GroupLogEntry, RangeBody, ReportFormat, ReviewEntry,
-    ReviewState, ScanSite, Suggestion, SuggestionStatus, Thread, UnresolvedKey, ValidationGroup, ValidationGroups, VerifyFilter, VerifyQueue,
+    ReviewState, ScanSite, Suggestion, SuggestionStatus, Thread, UnresolvedKey, UnsupportedStatement, ValidationGroup, ValidationGroups, VerifyFilter,
+    VerifyQueue,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -91,7 +92,10 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
                 call<VerifyQueue>("/verify", { query: { filter, ids } }),
             /** Queue a check of every claim whose sentence or evidence changed. */
             checkAll: () => post<{ job_id: number | null }>("/verify/check"),
-            dismissStatement: (id: string) => post<void>(`/statements/${enc(id)}/dismiss`),
+            /** Mark a passage as needing evidence (the same passage again: the existing mark). */
+            markNeedsEvidence: (range: RangeBody, note = "") => post<UnsupportedStatement & { existing: boolean }>("/statements", { ...range, note }),
+            /** Remove a needs-evidence mark (the text stays). */
+            removeMark: (id: string) => del(`/statements/${enc(id)}`),
         },
         /** Validation groups (ADR 2): progress, managing (editors and agents), sign-off (people with the editor role). */
         groups: {

@@ -187,7 +187,7 @@ starts a paragraph in vertical mode anyway, so it may `\leavevmode`; an end mark
 horizontal mode (after `\title{…}` it does nothing).
 
 - **Item markers** at the start and end of every anchored passage (comment thread, claim,
-  suggestion, unsupported statement; `anchors`, resolved against the same live text the snapshot
+  suggestion, needs-evidence mark; `anchors`, resolved against the same live text the snapshot
   holds), keyed by the **anchor id**. A boundary inside a word moves to the word's edge.
 - **Sentence markers** at the start and end of every source line's text (`edge`) and at the
   sentence boundaries inside lines (`writing/latex.boundaries`, which knows "e.g." and "et al."),

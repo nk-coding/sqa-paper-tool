@@ -53,3 +53,12 @@ def put_signoff(client, groups_url: str, gid: str, note: str = ""):
     listed = client.get(groups_url).json()["groups"]
     seen = next(g["fingerprint"] for g in listed if g["id"] == gid)
     return client.put(f"{groups_url}/{gid}/signoff", json={"note": note, "fingerprint": seen})
+
+
+def mark_body(fid: str, quote: str, note: str = "") -> dict:
+    """``POST …/statements`` body marking the only occurrence of ``quote`` in the file."""
+    from sqa_papers.writing import project as P
+
+    with db.connection() as conn:
+        start = P.read_text(conn, fid).index(quote)
+    return {"file_id": fid, "start": start, "end": start + len(quote), "note": note}

@@ -21,7 +21,7 @@ artefact and image sources ([Sources](#sources), migration `018_sources.sql`); d
 | `claims.created_via`, `claim_evidence.added_via` | who made the link: `user`, `guest`, `token`, `agent` (project chat), `checker`, `git` |
 | `claim_evidence.quote`, `locator`, `state` | the text and locator of the paper item at attach time; `current` \| `lost` (a re-analysis of the file dropped the sentence: key `lost:<old key>`, pinned to the quote; [Ingest → Re-analysing a file](./ingest#re-analysing-a-file)) |
 | `projects.claims_changed_at`, `claims_checked_at` | the checker's debounce |
-| `written_statements` | sentences agents wrote (anchored), classified `pending` → `literature` \| `other`, or `dismissed` by a person |
+| `written_statements` | needs-evidence marks (migration `038`): the anchored passage, `note`, who set it (`written_via` `user` \| `token` \| `agent`, `user_id`, `token_id`) |
 | `suggestions.evidence` | `[{sentence, address}]` the project chat attaches to a proposed edit |
 | `claim_review_log.evidence` | the evidence keys a review's fingerprint covered |
 | `claims.deleted_at`, `deleted_by`; `validation_groups.deleted_at`, `deleted_by` | soft deletion (migration `022`): the row and its review or sign-off log stay, every reader skips it |
@@ -124,7 +124,7 @@ text lives in the Yjs document; anchors follow it).
 `review.require_person(who)` accepts only `Who.is_person` (a signed-in member: not external in the
 sense of `access.common.is_external`, origin `user`), from the commenter role up: agent tokens (REST
 route included), share-link guests — also a signed-in account that came through a link — and the
-project chat agent (origin `agent`) get 403 ([Accounts and sign-in](./auth#who-is-external)). No agent tool and no chat tool calls `set_review` or dismisses a statement
+project chat agent (origin `agent`) get 403 ([Accounts and sign-in](./auth#who-is-external)). No agent tool and no chat tool calls `set_review`
 (guard `test_verify_agents_can_read_but_never_set_verified.py`, which also scans `access/` and
 `chat/`). Agents read states and notes through `list_claim_reviews`. Parity: row `claims.verify`
 in [Agent parity](./agent-parity).
@@ -273,22 +273,36 @@ synchronous model calls (`…/check`, `…/verify`, `…/suggest-evidence`) shar
 `POST …/verify/check` by a share link counts against the link's hourly checks
 ([Accounts → Guest quotas](./auth#guest-quotas-and-model-call-limits)).
 
-## Unsupported statements
+## Needs-evidence marks
 
-`statements.record_diff` runs after every token write (`edit_project_file`, `write_project_file`)
-and `agent_evidence.on_accept` after a person accepts a project-chat suggestion: the sentences the
-new text touches (`latex.boundaries`, at most 200, at least 5 words, no `\begin`/`\end`/comments) are
-anchored and stored as `pending`. Floats are not prose (`latex.float_parts`): nothing in the body of a
-figure, table, picture, math or code environment becomes a statement (placement options, `\centering`,
-`\includegraphics`, `\label`, cells), and a caption only when it cites — a caption without a cite
-describes the float. Statements recorded before that rule are left out of the unsupported list on read
-(`statements.is_prose`). A sentence an existing statement of the file already covers (same text, or at
-least half of it) is not recorded again, so writing the same place twice adds no duplicate. The check job classifies them: a sentence with a cite is literature;
-the rest goes to the model in batches of 40 (`STATEMENT_CLASSIFIER`), and when the model gives no
-usable answer (the mock never does) a phrase heuristic decides (`et al.`, "prior work", "has been
-shown", …, not "We …"). A `literature` statement is **unsupported** while no claim with evidence
-covers at least half of it (computed on read; paper or source evidence). People dismiss it (`POST …/statements/{id}/dismiss`);
-agents fix it with `link_evidence`.
+A passage is listed as needing evidence only because someone marked it (decision 2026-12-20,
+`writing/statements.py`): a member from the editor's selection menu (*Needs evidence*, with an optional
+note; `POST …/statements` with a range and `note`, commenter role) or an agent token
+(`mark_needs_evidence(path, quote, note)`). Share-link guests do neither. Marking the same range again
+returns the existing mark. In the Verify queue a mark is an item of type `statement` (the API keeps the
+names `statement` and filter/count `unsupported`, meaning "marked as needing evidence, not yet covered"),
+shown with its note and who set it.
+
+A mark is **covered**, and leaves the queue, once claims with evidence (paper items or source spans)
+cover it together (`statements.covered`, computed on read): the union of their spans in the same file
+covers at least half of the mark, and every `\cite` in it lies inside one of them. So a sentence with
+two cited clauses is settled by one claim per clause, as `LINK_RULE` asks agents to link, while a claim
+on one clause leaves the other cite unbacked and the mark listed. A mark whose text was deleted
+(orphaned anchor) is not listed.
+
+Members (Verify: *Remove mark*, key D; `DELETE …/statements/{id}`) and agents (`remove_needs_evidence`,
+its `reason` stays in the audit log) remove marks alike: the mark and its anchor are deleted, never the
+text. Marks are no verification, so this is no exception to "only people verify"; parity row
+`claims.needs_evidence`. Guards: `test_a_needs_evidence_mark_exists_only_when_someone_sets_it.py`,
+`test_people_and_agents_can_remove_a_needs_evidence_mark.py`,
+`test_a_needs_evidence_mark_is_covered_by_the_claims_together.py`.
+
+Why manual: until 2026-12-20 the server recorded every sentence an agent token or the project chat
+wrote, a classifier (a `\cite` alone, else the model) picked the ones about other work, and those
+without a covering claim were listed as *unsupported statements* that only people could dismiss. That
+flagged sentences merely for citing and the agent's own contributions, and agents could not answer it.
+Migration `038` deleted every recorded statement and its anchor; an archive exported before it brings
+none along (import hook in `projects/archive/hooks.py`).
 
 ## The project chat links its own evidence
 
@@ -337,7 +351,7 @@ with "confidential" meaning a source a member marked confidential (sources start
 
 ## Verify queue
 
-`verify_queue.queue` merges claims and unsupported statements, sorts them in reading order
+`verify_queue.queue` merges claims and the uncovered needs-evidence marks, sorts them in reading order
 (`doc_order`: the main file from the top, `\input`/`\include`/`\subfile` targets at their place,
 recursively; files never reached after it by path; orphans last) and adds a few source lines around
 each sentence. Filters (`open`, `unverified`, `changed`, `orphaned`, `rejected`, `verified`,
