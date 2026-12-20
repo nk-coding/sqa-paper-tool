@@ -10,7 +10,8 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter, type LocationQuery } from "vue-router";
 import QueueList from "@/components/verify/QueueList.vue";
-import VerifyFilterSwitch from "@/components/verify/VerifyFilterSwitch.vue";
+import ReviewStateSelect from "@/components/verify/ReviewStateSelect.vue";
+import { VERIFY_FILTERS } from "@/lib/annotations/types";
 import { queueQuery, queueStart, useVerifyHistory } from "@/components/verify/useVerifyHistory";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
 import MobileBand from "../MobileBand.vue";
@@ -66,7 +67,7 @@ const subtitle = computed(() => {
             <MobileClaim v-else-if="opened" :q="q" :can-review="canReview" />
             <template v-else>
                 <MobileBand data-verify-progress>
-                    <VerifyFilterSwitch v-model="q.filter.value" :counts="q.counts.value" compact />
+                    <ReviewStateSelect v-model="q.filter.value" :counts="q.counts.value" :filters="VERIFY_FILTERS" />
                 </MobileBand>
                 <QueueList ref="list" :items="q.items.value" :current-id="q.current.value?.id ?? null" @select="openItem" />
                 <p v-if="!q.items.value.length" class="p-3 text-xs text-muted-foreground">{{ t("annotations.verify.empty") }}</p>

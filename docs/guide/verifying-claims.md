@@ -69,8 +69,8 @@ missing number holds the verdict at *partly supports* at best.
 
 To flag a statement nobody has backed yet, select it in the editor and pick **Needs evidence** in the
 selection menu; add a note if you like (why, or what source is missing). Agents mark passages the same
-way. Nothing is marked automatically. A marked passage is listed in the Claims area (amber, filter
-*Unsupported*) with its note and who marked it, until claims with evidence cover it — together at
+way. Nothing is marked automatically. A marked passage is listed in the Claims area (amber, review state
+*Without evidence*) with its note and who marked it, until claims with evidence cover it — together at
 least half of it, and every `\cite` in it inside one of them. If it needs no evidence after all (it
 describes your own work, say), **Remove mark** (D) in the Claims area; agents may remove marks too. Removing a
 mark never changes the text.
@@ -82,12 +82,17 @@ claims. It opens the queue: every claim and every passage marked as needing evid
 (the main file from the top, `\input` files where they are included). Links to the old address
 `…/verify` lead here, and so does the Literature overview's former *Claims* tab (`…/related?tab=claims`).
 
-- **Left**: the queue with a filter in the top bar — *To verify* (unverified, changed or text deleted),
-  *Unverified*, *Changed*, *Text deleted*, *Rejected*, *Verified*, *Checker disagrees*, *Unsupported*
-  (no evidence, plus the passages marked as needing evidence), *All*; beside it the filter
-  *Citations without claim* (below, with its count; a toggle, as it lists no claims) — and the progress (*12 of 40 verified*). Under the group bar two more filters narrow the queue: the
-  **checker's status** (unchecked, supported, partial, unsupported, contradicted, error; each with its
-  count) and the **file**. The counts of the top bar follow them.
+- **Left**: the queue under one column of filters, read top-down: the group bar (below), the
+  **review state** (a select, each choice with its count) — *To verify* (unverified, changed or text
+  deleted), *Unverified*, *Changed*, *Text deleted*, *Rejected*, *Verified*, *Without evidence* (no
+  evidence, plus the passages marked as needing evidence), *All* —, then the **checker** (*Checker
+  disagrees*: partly or not supported; or one status: unchecked, supported, partial, unsupported,
+  contradicted, error; each with its count) and the **file**. Whatever narrows the list beyond the
+  review state (the group, the checker, the file) shows as a chip under the selects; a click on a chip
+  removes it, *Reset* removes them all. The review state's counts follow the narrowing. The top bar
+  keeps only the title, *Citations without claim* (a toggle with its count, as it lists no claims) and
+  the progress (*12 of 40 verified*). A link from before (`?filter=disagrees`) opens *All* with
+  *Checker disagrees*.
 - **Middle**: the sentence in its source, a few lines around it with the sentence marked, file and
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
   *Source | PDF* in the pane's header shows the sentence in the compiled manuscript instead and
@@ -104,7 +109,7 @@ claims. It opens the queue: every claim and every passage marked as needing evid
   **Mark all claims**, the switch above the PDF (on by default, remembered in this browser), is for
   seeing **where claims are missing**: every sentence the queue lists is marked in the colour of its state, as its pill in the queue (verified green,
   unverified grey, changed blue, rejected red, checker disagrees amber; a passage marked as needing
-  evidence amber with a dashed underline), the current one ringed. Text without a claim stays plain. Switch it off
+  evidence amber with a dashed underline), the current one ringed (its underline gives way to the ring). Text without a claim stays plain. Switch it off
   to see only the current sentence marked. The line above the page names each
   colour (point at its icon) with its count, and how many listed items this PDF does not show
   (written after the build, text deleted, or in a file it does not typeset). Click a mark to select
@@ -148,7 +153,7 @@ rewrite the sentence or replace the evidence.
 
 ### Citations without claim
 
-The filter *Citations without claim* (in the top bar, beside the queue's filters) lists every `\cite` of the manuscript that no claim covers yet
+The filter *Citations without claim* (the toggle in the top bar) lists every `\cite` of the manuscript that no claim covers yet
 (file and line, the cite keys, the sentence; the file filter applies). It only lists: nothing is
 created by itself. A row opens the sentence in the editor; **Create claim** (editors) makes a citation
 claim on that sentence in one click, shows it in the queue and suggests evidence from the cited papers.

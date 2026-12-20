@@ -21,12 +21,14 @@ test("the Claims area lists citations without claim, makes and deletes claims, a
     await page.goto(`/p/${id}/claims?filter=all`);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimed, { timeout: 60_000 });
 
-    // A checker status no claim has: the queue is empty; any status again: the claim is back.
+    // A checker status no claim has: the queue is empty and the status shows as a chip; removing the
+    // chip brings the claim back. The review state is a select above the queue, not a top-bar tab.
+    await expect(page.locator("[data-workbench-bar] [data-verify-filter-select]")).toHaveCount(0);
     await page.locator("[data-claims-status-filter]").click();
     await page.getByRole("option", { name: /^contradicted/ }).click();
     await expect(page.locator("[data-verify-current]")).toHaveCount(0);
-    await page.locator("[data-claims-status-filter]").click();
-    await page.getByRole("option", { name: /^Checker: any/ }).click();
+    await page.locator("[data-claims-chip='checker']").click();
+    await expect(page.locator("[data-claims-chips]")).toHaveCount(0);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimed);
 
     // Citations without claim: listed only; one click makes the claim and the area shows it.

@@ -102,6 +102,9 @@ export default {
         filterFile: "Filter by file",
         anyStatus: "Checker: any",
         checkerStatus: "Checker: {status}",
+        checkerDisagrees: "Checker disagrees",
+        removeFilter: "Remove filter {name}",
+        resetFilters: "Reset",
         new: "New claim",
         kind: "Kind",
         kinds: { free: "Free claim", citation: "Citation claim" },
@@ -198,7 +201,7 @@ export default {
         filterLabel: "Which claims",
         filter: {
             open: "To verify", unverified: "Unverified", changed: "Changed", orphaned: "Text deleted", rejected: "Rejected", verified: "Verified",
-            disagrees: "Checker disagrees", unsupported: "Unsupported", all: "All", citations: "Citations without claim",
+            disagrees: "Checker disagrees", unsupported: "Without evidence", all: "All", citations: "Citations without claim",
         },
         position: "{n} of {total}",
         sentence: "Sentence",

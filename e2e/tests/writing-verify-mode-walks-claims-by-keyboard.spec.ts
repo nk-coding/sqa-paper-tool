@@ -68,6 +68,7 @@ test("Verify mode: V verifies, R rejects with a note, S skips; progress and inli
     await expect.poll(() => reviewOf(api, id), SLOW).toEqual({ [a]: "verified", [b]: "rejected", [c]: "unverified" });
     await expect(progress(page)).toContainText("1 of 3 verified");
 
+    await page.locator("[data-verify-filter-select]").click(); // the review state, above the queue
     await page.locator("[data-verify-filter='rejected']").click();
     await expect(current(page)).toHaveAttribute("data-verify-id", b);
     await expect(page.locator("[data-review-note]")).toContainText("not recurrence");

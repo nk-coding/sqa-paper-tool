@@ -103,6 +103,7 @@ test("lines of an uploaded code file link to a claim, Verify shows them, and a c
 
     // Verify (filter: changed): the pane shows the diff, the old span amber, the new one blue; Now = v2.
     await page.goto(`/p/${id}/claims`);
+    await page.locator("[data-verify-filter-select]").click();
     await page.locator("[data-verify-filter='changed']").click();
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimId, SLOW);
     await expect(page.locator(`[data-verify-evidence-row^="src:${key}@"]`)).toContainText("changed");

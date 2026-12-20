@@ -10,7 +10,8 @@
 import { nextTick, onBeforeUnmount, watch, type Ref } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter, type LocationQuery } from "vue-router";
 import { ALL_GROUPS } from "@/lib/annotations/groups";
-import { CLAIM_STATUSES, QUEUE_FILTERS, type ClaimStatus, type QueueFilter } from "@/lib/annotations/types";
+import { CHECKER_FILTERS, type CheckerFilter } from "@/lib/annotations/claimFilters";
+import { QUEUE_FILTERS, type QueueFilter } from "@/lib/annotations/types";
 import { useNavHistory } from "@/stores/navHistory";
 import type { QueueStart, useVerifyQueue } from "./useVerifyQueue";
 
@@ -19,20 +20,22 @@ const DEFAULT_FILTER: QueueFilter = "open";
 /** The group switch, the checker's status and the file the queue is narrowed to. */
 export interface QueueNarrowing {
     scope: string;
-    status: ClaimStatus | null;
+    status: CheckerFilter | null;
     file: string | null;
 }
 const WHOLE: QueueNarrowing = { scope: ALL_GROUPS, status: null, file: null };
 
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
-/** The queue's start from a route query. */
+/** The queue's start from a route query. `filter=disagrees` (a link from before it moved into the
+ *  checker select) opens every claim the checker doubts. */
 export function queueStart(query: LocationQuery): Required<QueueStart> {
+    const doubted = query.filter === "disagrees";
     return {
         item: text(query.item),
-        filter: QUEUE_FILTERS.find((f) => f === query.filter) ?? null,
+        filter: doubted ? "all" : (QUEUE_FILTERS.find((f) => f === query.filter) ?? null),
         scope: text(query.scope) ?? ALL_GROUPS,
-        status: CLAIM_STATUSES.find((s) => s === query.checker) ?? null,
+        status: doubted ? "disagrees" : (CHECKER_FILTERS.find((s) => s === query.checker) ?? null),
         file: text(query.file),
     };
 }

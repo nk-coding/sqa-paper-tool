@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The Claims area (docs/guide/verifying-claims.md): every link between a sentence of the manuscript and
- * its evidence, one after the other in reading order. Left the queue (filter, progress; below the group
- * bar the checker's status and the file), in the middle
+ * its evidence, one after the other in reading order. Left the queue under one filter column (the group
+ * bar, then the review state, the checker and the file, what narrows shown as chips; QueueFilters); the
+ * top bar keeps the title, "Citations without claim" and the progress. In the middle
  * the sentence in its source file (or, switched to "PDF", in the compiled manuscript, remembered per
  * browser; with "Mark all claims" every listed item marked in its state's colour, a click on a mark
  * selecting it: the manuscript's coverage, ADR 9)
@@ -26,7 +27,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { TooltipHint } from "@/components/ui/tooltip";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { BarItem } from "@/components/layout/bar";
-import VerifyFilterSwitch from "@/components/verify/VerifyFilterSwitch.vue";
 import Segmented from "@/components/editor/shell/Segmented.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
@@ -37,7 +37,7 @@ import ClaimDetails from "@/components/verify/ClaimDetails.vue";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
 import MarkDetails from "@/components/verify/MarkDetails.vue";
 import QueueList from "@/components/verify/QueueList.vue";
-import QueueRefineBar from "@/components/verify/QueueRefineBar.vue";
+import QueueFilters from "@/components/verify/QueueFilters.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
@@ -52,7 +52,7 @@ import SignOffDialog from "@/components/verify/groups/SignOffDialog.vue";
 import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
 import { useProjectShell } from "@/components/layout/projectShell";
 import { itemFiles } from "@/lib/annotations/claimFilters";
-import { inScope } from "@/lib/annotations/groups";
+import { ALL_GROUPS, inScope, scopeLabel } from "@/lib/annotations/groups";
 import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/review";
 import { isSourceEvidence, type Evidence, type ScanSite } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
@@ -89,6 +89,8 @@ const sites = computed(() => cites.unlinked.value.filter((s) => !q.refine.file |
 const counts = computed(() => ({ ...(q.counts.value ?? {}), citations: sites.value.length }));
 const files = computed(() => itemFiles(q.queue.value?.items ?? [], cites.unlinked.value, a.pathOf));
 /** The group switch's items: what the checker-status counts are over. */
+/** The group switch's choice by name, for its chip under the filters. */
+const groupName = computed(() => (q.scope.value === ALL_GROUPS ? null : scopeLabel(q.scope.value, vg.store.groups, t)));
 const inGroup = computed(() => (q.queue.value?.items ?? []).filter((i) => inScope(i, q.scope.value)));
 const claim = computed(() => (q.current.value?.type === "claim" ? q.current.value : null));
 const checking = computed(() => !!claim.value && !!edits.checks.get(claim.value.id)?.running);
@@ -199,9 +201,6 @@ async function createFromSite(site: ScanSite) {
     <div class="flex h-full min-h-0 w-full flex-col" data-verify-view>
         <WorkbenchBar>
             <BarItem :priority="30" hideable><span class="text-sm font-medium">{{ t("annotations.verify.title") }}</span></BarItem>
-            <BarItem v-slot="{ compact }" :priority="80" compact>
-                <VerifyFilterSwitch v-model="q.filter.value" :counts="counts" :compact="compact" />
-            </BarItem>
             <BarItem :priority="55" compact>
                 <template #default="{ compact }">
                     <TooltipHint :text="t('annotations.verify.citations.toggle')">
@@ -233,7 +232,7 @@ async function createFromSite(site: ScanSite) {
         <div class="sheet flex min-h-0 flex-1 overflow-hidden">
             <p v-if="q.loading.value" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
             <div v-else-if="citations" class="flex min-h-0 flex-1 flex-col">
-                <QueueRefineBar :model-value="q.refine" :items="inGroup" :files="files" :statuses="false" @update:model-value="(v) => Object.assign(q.refine, v)" />
+                <QueueFilters :model-value="q.refine" :items="inGroup" :files="files" :statuses="false" @update:model-value="(v) => Object.assign(q.refine, v)" />
                 <p v-if="a.notice.value" class="px-3 py-1 text-xs text-destructive">{{ a.notice.value }}</p>
                 <CitationSites :sites="sites" :can-create="canEdit" :busy="a.busy.value" :loaded="cites.loaded.value" @open="openSite" @create="createFromSite" @refresh="cites.load()" />
             </div>
@@ -243,7 +242,16 @@ async function createFromSite(site: ScanSite) {
             <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="splitterSaveId(a.ctx.projectId, 'verify')" class="min-h-0 flex-1">
                 <ResizablePanel :default-size="22" :min-size="14" :max-size="40" class="flex min-h-0 flex-col">
                     <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))" />
-                    <QueueRefineBar :model-value="q.refine" :items="inGroup" :files="files" @update:model-value="(v) => Object.assign(q.refine, v)" />
+                    <QueueFilters
+                        v-model:filter="q.filter.value"
+                        v-model:scope="q.scope.value"
+                        :model-value="q.refine"
+                        :items="inGroup"
+                        :files="files"
+                        :counts="counts"
+                        :group-name="groupName"
+                        @update:model-value="(v) => Object.assign(q.refine, v)"
+                    />
                     <div v-if="g.selected.value.size > 1" class="flex h-7 shrink-0 items-center gap-1 border-b border-border px-3 text-[11px]" data-verify-selection>
                         <span class="tabular-nums">{{ t("annotations.groups.selected", { n: g.selected.value.size }) }}</span>
                         <Button v-if="vg.canManage.value" size="xs" variant="ghost" class="ml-auto" @click="g.assigning.value = true"><Layers />{{ t("annotations.groups.assignKey") }}<kbd class="ml-1 opacity-70">G</kbd></Button>
