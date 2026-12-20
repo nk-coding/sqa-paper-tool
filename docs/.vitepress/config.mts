@@ -67,6 +67,7 @@ const SECTIONS: Section[] = [
       { path: 'decisions/0007-mobile-shell', title: 'ADR 7: A mobile shell for phones' },
       { path: 'decisions/0008-project-export-and-import', title: 'ADR 8: Project export and import' },
       { path: 'decisions/0009-verify-document-view', title: "ADR 9: Every claim marked on Verify's PDF" },
+      { path: 'decisions/0010-confidential-protects-the-pdf', title: 'ADR 10: Confidential protects the PDF and its content, nothing else' },
       { path: 'testing', title: 'Testing' },
       { path: 'demo', title: 'Demo data' },
     ],
