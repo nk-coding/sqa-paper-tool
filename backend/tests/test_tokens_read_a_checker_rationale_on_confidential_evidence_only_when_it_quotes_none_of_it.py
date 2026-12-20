@@ -2,7 +2,9 @@
 when the rationale quotes none of that evidence: no run of six words in a row (case, punctuation and
 citations ignored; a shorter item when quoted whole) appears in a confidential item's text. A rationale
 that quotes it stays withheld, the decisive quote and the items' rationales always are, and guests never
-get any of it. Without a rationale a ``partly`` on several items is not actionable for the agent."""
+get any of it. Confidential source evidence (images: a vision model's words) keeps it back entirely
+(test_agents_get_pixels_of_open_images_and_of_confidential_ones_only_their_size.py). Without a rationale
+a ``partly`` on several items is not actionable for the agent."""
 # ruff: noqa: F811
 
 from db_fixtures import app, temp_db  # noqa: F401

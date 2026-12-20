@@ -321,7 +321,9 @@ fails to fix it — and for open papers it may read the whole paper anyway. The 
 written over all of a claim's evidence. For a claim with confidential evidence a token gets it only
 when it quotes none of that evidence (`review.quotes_none_of`: no run of six words in a row, case,
 punctuation and citations ignored, or a shorter item quoted whole, appears in a confidential item's
-text; 2026-12-20): without it a `partly` on several items is not actionable for the agent, while the
+text; 2026-12-20; only when the confidential evidence is all paper text — a confidential source, an
+image above all, has nothing to compare a vision model's words with, so it keeps the rationale back):
+without it a `partly` on several items is not actionable for the agent, while the
 judge is told to name items by key and paraphrase, so the rationale says which part which item states
 and which part none does. The decisive quote, the items' own rationales and vision descriptions stay
 back, and a stale result (that may describe evidence that has gone since) keeps everything back.

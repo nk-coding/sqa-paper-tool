@@ -248,6 +248,13 @@ def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, v
     return out
 
 
+def _filterable(evidence: list[dict]) -> bool:
+    """A claim with confidential evidence that is all paper text: only there can ``quotes_none_of`` tell
+    whether the rationale quotes it (confidential sources, images above all, keep it back)."""
+    secret = [e for e in evidence if e.get("confidential")]
+    return bool(secret) and all(e.get("type", "paper") == "paper" for e in secret)
+
+
 def confidential_texts(conn, claim_ids: list[str]) -> dict[str, list[str]]:
     """claim id → the text of its evidence from papers its project holds confidentially (for the filter
     of ``_filtered``; never returned to anyone)."""
@@ -276,8 +283,7 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
     anchors = {str(r["anchor_id"]): c.get("anchor") or {} for r, c in zip(rows, out, strict=True)}
     now_of = current(conn, rows, anchors)
     secret = {} if guest or not external else confidential_texts(
-        conn, [str(r["id"]) for r, c in zip(rows, out, strict=True)
-               if any(e.get("confidential") for e in c.get("evidence") or [])])
+        conn, [str(r["id"]) for r, c in zip(rows, out, strict=True) if _filterable(c.get("evidence") or [])])
     people = _people(conn, {r.get("reviewed_by") for r in rows})
     for row, claim in zip(rows, out, strict=True):
         orphaned = (claim.get("anchor") or {}).get("state") == "orphaned"
@@ -294,9 +300,8 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
             "at": row.get("reviewed_at"), "self": bool(row.get("review_self")),
             "rule": row.get("review_rule"),
             "original": row.get("review_original")})  # a copy's: reviewed in the original, never current
-        claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok,
-                                              secret.get(str(row["id"])) if not guest else None,
-                                              (claim.get("anchor") or {}).get("quote") or ""))
+        quote, secrets = (claim.get("anchor") or {}).get("quote") or "", secret.get(str(row["id"]))
+        claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok, secrets, quote))
     _say_what_changed(conn, rows, out, anchors, hide=external and guest)
 
 
