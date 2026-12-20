@@ -13,10 +13,26 @@ import WebFetchBar from "./WebFetchBar.vue";
 import WebSourceDiff from "./WebSourceDiff.vue";
 import WebSourceViewer from "./WebSourceViewer.vue";
 
+// Monaco does not run in jsdom: a stand-in that shows what the viewer hands it and emits a line selection.
+vi.mock("../MonacoText.vue", async () => {
+    const { defineComponent, h } = await import("vue");
+    return {
+        default: defineComponent({
+            name: "MonacoText",
+            props: ["text", "format", "readOnly", "highlight", "label"],
+            emits: ["lines"],
+            setup(props, { emit }) {
+                return () => h("pre", { "data-monaco": props.format, "data-highlight": JSON.stringify(props.highlight), onClick: () => emit("lines", { start: 2, end: 3 }) }, props.text);
+            },
+        }),
+    };
+});
+
 /**
  * A web link shows its extracted text layer in our typography, never the fetched HTML (ADR 2 §9); the
  * header says where it came from, when, and how the worker's fetch went; selecting cites sentences,
  * a click a paragraph, a heading's button its section (the selectors `sources/resolve/web.py` reads).
+ * A code link shows its lines like a code source and is cited by lines (`L<a>-L<b>`).
  */
 
 /** The layer as `layer_view` answers it: blocks joined by a blank line, offsets page-wide. */
@@ -186,6 +202,36 @@ describe("the web link viewer", () => {
         window.getSelection()!.addRange(range);
         await wrapper!.find("[data-s='3']").trigger("mouseup");
         expect(viewer.emitted("select")).toEqual([["p:4"], ["sec:2"], ["s:2-3"]]);
+    });
+
+    async function showLink(layer: WebLayer, selector: string) {
+        const api = { content: vi.fn(async () => ({ layer, meta: {}, text: "" })), get: vi.fn() } as unknown as SourcesApi;
+        mountIn(WebSourceViewer, { api, source: brief({ id: `w-${layer.format}-${selector}` }), version: "aaaaaaaaaaaa", head: true, selector, mode: "view", editable: false });
+        await flushPromises();
+        await nextTick();
+        return wrapper!.findComponent(WebSourceViewer);
+    }
+
+    it("shows a code link as lines, marks the cited ones and cites a selection by lines", async () => {
+        const code = { ...LAYER, format: "code", language: "python", line_text: "import json\n\ndef f1(p, r):" };
+        const viewer = await showLink(code, "L3");
+        const lines = wrapper!.find("[data-monaco]");
+        expect(lines.attributes("data-monaco")).toBe("python");
+        expect(lines.text()).toBe("import json\n\ndef f1(p, r):");
+        expect(JSON.parse(lines.attributes("data-highlight")!)).toEqual({ start: 3, end: 3 });
+        expect(wrapper!.find("[data-web-text]").exists()).toBe(false);
+        await lines.trigger("click");
+        expect(viewer.emitted("select")).toEqual([["L2-L3"]]);
+    });
+
+    it("shows a plain-text link by lines only when its cited span is lines", async () => {
+        const text = { ...LAYER, format: "text", line_text: "First one.\nSecond." };
+        await showLink(text, "L2");
+        expect(wrapper!.find("[data-monaco]").exists()).toBe(true);
+        wrapper!.unmount();
+        await showLink(text, "s:2");
+        expect(wrapper!.find("[data-monaco]").exists()).toBe(false);
+        expect(wrapper!.find("[data-web-text]").exists()).toBe(true);
     });
 
     it("marks the cited passage in focus mode and selects nothing there", async () => {

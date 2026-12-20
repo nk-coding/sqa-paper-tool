@@ -1,5 +1,11 @@
-"""``web``: a fetched link (HTML, plain text, Markdown, CSV, JSON ≤ 10 MB), cited by passages of its
+"""``web``: a fetched link (HTML, plain text, Markdown, CSV, JSON, code ≤ 10 MB), cited by passages of its
 text layer (``sources.extract``): ``p:<n>`` blocks, ``s:<n>`` sentences, ``sec:<n>`` sections.
+
+Plain text and code (format ``text``/``code``, :data:`LINE_FORMATS`) are also cited by lines of the body,
+``L<a>-L<b>``, exactly like a code source (decoded with the fetch's charset, the same normalisation and
+line diff). A ``code`` version (a code content type, or ``text/plain`` at a URL naming a code file, see
+``sources.fetch``) is read by lines: its whole span, the units a search looks at and the viewer are lines;
+its passages still resolve, so evidence of an earlier fetch keeps following.
 
 The layer is stored with the version (``text_layer``, the truth); the raw body is only ever served as a
 ``text/plain`` attachment. Locator: ``{kind: "passage", unit, first, last, start, end, sentences}`` with
@@ -17,11 +23,13 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterator
+from functools import lru_cache
 
 from ...access.common import AccessError
 from ...ydocs import textquote
 from .. import extract
-from . import Prepared, Resolver, Span, Unit, register, sha
+from . import Prepared, Resolver, Span, Unit, code, register, sha
+from .lines import LinesResolver, line_map, lines_of
 
 MAX_BYTES = 10 * 1024 * 1024
 MIME = {"html": "text/html", "markdown": "text/markdown", "text": "text/plain", "csv": "text/csv",
@@ -60,10 +68,49 @@ def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
+LINE_FORMATS = ("text", "code")
+
+
+def by_lines(version) -> bool:
+    """Whether a version's body is cited by lines too (plain text, code)."""
+    return (version.meta or {}).get("format") in LINE_FORMATS
+
+
+@lru_cache(maxsize=16)
+def _body_lines(sha256: str, charset: str | None) -> tuple[str, ...]:
+    from ... import blobs
+
+    return lines_of(extract.decode(blobs.read(sha256), charset).replace("\x00", ""))
+
+
+class _BodyLines(LinesResolver):
+    """``L`` selectors over a plain-text or code version's body (not registered: :class:`WebResolver`
+    hands line selectors to it)."""
+
+    kind = "web"
+
+    def lines(self, version) -> tuple[str, ...]:
+        return _body_lines(version.sha256, (version.meta or {}).get("charset"))
+
+    def map_lines(self, old, new) -> dict[int, int]:
+        return line_map(self.lines(old), self.lines(new))
+
+
+_LINES = _BodyLines()
+
+
 class WebResolver(Resolver):
     kind = "web"
-    selectors = ("passage",)
+    selectors = ("passage", "lines")
     max_bytes = MAX_BYTES
+
+    def _check(self, version, selector: str) -> dict:
+        parsed = self.check_selector(selector)
+        if parsed["kind"] == "lines" and not by_lines(version):
+            fmt = (version.meta or {}).get("format") or "html"
+            raise AccessError(f"this version of the link is {fmt}, cited by passages (p:<n>, s:<n>, "
+                              "sec:<n>); lines (L10-L42) only for plain text and code", "invalid", 422)
+        return parsed
 
     def prepare(self, data: bytes, name: str) -> Prepared:
         """Bytes without fetch facts (format from the name's extension, else sniffed)."""
@@ -71,7 +118,9 @@ class WebResolver(Resolver):
         fmt = _EXTENSIONS.get(ext) or ("html" if data.lstrip()[:1] == b"<" else "text")
         return self.prepare_body(data, fmt)
 
-    def prepare_body(self, data: bytes, fmt: str, mime: str = "", charset: str | None = None) -> Prepared:
+    def prepare_body(self, data: bytes, fmt: str, mime: str = "", charset: str | None = None,
+                     name: str = "") -> Prepared:
+        """The layer and facts of a body; ``name`` (the URL's path) names a code version's language."""
         if len(data) > self.max_bytes:
             raise AccessError("the page is larger than 10 MB", "too_large", 413)
         title, blocks = extract.blocks_of(data, fmt, charset)
@@ -79,6 +128,8 @@ class WebResolver(Resolver):
         layer = extract.Layer(units)
         meta = {"format": fmt, "title": title, "blocks": len(units), "sentences": len(layer.sentences),
                 "sections": len(layer.sections), "chars": len(layer.text)}
+        if fmt == "code":
+            meta["language"] = code.language(name)
         return Prepared(mime=f"{mime or MIME.get(fmt, 'text/plain')}; charset=utf-8", format=fmt, meta=meta,
                         text_layer=units)
 
@@ -101,7 +152,11 @@ class WebResolver(Resolver):
         return a, b, layer.blocks[first - 1]["start"], layer.blocks[last - 1]["end"]
 
     def resolve(self, version, selector: str) -> Span:
-        parsed = self.check_selector(selector)
+        parsed = self._check(version, selector)
+        if parsed["kind"] == "lines":
+            return _LINES.span(version, parsed["start"], parsed["end"])
+        if parsed["kind"] == "whole" and (version.meta or {}).get("format") == "code":
+            return _LINES.whole(version)
         layer = layer_of(version)
         if parsed["kind"] == "whole":
             text = layer.text
@@ -122,9 +177,11 @@ class WebResolver(Resolver):
         return Span(sel, text, locator, sha(_flat(text)), sel)
 
     def follow(self, old, new, selector: str) -> str | None:
-        parsed = self.check_selector(selector)
+        parsed = self._check(old, selector)
         if parsed["kind"] == "whole":
             return ""
+        if parsed["kind"] == "lines":
+            return _LINES.follow(old, new, selector) if by_lines(new) else None
         before, after = layer_of(old), layer_of(new)
         unit = parsed["unit"]
         if unit == "sec":
@@ -155,14 +212,18 @@ class WebResolver(Resolver):
         return f"sec:{starts.index(block) + 1}" if block in starts else None
 
     def pieces(self, span: Span) -> list[dict]:
-        """The span's sentences ``{no, text}`` numbered as on the page (what capped excerpts cut)."""
+        """The span's sentences ``{no, text}`` numbered as on the page (what capped excerpts cut); a line
+        span's lines."""
+        if span.locator.get("kind") == "lines":
+            return _LINES.pieces(span)
         first = (span.locator.get("sentences") or [1])[0] or 1
         parts = [block[s:e] for block in span.text.split(extract.SEP) for s, e in extract.sentence_cuts(block)
                  if block.strip()]
         return [{"no": n, "text": t} for n, t in enumerate(parts, first)]
 
     def layer_view(self, version) -> dict:
-        """The whole layer for the web viewer: blocks with their sentences and the sections."""
+        """The whole layer for the web viewer: blocks with their sentences and the sections; for plain
+        text and code also ``line_text``, the body's lines as ``L`` selectors count them."""
         layer = layer_of(version)
         numbers = iter(range(1, len(layer.sentences) + 1))
         blocks = []
@@ -172,11 +233,18 @@ class WebResolver(Resolver):
                            "end": b["end"], "text": b["text"], "sentences": sentences})
         sections = [{"no": i, "first": a, "last": b} for i, (a, b) in enumerate(layer.sections, 1)]
         meta = version.meta or {}
-        return {"title": meta.get("title") or "", "format": meta.get("format"), "blocks": blocks,
-                "sections": sections}
+        return {"title": meta.get("title") or "", "format": meta.get("format"),
+                "language": meta.get("language"), "blocks": blocks, "sections": sections,
+                "line_text": "\n".join(_LINES.lines(version)) if by_lines(version) else None}
+
+    def judge_text(self, span: Span) -> str:
+        return _LINES.judge_text(span) if span.locator.get("kind") == "lines" else span.text
 
     def search_units(self, version) -> Iterator[Unit]:
-        """Every sentence ``s:<n>`` of the extracted text."""
+        """Every sentence ``s:<n>`` of the extracted text; every line ``L<n>`` of a code version."""
+        if (version.meta or {}).get("format") == "code":
+            yield from _LINES.search_units(version)
+            return
         layer = layer_of(version)
         for i, (s, e, _n) in enumerate(layer.sentences, 1):
             yield Unit(f"s:{i}", "sentence", layer.text[s:e])

@@ -4,6 +4,7 @@
  * sentences `s:<n>` (numbered across the page) and sections `sec:<n>` (a heading to the next one of its
  * level or higher). Also the fetch state of `source.fetch` and a block diff of two versions.
  */
+import { parseLines } from "./address";
 import type { SourceFetch } from "./types";
 
 export interface WebSentence {
@@ -35,8 +36,19 @@ export interface WebSection {
 export interface WebLayer {
     title: string;
     format: string | null;
+    /** A code link's language (highlighting only). */
+    language?: string | null;
     blocks: WebBlock[];
     sections: WebSection[];
+    /** Plain text and code: the body's lines as `L` selectors count them (else null). */
+    line_text?: string | null;
+}
+
+/** Whether the viewer shows a version's lines instead of its passages: a code link always, a plain-text
+ *  link when the selector is a line selector (`L3-L9`, e.g. an agent's evidence). */
+export function showsLines(layer: WebLayer | null, selector: string | null | undefined): boolean {
+    if (layer?.line_text == null) return false;
+    return layer.format === "code" || parseLines(selector) !== null;
 }
 
 export type PassageUnit = "p" | "s" | "sec";

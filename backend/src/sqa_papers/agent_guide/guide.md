@@ -245,7 +245,8 @@ immutable versions named by their content hash; evidence cites a span of a versi
 say `@v3`). Selectors: `L10` / `L10-L42` (lines of code, notes and logs), for notes also `p:2`
 (paragraphs); tables `row:3-7` (data rows from 1, header excluded), `col:f1` or `col:2`, `cell:4:f1`;
 JSON `key:/rq1/precision` (a JSON pointer); for web links `p:2` (blocks), `s:3` / `s:3-5` (sentences)
-and `sec:1` (a heading and its section) of the page's extracted text; for HTML artefacts `el:<id>` (an
+and `sec:1` (a heading and its section) of the page's extracted text, and for plain-text and code links
+`L10-L42` (lines; a code file fetched by URL is cited by lines like an uploaded one); for HTML artefacts `el:<id>` (an
 element); for images `rect:x0,y0,x1,y1` (pixels, top-left origin); none = the whole source. A new
 image version keeps a rectangle if the size is unchanged (the claim turns `changed` only when the
 pixels inside it changed) and loses it if the image was resized. Writes need the editor role; uploads
@@ -260,8 +261,8 @@ does not). Fractions in words (*a fifth*) and unit conversions are not matched: 
 number missing there caps the verdict at `partly`; the check then shows `numbers: {matched, missing}`
 and `capped_by: numbers`, apart from the rationale.
 
-A web link is fetched in the background by the server's worker (HTML, plain text, Markdown, CSV, JSON
-≤ 10 MB; a PDF belongs in the literature as a paper). Only the URL leaves the server: public `http`/`https`
+A web link is fetched in the background by the server's worker (HTML, plain text, Markdown, CSV, JSON,
+code ≤ 10 MB; a PDF belongs in the literature as a paper). Only the URL leaves the server: public `http`/`https`
 hosts on ports 80/443, no internal addresses. `add_source` with `url` answers at once with
 `fetch.state` `queued`; poll `get_source` until `done` (then cite its sentences) or `failed`
 (`fetch.error` says why). `refetch_source` takes a new snapshot: a cited passage found again unchanged
@@ -272,7 +273,7 @@ keeps its claims as they are, a changed one marks them `changed`, a vanished one
 | `list_sources` | projects:read | – | sources: key, kind, name, `path` (project file), head version (`version`, `seq`), citing claims (`current`, `lost`), `confidential` |
 | `get_source` | projects:read | `source` | one source with its versions (newest first) and the evidence citing it (claim, address, `state`, `prev_version` / `prev_selector` when the span changed) |
 | `read_source` | projects:read | `source`, `selector`, `version`, `include_raw`, `offset`, `limit` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; data comes as a window (`offset`, `limit` rows, JSON children or lines) with `data`: a table's `header`, `rows` `{no, cells}`, `rows_total`, `more`; a JSON node's `children` with their pointers; tables number line 0 as the header; HTML artefacts also their `elements`. `include_raw`: the bytes as base64 (open sources only). Images: no `lines`; open ones bring the region as PNG (`image_base64`, at most 2048 px a side) and `vision` (what a vision model said about it); confidential ones only `locator` and `meta`, never pixels. Confidential sources: capped excerpts (`truncated`), budgeted, never raw, no `data` |
-| `search_sources` | projects:read | `query`, `kind`, `source`, `limit` | units of the sources' head versions that contain all words of `query` (up to 8, case-insensitive; `limit` ≤ 50, default 20): lines of code, notes and logs (`L<n>`), table rows (`row:<n>`, cells joined by ` \| `), JSON scalar values (`key:<pointer>`, shown as `<pointer>: <value>`), web sentences (`s:<n>`), the innermost matching element of an HTML artefact (`el:<id>`), what a vision model said about an image (whole, or `rect:…`). Each hit: `source`, `kind`, `name`, `unit`, `selector`, `address` (to cite), a short `snippet`; `read_source` gives the whole unit. Confidential sources: capped snippets charged to their budget (`truncated`), confidential images none |
+| `search_sources` | projects:read | `query`, `kind`, `source`, `limit` | units of the sources' head versions that contain all words of `query` (up to 8, case-insensitive; `limit` ≤ 50, default 20): lines of code, notes and logs (`L<n>`), table rows (`row:<n>`, cells joined by ` \| `), JSON scalar values (`key:<pointer>`, shown as `<pointer>: <value>`), web sentences (`s:<n>`; lines `L<n>` of code links), the innermost matching element of an HTML artefact (`el:<id>`), what a vision model said about an image (whole, or `rect:…`). Each hit: `source`, `kind`, `name`, `unit`, `selector`, `address` (to cite), a short `snippet`; `read_source` gives the whole unit. Confidential sources: capped snippets charged to their budget (`truncated`), confidential images none |
 | `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB), data file (CSV/TSV, JSON, log; ≤ 25 MB here) or image (`.png`, `.jpg`, `.webp`) as a new source (a `.html` name: an HTML artefact), or with `key` a new version of that upload (identical bytes make no version) |
 | `set_source_row_key` | projects:write | `source`, `row_key` | names the columns that identify a table's rows across versions (they must be unique in the head); empty clears it |
 | `add_source` | projects:write | `project_file`, `url` | exactly one: `project_file` makes a project file a source (code; a data file or image by its extension; snapshotted now; edits become versions when it is cited again or the checker runs); `url` adds a web link and queues its fetch (`fetch.state`; `existing` when the project has the link already) |

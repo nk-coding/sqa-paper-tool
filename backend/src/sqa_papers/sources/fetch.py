@@ -62,6 +62,13 @@ REDIRECTS = (301, 302, 303, 307, 308)
 FORMATS = {"text/html": "html", "application/xhtml+xml": "html", "text/plain": "text",
            "text/markdown": "markdown", "text/x-markdown": "markdown", "text/csv": "csv",
            "application/json": "json"}
+# Code (ADR 2 §1: a fetched code file is cited by lines like a project code file): ``text/x-*`` types
+# (Markdown aside), these, or ``text/plain`` at a URL whose file name is a code file (raw.githubusercontent).
+CODE_TYPES = ("application/javascript", "application/x-javascript", "application/typescript",
+              "application/x-sh", "application/x-shellscript", "application/x-python", "application/x-ruby",
+              "application/x-perl", "application/x-tex", "application/x-latex", "application/yaml",
+              "application/x-yaml", "application/toml", "application/sql")
+_NOT_CODE = ("md", "markdown", "csv", "tsv", "json", "ipynb", "txt")
 PDF_TYPES = ("application/pdf", "application/x-pdf")
 BLOCKED_SUFFIXES = ("svc", "cluster.local", "localhost", "local", "internal")
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
@@ -392,17 +399,26 @@ def _content_type(value: str) -> tuple[str, str | None]:
     return mime.strip().lower(), charset
 
 
+def is_code_path(path: str) -> bool:
+    """Whether a URL path names a code file (``…/eval.py``, ``Makefile``): a known code extension."""
+    from .resolve import code
+
+    base = path.rsplit("/", 1)[-1].lower()
+    ext = base.rsplit(".", 1)[-1] if "." in base else ""
+    return code.language(base) != "plaintext" and ext not in _NOT_CODE or ext == "log"
+
+
 def _format(mime: str, body: bytes, path: str) -> str:
     if mime in PDF_TYPES or body[:5] == b"%PDF-":
         raise FetchError("this link is a PDF: add it as a paper (Literature → Add paper)", "pdf")
-    fmt = FORMATS.get(mime)
+    fmt = FORMATS.get(mime) or ("code" if mime in CODE_TYPES or mime.startswith("text/x-") else None)
     if fmt is None:
         raise FetchError(f"content type {mime or 'none'!r} is not supported (HTML, plain text, Markdown, "
-                         "CSV or JSON)", "unsupported")
+                         "CSV, JSON or code)", "unsupported")
     ext = path.rsplit("/", 1)[-1].rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
     if fmt == "text" and ext in ("md", "markdown", "csv", "json"):
         return {"md": "markdown", "markdown": "markdown"}.get(ext, ext)
-    return fmt
+    return "code" if fmt == "text" and is_code_path(path) else fmt
 
 
 def _exchange(target: Target, pol: Policy, deadline: _Deadline) -> tuple[int, httpx.Headers, bytes | None]:

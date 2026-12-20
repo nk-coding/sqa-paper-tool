@@ -59,7 +59,7 @@ def test_html_keeps_the_main_text_and_drops_markup_scripts_and_chrome():
     assert [p["no"] for p in resolver.pieces(resolver.resolve(ver, "p:2"))] == [2, 3]
     with pytest.raises(Exception, match="outside the page"):
         resolver.resolve(ver, "p:99")
-    with pytest.raises(Exception, match="no lines selector"):
+    with pytest.raises(Exception, match="cited by passages"):
         resolver.resolve(ver, "L1")
 
 

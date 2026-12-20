@@ -104,7 +104,8 @@ def _store(source_id: str, got: fetch.Fetched, payload: dict) -> dict:
     """The fetched body as the head version (or the facts refreshed), evidence followed; in one
     transaction."""
     resolver = resolve.for_kind("web")
-    prepared = resolver.prepare_body(got.body, got.format, got.mime, got.charset)
+    prepared = resolver.prepare_body(got.body, got.format, got.mime, got.charset,
+                                     name=urlsplit(got.final_url).path)
     prepared = resolve.Prepared(prepared.mime, prepared.format, {**prepared.meta, **got.meta()},
                                 prepared.text_layer)
     with db.connection() as conn:

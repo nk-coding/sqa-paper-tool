@@ -157,6 +157,12 @@ to the next heading of its level (`sec:2`). In Verify the cited passage is marke
 view. **Compare** shows two fetches block by block: removed paragraphs struck through, added ones
 marked; in a paragraph that was only edited, just the changed words are marked.
 
+**Code by URL.** A link to a code file (a code content type, or plain text at an address ending in a
+code file name such as `raw.githubusercontent.com/…/eval.py`) is shown like an uploaded code file: its
+lines, highlighted, and selecting lines cites them (`L10-L42`); a refetch moves the cited lines as for
+any code source. Plain-text links can also be cited by lines (agents do this); the view then shows the
+lines too. Links fetched before this existed keep their citations as they are.
+
 ## HTML artefacts
 
 An agent can publish a self-contained HTML page as evidence (`publish_artefact`), for example an

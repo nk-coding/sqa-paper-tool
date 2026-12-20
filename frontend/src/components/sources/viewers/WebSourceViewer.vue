@@ -5,7 +5,8 @@
  * header carries the URL, the fetch date and state and *Refetch*. Selecting text cites the sentences it
  * touches (`s:a-b`), a click on a paragraph cites it (`p:n`), a heading's button its section (`sec:n`);
  * the cited passage is marked and, when it comes from outside (Verify, a link), scrolled into view.
- * Ctrl/Cmd+F finds in the text (`Findable`).
+ * Ctrl/Cmd+F finds in the text (`Findable`). A code link (and a plain-text link whose cited span is lines)
+ * shows its lines in read-only Monaco instead, like a code source: selecting lines cites `L<a>-L<b>`.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -13,9 +14,11 @@ import { Hash } from "@lucide/vue";
 import Findable from "@/components/common/find/Findable.vue";
 import { TooltipButton } from "@/components/ui/button";
 import { errorText } from "@/lib/api";
+import { linesSelector, parseLines, type LineSpan } from "@/lib/sources/address";
 import type { SourceBrief } from "@/lib/sources/types";
-import { blockPieces, passageMarks, passageSelector, sectionOfHeading, selectionSelector, type WebBlock } from "@/lib/sources/web";
+import { blockPieces, passageMarks, passageSelector, sectionOfHeading, selectionSelector, showsLines, type WebBlock } from "@/lib/sources/web";
 import { scrollIntoContainer } from "@/lib/utils";
+import MonacoText from "../MonacoText.vue";
 import type { SourceViewerProps } from "../registry";
 import WebFetchBar from "./WebFetchBar.vue";
 import { loadWebLayer, type WebVersionText } from "./webLayer";
@@ -49,6 +52,11 @@ const blocks = computed(() => {
 });
 const marks = computed(() => passageMarks(data.value?.layer ?? null, props.selector));
 const selecting = computed(() => props.mode !== "focus");
+const lineView = computed(() => showsLines(data.value?.layer ?? null, props.selector));
+
+function lines(span: LineSpan) {
+    choose(linesSelector(span.start, span.end));
+}
 
 function tagOf(b: WebBlock): string {
     return b.level >= 1 && b.level <= 6 ? `h${b.level}` : "p";
@@ -101,6 +109,16 @@ function updated(source: SourceBrief) {
         <WebFetchBar :api="api" :source="source" :meta="data?.meta ?? null" :can-refetch="editable" @updated="updated" />
         <p v-if="error" class="p-3 text-xs text-destructive">{{ error }}</p>
         <p v-else-if="!data" class="p-3 text-xs text-muted-foreground">{{ t("shell.common.loading") }}</p>
+        <MonacoText
+            v-else-if="lineView"
+            :text="data.layer.line_text ?? ''"
+            :format="data.layer.language ?? 'plaintext'"
+            read-only
+            :highlight="parseLines(selector)"
+            :label="source.name"
+            data-web-lines
+            @lines="lines"
+        />
         <p v-else-if="!blocks.length" class="p-3 text-xs text-muted-foreground" data-web-empty>{{ t("sources.web.empty") }}</p>
         <Findable v-else class="min-h-0 flex-1">
             <div class="min-h-0 flex-1 overflow-auto">

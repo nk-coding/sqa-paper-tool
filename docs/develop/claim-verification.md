@@ -544,7 +544,9 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   the URL keeps the name, so `Host`, SNI and the certificate check use the name and a rebinding DNS
   answer is never asked for. Redirects by hand (≤ 5, each vetted); 20 s in total (every socket read and
   write gets the time left); ≤ 10 MB after decompression (gzip/deflate decoded with a bounded output);
-  HTML, plain text, Markdown, CSV, JSON (a `text/plain` `.md`/`.csv`/`.json` path keeps its format);
+  HTML, plain text, Markdown, CSV, JSON (a `text/plain` `.md`/`.csv`/`.json` path keeps its format) and
+  code (`fetch.CODE_TYPES`, any `text/x-*` but Markdown, or `text/plain` at a path naming a code file,
+  `fetch.is_code_path`: format `code`, `language` in `meta`);
   a PDF answers "add it as a paper". With `SOURCES_FETCH_PROXY` the names and addresses are vetted the
   same way and the proxy connects by name (it is the egress point). The body is the version (raw route:
   `text/plain` attachment only); its fetch facts are the version's `meta` (`url`, `final_url`, `status`,
@@ -562,6 +564,14 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   fingerprint stays, other text → `changed`, not found → `lost`. Evidence items carry `url` and
   `fetched_at`; the checker labels web items `(web, <host>, fetched <date>, <selector>)`; the project
   chat searches their sentences but never fetches.
+  **Lines of plain text and code** (guard `test_a_code_file_fetched_by_url_is_cited_by_lines.py`): a
+  deployed agent added a Python file by URL and could only cite sentences that mixed code and comments.
+  Versions of format `text` and `code` also take `L<a>-L<b>` over the body (decoded with the fetch's
+  charset; the code kind's normalisation, line diff and locator `{kind: "lines"}`), and `layer_view`
+  adds their `line_text`. A `code` version is read by lines: its whole span, its search units and the
+  viewer (read-only Monaco, as for code sources). HTML, Markdown, CSV and JSON stay passages only (their
+  raw lines are markup). Passages still resolve on `code` versions, so evidence of a link fetched as
+  prose before keeps following its quote when a refetch brings a code version; nothing is migrated.
 - **Visibility** (`access.visibility.source_visible`, `whole_source_allowed`): members see everything;
   agent tokens get open sources whole and confidential ones only as capped excerpts
   (`EXTERNAL_MAX_*`, per-user per-source 24 h budget from `audit_log`, `access.budget.source_caps_for`,
@@ -601,7 +611,7 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   version, in name order, up to 20 hits (the tool: `limit` ≤ 50, `kind`, `source`). Units and the
   selector a hit cites: code and note lines `L<n>`; data rows of CSV/TSV `row:<n>` (cells joined by
   ` | `), JSON scalar values `key:<pointer>` (text `<pointer>: <value>`, so key names are found too),
-  log lines `L<n>`; web sentences `s:<n>`; HTML artefacts the static text of the **innermost** matching
+  log lines `L<n>`; web sentences `s:<n>` (lines `L<n>` of a code link); HTML artefacts the static text of the **innermost** matching
   element `el:<id>` (elements nest; a container is dropped when an element inside it matched); images
   only through their stored vision descriptions (whole image or `rect:…`; none stored = no hit). A hit
   is `{source, kind, name, path, format, confidential, version, seq, unit, selector, address, snippet}`

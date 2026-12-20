@@ -50,9 +50,13 @@ def lines_of_version(sha256: str) -> tuple[str, ...]:
 
 @lru_cache(maxsize=16)
 def _line_map(old_sha: str, new_sha: str) -> dict[int, int]:
-    """1-based old line → new line for every line inside a matching block (cached per version pair:
-    versions are immutable, so the bytes behind two hashes never change)."""
-    old, new = lines_of_version(old_sha), lines_of_version(new_sha)
+    """:func:`line_map` of two versions (cached per version pair: versions are immutable, so the bytes
+    behind two hashes never change)."""
+    return line_map(lines_of_version(old_sha), lines_of_version(new_sha))
+
+
+def line_map(old: tuple[str, ...], new: tuple[str, ...]) -> dict[int, int]:
+    """1-based old line → new line for every line inside a matching block."""
     out: dict[int, int] = {}
     for op, i1, i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
         if op == "equal" or (op == "replace" and i2 - i1 == j2 - j1):
