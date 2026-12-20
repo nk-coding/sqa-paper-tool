@@ -46,8 +46,9 @@ async function pick(kind: DraftKind, selection: () => PdfSelection | null, close
     if (sel && (await drafts.start(kind, sel))) emit("drafted");
 }
 
-/** With every claim marked, the current one is ringed, not filled: its state's colour stays readable. */
-const shownMark = computed(() => (coverage.value && mark.value ? { ...mark.value, tone: "current" as const } : mark.value));
+/** With every claim marked, the current one is ringed, not filled: its state's colour stays readable,
+ *  its underline goes (`rings`), so the ring is the only line around it. */
+const shownMark = computed(() => (coverage.value && mark.value ? { ...mark.value, tone: "current" as const, rings: props.item.id } : mark.value));
 const showPdf = computed(() => props.view === "pdf" && !!pdfUrl.value && !!mark.value && state.value !== "none");
 /** Why the PDF view shows the source: no compiled PDF yet, or this sentence is not in it. */
 const fallback = computed(() => (props.view !== "pdf" || state.value !== "none" ? null : pdfUrl.value && synctexUrl.value ? "notInPdf" : "noPdf"));

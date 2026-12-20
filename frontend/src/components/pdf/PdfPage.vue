@@ -45,7 +45,7 @@ const props = defineProps<{
      *  boxes (`rects`, PDF points) and its text runs (`segments`, see passageMatch); `exact`: the
      *  rects are the passage itself (lib/positions), painted without word matching. The viewer
      *  scrolls to it; the page only paints it. */
-    mark?: { rects: number[][]; tone: string; segments: readonly string[]; exact?: boolean } | null;
+    mark?: { rects: number[][]; tone: string; segments: readonly string[]; exact?: boolean; rings?: string } | null;
     /** Review items marked faintly on THIS page (`.pdf-mark-item`, the rail beside the PDF): hovering
      *  one emits `itemHover`, clicking it (without selecting text) `itemClick`. Under the `mark`. */
     items?: readonly PageItemMark[];
@@ -342,7 +342,8 @@ function paintHighlights() {
     itemHits = [];
     for (const it of props.items ?? []) {
         const look = it.look ? ` pdf-mark-coverage${it.look === "statement" ? " pdf-mark-statement" : ""}` : "";
-        const cls = `pdf-mark pdf-mark-item pdf-mark-${it.tone}${look}`;
+        const ringed = it.key === props.mark?.rings ? " pdf-mark-ringed" : "";
+        const cls = `pdf-mark pdf-mark-item pdf-mark-${it.tone}${look}${ringed}`;
         const boxes = paintMark({ layer, base, scale: s, info: textInfo, region: regionOf(it.rects), segments: it.segments, exact: it.exact, cls, pad, key: it.key, color: it.color });
         for (const box of boxes) itemHits.push({ key: it.key, box });
     }
@@ -657,6 +658,11 @@ watch([() => props.query, () => props.activeLocal, () => props.focus?.nonce ?? 0
     background: transparent;
     box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 75%, transparent);
     z-index: 2;
+}
+/* The item under that ring keeps its fill but not its underline (or dashed line): the ring says it. */
+.pdf-mark-item.pdf-mark-ringed {
+    box-shadow: none;
+    border-bottom: none;
 }
 .pdf-mark-suggestion {
     --pdf-mark-tone: var(--house-in);

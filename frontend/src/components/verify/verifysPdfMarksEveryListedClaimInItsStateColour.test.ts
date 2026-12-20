@@ -4,10 +4,13 @@ import { markerLook } from "@/lib/annotations/review";
 import type { Anchor, Claim, VerifyItem } from "@/lib/annotations/types";
 import { STATEMENT_COLOR, coverageCounts, coverageMarks } from "./useDocumentMarks";
 import { sentenceViewOf } from "./useSentenceMark";
+import page from "@/components/pdf/PdfPage.vue?raw";
+import pane from "./SentencePane.vue?raw";
 
 /** ADR 9: with "Mark all claims", Verify's PDF marks every listed item in its marker state's colour (a
  *  statement amber and dashed), names each colour in a legend with its count, and counts what the PDF
- *  lacks. The view is Source or PDF; the names stored before (LaTeX, Document) open the same. */
+ *  lacks. The view is Source or PDF; the names stored before (LaTeX, Document) open the same. The
+ *  selected one is ringed, and its own underline goes: the ring is the only line around it. */
 const anchor: Anchor = { id: "a", file_id: "f", path: "main.tex", start: 0, end: 5, quote: "Hello", state: "ok", confidence: 1, rel_start: null, rel_end: null };
 const claim = (id: string, status: "unverified" | "verified" | "rejected" | "changed" = "unverified", check: Claim["check"] = null): VerifyItem => ({
     id, type: "claim", context: null, anchor, kind: "citation", cite_keys: [], status: "unchecked", verdict: null, note: "", evidence: [],
@@ -52,5 +55,11 @@ describe("Verify's PDF with every claim marked", () => {
         ]);
         expect(counts.statements).toBe(1);
         expect(counts.notInPdf).toBe(3);
+    });
+
+    it("rings the selected claim without its own underline beneath the ring", () => {
+        expect(pane).toMatch(/tone: "current" as const, rings: props\.item\.id/);
+        expect(page).toMatch(/it\.key === props\.mark\?\.rings \? " pdf-mark-ringed"/);
+        expect(page).toMatch(/\.pdf-mark-item\.pdf-mark-ringed \{\s*box-shadow: none;\s*border-bottom: none;/);
     });
 });

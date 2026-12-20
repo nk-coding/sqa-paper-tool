@@ -427,7 +427,7 @@ watch(pages.tops, () => reveal.layoutChanged(), { flush: "post" });
 /** One stable object per page while the mark stays (a new object would repaint the page). */
 const markByPage = computed(() => {
     const m = props.mark;
-    return new Map((m?.pages ?? []).filter((p) => p.rects.length).map((p) => [p.page, { rects: p.rects, tone: m!.tone, segments: m!.segments, exact: m!.exact }]));
+    return new Map((m?.pages ?? []).filter((p) => p.rects.length).map((p) => [p.page, { rects: p.rects, tone: m!.tone, segments: m!.segments, exact: m!.exact, rings: m!.rings }]));
 });
 const markOn = (n: number) => markByPage.value.get(n) ?? null;
 const NO_ITEMS: readonly PageItemMark[] = [];

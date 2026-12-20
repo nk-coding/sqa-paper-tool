@@ -20,6 +20,8 @@ export interface PdfMark {
     /** `pages` are the passage's own rects (from the build's positions, lib/positions): painted as
      *  they are, trimmed to the text on each line, without word matching. */
     exact?: boolean;
+    /** The item mark (`items` of the viewer) this mark rings: that mark drops its own underline. */
+    rings?: string;
 }
 
 /** How long after the reader's own wheel/drag/touch/key a mark does not move the PDF. */
