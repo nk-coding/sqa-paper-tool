@@ -1,6 +1,6 @@
 # ADR 11: Review in a side panel of the project rail
 
-Status: accepted (2026-12-20); phase 1 built the same day. The choices under "Decided by the user" were
+Status: accepted (2026-12-20); built the same day (all three phases). The choices under "Decided by the user" were
 made that day, in answer to "comments in the middle are annoying; put them in the left side panel,
 similar to Overleaf", and the user accepted the record with the defaults of its open points. This
 record replaces ADR 5's aligned rail (§1, §2, §5 there) and its "Not on the left" (ADR 5, decided 2);
@@ -108,10 +108,14 @@ The editor's highlights, gutter dots, review marks and the focused-item mark in 
 ### 4. New items from a selection
 
 *Comment* and *Suggest edit* from the editor's selection menu open a **popover anchored at the
-selection** (a Monaco content widget hosting the existing `DraftForm` body, drawn as an app popover,
-`--z-popover`). Ctrl+Enter saves and Escape cancels. Once saved, the item is in the list, and if the
-panel is open its row is focused. The same goes for a selection in the PDF: the popover sits at the
-selection, and the source file opens in the background as ADR 5 §6.2 describes. *Link claim…* and
+selection**: the draft form of the panel (`DraftCard`) in an app popover (`--z-popover`), placed below
+the passage or above it when there is no room, following the editor while it scrolls and hidden while
+the passage is out of view. Built as one `DraftPopover` teleported to the page, not a Monaco content
+widget, so the PDF uses the same popover: the draft carries a function that tells where its passage is
+on screen (`Draft.at`). Ctrl+Enter saves and Escape cancels; the keyboard goes back to the editor. Once
+saved, the item is in the list, and if the panel is open its row is focused. The same goes for a
+selection in the PDF: the popover sits at the selection, and the source file opens in the background as
+ADR 5 §6.2 describes. A draft started without a place on screen (the PDF window) opens in the panel. *Link claim…* and
 *Needs evidence* switch the side panel to Review and open the draft row at the item's place in the
 list, with the evidence picker (`ClaimDraft`, `NeedsEvidenceDraft`).
 
@@ -147,8 +151,9 @@ rights decide what a row offers, and nothing names an item they cannot already s
 1. Review section with badge; the list (scope toggle, file groups, pinned group, filters,
    previous/next); rows expanding in place; the table in §3; the margin column, the PDF rail and
    the top-bar toggle removed. Drafts open in the panel (at its top) for now. **Built 2026-12-20.**
-2. Popover drafts for *Comment* and *Suggest edit*, from the editor and from the PDF (§4).
-3. Remove the aligned-layout code and its guards that phase 1 left unused (§5).
+2. Popover drafts for *Comment* and *Suggest edit*, from the editor and from the PDF (§4). **Built
+   2026-12-20.**
+3. Remove the aligned-layout code and its guards that phase 1 left unused (§5). **Built 2026-12-20.**
 
 ## Guards (tests named as sentences)
 

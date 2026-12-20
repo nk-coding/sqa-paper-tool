@@ -11,7 +11,7 @@ placed in the source: the selected words are looked up in the LaTeX around the p
 records for them (the build's positions, else SyncTeX). Citations, references and inline math
 between those words are part of the passage, and a group the selection cuts is closed
 (`\emph{multi-agent}`, not `\emph{multi`). The source file opens in the background (the layout
-stays), and the new item's form opens in the Review panel. While you write, the passage is marked in
+stays), and the new item's form opens as it does in the editor (below). While you write, the passage is marked in
 the PDF. A selection the source does not spell out, such as a formula, a citation label or a page
 header, gives a notice instead.
 
@@ -64,9 +64,11 @@ the checker disagrees). Nothing opens the panel by itself; opening an item does 
   suggestions, so claims and their evidence show once you switch them on (or open a claim, or pick a
   validation group). The choice holds while you stay in the project. Resolved comments are hidden;
   the eye button shows them.
-- **New items**: *Comment*, *Link claim…*, *Suggest edit* and *Needs evidence* in the selection menu
-  open the side panel on Review with the new item's form at the top and the cursor in it (Esc
-  cancels). A needs-evidence mark takes an optional note and then shows in the Claims area, not in
+- **New items**: *Comment* and *Suggest edit* in the selection menu open a small form right at the
+  selection, with the cursor in it; the side panel stays as it was (the file tree, for example).
+  Ctrl+Enter saves, Esc cancels and puts the cursor back in the text. *Link claim…* and *Needs
+  evidence* open the side panel on Review with the form at the top, because they pick evidence and
+  groups there. In the PDF window, every new item's form opens in the Review panel. A needs-evidence mark takes an optional note and then shows in the Claims area, not in
   the panel.
 - **Pinned**: items whose text is gone are pinned at the top as *Orphaned (n)*; open one for its
   original quote and *Re-attach* (see [Orphaned claims](./writing-claims#orphaned-claims)). In the

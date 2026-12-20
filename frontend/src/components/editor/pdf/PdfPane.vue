@@ -12,8 +12,8 @@
  * While the rail's Review panel is open (ADR 11), in every layout, every listed item's passage is
  * marked faintly in the PDF: hovering one marks its row, clicking it opens the row. The items the PDF
  * places are handed to the panel (`pdfShows`), which pins the others in the PDF layout. A selection's
- * comment, claim or suggestion opens as a draft in the panel, the source opened in the background
- * (useSelectionDrafts). Items of files that are not open are marked and placed from the server's
+ * comment or suggestion is written in a popover at the selection, a claim in the panel, the source
+ * opened in the background (useSelectionDrafts). Items of files that are not open are marked and placed from the server's
  * text (useDocumentTexts).
  *
  * One top bar only: the viewer's own controls (page, zoom, fit, search, download), on the header
@@ -47,6 +47,7 @@ import { documentEntries } from "@/lib/annotations/marginEntries";
 import { reviewMargin } from "@/lib/annotations/margin";
 import { pdfShows } from "@/lib/annotations/reviewPanel";
 import PdfDraftActions from "./PdfDraftActions.vue";
+import { rectDraftAnchor } from "../annotations/editor/draftAnchor";
 import { TooltipButton } from "@/components/ui/button";
 import type { PagePoint } from "@/components/pdf/selection";
 import { findByPath } from "@/lib/writing/tree";
@@ -78,7 +79,13 @@ const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, reviewMark, item
 watch([() => m.places.value, itemsShown], ([places, on]) => (pdfShows.value = on && places.size ? new Set(places.keys()) : null), { immediate: true });
 onBeforeUnmount(() => (pdfShows.value = null));
 /** Drafts from a PDF selection open in the Review panel, the source in the background (the layout stays). */
-const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, inRail: () => true });
+const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, background: true, anchor: selectionAnchor });
+/** The PDF's text selection on screen, for a comment's or suggestion's popover (null: nothing selected). */
+function selectionAnchor() {
+    const sel = window.getSelection();
+    const rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    return rect && rect.width ? rectDraftAnchor(rect) : null;
+}
 
 function onItemHover(key: string | null) {
     hoveredItem.value = key;

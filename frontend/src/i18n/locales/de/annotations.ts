@@ -41,8 +41,6 @@ export default {
         notInPdf: "Nicht im PDF ({n})",
         showInSource: "Im Quelltext zeigen",
         noFile: "Öffne eine Datei, um ihre Kommentare, Aussagen und Vorschläge zu sehen.",
-        empty: "In dieser Datei gibt es nichts zu prüfen.",
-        emptyHint: "In dieser Datei gibt es nichts zu prüfen. Markiere Text und wähle „Kommentieren“, „Aussage verknüpfen …“ oder „Änderung vorschlagen“.",
     },
     panel: {
         scope: "Was die Liste zeigt",

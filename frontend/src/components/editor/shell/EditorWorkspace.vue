@@ -26,6 +26,7 @@ import type { EditorLayout } from "@/lib/writing/prefs";
 import type { PanelApi } from "./collapsible";
 import { useSession } from "./inject";
 import { useReviewDeepLink } from "../annotations/useReviewDeepLink";
+import DraftPopover from "../annotations/panel/DraftPopover.vue";
 
 const props = defineProps<{ active: boolean }>();
 const { t } = useI18n();
@@ -108,5 +109,6 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
                 <PdfPane />
             </ResizablePanel>
         </ResizablePanelGroup>
+        <DraftPopover />
     </div>
 </template>

@@ -5,8 +5,8 @@
  *
  * Header: the panel band (title, *Document | This file* in the source layouts, collapse), then the
  * kind chips with previous / next and resolved on/off (MarginFilterBar; the review-all menu there in
- * *This file*), then the validation-group filter. Body: a draft being written (phase 1 of ADR 11: in
- * the panel), the pinned group (orphaned items; in the *PDF* layout also items the PDF does not show),
+ * *This file*), then the validation-group filter. Body: a claim or needs-evidence draft being written
+ * (comments and suggestions are written in a popover at the selection, DraftPopover), the pinned group (orphaned items; in the *PDF* layout also items the PDF does not show),
  * then the rows, grouped by file with *Document*. The focused row expands into its card; Escape or a
  * click on the empty list folds it. Rows follow the list rules (lib/rowList.ts). A claim's row takes
  * paper items and source spans dragged from the literature as evidence.
@@ -62,9 +62,11 @@ const pinnedLabel = computed(() => {
 const PINNED = "\u0000pinned";
 const toggle = (key: string | null) => (p.folded.has(key) ? p.folded.delete(key) : p.folded.add(key));
 
+/** A draft written here (*Link claim…*, *Needs evidence*); a comment or suggestion has its popover (DraftPopover). */
+const panelDraft = computed(() => (store.draft && !store.draft.at ? store.draft : null));
 /** A new draft: put the cursor into its first field. */
 const draftBox = ref<HTMLElement | null>(null);
-watch(() => store.draft, async (d) => {
+watch(panelDraft, async (d) => {
     if (!d) return;
     await nextTick();
     draftBox.value?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
@@ -93,8 +95,8 @@ function onKeydown(e: KeyboardEvent) {
         </MarginFilterBar>
         <MarginGroupFilter :groups="vg.store.groups" />
         <p v-if="notice || store.error" class="shrink-0 px-3 py-1 text-xs text-destructive">{{ notice || store.error }}</p>
-        <div v-if="store.draft" ref="draftBox" class="shrink-0 border-b border-border border-l-2 border-l-ring p-2.5 text-xs" data-review-draft>
-            <DraftCard :draft="store.draft" :a="a" />
+        <div v-if="panelDraft" ref="draftBox" class="shrink-0 border-b border-border border-l-2 border-l-ring p-2.5 text-xs" data-review-draft>
+            <DraftCard :draft="panelDraft" :a="a" />
         </div>
         <div v-if="reattachPinned && store.reattaching" class="shrink-0 border-b border-border p-2.5">
             <ReattachForm :target="store.reattaching" :picked="store.picked" :busy="busy === 'reattach'" @confirm="confirmReattach" @cancel="store.cancelReattach()" />

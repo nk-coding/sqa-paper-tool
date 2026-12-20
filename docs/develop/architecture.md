@@ -523,6 +523,16 @@ suggestions and claims whose review needs work. Guards: `theProjectRailHasARevie
 `theEditorAndThePdfKeepTheirFullWidthWhileReviewItemsAreListed.test.ts`,
 `theReviewPanelOpensThroughTheShellAndNeverByItself.test.ts`.
 
+**Drafts in a popover** (ADR 11 §4). *Comment* and *Suggest edit* (`POPOVER_DRAFTS`) start a draft with
+`at`, a function that returns where its passage is on screen: `editorDraftAnchor` (editor/draftAnchor.ts)
+from Monaco's scrolled position, null while the passage is out of view; `rectDraftAnchor` around a
+PDF selection's rectangle, read before the selection menu closes. `DraftPopover` (mounted once in
+`EditorWorkspace`, teleported to the page) shows such a draft at its passage, below it or above when
+there is no room, placing itself every frame while open, and takes the keyboard (back to where it was
+on close). A draft without `at` (*Link claim…*, *Needs evidence*, the PDF window) opens at the top of
+the Review panel and switches the side panel to it (`startDraft`). Guard:
+`aCommentFromASelectionIsWrittenInAPopoverAndTheSidePanelStays.test.ts`.
+
 The Review panel's filter (`reviewMargin.filter`, `lib/annotations/margin.ts`) is a set of kinds, not one
 choice: the chips toggle independently, the last kind cannot be switched off, and each project starts
 with `DEFAULT_MARGIN_FILTER` (comments and suggestions; claims carry their evidence and are the
@@ -540,15 +550,15 @@ focused item of a closed file. Positions and SyncTeX are loaded only while the p
 `items`). The highlight layer takes no pointer events, so text stays selectable: `PdfPage` keeps the
 painted boxes and hit-tests the pointer itself (`markKeyAt`, the smallest box wins), emitting
 `itemHover` (sets `hoveredItem`, which marks the row) and `itemClick` (only when no text is selected;
-opens the row). A draft from a PDF selection opens in the panel (`useSelectionDrafts`): its file is
-opened with `openSource(path, { background: true })`, which opens the tab in the collapsed source pane
+opens the row). A draft from a PDF selection (`useSelectionDrafts`) opens in the popover at the
+selection (*Comment*, *Suggest edit*) or in the panel; either way its file is opened with `openSource(path, { background: true })`, which opens the tab in the collapsed source pane
 without leaving the *PDF* layout (the draft's anchor needs the live Y.Text).
 
 Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.ts`,
 `aMarkIsScrolledIntoViewUntilItSettlesOrTheReaderTakesOver.test.ts`,
-`marginCardsOutsideTheBandAreNotRenderedButTheFocusedOneIs.test.ts`; e2e
+`aDraftFromAPdfSelectionOpensItsSourceInTheBackground.test.ts`; e2e
 `long-pdfs-margins-and-queues-render-only-what-is-in-view.spec.ts` (counts, not timings: bounded
-page components for a 400-page PDF, bounded margin DOM, a later page's mark in view in Verify).
+page components for a 400-page PDF, bounded Review panel DOM per row, a later page's mark in view in Verify).
 
 ## Diffs
 

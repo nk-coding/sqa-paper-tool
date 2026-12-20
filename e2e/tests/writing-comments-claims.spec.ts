@@ -27,16 +27,21 @@ test("comments and claims live in the rail's Review panel, which nothing opens b
     await expect(railItem(page)).not.toHaveAttribute("aria-current", "page");
     await expect(panel(page)).toHaveCount(0);
 
-    // Comment on a selection: the draft switches the side panel to Review, the thread lands there, the passage is marked.
+    // Comment on a selection: written in a popover at the selection, the side panel stays on the files.
     await selectLineAndPick(page, COMMENTED, "Comment");
-    await expect(panel(page)).toBeVisible();
-    await expect(railItem(page)).toHaveAttribute("aria-current", "page");
-    await panel(page).getByPlaceholder("Write a comment (Ctrl+Enter saves)").fill("Are they, though?");
-    await panel(page).getByRole("button", { name: "Save" }).click();
-    const thread = panel(page).locator("[data-review-item]", { hasText: "Are they, though?" });
-    await expect(thread).toBeVisible();
+    const popover = page.locator("[data-draft-popover]");
+    await expect(popover.getByPlaceholder("Write a comment (Ctrl+Enter saves)")).toBeFocused();
+    await expect(panel(page)).toHaveCount(0);
+    await page.keyboard.type("Are they, though?");
+    await page.keyboard.press("Control+Enter");
+    await expect(popover).toHaveCount(0);
     await expectDecoratedText(page, "annot-comment", COMMENTED);
     await expect(count(page)).toHaveText("1");
+    await expect(panel(page)).toHaveCount(0);
+    // The rail item opens the panel, and the new thread is listed there.
+    await railItem(page).click();
+    await expect(railItem(page)).toHaveAttribute("aria-current", "page");
+    await expect(panel(page).locator("[data-review-item]", { hasText: "Are they, though?" })).toBeVisible();
 
     // Typing before the passage moves the anchor along, live and on the server. (A click below
     // first: the selection menu still covers the line above the selection.)

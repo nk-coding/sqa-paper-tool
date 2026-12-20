@@ -33,7 +33,8 @@ const emit = defineEmits<{ open: [] }>();
 const { t } = useI18n();
 const { store, rights, busy, confirmReattach } = props.a;
 
-const expanded = computed(() => store.focus?.id === props.entry.key && !store.draft);
+/** Open while focused, unless a draft is being written in the panel. */
+const expanded = computed(() => store.focus?.id === props.entry.key && !(store.draft && !store.draft.at));
 const marked = computed(() => props.entry.key === hoveredItem.value || props.entry.key === caretItem.value);
 const path = computed(() => props.a.pathOf(props.entry.item.anchor.file_id) || props.entry.item.anchor.path || "");
 const on = computed(() => {

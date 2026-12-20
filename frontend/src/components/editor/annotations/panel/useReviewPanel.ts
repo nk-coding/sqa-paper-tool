@@ -45,7 +45,7 @@ export function useReviewPanel(a: Annotations, session: EditorSession, list: Ref
         : documentCounts(store, reviewMargin.group)));
     const resolved = computed(() => store.threads.filter((th) => th.resolved_at && (scope.value === "file" ? th.anchor.file_id === activeFile.value : !!th.anchor.file_id)).length);
     const position = computed(() => navPosition(sorted.value.rows, store.focus?.id ?? null));
-    const empty = computed(() => !sorted.value.rows.length && !sorted.value.orphaned.length && !sorted.value.notInPdf.length && !store.draft);
+    const empty = computed(() => !sorted.value.rows.length && !sorted.value.orphaned.length && !sorted.value.notInPdf.length && !(store.draft && !store.draft.at));
 
     /** File groups folded by the reader (session only); the active file's opens again. */
     const folded = reactive(new Set<string | null>());
@@ -53,7 +53,7 @@ export function useReviewPanel(a: Annotations, session: EditorSession, list: Ref
     /** Open an item from its row: focus it and show its passage (the *PDF* layout's PDF follows the
      *  focus by itself); the keyboard stays in the list. A click on the open row folds it. */
     function open(e: MarginEntry) {
-        if (store.focus?.id === e.key && !store.draft) return store.clearFocus();
+        if (store.focus?.id === e.key && !(store.draft && !store.draft.at)) return store.clearFocus();
         reveal(e);
     }
     function reveal(e: MarginEntry) {

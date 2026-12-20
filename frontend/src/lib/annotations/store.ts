@@ -7,8 +7,9 @@
  * - Focus: the annotation the user is looking at. The Review panel expands its row, editors
  *   draw it stronger, the PDF marks it; `nonce` re-triggers for the same item. Focusing with `show`
  *   (a Ctrl/Cmd+click on a highlight) opens the Review panel.
- * - `draft`: a selection turned into "new comment / claim / suggestion / needs evidence"; the Review
- *   panel opens and shows the form.
+ * - `draft`: a selection turned into "new comment / claim / suggestion / needs evidence"; a comment or
+ *   suggestion is written in a popover at the selection (`at`, DraftPopover), the others in the Review
+ *   panel, which opens for them.
  * - Live ranges: where each open editor currently draws an annotation (not reactive), so a
  *   card can reveal the moved text instead of the anchor's last saved offsets. `placedIn(file)`
  *   (reactive) says an editor has placed that file's annotations against its synced text; until
@@ -45,11 +46,16 @@ export interface LocalSync {
     resolve(id: string): string | null;
 }
 
+/** Where a draft's popover sits, read on every frame (viewport px); null: out of view. */
+export type DraftAnchor = () => { left: number; top: number; bottom: number } | null;
+
 export interface Draft {
     kind: DraftKind;
     range: RangeBody;
     quote: string;
     path: string;
+    /** Written in a popover there (ADR 11 §4), not in the Review panel. */
+    at?: DraftAnchor;
 }
 
 const DATA_OF: Record<AnnotKind, DataKind> = { thread: "threads", claim: "claims", suggestion: "suggestions" };
@@ -160,11 +166,11 @@ export const useAnnotationsStore = defineStore("annotations", () => {
     }
 
     /** A new item on a selection; `inMargin`: the Review panel opens to show its form (the Verify view
-     *  shows the form itself). */
+     *  shows the form itself; a draft with a popover anchor `at` is written there, the panel stays). */
     function startDraft(d: Draft, inMargin = true): void {
         cancelReattach();
         draft.value = d;
-        if (inMargin) void reviewMargin.setOpen(true);
+        if (inMargin && !d.at) void reviewMargin.setOpen(true);
     }
 
     /** An editor reports where it draws its file's annotations now (only once its text is synced), and

@@ -2,20 +2,19 @@
  * Comments, claims and suggestions on a text selection in the compiled PDF. The selection's start is
  * placed in the source (the build's positions: the sentence it begins in; else SyncTeX: its line and
  * file), the file opens beside the PDF, the selected words are found in its source (selectionSource.ts)
- * and that passage becomes the draft the review margin completes: the same draft a selection in the
- * editor makes, so the comment is anchored on the LaTeX source and follows it like any other.
+ * and that passage becomes the draft the Review panel completes (ADR 11): the same draft a selection in
+ * the editor makes, so the comment is anchored on the LaTeX source and follows it like any other.
  *
- * With the review rail beside the PDF (`inRail`, ADR 5 §6.2) the file opens in the background (the
- * layout stays *PDF*) and the draft card opens in the rail, level with the selection (`draftPlace`).
- * On a phone (ADR 7) `openSource` reads the file from the server instead of opening an editor, and the
- * draft opens in the review sheet.
+ * On the desktop (`background`) the file opens in the background, so the layout stays (in *PDF* the
+ * editor opens in the collapsed source pane). On a phone (ADR 7) `openSource` reads the file from the
+ * server instead of opening an editor, and the draft opens in the review sheet.
  */
-import { computed, shallowRef, toRaw, type Ref } from "vue";
-import type { PdfPlace } from "@/lib/annotations/pdfPlaces";
+import { computed, type Ref } from "vue";
 import type { PdfSelection } from "@/components/pdf/selection";
 import { guestRights, rightsOf } from "@/lib/annotations/roles";
 import type { ProjectRole } from "../context";
-import { useAnnotationsStore, type Draft, type DraftKind } from "@/lib/annotations/store";
+import { useAnnotationsStore, type Draft, type DraftAnchor, type DraftKind } from "@/lib/annotations/store";
+import { POPOVER_DRAFTS } from "../annotations/editor/draftAnchor";
 import { loadPositions } from "@/lib/positions/load";
 import { inverseSearch, type PdfSyncObject } from "@/lib/synctex";
 import { relRange } from "../annotations/editor/rel";
@@ -31,8 +30,6 @@ export function draftKinds(role: ProjectRole | null | undefined, guest = false):
     const rights = guestRights(rightsOf(role), guest);
     return KINDS.filter((k) => rights[k]);
 }
-/** Half a line of text (PDF points): a selection's start is the middle of its first line. */
-const HALF_LINE_PT = 5;
 
 /** Where the selection starts in the source, as far as the build knows: file, and line + column. */
 interface SourceGuess {
@@ -95,38 +92,30 @@ export function useSelectionDrafts(opts: {
     syncTex: () => Promise<PdfSyncObject>;
     positionsUrl: Ref<string | null>;
     flash: (key: string) => void;
-    /** The review rail is beside the PDF: drafts open there, the source in the background. */
-    inRail?: () => boolean;
+    /** Open the source in the background (the layout stays). */
+    background?: boolean;
+    /** Where a comment or suggestion's popover sits (the selection on screen; ADR 11 §4), read when one is
+     *  picked; without one (or on a phone) the draft is finished in the Review panel or sheet. */
+    anchor?: () => DraftAnchor | null;
 }) {
     const annotations = useAnnotationsStore();
     /** The draft kinds the role allows (as the editor's selection menu). */
     const kinds = computed(() => draftKinds(opts.session.ctx.role.value, !!opts.session.ctx.shareToken));
-    /** The draft made here for the rail, and where its selection began in the PDF. */
-    const made = shallowRef<{ draft: object; place: PdfPlace } | null>(null);
-    /** Where the rail puts the draft card: while the store's draft is the one made here. */
-    const draftPlace = computed(() => {
-        const m = made.value;
-        return m && annotations.draft && toRaw(annotations.draft) === m.draft ? m.place : null;
-    });
-
-    async function start(kind: DraftKind, sel: PdfSelection): Promise<void> {
-        const rail = !!opts.inRail?.() && !!sel.start;
+    async function start(kind: DraftKind, sel: PdfSelection, at?: DraftAnchor | null): Promise<void> {
         const found = await locateDraft(kind, sel, { syncTex: opts.syncTex, positionsUrl: opts.positionsUrl.value },
-            (path) => opts.session.openSource(path, { background: rail }));
+            (path) => opts.session.openSource(path, { background: !!opts.background }));
         if (typeof found === "string") return opts.flash(found);
-        const draft = draftOn(kind, found);
-        annotations.startDraft(draft);
-        const at = sel.start;
-        made.value = rail && at ? { draft, place: { page: at.page, top: Math.max(0, at.y - HALF_LINE_PT), x: at.x, exact: true } } : null;
+        annotations.startDraft({ ...draftOn(kind, found), ...(at ? { at } : {}) });
         found.src.show(found.start, found.end);
     }
 
     /** The selection bar's pick: the bar closes, the draft starts from the selection it showed. */
     function fromSelection(kind: DraftKind, selection: () => PdfSelection | null, close: () => void): void {
         const sel = selection();
+        const at = POPOVER_DRAFTS.includes(kind) ? opts.anchor?.() : null;
         close();
-        if (sel) void start(kind, sel);
+        if (sel) void start(kind, sel, at);
     }
 
-    return { kinds, start, fromSelection, draftPlace };
+    return { kinds, start, fromSelection };
 }

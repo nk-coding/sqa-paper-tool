@@ -93,7 +93,7 @@ test("every listed item's passage is marked faintly in the PDF; hovering it mark
     await expect(panel(page).locator("[data-row][data-hovered]")).toHaveCount(0);
 });
 
-test("a comment on a PDF selection is written in the Review panel, and the layout stays", async ({ api, authedPage: page }) => {
+test("a comment on a PDF selection is written in a popover at the selection, and the layout stays", async ({ api, authedPage: page }) => {
     await openPanel(api, page, "PdfPanelDraft");
     const words = (await pdfText(page, "Quokkas").boundingBox())!;
     await page.mouse.move(words.x + 1, words.y + words.height / 2);
@@ -102,8 +102,9 @@ test("a comment on a PDF selection is written in the Review panel, and the layou
     await page.mouse.up();
     await page.locator("[data-pdf-draft=comment]").click();
 
-    const draft = panel(page).locator("[data-review-draft]");
+    const draft = page.locator("[data-draft-popover]");
     await expect(draft).toBeVisible({ timeout: 20_000 });
+    await expect(panel(page).locator("[data-review-draft]")).toHaveCount(0);
     await expect(page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "PDF", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("source-panel")).toHaveAttribute("data-state", "collapsed");
     await expect(draft.locator("textarea")).toBeFocused();

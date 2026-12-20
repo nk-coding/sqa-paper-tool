@@ -21,6 +21,7 @@ import { toMonacoRange } from "./editor/decorations";
 import { itemHovers, registerHoverCommands } from "./editor/hover";
 import { annotationLayer } from "./editor/layer";
 import { selectionMenu } from "./editor/menu";
+import { editorDraftAnchor, POPOVER_DRAFTS } from "./editor/draftAnchor";
 import { relRange } from "./editor/rel";
 import { ensureAnnotationStyles } from "./editor/theme";
 
@@ -115,7 +116,9 @@ export const annotationContribution: EditorContribution = (args) => {
     const menu = selectionMenu(args.monaco, args.editor, {
         rights,
         label: (kind) => t(`annotations.menu.${kind}`),
-        pick: (kind, from, to) => store.startDraft({ kind, ...selectionRange(args, from, to) }),
+        pick: (kind, from, to) => store.startDraft({
+            kind, ...selectionRange(args, from, to), ...(POPOVER_DRAFTS.includes(kind) ? { at: editorDraftAnchor(args.editor, from, to) } : {}),
+        }),
         ask: () => useChatDock().ask("", selectionContext(editor, file.path)),
         suspended: () => !!store.reattaching,
     });
