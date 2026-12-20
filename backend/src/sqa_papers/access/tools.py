@@ -92,15 +92,31 @@ def _validator(name: str) -> TypeAdapter:
     return TypeAdapter(bound)
 
 
+def _type_name(annotation) -> str:
+    text = getattr(annotation, "__name__", None) if not typing.get_args(annotation) else None
+    return text or str(annotation).replace("typing.", "")
+
+
+def accepted(name: str) -> str:
+    """Tool ``name``'s arguments as one line (``claim_id: str (required), note: str = ''``): every 422
+    names them, so an agent that guessed a name learns the right one."""
+    out = []
+    for p in parameters(TOOLS[name]):
+        tail = " (required)" if p.default is inspect.Parameter.empty else f" = {p.default!r}"
+        out.append(f"{p.name}: {_type_name(p.annotation)}{tail}")
+    return ", ".join(out) or "none"
+
+
 def validate_args(name: str, args: dict) -> dict:
     """``args`` checked and coerced against tool ``name``'s signature as FastMCP does for MCP (unknown
-    names, missing or wrongly typed values → 422)."""
+    names, missing or wrongly typed values → 422, naming the accepted arguments)."""
     try:
         return _validator(name).validate_python(args)
     except ValidationError as exc:
         wrong = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}"
                           for e in exc.errors(include_url=False, include_input=False))
-        raise AccessError(f"bad arguments for {name}: {wrong}", "invalid", 422) from None
+        raise AccessError(f"bad arguments for {name}: {wrong}. Accepted arguments: {accepted(name)}",
+                          "invalid", 422) from None
 
 
 def _admit(name: str, viewer: Viewer, args: dict) -> tuple[Tool, dict]:
