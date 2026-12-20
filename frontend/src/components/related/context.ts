@@ -1,14 +1,12 @@
 /**
  * What the related-work views need from the surrounding project shell
  * (components/layout/projectShell.ts): the project id, the guest's share auth,
- * whether the viewer may edit, links inside the project, the editor to
- * insert a `\cite{…}` into, and opening a file there at a line. Outside a shell (tests, a stray mount) it falls
+ * whether the viewer may edit, links inside the project, and opening a file in the editor at a line. Outside a shell (tests, a stray mount) it falls
  * back to the `:projectId` route param, read-only.
  */
 import { computed, type ComputedRef } from "vue";
 import { useRoute, useRouter, type RouteLocationRaw } from "vue-router";
 import { useProjectShell, type ShellTarget } from "@/components/layout/projectShell";
-import { insertAtCursor } from "@/components/editor/monaco/edit";
 import { relatedApi, type RelatedApi } from "@/lib/relatedApi";
 
 export interface RelatedContext {
@@ -20,8 +18,6 @@ export interface RelatedContext {
     /** The project has a manuscript (a `\cite` has somewhere to go). */
     manuscript: ComputedRef<boolean>;
     to(target: ShellTarget, params?: Record<string, string>, query?: Record<string, string>): RouteLocationRaw;
-    /** Insert `text` at the cursor of the open editor; false when no editor is open. */
-    insertIntoEditor(text: string): boolean;
     /** Open a project file in the editor (the Files area) at `line`. */
     openFile(path: string, line?: number): Promise<void>;
 }
@@ -43,12 +39,6 @@ export function useRelated(): RelatedContext {
         return { path: `/p/${projectId.value}/${sub}`, query };
     }
 
-    function insertIntoEditor(text: string): boolean {
-        const editor = shell?.session.value?.ctx.getEditor() ?? null;
-        if (!editor || !shell?.canEdit.value) return false;
-        return insertAtCursor(editor, text, "related.cite");
-    }
-
     async function openFile(path: string, line?: number): Promise<void> {
         await router.push(to("files"));
         shell?.session.value?.ctx.openPath(path, line ? { line } : undefined);
@@ -62,7 +52,6 @@ export function useRelated(): RelatedContext {
         shareToken,
         manuscript: computed(() => shell?.manuscript.value ?? false),
         to,
-        insertIntoEditor,
         openFile,
     };
 }

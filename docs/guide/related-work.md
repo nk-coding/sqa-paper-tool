@@ -84,8 +84,7 @@ Selecting a paper in the list opens the reader: the PDF beside the extracted str
 figures, tables, equations, references, processing). Rows of the structure jump to their
 place; the copy button puts the agent address (`arxiv:2401.01234#fig:3`) on the clipboard.
 Ctrl+F (⌘F) in the PDF searches the document, in the structure panel the rows of the open tab.
-**Cite** inserts `\cite{key}` at the cursor of the open editor, or copies it when no editor
-is open. The reader is for project members; share-link guests see the list only.
+**Cite** copies `\cite{key}` to the clipboard; paste it where it belongs. The reader is for project members; share-link guests see the list only.
 Links in the paper's PDF work: one into the paper (a citation, a figure, a section) scrolls there,
 a web address opens in a new tab. Ctrl+wheel or a pinch zooms around the pointer.
 

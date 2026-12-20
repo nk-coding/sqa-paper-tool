@@ -3,8 +3,8 @@
  * The paper selected in the side-panel list, in the main area: PDF (citation focus,
  * search, selection popover) beside the extracted structure. `?item=<key>` opens the item (agent
  * deep links, search hits). Editors flip the confidential flag and give a
- * missing-PDF paper its PDF by drop; "Cite" inserts `\cite{key}` at the cursor
- * of the open editor, or copies it when no editor is open. Editors drag a PDF text selection or a
+ * missing-PDF paper its PDF by drop; "Cite" copies `\cite{key}` to the clipboard (never types into
+ * the editor: its cursor may be anywhere). Editors drag a PDF text selection or a
  * structure row into the manuscript to cite it with the item as evidence (`useEvidenceDrag`).
  * "BibTeX" opens the paper's entry in sqa-refs.bib (`PaperBibtexDialog`). "Overview" (first in the bar)
  * leads back to the Literature overview (search in papers, references).
@@ -116,13 +116,12 @@ function dragPassage(e: DragEvent, p: SelectedPassage) {
 const toOverview = () => void router.push(ctx.to("related"));
 
 const bibtexOpen = ref(false);
-const cited = ref<"inserted" | "copied" | null>(null);
+const cited = ref(false);
 async function cite() {
     const key = paper.value?.key;
-    if (!key) return;
-    const text = `\\cite{${key}}`;
-    cited.value = ctx.insertIntoEditor(text) ? "inserted" : (await copyText(text)) ? "copied" : null;
-    window.setTimeout(() => (cited.value = null), 1500);
+    if (!key || !(await copyText(`\\cite{${key}}`))) return;
+    cited.value = true;
+    window.setTimeout(() => (cited.value = false), 1500);
 }
 </script>
 
@@ -181,7 +180,7 @@ async function cite() {
                         <TooltipHint :text="t('library.paper.citeHint', { cite: `\\cite{${paper.key}}` })">
                             <Button size="sm" variant="outline" class="h-7 text-xs" :aria-label="compact ? t('library.paper.cite') : undefined" data-cite @click="cite">
                                 <Check v-if="cited" class="size-3.5" /><Quote v-else class="size-3.5" />
-                                <template v-if="!compact">{{ cited ? t(`library.paper.${cited}`) : t("library.paper.cite") }}</template>
+                                <template v-if="!compact">{{ cited ? t("library.paper.copied") : t("library.paper.cite") }}</template>
                             </Button>
                         </TooltipHint>
                     </template>
