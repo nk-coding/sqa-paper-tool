@@ -24,6 +24,11 @@ import { dropDirOf, fileTreeKey, inDropTarget, treeIndent } from "./treeContext"
 const props = defineProps<{ node: TreeNode; depth: number }>();
 const { t } = useI18n();
 const tree = inject(fileTreeKey)!;
+/** This row's context menu: the only tree menu open while it is, its row takes the tab stop. */
+function menu(o: boolean) {
+    tree.setMenu(props.node.path, o);
+    if (o) tree.focusPath.value = props.node.path;
+}
 
 const open = computed(() => tree.isOpen(props.node));
 const active = computed(() => props.node.path === tree.activePath.value);
@@ -79,7 +84,7 @@ onBeforeUnmount(() => clearTimeout(spring));
 </script>
 
 <template>
-    <ContextMenu @update:open="(o: boolean) => o && (tree.focusPath.value = node.path)">
+    <ContextMenu :open="tree.openMenu.value === node.path" @update:open="menu">
         <ContextMenuTrigger as-child>
             <div
                 role="treeitem"

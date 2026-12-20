@@ -76,7 +76,7 @@ function onDragLeave(e: DragEvent): void {
                       : actions.error.value
             }}
         </p>
-        <ContextMenu>
+        <ContextMenu :open="tree.openMenu.value === ''" @update:open="(o: boolean) => tree.setMenu('', o)">
             <ContextMenuTrigger as-child :disabled="!canEdit">
                 <div
                     ref="root"

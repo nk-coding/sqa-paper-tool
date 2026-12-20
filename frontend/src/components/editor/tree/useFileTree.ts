@@ -196,6 +196,11 @@ function treeContext(p: ContextParts): FileTreeContext {
     const mutable = (node: TreeNode) => session.ctx.canEdit.value && !!node.file && !node.file.generated;
     const isOpen = (node: TreeNode) => node.isFolder && !p.collapsed.value.has(node.path);
     const setOpen = (node: TreeNode, open: boolean) => p.setOpenPaths([node.path], open);
+    const openMenu = ref<string | null>(null);
+    const setMenu = (key: string, open: boolean) => {
+        if (open) openMenu.value = key;
+        else if (openMenu.value === key) openMenu.value = null;
+    };
     const actions: Record<NodeAction, (node: TreeNode | null) => void> = {
         newFile: (node) => naming.startCreate(node ? dropDirOf(node) : "", "text"),
         newHylimo: (node) => naming.startCreate(node ? dropDirOf(node) : "", "hylimo"),
@@ -209,7 +214,7 @@ function treeContext(p: ContextParts): FileTreeContext {
         activePath: p.activePath, canEdit: session.ctx.canEdit, mainPath: session.ctx.mainPath,
         focusPath: focus.focusPath, renamingPath: naming.renamingPath, creating: naming.creating,
         dragging: drag.dragging, dropDir: drag.dropDir,
-        isOpen, setOpen, mutable,
+        openMenu, setMenu, isOpen, setOpen, mutable,
         taken: (node) => {
             const parent = dirName(node.path);
             const group = parent ? p.byPath.value.get(parent)?.children ?? [] : p.nodes.value;

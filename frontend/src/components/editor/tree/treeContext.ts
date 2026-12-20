@@ -163,6 +163,12 @@ export interface FileTreeContext {
     /** What is being named in place, or null. One ref, not a flag plus a folder: "creating,
      *  somewhere" is not a state this can be in. */
     creating: Ref<Creating | null>;
+    /** The context menu that is open: a row's path, "" the empty area's (the root), null none. One
+     *  ref, so a right-click on a row while the empty area's menu is open swaps the menus instead of
+     *  stacking a second one (the open menu's trigger keeps taking pointer events, reka). */
+    openMenu: Ref<string | null>;
+    /** A menu's `update:open`: opening it closes any other; closing it leaves a newer one open. */
+    setMenu(key: string, open: boolean): void;
     /** The row being dragged inside the tree; null during a desktop file drop (an upload). */
     dragging: Ref<TreeNode | null>;
     /** The folder a drag would land in ("" = the project root), or null. */
