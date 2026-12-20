@@ -9,7 +9,7 @@ import ReviewPill from "@/components/editor/annotations/parts/ReviewPill.vue";
 import { ApiError, errorText } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { blockingMembers, canSignOff } from "@/lib/annotations/groups";
-import { markerState } from "@/lib/annotations/review";
+import { byUrgency, markerState } from "@/lib/annotations/review";
 import type { Claim, GroupLogEntry, ValidationGroup } from "@/lib/annotations/types";
 import ProgressPill from "./ProgressPill.vue";
 import SignoffPill from "./SignoffPill.vue";
@@ -17,7 +17,8 @@ import type { useValidationGroups } from "./useValidationGroups";
 
 /**
  * Sign off a validation group (ADR 2 §7, §11): its sign-off state (who, when, note; "changed" when a
- * member changed since), the counts, the claims that still block it (each opens in Verify), a note,
+ * member changed since), the counts, the claims that still block it, most urgent first, each with the
+ * step that resolves it (each opens in Verify), a note,
  * and Sign off (people with the editor role, once every member is verified) or Revoke. The last
  * sign-offs and revokes below.
  */
@@ -30,7 +31,7 @@ const busy = ref(false);
 const error = ref<string | null>(null);
 const log = ref<GroupLogEntry[]>([]);
 
-const blocking = computed(() => (props.group ? blockingMembers(props.claims, props.group.id) : []));
+const blocking = computed(() => (props.group ? byUrgency(blockingMembers(props.claims, props.group.id)) : []));
 const ready = computed(() => !!props.group && canSignOff(props.group) && !blocking.value.length);
 const who = (p: { display_name?: string | null; username?: string | null } | null) => p?.display_name || p?.username || "–";
 
@@ -86,11 +87,14 @@ const revoke = () => act((id) => props.vg.store.api().revoke(id));
             <p v-if="!group.progress.total" class="text-xs text-muted-foreground">{{ t("annotations.groups.signoff.empty") }}</p>
             <div v-else-if="blocking.length" class="min-w-0 space-y-1">
                 <p class="text-xs font-medium">{{ t("annotations.groups.signoff.blocking", { n: blocking.length }) }}</p>
-                <ul class="max-h-40 min-w-0 divide-y divide-border overflow-auto rounded-md border border-border" data-signoff-blocking>
+                <ul class="max-h-56 min-w-0 divide-y divide-border overflow-auto rounded-md border border-border" data-signoff-blocking>
                     <li v-for="c in blocking" :key="c.id">
-                        <button type="button" class="row-focus flex w-full items-center gap-1.5 px-2 py-1 text-left text-xs hover:bg-accent/50" @click="emit('openClaim', c.id); open = false">
-                            <ReviewPill :state="markerState(c)" compact />
-                            <span class="min-w-0 flex-1 truncate">{{ c.anchor.quote }}</span>
+                        <button type="button" class="row-focus flex w-full items-start gap-1.5 px-2 py-1 text-left text-xs hover:bg-accent/50" @click="emit('openClaim', c.id); open = false">
+                            <ReviewPill :state="markerState(c)" compact class="mt-0.5" />
+                            <span class="min-w-0 flex-1">
+                                <span class="block min-w-0 truncate">{{ c.anchor.quote }}</span>
+                                <span class="block text-[11px] text-muted-foreground" data-signoff-next>{{ t(`annotations.groups.signoff.next.${markerState(c)}`) }}</span>
+                            </span>
                         </button>
                     </li>
                 </ul>

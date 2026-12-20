@@ -71,6 +71,10 @@ export function markerState(c: Pick<Claim, "review" | "check">): MarkerState {
 
 /** The state that needs attention first, for a line with several claims. */
 const URGENCY: MarkerState[] = ["rejected", "orphaned", "changed", "disagrees", "unverified", "verified"];
+/** Claims ordered by the urgency of their marker state (stable within one state). */
+export function byUrgency<T extends Pick<Claim, "review" | "check">>(claims: readonly T[]): T[] {
+    return [...claims].sort((a, b) => URGENCY.indexOf(markerState(a)) - URGENCY.indexOf(markerState(b)));
+}
 export function mostUrgent(states: readonly MarkerState[]): MarkerState {
     return URGENCY.find((s) => states.includes(s)) ?? "unverified";
 }

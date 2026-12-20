@@ -170,7 +170,9 @@ says) and a **sign-off**.
   when none is in view).
 
 **Signing off.** Once every claim of a group is verified, a person with the editor role signs it off,
-with an optional note (the dialog lists the claims that still block it, each opens in the queue).
+with an optional note. Until then the dialog lists what blocks it: the group's claims that are not
+verified, most urgent first (rejected, text deleted, changed since review, the checker disagrees, not
+reviewed yet), each with the step that resolves it; a click opens the claim in the queue.
 The sign-off stores a fingerprint of the group — its name and description, which claims, what each one
 says and cites, and its review state. When the group is renamed or re-described, a claim joins or
 leaves it, its sentence or evidence changes, or it is reviewed again, the sign-off shows **changed
