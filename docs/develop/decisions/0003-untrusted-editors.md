@@ -3,6 +3,10 @@
 Status: proposed (2026-12-15). The policy answers below were decided by the user the same day; the
 design details await review. Containment of hostile content is [ADR 4](0004-one-pod-per-hostile-job).
 Section 1 is built; its outcome is described in [Accounts and sign-in](../auth#who-is-external).
+*Since [ADR 10](0010-confidential-protects-the-pdf) (2026-12-20)* the confidential flag protects only a
+paper's PDF and full text: what §1 and §3 say guests and clones may not see of a confidential paper
+(its existence, entry and evidence) is visible to them now; the un-flag confirmation names only what
+then opens (agent tokens read it whole).
 
 ## Context
 

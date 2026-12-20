@@ -8,9 +8,10 @@
 - ``zip``: the three files plus ``evidence/<n>-<address>.txt`` with each cited excerpt (and
   ``evidence/<n>-<address>.png`` with the crop of each cited image region).
 
-Image evidence (open sources only: the report never holds confidential items) reads as the cited
+Image evidence reads as the cited
 rectangle and a note in every format; the HTML page embeds the crop as a ``data:`` PNG (at most
-``CROP_SIDE`` px a side), the zip adds it as a file.
+``CROP_SIDE`` px a side), the zip adds it as a file; a confidential item has neither crop nor excerpt
+(``excerpt_withheld``), only where it is.
 """
 
 from __future__ import annotations
@@ -118,11 +119,12 @@ def evidence_facts(e: dict) -> list[str]:
         facts.append(f"{e['url']}" + (f" (fetched {_day(e['fetched_at'])})" if e["fetched_at"] else ""))
     if e["state"] != "current":
         facts.append(e["state"])
+    if e.get("excerpt_withheld"):
+        facts.append(WITHHELD)
     return facts
 
 
-def withheld_text(n: int) -> str:
-    return f"{n} evidence item{'s' if n != 1 else ''} withheld (confidential)"
+WITHHELD = "excerpt withheld (confidential)"
 
 
 def check_counts(p: dict) -> str:
@@ -162,12 +164,10 @@ def _md_claim(n: int, c: dict) -> list[str]:
            f"- Review: {md_text(review_text(c['review']))}{note}"]
     rationale = f". {md_text(c['check']['rationale'])}" if c["check"]["rationale"] else ""
     out.append(f"- Checker: {VERDICT[c['check']['verdict']]}{rationale}")
-    out.append("- Evidence:" if c["evidence"] or c["withheld"] else "- Evidence: none")
+    out.append("- Evidence:" if c["evidence"] else "- Evidence: none")
     for e in c["evidence"]:
         out.append(f"  - {md_code(e['address'])} ({md_text(', '.join(evidence_facts(e)))})")
         out += [f"    > {md_text(line)}" for line in e["excerpt"].splitlines()]
-    if c["withheld"]:
-        out.append(f"  - {withheld_text(c['withheld'])}")
     return [*out, ""]
 
 
@@ -190,8 +190,8 @@ def _md_group(g: dict) -> list[str]:
 
 def markdown(report: dict) -> str:
     out = [f"# Validation report: {md_text(report['project'])}", "",
-           f"Generated {md_text(report['generated_at'])}. Confidential evidence is left out of this report. "
-           f"{md_text(COVERAGE)}", "", md_text(rule_text(report)), ""]
+           f"Generated {md_text(report['generated_at'])}. Confidential evidence is listed "
+           f"without its excerpt. {md_text(COVERAGE)}", "", md_text(rule_text(report)), ""]
     for g in report["groups"]:
         out += _md_group(g)
     if not report["groups"]:
@@ -230,9 +230,8 @@ def _tex_claim(n: int, c: dict) -> list[str]:
            f"\\begin{{quote}}{_tex(c['sentence'])}\\end{{quote}}",
            "\\begin{itemize}", f"\\item Review: {_tex(review_text(c['review']))}.{note}",
            f"\\item Checker: {_tex(VERDICT[c['check']['verdict']])}.{rationale}"]
-    if c["evidence"] or c["withheld"]:
+    if c["evidence"]:
         out += ["\\item Evidence:", "\\begin{itemize}", *(_tex_evidence(e) for e in c["evidence"])]
-        out += [f"\\item {_tex(withheld_text(c['withheld']))}"] if c["withheld"] else []
         out.append("\\end{itemize}")
     else:
         out.append("\\item Evidence: none.")
@@ -260,7 +259,7 @@ def latex(report: dict) -> str:
     out = ["% Validation report, generated " + report["generated_at"] + ".",
            "% \\input this file; it needs \\usepackage{longtable,url} and nothing else.",
            f"\\section*{{Validation report: {_tex(report['project'])}}}",
-           f"Confidential evidence is left out of this report. {_tex(COVERAGE)}", "",
+           f"Confidential evidence is listed without its excerpt. {_tex(COVERAGE)}", "",
            _tex(rule_text(report)), ""]
     for g in report["groups"]:
         out += _tex_group(g)
@@ -303,7 +302,6 @@ def _html_claim(n: int, c: dict) -> str:
     note = f" Note: {_h(c['review']['note'])}" if c["review"]["note"] else ""
     rationale = f" {_h(c['check']['rationale'])}" if c["check"]["rationale"] else ""
     items = "".join(_html_evidence(e) for e in c["evidence"])
-    items += f"<li class=muted>{_h(withheld_text(c['withheld']))}</li>" if c["withheld"] else ""
     return (f"<h3>{n}. <code>{_h(place(c))}</code></h3><blockquote>{_h(c['sentence'])}</blockquote><ul>"
             f"<li>Review: <span class=pill>{_h(review_text(c['review']))}</span>{note}</li>"
             f"<li>Checker: <span class=pill>{_h(VERDICT[c['check']['verdict']])}</span>{rationale}</li>"
@@ -333,7 +331,7 @@ def html_page(report: dict) -> str:
     title = _h(f"Validation report: {report['project']}")
     return (f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>{title}</title>"
             f"<style>{_CSS}</style></head><body><h1>{title}</h1><p class=muted>Generated "
-            f"{_h(report['generated_at'])}. Confidential evidence is left out of this report. "
+            f"{_h(report['generated_at'])}. Confidential evidence is listed without its excerpt. "
             f"{_h(COVERAGE)}</p>"
             f"<p>{_h(rule_text(report))}</p>"
             f"{body}</body></html>\n")

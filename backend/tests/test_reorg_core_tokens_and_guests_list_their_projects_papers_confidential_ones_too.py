@@ -1,7 +1,7 @@
 """Guard (Postgres, REORG §1/§3, decision 2026-12-11 in docs/PLAN.md §10): agent tokens see the papers
 of *their* project, confidential ones included but never whole (``whole_paper_allowed``); share-link
-guests see only the non-confidential ones; the paper reader and related-work search are for members
-only."""
+guests list them all too (ADR 10: the flag protects the PDF and full text, not existence); the paper
+reader and related-work search are for members only."""
 # ruff: noqa: F811
 
 from db_fixtures import add_member, app, ready_paper, temp_db  # noqa: F401
@@ -50,7 +50,7 @@ def test_a_token_loses_its_papers_when_its_user_leaves_the_project(app):
         assert not visibility.can_see_paper(conn, token, paper["id"])
 
 
-def test_a_guest_lists_open_papers_but_never_reads_them(app):
+def test_a_guest_lists_every_paper_but_never_reads_one(app):
     owner, _, project = member_with_project(app)
     open_, secret = ready_paper(), ready_paper()
     hold(project["id"], open_["id"])
@@ -59,11 +59,13 @@ def test_a_guest_lists_open_papers_but_never_reads_them(app):
     guest = TestClient(app, headers={"X-Share-Token": link["token"]})
     base = f"/api/projects/{project['id']}"
 
-    assert [p["id"] for p in guest.get(f"{base}/papers").json()] == [str(open_["id"])]
-    assert guest.get(f"{base}/papers/{secret['id']}").status_code == 404
-    assert guest.get(f"{base}/papers/{open_['id']}/structure").status_code == 403
-    assert guest.get(f"{base}/papers/{open_['id']}/pdf").status_code == 403
+    assert {p["id"] for p in guest.get(f"{base}/papers").json()} == {str(open_["id"]), str(secret["id"])}
+    assert guest.get(f"{base}/papers/{secret['id']}").status_code == 200
+    for paper in (open_, secret):
+        assert guest.get(f"{base}/papers/{paper['id']}/structure").status_code == 403
+        assert guest.get(f"{base}/papers/{paper['id']}/pdf").status_code == 403
     assert guest.get(f"{base}/related/search", params={"q": "attention"}).status_code == 403
     assert guest.post(f"{base}/papers", json={"identifier": "10.5555/x"}).status_code == 403
     with db.connection() as conn:
-        assert visibility.visible_paper_ids(conn, guest_viewer(project["id"])) == [str(open_["id"])]
+        assert set(visibility.visible_paper_ids(conn, guest_viewer(project["id"]))) == \
+            {str(open_["id"]), str(secret["id"])}

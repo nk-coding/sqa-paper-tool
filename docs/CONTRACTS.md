@@ -131,8 +131,8 @@ item; `state: "lost"`, text and locator as cited) — see develop/ingest.md, "Re
   (PNG crop, rendered on demand with PDFium at 150 dpi from bbox, cached under
   `DATA_DIR/crops`), `GET /papers/{id}/search?q=`.
 - D (agents, Bearer token): REST mirror under `/api/v1/agent/*` and MCP at `/mcp` with the
-  tools from PLAN §4. Every call writes `audit_log`. Confidential papers are invisible to
-  tokens. Excerpt caps + per-paper budget from config. `verify_claim` waits up to
+  tools from PLAN §4. Every call writes `audit_log`. Confidential papers reach tokens only as
+  capped excerpts (*since ADR 10: listed with metadata and BibTeX entry like open ones*). Excerpt caps + per-paper budget from config. `verify_claim` waits up to
   `VERIFY_WAIT_SECONDS`, otherwise returns `{job_id}`; `verify_status(job_id)`.
 
 ## Frontend (E)

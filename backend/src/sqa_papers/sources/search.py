@@ -28,7 +28,6 @@ import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from ..access import visibility
 from ..writing.project import Who
 from . import address, model, resolve, service
 from .resolve import Unit
@@ -111,10 +110,9 @@ def _search_source(conn, source: dict, words: list[str], room: int) -> list[Hit]
 
 def _rows(conn, who: Who, kinds: list[str] | None, ident: str | None) -> list[dict]:
     if ident:
-        rows = [service.get(conn, who, ident)]
-    else:
-        hidden = visibility.hides_confidential(service.viewer_of(who))
-        rows = model.list_rows(conn, who.project_id, hide_confidential=hidden)
+        rows = [service.get_content(conn, who, ident)]
+    else:  # share-link guests search only what they may read (open sources)
+        rows = [r for r in model.list_rows(conn, who.project_id) if not service.content_refused(who, r)]
     return [r for r in rows if r.get("head_version_id") and (not kinds or r["kind"] in kinds)]
 
 
@@ -122,8 +120,8 @@ def search(conn, who: Who, words: list[str], *, limit: int = MAX_HITS, kinds: li
            source: str | None = None, admit: Callable[[dict], bool] | None = None) -> list[Hit]:
     """Hits for ``words`` in the head versions of the project's sources (by name order), at most
     ``limit``. ``kinds`` / ``source`` narrow the sources; ``admit(row)`` lets a caller skip sources
-    (the agent tool: confidential images, used-up budgets). Share-link guests never reach confidential
-    sources (as everywhere)."""
+    (the agent tool: confidential images, used-up budgets). Share-link guests never search a confidential
+    source's content (ADR 10: they see that it exists, not what it holds)."""
     hits: list[Hit] = []
     for row in _rows(conn, who, kinds, source):
         if len(hits) >= limit:

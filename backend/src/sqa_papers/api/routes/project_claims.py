@@ -2,9 +2,10 @@
 (what a new claim on a range defaults to): viewer; creating, editing, evidence, verification and
 suggestions of evidence: commenter; re-attaching (``PUT …/{claim_id}/anchor``) and deleting: editor.
 
-Share-link guests never see or attach evidence of confidential papers and get no library text
-(addresses and locators only). Agent tokens see and attach all of the project's papers, with item text
-only for non-confidential ones (``claims.views``). No external caller gets the legacy verdict or the
+Share-link guests and agent tokens see and attach evidence of all of the project's papers,
+confidential ones included (ADR 10). Guests get no library text (addresses and locators only); agent
+tokens get item text only for non-confidential ones here (``claims.views``; confidential text comes
+budget-charged through ``list_project_claims``). No external caller gets the legacy verdict or the
 uncapped internal verification."""
 
 from __future__ import annotations

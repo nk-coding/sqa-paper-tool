@@ -335,13 +335,14 @@ edits in the tree become versions and evidence follows.
 
 Every claim view — `GET /claims`, `GET /verify`, `list_project_claims`, `list_claim_reviews`, the
 tools' answers — comes from `claims.list_claims` with the caller's view `claims.views(who)`
-(decision 2026-12-11, `Who.hides_confidential` / `access.visibility`):
+(decision 2026-12-11; ADR 10, 2026-12-20: "confidential" protects a paper's PDF and full text, not that
+it is cited; `Who.is_guest` / `access.visibility`):
 
 | Caller | Confidential evidence | Item text and evidence notes | Checker rationale and decisive quote |
 |---|---|---|---|
 | member | yes | yes | yes |
-| agent token | yes: link, cite, see, remove | text of open papers only (confidential ones as address + locator); no notes (free text that may quote any paper) | rationale: for claims whose evidence is all open, and for claims with confidential evidence when it quotes none of it; only while the result is current. Decisive quote: only when all evidence is open |
-| share-link guest | never (not listed, attach/remove answer 404) | no | never |
+| agent token | yes: link, cite, see, remove | text of open papers; of confidential ones in `list_project_claims` charged against the excerpt budget (`access.budget.EvidenceCharger`; once spent: address + locator, `text_withheld`; REST claim views: address + locator); no notes (free text that may quote any paper) | rationale: for claims whose evidence is all open, and for claims with confidential evidence when it quotes none of it; only while the result is current. Decisive quote: only when all evidence is open |
+| share-link guest | yes: listed like open evidence; editor links attach and remove it | no (guests read no paper text, open papers included; ADR 10 answer 2) | never (model text over paper text) |
 
 Why tokens get the rationale: the external agent works with the checker — it must learn why a link
 fails to fix it — and for open papers it may read the whole paper anyway. The rationale is model text
@@ -354,10 +355,12 @@ without it a `partly` on several items is not actionable for the agent, while th
 judge is told to name items by key and paraphrase, so the rationale says which part which item states
 and which part none does. The decisive quote, the items' own rationales and vision descriptions stay
 back, and a stale result (that may describe evidence that has gone since) keeps everything back.
-The validation report, which leaves the house, keeps the stricter rule (no rationale when anything
-was withheld). Confidential item text reaches tokens only
-through the capped, budgeted paper tools; the simple, consistent choice for claim views is address +
-locator, not a second capped channel. The checker's decisive item and `added` addresses appear only
+The validation report, which leaves the house, uses the same filter. Confidential item text reaches
+tokens through the budget: `list_project_claims` charges each confidential item's text to the user's
+per-paper (or per-source) 24 h and lifetime budget and audits it per paper, like an excerpt; an item
+that no longer fits keeps address and locator. Confidential image sources never give text (their
+pixels stay inside). The REST claim views (which tokens can call too) keep confidential items as
+address + locator, so there is one charged channel. The checker's decisive item and `added` addresses appear only
 when that evidence is in the caller's view. The legacy `verdict` of the manual verify (quotes from any
 cited paper) and the internal checker route stay members-only. Source evidence follows the same rows,
 with "confidential" meaning a source a member marked confidential (sources start open).
@@ -429,9 +432,11 @@ to by its index, and Home/End reach the ends of the whole queue.
 403) and the tool `export_validation_report` (text, or the zip as base64). One group, or every group
 in order plus an *Ungrouped* part when there are ungrouped claims (it has no sign-off line, its
 `signoff` is null: nobody signs off ungrouped claims). The report leaves the house, so it
-follows the external rules whoever exports: evidence the project holds confidentially is left out and
-counted (`n evidence items withheld (confidential)`), and the checker's rationale appears only for
-claims whose evidence is all open and whose check is current. Reviewers and signers appear by display
+follows the external rules whoever exports (ADR 10): evidence the project holds confidentially is listed
+with address, title, BibTeX key, locator and version, and its excerpt reads `excerpt withheld
+(confidential)` (no crop, nothing in the zip's `evidence/`); the checker's rationale appears while the
+check is current, on claims with confidential evidence only when it quotes none of it
+(`review.quotes_none_of`). Share-link guests get no export: it quotes paper text, which they never read. Reviewers and signers appear by display
 name (ADR 2 open question 4). Every format puts a group's sign-off line before its description (no
 description can pose as one) and says that a review does not cover macros defined elsewhere or included
 files. Markdown escapes every interpolated value (`report_formats.md_text`; addresses as code spans,
@@ -588,8 +593,9 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
 - **Visibility** (`access.visibility.source_visible`, `whole_source_allowed`): members see everything;
   agent tokens get open sources whole and confidential ones only as capped excerpts
   (`EXTERNAL_MAX_*`, per-user per-source 24 h budget from `audit_log`, `access.budget.source_caps_for`,
-  429 when spent) and never raw bytes; share-link guests see open sources only (a confidential one is
-  404 everywhere and missing from claim views, git and reports). Only members with the editor role
+  429 when spent) and never raw bytes; share-link guests read open sources and see a confidential one
+  listed with its detail, and by address in claim views, git and reports, but its content, document,
+  image and raw routes answer 403 `confidential` (ADR 10; `sources.service.content_refused`). Only members with the editor role
   mark a source confidential (`PATCH`, closed to tokens); a project file stays open (409), it is in the
   tree anyway.
 - **REST** (`/api/projects/{id}/sources`, people only, tokens use the tools): `GET ""` list,
@@ -674,8 +680,8 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   confidential in the original stays confidential there, locked ([Data model → The confidential
   flag](./data-model#the-confidential-flag)). Guard
   `test_a_project_copy_keeps_its_validation_groups_and_shows_sign_offs_as_from_the_original.py`.
-- **Git**: `.sqa/claims.json` carries open source evidence addresses; a pushed `src:` / `file:` address
-  attaches like a paper item (`added_via = 'git'`); confidential sources stay out.
+- **Git**: `.sqa/claims.json` carries source evidence addresses, confidential sources included (ADR 10);
+  a pushed `src:` / `file:` address attaches like a paper item (`added_via = 'git'`).
 
 ### HTML artefacts
 
@@ -937,7 +943,7 @@ over the static text (what the checker judges).
 `test_agents_can_group_claims_but_never_sign_off_a_group.py`,
 `test_the_review_rule_decides_who_may_verify_and_sign_off.py`,
 `test_a_signed_off_group_shows_changed_when_a_member_claim_changes.py`,
-`test_validation_report_lists_claims_evidence_and_reviewers_without_confidential_items.py`,
+`test_validation_report_lists_claims_evidence_and_reviewers_and_withholds_confidential_excerpts.py`,
 `test_a_claims_validation_group_travels_through_git_by_name.py`,
 `test_source_addresses_parse_into_one_canonical_form.py`,
 `test_a_paper_only_claim_keeps_its_fingerprint_after_sources_land.py`,
@@ -953,7 +959,8 @@ over the static text (what the checker judges).
 `test_evidence_whose_sentence_a_reanalysis_drops_is_lost_and_its_claim_changed.py`,
 `test_reanalysis_never_leaves_evidence_pointing_at_another_sentence.py`,
 `test_confidential_sources_reach_tokens_only_as_capped_budgeted_excerpts.py`,
-`test_confidential_sources_are_invisible_to_guests_and_left_out_of_exports_and_git.py`,
+`test_guests_list_confidential_sources_but_never_read_their_content.py`,
+`test_confidential_hides_only_the_pdf_and_full_text_from_tokens_and_guests.py`,
 `test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`,
 `test_vision_output_is_stored_beside_the_text_layer_never_over_it.py`,
 `test_image_evidence_follows_its_rectangle_and_changes_only_when_its_pixels_change.py`,

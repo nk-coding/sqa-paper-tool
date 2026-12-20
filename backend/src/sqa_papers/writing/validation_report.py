@@ -7,12 +7,13 @@ HTML or a zip with the cited excerpts under ``evidence/``. Per group: name, desc
 address and version, kind, title, BibTeX key (papers) and the cited excerpt.
 
 A report is made to leave the house (reviewers, a replication package), so it follows the external
-rules whoever exports it: evidence of confidential papers and confidential sources is **left out** and
-counted as withheld; the checker's rationale appears only for claims whose evidence is all open and
-whose check is current (the rule for agent tokens). Reviewers appear by display name. The report
-states the project's review rule (ADR 3 §5) and marks every self-verification (the claim's author or
-last editor verified it) and self-sign-off, under any rule.
-Share-link guests get no export.
+rules whoever exports it (ADR 10): evidence of confidential papers and confidential sources is listed
+with address, title, key, locator and version, but its excerpt is withheld (``excerpt_withheld``); the
+checker's rationale appears only when the check is current, and on claims with confidential evidence
+only when it quotes none of it (``review.quotes_none_of``, the rule for agent tokens). Reviewers appear by
+display name. The report states the project's review rule (ADR 3 §5) and marks every self-verification
+(the claim's author or last editor verified it) and self-sign-off, under any rule.
+Share-link guests get no export: they read no paper text (ADR 10, answer 2), and a report quotes it.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from ..access.common import AccessError
-from . import groups, refs, verify_queue
+from . import groups, refs, review, verify_queue
 
 MAX_EXCERPT = 2000
 UNGROUPED = "Ungrouped"
@@ -109,22 +110,37 @@ def evidence_entry(e: dict, keys: dict[str, str]) -> dict:
     return source_entry(e) if is_source else paper_entry(e, keys)
 
 
+def _withheld(entry: dict) -> dict:
+    """A confidential item in the report: where it is, never its text or pixels."""
+    return {**entry, "excerpt": "", "excerpt_withheld": True, "image": None}
+
+
+def _rationale(check: dict, evidence: list[dict]) -> str | None:
+    """The checker's rationale when current; with confidential evidence only if it is all paper text
+    and the rationale quotes none of it."""
+    text = check.get("rationale") if check and not check.get("stale") else None
+    secret = [e for e in evidence if e.get("confidential")]
+    if not text or not secret:
+        return text
+    texts = [str(e.get("text") or "") for e in secret]
+    return text if review._filterable(evidence) and review.quotes_none_of(text, texts) else None
+
+
 def claim_entry(c: dict, keys: dict[str, str]) -> dict:
-    """One claim of the report: open evidence only; the rationale only when nothing was withheld."""
-    shown = [e for e in c.get("evidence") or [] if not e.get("confidential")]
-    withheld = len(c.get("evidence") or []) - len(shown)
+    """One claim of the report: every evidence item, confidential ones without their excerpt."""
+    evidence = c.get("evidence") or []
     check = c.get("check") or {}
     current = bool(check) and not check.get("stale")
-    anchor, review = c.get("anchor") or {}, c.get("review") or {}
+    anchor, review_ = c.get("anchor") or {}, c.get("review") or {}
     return {"id": str(c["id"]), "sentence": anchor.get("quote") or "", "path": anchor.get("path"),
             "line": (c.get("context") or {}).get("line"), "anchor_state": anchor.get("state"),
-            "review": {"status": review.get("status") or "unverified", "note": review.get("note") or "",
-                       "by": person_name(review.get("by")), "at": review.get("at"),
-                       "self": bool(review.get("self"))},
-            "check": {"verdict": groups.verdict_of(c),
-                      "rationale": check.get("rationale") if current and not withheld else None,
+            "review": {"status": review_.get("status") or "unverified", "note": review_.get("note") or "",
+                       "by": person_name(review_.get("by")), "at": review_.get("at"),
+                       "self": bool(review_.get("self"))},
+            "check": {"verdict": groups.verdict_of(c), "rationale": _rationale(check, evidence),
                       "checked_at": check.get("checked_at") if current else None},
-            "evidence": [evidence_entry(e, keys) for e in shown], "withheld": withheld}
+            "evidence": [_withheld(evidence_entry(e, keys)) if e.get("confidential")
+                         else evidence_entry(e, keys) for e in evidence]}
 
 
 def _group_part(g: dict, members: list[dict], keys: dict[str, str]) -> dict:

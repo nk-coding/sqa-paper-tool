@@ -21,7 +21,7 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
 - **A paper's entry is project data** (`writing/paper_bib.py`, guards
   `test_writing_an_edited_paper_entry_lands_in_sqa_refs_bib.py`,
   `test_writing_a_paper_key_changes_only_to_a_free_key.py`,
-  `test_writing_paper_bibtex_follows_roles_and_hides_confidential_papers_from_guests.py`).
+  `test_writing_paper_bibtex_follows_roles_for_every_paper.py`).
   `GET|PUT|DELETE /projects/{id}/papers/{paper_id}/bibtex` and the tools `get_paper_bibtex`,
   `set_paper_bibtex`, `reset_paper_bibtex` (one implementation). The entry in `sqa-refs.bib` is
   `project_papers.entry` (`{type, fields, order}`; jsonb loses key order, so `order` keeps the
@@ -47,7 +47,7 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   `array_replace`. Papers matched to a user .bib entry (source `user`) are read-only here
   (`mode: user`, path and line; saving answers `409 defined_in_user_bib` naming that file and line and
   the two ways out: edit the entry there, or delete it there and set the entry here with the same key). Viewers read, editors write, share-link
-  guests never write (as for every paper change); external callers get 404 for confidential papers.
+  guests never write (as for every paper change); everyone who reads the project reads every entry.
 - `POST /bib/add` with `key` assigns exactly that key (the quick-fix for an unresolved
   `\cite`): `409 key_taken` if another paper or any .bib file has it, `409 paper_has_key` if the
   paper is already cited under another key.
@@ -55,33 +55,22 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   (source `user`, `match` = `doi|arxiv|title|NULL`); a managed key wins over a user entry.
 - `GET /bib` regenerates `sqa-refs.bib` when it is out of date (cheap no-op otherwise), so papers
   added to the project appear without hooks in the literature code.
-- **Confidential papers** stay in the managed bib (members must compile), but external callers —
-  agent tokens and share-link guests, signed in or not (`Who.is_external`) — never see them: `read_project_file`,
-  the raw route, the project search and ZIP downloads give `sqa-refs.bib` without their entries
-  (`refs.external_bib`, a header comment counts the omitted ones), guests and tokens never join
-  its live room (close code 4403), `GET /bib`, the project's paper list and `GET /claims` omit
-  them, and adding such a paper to the references or as evidence answers 404. Claims reach them
-  with addresses and locators only: no item text, no verdict. The uncapped internal `verify` /
-  `suggest-evidence` routes refuse them. Git clones leave the platform too, so every snapshot is
-  the external view (`refs.external_files`; the sidecar without confidential evidence), and a
-  pushed sidecar never removes evidence it could not contain.
-  *Since 2026-12-11 (docs/PLAN.md §10)* agent tokens see confidential papers in the paper list,
-  the literature tools and their BibTeX entries (`Who.hides_confidential` is true for guests only;
-  how much text they get is `access.visibility.whole_paper_allowed`), and never flip the flag. The
-  files above (`sqa-refs.bib` read as a file, ZIP, git) keep the external view for tokens too; the
-  compiled PDF and log may cite confidential papers, deliberately. Claims (`claims.views(who)`):
-  tokens link, cite, see and remove evidence of confidential papers; its item text stays withheld
-  (address and locator; the text only through the capped paper tools), evidence of open papers comes
-  with text, and evidence notes stay internal for every paper. Guests keep the view described above
-  ([claim verification](./claim-verification#visibility)).
-  *Since 2026-12-20 (docs/PLAN.md §10)* the external `sqa-refs.bib` of tokens, git and downloads keeps
-  the entry of a confidential paper whose public identifier is confirmed (`papers.doi`/`arxiv_id`,
-  `project_papers.has_public_identifier`; identifiers suggested from inside a PDF do not count):
-  published metadata, and a deployed agent's local build showed `[?]` for it. `refs.left_out` decides
-  (`external_bib(guest=…)`, header reason `WHY_UNCONFIRMED`); `GET /bib` for tokens lists those keys.
-  Share-link guests' raw route, ZIP and search still leave out every confidential paper
-  (`WHY_GUEST`); a share link's git clone is the one tree, so it carries the confirmed entries too
-  (guard `test_a_confidential_paper_with_a_public_identifier_keeps_its_entry_in_exported_bibs.py`).
+- **Confidential papers** ([ADR 10](decisions/0010-confidential-protects-the-pdf), 2026-12-20): the
+  flag protects a paper's PDF and full text, nothing else. Every copy of `sqa-refs.bib` (the live room,
+  `read_project_file`, the raw route, the project search, ZIP downloads, git clones, `GET /bib`) lists
+  every project paper, so a build outside the platform resolves every `\cite`. External callers —
+  agent tokens and share-link guests, signed in or not (`Who.is_external`) — list confidential papers
+  with their metadata and BibTeX entries, add them to the references and attach and remove them as
+  evidence like open ones (guests within what their link's role allows). Claims (`claims.views(who)`):
+  evidence of open papers comes with text for tokens; a confidential item's text reaches tokens only
+  through `list_project_claims`, charged against their excerpt budget (address and locator on the REST
+  routes); guests get no item text at all; evidence notes stay internal for every paper. The uncapped
+  internal `verify` / `suggest-evidence` routes stay members-only. Git: the sidecar lists confidential
+  evidence by address, and a pushed sidecar removes a confidential item only when its base listed it.
+  How much paper text a token gets is `access.visibility.whole_paper_allowed`; tokens never flip the
+  flag. The compiled PDF and log may cite confidential papers, deliberately. Guards
+  `test_confidential_hides_only_the_pdf_and_full_text_from_tokens_and_guests.py`,
+  `test_every_copy_of_the_bib_carries_confidential_papers_entries.py`.
 
 ## Anchors, comments, claims, suggestions
 

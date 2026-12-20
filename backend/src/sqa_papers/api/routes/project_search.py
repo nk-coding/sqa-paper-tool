@@ -1,7 +1,7 @@
 """Project-wide search (viewer) and replace (editor) for the editor's search panel.
 
-See ``projects.search`` for the matching rules and limits. Tokens and guests search
-sqa-refs.bib as it leaves the platform (``writing.refs.left_out``). A replace publishes a ``files``
+See ``projects.search`` for the matching rules and limits. Every caller searches the same files (the
+complete sqa-refs.bib included, ADR 10). A replace publishes a ``files``
 event (``action: "replaced"``); the text itself reaches open editors as live updates.
 """
 
@@ -53,7 +53,7 @@ class ReplaceBody(BaseModel):
 
 def _search(pid: str, query: S.Query, who: Who) -> dict:
     with db.connection() as conn:
-        return agent.search_files(conn, pid, query, external=who.is_external, guest=who.hides_confidential)
+        return agent.search_files(conn, pid, query)
 
 
 def _replace(pid: str, body: ReplaceBody, target: S.Target, viewer: ProjectViewer) -> dict:

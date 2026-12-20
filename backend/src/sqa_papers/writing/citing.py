@@ -131,16 +131,15 @@ def _project_csquotes(conn, project_id: str) -> bool:
 
 
 def _link_claim(conn, who: Who, file_id: str, existing: str | None, span: tuple[int, int],
-                paper_id: str, item_key: str, external: bool) -> dict:
+                paper_id: str, item_key: str) -> dict:
     """The claim that covered the place gets the evidence; else a citation claim on the sentence around
     ``span`` (the inserted cite or quotation, offsets of the text after the edit)."""
     if existing:
-        claims.add_evidence(conn, who, existing, paper_id, item_key, external=external)
-        return claims.get_claim(conn, who.project_id, existing, external=external)
+        claims.add_evidence(conn, who, existing, paper_id, item_key)
+        return claims.get_claim(conn, who.project_id, existing, **claims.views(who))
     ctx = latex.claim_context(P.read_text(conn, file_id), *span)
     return claims.create(conn, who, file_id=file_id, start=ctx["sentence_start"], end=ctx["sentence_end"],
-                         kind="citation", evidence_refs=[{"paper": paper_id, "item_key": item_key}],
-                         external=external)
+                         kind="citation", evidence_refs=[{"paper": paper_id, "item_key": item_key}])
 
 
 def _place(conn, who: Who, file_id: str, edit: dict, text: str) -> str | None:
@@ -154,7 +153,7 @@ def _place(conn, who: Who, file_id: str, edit: dict, text: str) -> str | None:
 
 
 def cite_item(conn, who: Who, *, path: str, paper: str, item_key: str | None = None, after: str | None = None,
-              offset: int | None = None, quote: bool = False, external: bool = False) -> dict:
+              offset: int | None = None, quote: bool = False) -> dict:
     """Cite an item of a project paper in a .tex file (after the unique text ``after`` or at ``offset``)
     and link the sentence as a claim with the item as evidence. Editors only."""
     who.require("editor")
@@ -162,16 +161,15 @@ def cite_item(conn, who: Who, *, path: str, paper: str, item_key: str | None = N
     P.require_writable(row)
     if not row["path"].lower().endswith((".tex", ".ltx")):
         raise AccessError(f"{row['path']} is not a .tex file", "invalid", 422)
-    paper_row, item = evidence.resolve_item(conn, who.project_id, paper, item_key, external=external)
-    key = refs.add(conn, who.project_id, user_id=who.user_id, paper_id=str(paper_row["id"]),
-                   external=external)["key"]
+    paper_row, item = evidence.resolve_item(conn, who.project_id, paper, item_key)
+    key = refs.add(conn, who.project_id, user_id=who.user_id, paper_id=str(paper_row["id"]))["key"]
     text, fid = P.read_text(conn, row["id"]), str(row["id"])
     at = _position(text, after, offset)
     edit = (quote_edit(text, at, key, item.get("text") or "", _project_csquotes(conn, who.project_id))
             if quote else cite_edit(text, at, key))
     existing = _place(conn, who, fid, edit, text)
     claim = _link_claim(conn, who, fid, existing, (edit["span_start"], edit["cite_end"]),
-                        str(paper_row["id"]), item["key"], external)
+                        str(paper_row["id"]), item["key"])
     return {"path": row["path"], "key": key, "claim_id": claim["id"], "paper": paper_row["ref"],
             "paper_id": str(paper_row["id"]), "item_key": item["key"], "inserted": edit["insert"],
             "range": {"start": edit["from"], "end": edit["from"] + len(edit["insert"]),

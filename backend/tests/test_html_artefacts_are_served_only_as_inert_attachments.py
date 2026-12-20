@@ -4,8 +4,8 @@ charset=utf-8`` attachment with ``nosniff`` and ``Content-Security-Policy: sandb
 the viewer's ``/document`` route answers JSON whose ``srcdoc`` opens with our doctype and the no-network
 policy, then the page unchanged; no source route answers ``text/html``. The page is parsed, never run: its
 script text is not part of the static text. External references are listed in the publish answer as
-blocked at view time. Tokens use the tools (the browser routes are closed to them); guests see open
-artefacts only."""
+blocked at view time. Tokens use the tools (the browser routes are closed to them); guests view open
+artefacts, and a confidential one's page is refused them (403, ADR 10)."""
 # ruff: noqa: F811
 
 import base64
@@ -98,7 +98,7 @@ def test_an_uploaded_page_becomes_an_artefact_and_stays_inert(app, fakes):
     assert _ok(again, 201)["head"]["seq"] == 2
 
 
-def test_tokens_use_the_tools_and_guests_see_open_artefacts_only(app, fakes):
+def test_tokens_use_the_tools_and_guests_view_open_artefacts_only(app, fakes):
     s = setup(app, fakes)
     base = f"/api/projects/{s['pid']}/sources"
     out = _ok(tool(s["token"], "publish_artefact", html=PAGE))["source"]
@@ -112,7 +112,7 @@ def test_tokens_use_the_tools_and_guests_see_open_artefacts_only(app, fakes):
     visitor = guest(app, s, "viewer")
     assert visitor.get(f"{base}/{out['key']}/document").status_code == 200
     _ok(s["member"].patch(f"{base}/{out['key']}", json={"confidential": True}))
-    assert visitor.get(f"{base}/{out['key']}/document").status_code == 404
+    assert visitor.get(f"{base}/{out['key']}/document").status_code == 403
     capped = _ok(tool(s["token"], "read_source", source=out["key"], selector="el:intro"))
     assert all("text" not in e for e in capped["elements"])  # structure only, the text is capped
     refused = tool(s["token"], "read_source", source=out["key"], include_raw=True)

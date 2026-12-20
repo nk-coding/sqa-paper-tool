@@ -133,10 +133,11 @@ user with the user's current role there; writes need the **editor** role. File a
 need a manuscript: a "literature only" project answers `no_manuscript` (HTTP 409). Edits are
 applied **directly** to the live document (no review step), attributed to the token (origin
 `token`) and land in the project's git history. Every call is audited with its `project_id`.
-Project text is the user's own writing and is not charged against the paper budget; claim
-evidence is returned as addresses only (no paper text, no evidence notes: those are internal), and
-`sqa-refs.bib` as `read_project_file` and a git clone return it leaves out confidential papers without a
-confirmed DOI or arXiv id (one with it keeps its entry, so a local build resolves its `\cite`).
+Project text is the user's own writing and is not charged against the paper budget. Claim evidence
+in `list_project_claims` comes with its item text: whole for open papers, charged against the paper's
+excerpt budget for confidential ones (`text: null`, `text_withheld: true` once it is spent); evidence
+notes are internal. `sqa-refs.bib` (`read_project_file`, a git clone) lists every project paper,
+confidential ones included, so a local build resolves every `\cite`.
 Evidence can only name items of the project's papers or spans of its sources (`src:…`, `file:…`).
 
 | Tool | Scope | Arguments | Returns |
@@ -155,7 +156,7 @@ Evidence can only name items of the project's papers or spans of its sources (`s
 | `list_compile_targets` | projects:read | – | root documents: the main file (`main: true`) and every other `.tex` file with `\documentclass` |
 | `set_project_main_file` | projects:write | `path` | makes a root document the project's main file (editor role) |
 | `get_project_word_count` | projects:read | `main_path` | texcount of the main file or `main_path` with its includes |
-| `list_project_claims` | projects:read | – | claims: anchored passage (path, quote), kind, cite keys, status, evidence addresses |
+| `list_project_claims` | projects:read | – | claims: anchored passage (path, quote), kind, cite keys, status, evidence (address, locator, item text; confidential text charged to the budget) |
 | `add_claim_evidence` | projects:write | `claim`, `paper`, `item_key`, `note` | links an item of a project paper (`arxiv:…#s:12`, or `paper` + `item_key`) or a source span (`src:eval-py#L10-L42`, `file:code/eval.py#L10-L42`) to a claim |
 | `get_paper_bibtex` | projects:read | `paper` | the paper's BibTeX entry exactly as in `sqa-refs.bib` (`mode` managed), or its entry in a user .bib (`mode` user, `bib_path`, `line`, read-only); `key`, `overridden`, `cited` |
 | `set_paper_bibtex` | projects:write | `paper`, `bibtex`, `rename_citations` | replaces the entry for this project (exactly one entry, values as BibTeX for LaTeX: write `\&`, `\%`, `\_`; `invalid_bibtex` with `Line N:`); a paper cited through a user .bib entry answers `defined_in_user_bib` with that file and line (edit it there, or delete it there and set this entry with the same key); a new key must be free (`key_taken`); a cited key needs `rename_citations=true`, which rewrites its `\cite`s in every .tex file (else `key_cited`, nothing changes) |
@@ -177,7 +178,7 @@ Evidence can only name items of the project's papers or spans of its sources (`s
 | `update_validation_group` | projects:write | `group`, `new_name`, `description`, `position` | renames, describes or moves a group (`group`: id or name; `position`: 0-based place) |
 | `delete_validation_group` | projects:write | `group` | deletes the group; its claims become ungrouped |
 | `assign_claims_to_group` | projects:write | `claims`, `group` | puts claims (ids, at most 500) into the group (id or name); `group` null or empty ungroups them; a claim is in at most one group |
-| `export_validation_report` | projects:read | `group`, `format` | the validation report of one group (id or name) or of all: sign-off and counts per group; per claim sentence, file:line, review, checker verdict and rationale, evidence with address, version, BibTeX key and excerpt. `format` `md` (default), `tex`, `html` (text in `content`) or `zip` (`content_base64`, with `evidence/`). Confidential evidence is left out and counted as withheld |
+| `export_validation_report` | projects:read | `group`, `format` | the validation report of one group (id or name) or of all: sign-off and counts per group; per claim sentence, file:line, review, checker verdict and rationale, evidence with address, version, BibTeX key and excerpt. `format` `md` (default), `tex`, `html` (text in `content`) or `zip` (`content_base64`, with `evidence/`). Confidential evidence is listed with its excerpt withheld |
 
 Generated files such as `sqa-refs.bib` are read-only (`read_only`, HTTP 409). A typical edit loop:
 `read_project_file` → `edit_project_file` with a `find` long enough to be unique →
@@ -218,8 +219,9 @@ Help them:
    and follow `list_validation_groups`. Only people sign a group off, once every claim in it is
    verified; a sign-off shows `changed` when a member changes afterwards. You can never sign off.
 
-Evidence of confidential papers can be linked and cited too; claim views show it as address and
-page position (its text only through the capped paper tools).
+Evidence of confidential papers can be linked and cited too; `list_project_claims` gives its text
+charged against your excerpt budget for that paper, the other claim views show it as address and page
+position.
 
 Sentences that rest on the project's own code, results or a recorded decision get **source evidence**
 the same way: `link_evidence` with `src:<key>#L10-L42` (code, notes, logs), `src:<key>#row:3` or

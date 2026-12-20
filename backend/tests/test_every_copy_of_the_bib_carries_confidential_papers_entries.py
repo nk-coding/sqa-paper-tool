@@ -1,10 +1,8 @@
-"""Guard (decision 2026-12-20): a confidential paper whose public identifier (DOI, arXiv id) is confirmed
-keeps its entry in every ``sqa-refs.bib`` that leaves the platform: the git tree, ZIP downloads and what
-agent tokens read (raw route, ``read_project_file``, the project search, ``GET /bib``), so a build outside
-the platform resolves its ``\\cite``. A confidential paper without one (an ``sqa:`` id; identifiers found
-inside its PDF are only suggestions) stays out, and the header counts it. Share-link guests' own copies
-(raw route, ZIP) keep leaving out every confidential paper. The paper's PDF and full text stay withheld
-from tokens exactly as before; members and compiles keep the complete file."""
+"""Guard (ADR 10, 2026-12-20): a confidential paper's flag protects its PDF and full text, not its BibTeX
+entry. Every ``sqa-refs.bib`` carries every project paper's entry, confidential ones with or without a
+confirmed public identifier: the git tree, ZIP downloads, the raw route, what agent tokens read
+(``read_project_file``, the project search, ``GET /bib``) and share-link guests' copies, so a build
+outside the platform resolves every ``\\cite``. The paper's PDF and full text stay withheld from tokens."""
 # ruff: noqa: F811
 
 import io
@@ -43,44 +41,35 @@ def _has(text: str, key: str) -> bool:
     return "{" + key + "," in text
 
 
-def test_tokens_read_the_entry_of_a_confidential_paper_with_a_public_identifier(app, fakes):
-    _client, token, guest, pid, _public, (public_key, unconfirmed_key) = _setup(app)
+def test_tokens_and_guests_read_every_entry(app, fakes):
+    _client, token, guest, pid, _public, keys = _setup(app)
     read = token.post("/api/v1/agent/tools/read_project_file", json={"path": refs.BIB_PATH}).json()
-    assert _has(read["text"], public_key) and not _has(read["text"], unconfirmed_key)
-    assert "% 1 entry of confidential papers omitted" in read["text"] and refs.WHY_UNCONFIRMED in read["text"]
-    keys = {e["key"] for e in token.get(f"/api/projects/{pid}/bib").json()}
-    assert public_key in keys and unconfirmed_key not in keys
-    guest_keys = {e["key"] for e in guest.get(f"/api/projects/{pid}/bib").json()}
-    assert guest_keys.isdisjoint({public_key, unconfirmed_key})
-    with db.connection() as conn:
-        row = refs.P.file_by_path(conn, pid, refs.BIB_PATH)
-        full = refs.visible_text(conn, pid, row, external=False)
-        guests = refs.visible_text(conn, pid, row, external=True, guest=True)
-    assert _has(full, public_key) and _has(full, unconfirmed_key)  # members and compiles
-    assert not _has(guests, public_key) and not _has(guests, unconfirmed_key) and refs.WHY_GUEST in guests
+    assert all(_has(read["text"], k) for k in keys) and "omitted" not in read["text"]
+    for api in (token, guest):
+        assert set(keys) <= {e["key"] for e in api.get(f"/api/projects/{pid}/bib").json()}
 
 
-def test_raw_reads_zips_the_git_tree_and_the_search_carry_it_but_guests_copies_do_not(app, fakes):
+def test_raw_reads_zips_the_git_tree_and_the_search_carry_every_entry(app, fakes):
     if not fakes.real:
         pytest.skip("the git tree and A's routes need the real file store")
-    client, token, guest, pid, _public, (public_key, unconfirmed_key) = _setup(app)
+    client, token, guest, pid, _public, keys = _setup(app)
     from sqa_papers.gitrepo import snapshot
 
     with db.connection() as conn:
         tree = snapshot.collect(conn, pid)[refs.BIB_PATH].decode()
         bib_id = str(refs.P.file_by_path(conn, pid, refs.BIB_PATH)["id"])
-    assert _has(tree, public_key) and not _has(tree, unconfirmed_key)
-    for api, shown, kept in ((client, True, True), (token, True, False), (guest, False, False)):
+    assert all(_has(tree, k) for k in keys)
+    for api in (client, token, guest):
         raw = api.get(f"/api/projects/{pid}/files/{bib_id}/raw").text
-        assert (_has(raw, public_key), _has(raw, unconfirmed_key)) == (shown, kept)
+        assert all(_has(raw, k) for k in keys)
         zipped = api.get(f"/api/projects/{pid}/download.zip")
         assert zipped.status_code == 200, zipped.text
         bib = zipfile.ZipFile(io.BytesIO(zipped.content)).read(refs.BIB_PATH).decode()
-        assert (_has(bib, public_key), _has(bib, unconfirmed_key)) == (shown, kept)
-    found = token.post("/api/v1/agent/tools/search_project", json={"query": "{" + public_key + ","}).json()
+        assert all(_has(bib, k) for k in keys)
+    found = token.post("/api/v1/agent/tools/search_project", json={"query": "{" + keys[1] + ","}).json()
     assert [f["path"] for f in found["files"]] == [refs.BIB_PATH]
-    searched = guest.get(f"/api/projects/{pid}/search", params={"q": "{" + public_key + ","})
-    assert searched.status_code == 200 and searched.json()["files"] == [], searched.text
+    searched = guest.get(f"/api/projects/{pid}/search", params={"q": "{" + keys[1] + ","})
+    assert searched.status_code == 200 and [f["path"] for f in searched.json()["files"]] == [refs.BIB_PATH]
 
 
 def test_the_papers_pdf_and_text_stay_withheld(app, fakes):

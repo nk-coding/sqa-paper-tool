@@ -16,10 +16,10 @@ a temporary index with `update-index` + `write-tree`, `commit-tree`, `update-ref
 value as a check), never a working tree:
 
 - content: every text and binary file from `projects.materialize` (generated ones included)
-  plus `.sqa/claims.json` from `writing.sidecar.export_claims`. Clones leave the platform, so the
-  tree is the external view: `sqa-refs.bib` without the confidential papers that have no confirmed
-  DOI/arXiv id (`writing.refs.external_files`, `left_out`; with one the entry is published metadata and
-  stays, so a clone builds) and the sidecar without any confidential paper's evidence;
+  plus `.sqa/claims.json` from `writing.sidecar.export_claims`. Clones leave the platform; since ADR 10
+  (2026-12-20) the flag protects only a paper's PDF and full text, neither of which is in the tree, so
+  `sqa-refs.bib` carries every project paper's entry (a clone builds) and the sidecar every claim's
+  evidence by address, confidential papers and sources included (never item text);
 - a commit only when the tree differs from main's;
 - author: the first user with live edits since the last snapshot, the others as
   `Co-authored-by` trailers (guests have no user and are not named); committer
@@ -97,8 +97,9 @@ When main moved,
   as ignored instead of failing the push;
 - `.sqa/claims.json` → `writing.sidecar.import_claims` (upsert by id, deletes only via
   `"deleted"`, status ignored; a claim is re-anchored from the file only when the pusher changed its
-  anchor entry against the sidecar of the commit the push builds on; the pusher is external, so confidential evidence is neither
-  attached nor removed; a claim's `group` names its validation group, created if missing, `null`
+  anchor entry against the sidecar of the commit the push builds on; evidence follows the file,
+  confidential evidence included, except that a confidential item is removed only when the base
+  sidecar listed it: a clone made before ADR 10 never saw it, so its push keeps it; a claim's `group` names its validation group, created if missing, `null`
   ungroups, sign-offs never come from the file);
 - then `anchors.reanchor_project` and a snapshot on top of the pushed commit ("Merge live edits
   into push …"), so main equals the live state again.

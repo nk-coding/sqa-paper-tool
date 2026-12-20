@@ -1,8 +1,9 @@
 """Guard: the Verify queue and the agents' claim reviews never widen what a caller may see. They show
-exactly the evidence the caller's claims view shows (share-link guests: no confidential papers; agent
-tokens: all of them, text only of open ones), the checker's decisive item only when that evidence is
-visible, never the checker's rationale or quotes to guests, and to agent tokens only for current results
-of claims whose evidence is all non-confidential (decision 2026-12-11; a rationale that quotes no
+exactly the evidence the caller's claims view shows (agent tokens and share-link guests: all of it,
+confidential papers included since ADR 10; tokens with text of open ones, guests without text), the
+checker's decisive item only when that evidence is visible, never the checker's rationale or quotes
+to guests, and to agent tokens only for current results of claims whose evidence is all
+non-confidential (decision 2026-12-11; a rationale that quotes no
 confidential evidence: test_tokens_read_a_checker_rationale_on_confidential_evidence_only_when_it_quotes_
 none_of_it.py). Only members run the internal checker."""
 # ruff: noqa: F811
@@ -51,13 +52,11 @@ def test_externals_get_their_claims_view_and_no_checker_text(app, fakes, caller)
     assert (item["check"]["decisive"] is None) == (secret not in allowed)
     assert item["check"]["added"] == [a for a in [secret] if a in allowed]
     assert RATIONALE not in str(queue.json())
-    if caller == "guest":
-        assert secret not in str(queue.json()) and s["secret"]["ref"] not in str(queue.json())
-    else:
+    assert secret in allowed  # tokens and guests see confidential evidence (as address and locator)
+    if caller == "token":
         reviews = tool(api, "list_claim_reviews", filter="all").json()
         entry = next(i for i in reviews["items"] if i["id"] == cid)
         assert set(entry["evidence"]) == allowed and RATIONALE not in str(reviews)
-        assert secret in allowed  # tokens see confidential evidence (as address and locator)
     assert api.post(f"/api/projects/{s['pid']}/claims/{cid}/check").status_code == 403
 
 

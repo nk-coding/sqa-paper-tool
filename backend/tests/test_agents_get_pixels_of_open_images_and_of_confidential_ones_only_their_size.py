@@ -71,5 +71,6 @@ def test_the_image_route_serves_open_images_inert_and_never_to_tokens(app, fakes
     assert visitor.get(route).status_code == 200
     assert s["token"].get(route).status_code == 403
     s["member"].patch(f"/api/projects/{s['pid']}/sources/{made['key']}", json={"confidential": True})
-    assert visitor.get(route).status_code == 404
+    refused = visitor.get(route)  # ADR 10: the guest still lists it, its pixels stay inside
+    assert refused.status_code == 403 and "confidential" in refused.text
     assert s["member"].get(route).status_code == 200

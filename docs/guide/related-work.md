@@ -61,19 +61,19 @@ who uploaded it stay invisible. Notes, cite keys, claims and comments stay per p
 ## Confidential papers
 
 Mark a paper as **confidential** (lock icon on its row, switch in the reader) when it is
-unpublished or under review. A confidential paper is never offered for reuse to other
-projects and is invisible to guests of share links. The project's agent tokens reach it only
-in capped excerpts (never whole, never the PDF), while they may read the other papers of the
-project whole. A PDF you upload without a DOI or arXiv id starts confidential, and so does a paper
+unpublished or under review. Confidential means its **PDF and full text stay in the platform**: the
+project's agent tokens read it only in capped excerpts (never whole, never the PDF), while they may
+read the other papers of the project whole, and it is never offered for reuse to other projects.
+Everything else about it — title and metadata, its BibTeX entry, the claims that cite it — is visible
+to agent tokens and guests of share links like any other paper (guests never open any paper's text). A PDF you upload without a DOI or arXiv id starts confidential, and so does a paper
 an agent token adds without bringing its PDF: when you upload the PDF for it (perhaps your library's
 licensed copy), it stays confidential until you open it. If the agent uploads the PDF itself, the paper
 opens when the agent added it by DOI or arXiv id. The built-in chat of the project can still read
 everything.
 
-Editors may make a confidential paper open again. The app asks first and names what then sees it:
-git clones and pushes, project zips, share-link guests and agent tokens (whole, not excerpts). Every
-change of the flag, either way, is recorded: it appears in **Git & history** as a commit of its own
-(a commit never names a paper that became confidential) and the owner finds it under **Project
+Editors may make a confidential paper open again. The app asks first and names what changes: agent
+tokens then read its PDF and full text, not only capped excerpts. Every change of the flag, either way,
+is recorded: it appears in **Git & history** as a commit of its own naming the paper, and the owner finds it under **Project
 settings → General → Recent confidentiality changes**. Agent tokens cannot change the flag. In a
 [copy](./writing) a paper that was confidential in the original stays confidential: only the
 original's people can open it.

@@ -1,5 +1,5 @@
 """Guard (REORG §4): the managed ``sqa-refs.bib`` lists exactly the project's papers (confidential
-ones only in the internal copy), keys never change when a paper leaves and comes back, an imported
+ones too, in every copy: ADR 10), keys never change when a paper leaves and comes back, an imported
 BibTeX key is kept, ``bib/add`` by identifier makes the paper a project paper, user .bib entries
 only match the project's own papers, and a project without manuscript gets no file."""
 # ruff: noqa: F811
@@ -46,9 +46,6 @@ def test_the_managed_bib_lists_the_projects_papers_with_stable_keys(temp_db, fak
     bib = _bib(fakes, pid)
     assert "{hopper1952compiling," in bib and "{turing1950computing," in bib
     assert "Go to statement" not in bib  # another project's paper
-    with db.connection() as conn:
-        outside = refs.build_bib(conn, pid, external=True)
-    assert "{hopper1952compiling," in outside and "turing1950computing" not in outside
     with db.connection() as conn:
         conn.execute("DELETE FROM project_papers WHERE project_id = %s AND paper_id = %s", (pid, a["id"]))
         conn.execute("UPDATE papers SET title = 'Renamed later' WHERE id = %s", (a["id"],))

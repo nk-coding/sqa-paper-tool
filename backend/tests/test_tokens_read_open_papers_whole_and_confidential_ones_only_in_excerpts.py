@@ -1,7 +1,8 @@
 """Guard for the decision of 2026-12-11 (docs/PLAN.md §10, CLAUDE.md invariants): a project token
 gets a paper its project holds non-confidentially whole (full text, PDF, no caps or budget, still
 audited); a confidential project paper only in capped, budgeted excerpts — no full text, no PDF, and
-paging through it runs into the budget; share-link guests still never see confidential papers; an
+paging through it runs into the budget; share-link guests list confidential papers (ADR 10) but open
+no paper's reader or PDF; an
 uploaded PDF without a public identifier starts confidential, and so does a paper a token adds without
 its PDF (test_a_paper_an_agent_adds_without_its_pdf_starts_confidential.py)."""
 # ruff: noqa: F811
@@ -87,15 +88,17 @@ def test_a_confidential_paper_reaches_a_token_only_in_capped_budgeted_excerpts(a
     assert codes[-1] == 429, codes
 
 
-def test_share_link_guests_still_never_see_confidential_papers(app):
+def test_share_link_guests_list_confidential_papers_but_read_no_paper(app):
     owner, pid, _agent, _token, _ = _setup(app)
     secret, open_ = held_paper(pid, confidential=True), held_paper(pid)
     link = share_link(owner, pid, "viewer")
     guest = TestClient(app, headers={"X-Share-Token": link["token"]})
     listed = guest.get(f"/api/projects/{pid}/papers")
     assert listed.status_code == 200, listed.text
-    assert [p["ref"] for p in listed.json()] == [open_["ref"]]
-    assert guest.get(f"/api/projects/{pid}/papers/{secret['id']}").status_code == 404
+    assert {p["ref"] for p in listed.json()} >= {open_["ref"], secret["ref"]}
+    assert guest.get(f"/api/projects/{pid}/papers/{secret['id']}").status_code == 200
+    for paper in (secret, open_):
+        assert guest.get(f"/api/projects/{pid}/papers/{paper['id']}/pdf").status_code == 403
 
 
 def test_an_uploaded_pdf_without_a_public_identifier_starts_confidential(app):

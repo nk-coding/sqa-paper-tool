@@ -1,7 +1,7 @@
 """Guard (ADR 3 §3, §7; ``projects.confidentiality``): un-flagging a confidential paper or source needs an
 explicit ``confirm`` (409 ``confirm_required`` names what becomes visible); every flip, either way, is
-written to ``audit_log`` and, as its own commit, to the project history (which never names what is now
-confidential), and the owner sees it under "Recent confidentiality changes". Only owners copy a
+written to ``audit_log`` and, as its own commit naming the paper or source either way (ADR 10), to the
+project history, and the owner sees it under "Recent confidentiality changes". Only owners copy a
 project; what was confidential in the original stays confidential in the copy, locked."""
 # ruff: noqa: F811
 
@@ -53,7 +53,7 @@ def test_an_editor_un_flags_a_paper_only_with_confirm_and_every_flip_is_audited(
 
     refused = editor.patch(url, json={"confidential": False})
     assert refused.status_code == 409 and refused.json()["code"] == "confirm_required"
-    for exposed in ("git", "zip", "share-link guests", "agent tokens"):
+    for exposed in ("share-link guests", "agent tokens (its PDF and full text"):
         assert exposed in refused.json()["detail"]
     assert _audit(pid) == []
     assert _ok(editor.patch(url, json=UNFLAG))["confidential"] is False
@@ -64,7 +64,8 @@ def test_an_editor_un_flags_a_paper_only_with_confirm_and_every_flip_is_audited(
                            ("confidential:paper", str(paper["id"]), who, True)]
 
     messages = _run_history_jobs(pid)
-    assert len(messages) == 2 and paper["title"] in messages[0] and paper["title"] not in messages[1]
+    assert len(messages) == 2 and all(paper["title"] in m for m in messages)
+    assert "no longer confidential" in messages[0] and "marked confidential" in messages[1]
     history = [c["message"] for c in _ok(owner.get(f"/api/projects/{pid}/history"))]
     assert history[:2] == messages[::-1]
 
@@ -92,7 +93,7 @@ def test_an_editor_un_flags_a_source_only_with_confirm_and_every_flip_is_audited
     assert [(c["kind"], c["confidential"]) for c in changes] == [("source", False), ("source", True)]
     assert source["key"] in changes[0]["label"]
     messages = _run_history_jobs(pid)
-    assert source["key"] not in messages[0] and source["key"] in messages[1]
+    assert all(source["key"] in m for m in messages)
 
 
 def test_only_owners_copy_and_the_copy_keeps_confidential_papers_and_sources_locked(app):

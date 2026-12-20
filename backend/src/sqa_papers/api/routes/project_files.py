@@ -19,8 +19,6 @@ from ...access.common import AccessError
 from ...projects import events, materialize, store, uploads, zipio
 from ...projects.access import ProjectViewer, project_viewer
 from ...projects.errors import ProjectError
-from ...writing import refs
-from ...writing.project import BIB_GENERATED, Who
 from ..errors import api_error
 from .project_history import file_response
 
@@ -145,20 +143,14 @@ def raw_file(project_id: UUID, file_id: UUID,
         if row is None or row["kind"] == "folder":
             raise api_error(404, "no such file")
         data = store.read_raw(conn, row)
-        who = Who.of(viewer)
-        if row["generated"] == BIB_GENERATED and who.is_external:
-            data = refs.external_bib(conn, str(project_id), data.decode("utf-8"),
-                                     guest=who.hides_confidential).encode("utf-8")
     return file_response(data, row["path"], row["mime"], text=row["kind"] == "text")
 
 
 @router.get("/download.zip")
 def download_zip(project_id: UUID, viewer: ProjectViewer = Depends(VIEWER)) -> Response:
-    """The live sources; tokens and guests get sqa-refs.bib as it leaves the platform (``refs.left_out``)."""
-    who = Who.of(viewer)
+    """The live sources, the same for every caller (ADR 10)."""
     with db.connection() as conn:
         project = store.require_project(conn, str(project_id))
-        files = materialize.files(conn, str(project_id), external=who.is_external,
-                                  guest=who.hides_confidential, lazy_binaries=True)
+        files = materialize.files(conn, str(project_id), lazy_binaries=True)
     return StreamingResponse(zipio.stream(files), media_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{project["slug"]}.zip"'})

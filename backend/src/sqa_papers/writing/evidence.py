@@ -2,9 +2,9 @@
 
 Evidence always names an existing item of the paper's *current* analysed file and stores that
 file (``claim_evidence.file_id``) so the citation carries its PDF version. Only papers of the claim's
-project qualify; for callers that hide confidential papers (share-link guests, the git sidecar:
-``external=True`` here) only its non-confidential ones. Agent tokens may link confidential papers
-(decision 2026-12-11); their views get the text of those items withheld (``open_text_only``).
+project qualify, confidential ones included for every caller (ADR 10). Agent tokens' views get the
+text of confidential items only as far as their excerpt budget pays for it (``open_text_only`` with a
+``reveal`` that charges, ``access.budget.EvidenceCharger``); share-link guests get no item text.
 
 Evidence notes are internal: members and the project agent write them freely (they may quote
 confidential or uncapped paper text), so external views (agent tokens, share-link guests, the git
@@ -50,12 +50,10 @@ def split_address(paper: str, item_key: str | None) -> tuple[str, str]:
     return paper, key
 
 
-def resolve_item(conn, project_id: str, paper_ident: str, item_key: str | None, *,
-                 external: bool = False) -> tuple[dict, dict]:
-    """(paper, item) for an evidence reference to a paper of the project; other papers (and, for
-    external callers, the project's confidential ones) look unknown."""
+def resolve_item(conn, project_id: str, paper_ident: str, item_key: str | None) -> tuple[dict, dict]:
+    """(paper, item) for an evidence reference to a paper of the project; other papers look unknown."""
     ident, key = split_address(paper_ident, item_key)
-    paper = related.held(conn, project_id, ident, external=external)
+    paper = related.held(conn, project_id, ident)
     if not paper:
         raise AccessError(f"Paper {ident!r} not found", "not_found", 404)
     file_id = require_ready(paper)
@@ -81,8 +79,7 @@ def via_of(who) -> str:
 
 
 def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note: str = "",
-           user_id: str | None = None, external: bool = False, keep_note: bool = False,
-           via: str = "user") -> dict:
+           user_id: str | None = None, keep_note: bool = False, via: str = "user") -> dict:
     """Attach (or refresh) one evidence item. ``keep_note``: an empty ``note`` keeps the stored one
     (git imports: the exported sidecar never carries notes). ``via``: who linked it (an existing
     item keeps its first attribution). ``src:``/``file:`` addresses attach source evidence."""
@@ -90,12 +87,10 @@ def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note:
     joined = source_address.join(paper_ident, item_key)
     if source_address.is_source_address(joined):
         return source_evidence.attach(conn, claim_id, project_id, joined, note=note, user_id=user_id,
-                                      via=via if via in VIA else "user", hide_confidential=external,
-                                      keep_note=keep_note)
+                                      via=via if via in VIA else "user", keep_note=keep_note)
     if is_lost_address(joined):
-        return _keep_lost(conn, claim_id, project_id, joined, note=note, keep_note=keep_note,
-                          external=external)
-    paper, item = resolve_item(conn, project_id, paper_ident, item_key, external=external)
+        return _keep_lost(conn, claim_id, project_id, joined, note=note, keep_note=keep_note)
+    paper, item = resolve_item(conn, project_id, paper_ident, item_key)
     conn.execute(
         "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by, added_via, "
         "quote, locator, state) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'current') "
@@ -123,12 +118,11 @@ def is_lost_address(text: str) -> bool:
     return "#" in str(text or "") and str(text).split("#", 1)[1].startswith(LOST)
 
 
-def _keep_lost(conn, claim_id: str, project_id: str, text: str, *, note: str, keep_note: bool,
-               external: bool) -> dict:
+def _keep_lost(conn, claim_id: str, project_id: str, text: str, *, note: str, keep_note: bool) -> dict:
     """Attaching a lost address keeps the claim's lost row (a note may change); there is nothing to
     create one from, so any other lost address is unknown."""
     ident, key = split_address(text, None)
-    paper = related.held(conn, project_id, ident, external=external)
+    paper = related.held(conn, project_id, ident)
     note_sql = "CASE WHEN %(note)s = '' THEN note ELSE %(note)s END" if keep_note else "%(note)s"
     found = paper and conn.execute(
         f"UPDATE claim_evidence SET note = {note_sql} "
@@ -148,12 +142,12 @@ def ident(item: dict) -> tuple[str, str, str]:
     return "paper", str(item["paper_id"]), str(item["item_key"])
 
 
-def detach_item(conn, claim_id: str, item: dict, *, external: bool = False) -> bool:
+def detach_item(conn, claim_id: str, item: dict) -> bool:
     """Remove the evidence item ``item`` (paper or source) from the claim."""
     kind, target, key = ident(item)
     if kind == "source":
-        return source_evidence.detach(conn, claim_id, target, key, hide_confidential=external)
-    return detach(conn, claim_id, target, key, external=external)
+        return source_evidence.detach(conn, claim_id, target, key)
+    return detach(conn, claim_id, target, key)
 
 
 def find(items: list[dict], text: str) -> dict | None:
@@ -169,29 +163,25 @@ def find(items: list[dict], text: str) -> dict | None:
     return None
 
 
-def detach(conn, claim_id: str, paper_id: str, item_key: str, *, external: bool = False) -> bool:
-    """Remove one evidence item; callers that hide confidential papers (``external``: guests, the git
-    sidecar) cannot touch (or probe) them."""
-    hidden = (" AND EXISTS (SELECT 1 FROM project_papers pp JOIN claims c ON c.project_id = pp.project_id "
-              "WHERE c.id = claim_evidence.claim_id AND pp.paper_id = claim_evidence.paper_id "
-              "AND NOT pp.confidential)") if external else ""
-    cur = conn.execute("DELETE FROM claim_evidence WHERE claim_id = %s AND paper_id = %s AND item_key = %s"
-                       + hidden, (str(claim_id), str(paper_id), item_key))
+def detach(conn, claim_id: str, paper_id: str, item_key: str) -> bool:
+    """Remove one evidence item."""
+    cur = conn.execute("DELETE FROM claim_evidence WHERE claim_id = %s AND paper_id = %s AND item_key = %s",
+                       (str(claim_id), str(paper_id), item_key))
     conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (str(claim_id),))
     return cur.rowcount > 0
 
 
-def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confidential: bool = False,
-               with_notes: bool = True, open_text_only: bool = False) -> dict[str, list[dict]]:
+def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, with_notes: bool = True,
+               open_text_only: bool = False,
+               reveal: source_evidence.Reveal | None = None) -> dict[str, list[dict]]:
     """claim id → evidence ``{type: "paper", paper_id, paper_ref, title, item_key, kind, text, locator,
     file_id, note}`` and source evidence (``type: "source"``, see ``sources.evidence``), by time added.
 
-    ``with_text=False`` leaves out the item text (external callers get addresses and locators only);
-    ``hide_confidential`` leaves out evidence of papers the claim's project holds confidentially (or no
-    longer holds); ``with_notes=False`` blanks the internal notes (external views); ``open_text_only``
-    (agent tokens) gives text (and notes, if asked) only for non-confidential papers — confidential
-    evidence stays as address and locator (its text reaches tokens only through the capped paper
-    tools). Every item says whether its paper is ``confidential`` in the project."""
+    ``with_text=False`` leaves out the item text (share-link guests get addresses and locators only);
+    ``with_notes=False`` blanks the internal notes (external views); ``open_text_only`` (agent tokens)
+    gives text only for non-confidential papers, and confidential items' text only when ``reveal``
+    charges it (the token's excerpt budget, ADR 10 answer 1; an item that does not fit is marked
+    ``text_withheld``). Every item says whether its paper is ``confidential`` in the project."""
     if not claim_ids:
         return {}
     rows = conn.execute(
@@ -206,8 +196,6 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confi
         "WHERE e.claim_id = ANY(%s::uuid[]) ORDER BY e.added_at, e.item_key", (list(claim_ids),)).fetchall()
     out: dict[str, list[dict]] = {}
     for r in rows:
-        if hide_confidential and r["confidential"]:
-            continue
         withheld = open_text_only and r["confidential"]
         ev = {"type": "paper", "paper_id": r["paper_id"], "paper_ref": r["ref"], "title": r["title"],
               "item_key": r["item_key"],
@@ -215,12 +203,11 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, hide_confi
               "file_version": r["file_version"], "note": r["note"] if with_notes and not withheld else "",
               "added_via": r["added_via"], "confidential": bool(r["confidential"]),
               "locator": r["locator"], "state": r["state"], "added_at": r["added_at"]}
-        if with_text and not withheld:
-            ev["text"] = r["text"]
+        if with_text:
+            source_evidence.with_item_text(ev, r["text"], withheld, reveal)
         out.setdefault(str(r["claim_id"]), []).append(jsonable(ev))
-    sources = source_evidence.for_claims(conn, claim_ids, with_text=with_text,
-                                         hide_confidential=hide_confidential, with_notes=with_notes,
-                                         open_text_only=open_text_only)
+    sources = source_evidence.for_claims(conn, claim_ids, with_text=with_text, with_notes=with_notes,
+                                         open_text_only=open_text_only, reveal=reveal)
     for claim_id, found in sources.items():
         out[claim_id] = sorted([*out.get(claim_id, []), *found], key=lambda e: str(e.get("added_at") or ""))
     return out

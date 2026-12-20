@@ -65,8 +65,9 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 - **Whole open papers, capped confidential ones** (decision 2026-12-11, docs/PLAN.md §10). A paper
   the project holds non-confidentially can be read whole (`get_paper_text`, `get_paper_pdf`,
   uncapped excerpts); a confidential one only as capped, budgeted excerpts and single figures/tables.
-  The member reader routes stay closed to tokens; only members flip the flag; share-link guests
-  never see confidential papers.
+  The member reader routes stay closed to tokens; only members flip the flag. Everything else about a
+  confidential paper (metadata, BibTeX entry, claims citing it) is visible to tokens and share-link
+  guests ([ADR 10](decisions/0010-confidential-protects-the-pdf)).
 - **SyncTeX on the server.** Agents cannot click into a PDF: `find_pdf_for_source` and
   `find_source_for_pdf` answer both directions from the build's `output.synctex.gz` (a port of the
   browser's parser).
@@ -133,7 +134,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Upload a paper's PDF | tool | register | `upload_paper_pdf` | Rate-limited per user; a PDF starts confidential unless the project entered its DOI/arXiv id. |
 | Literature | Import BibTeX | tool | register | `import_bibtex` | Ambiguous entries are skipped (a person resolves them in the dialog). Newly held papers start confidential, as with `register_paper`. |
 | Literature | Note on a paper | tool | register | `set_paper_note` | Project text, not paper text. |
-| Literature | Mark a paper confidential | excluded | – | – | Decides what agents get whole and what guests see, so only members set it. |
+| Literature | Mark a paper confidential | excluded | – | – | Decides whether agents get the PDF and full text, so only members set it. |
 | Literature | Remove a paper | tool | register | `remove_project_paper` | Its key stays reserved. |
 | Literature | Edit a paper's BibTeX entry | tool | projects:read, projects:write | `get_paper_bibtex`, `set_paper_bibtex`, `reset_paper_bibtex` | Same rules as the dialog (free keys, cited keys only with renaming). |
 | Literature | Read a paper in the reader (outline, figures, tables, passages) | tool | read | `get_paper_text`, `paper_overview`, `list_figures`, `list_tables`, `list_equations`, `list_references`, `get_figure`, `get_table`, `get_reference`, `get_passage`, `search_paper`, `find_statement` | Open papers whole (full text in reading order); confidential ones only in capped, budgeted excerpts. The reader routes are for members. |
@@ -148,15 +149,15 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Sources | Write notes | tool | projects:write | `write_source_note` | Project text; the checker never judges notes. |
 | Sources | Set a table's row key (rows follow new versions by it) | tool | projects:write | `set_source_row_key` | Changes how evidence follows, not what anyone may see. |
 | Sources | Remove a source | tool | projects:write | `remove_source` | Key stays reserved; citing evidence becomes lost (claims changed). |
-| Sources | Mark a source confidential | excluded | – | – | Decides what agents get whole and what guests see, so only members set it (like papers). |
+| Sources | Mark a source confidential | excluded | – | – | Decides whether agents and guests get the content, so only members set it (like papers). |
 | Sources | Add a web link, refetch it | tool | projects:write | `add_source`, `refetch_source` | Only the URL leaves the house; fetched by the worker under the SSRF rules; counts against the upload allowance. |
 | Sources | Publish an HTML artefact (people upload a .html file) | tool | projects:write | `publish_artefact` | Self-contained page, shown sandboxed without network; external references are listed as blocked. |
-| References | Keys (Literature rows, BibTeX entry) and the managed sqa-refs.bib | tool | projects:read, read | `list_project_papers`, `read_project_file` | Keys come with the literature list; the file reads like any other (without confidential papers that have no confirmed DOI/arXiv id). |
+| References | Keys (Literature rows, BibTeX entry) and the managed sqa-refs.bib | tool | projects:read, read | `list_project_papers`, `read_project_file` | Keys come with the literature list; the file reads like any other, every paper's entry included (ADR 10). |
 | References | Unresolved \cite keys (Problems panel warnings) and their quick fix | tool | projects:read, projects:write | `list_unresolved_citations`, `assign_citation_key` | List the sites, then give a paper exactly that key. |
 | Claims | Drop evidence into the text: \cite + claim with evidence | tool | projects:write | `cite_item` | One call: key, cite and claim. |
-| Claims | Claims area: the claims, filtered by review state, checker status and file; citations without claim | tool | projects:read | `list_project_claims` | Confidential evidence as address and locator only; open papers' items with text. |
+| Claims | Claims area: the claims, filtered by review state, checker status and file; citations without claim | tool | projects:read | `list_project_claims` | Open papers' items with text; confidential ones with text charged to the excerpt budget (address and locator once it is spent). |
 | Claims | Create, edit, delete and re-attach claims | tool | projects:write | `link_evidence`, `update_claim`, `delete_claim`, `reattach_claim` | link_evidence creates the claim on a sentence. |
-| Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper or span of a project source (src:/file: addresses), confidential ones included (share-link guests: never confidential). |
+| Claims | Attach, replace or remove evidence | tool | projects:write | `link_evidence`, `add_claim_evidence`, `replace_claim_evidence`, `remove_claim_evidence` | Any item of a project paper or span of a project source (src:/file: addresses), confidential ones included (for share-link guests with an editor link too). |
 | Claims | Check links (verdicts), verify queue, review states | tool | projects:read, projects:write | `request_claim_check`, `list_claim_reviews` | Agents request checks and read verdicts and the people's review states. |
 | Claims | Mark a passage as needing evidence (selection menu, optional note); remove a mark (Claims area, key D) | tool | projects:write | `mark_needs_evidence`, `remove_needs_evidence` | Nothing is marked automatically; members and agents set marks and remove them alike. |
 | Claims | Take or dismiss the evidence the checker proposes for a partly claim (claim card) | tool | projects:write | `add_claim_evidence`, `dismiss_checker_proposal` | Taking it is adding evidence; a dismissed item is never proposed or attached again for the claim. |
@@ -165,7 +166,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Validation | Create, rename, describe, reorder and delete groups | tool | projects:write | `create_validation_group`, `update_validation_group`, `delete_validation_group` | Agents organise; people verify. |
 | Validation | Assign claims to a group (Claims area key G, margin card) | tool | projects:write | `assign_claims_to_group` | Many claim ids at once; null ungroups. |
 | Validation | Sign off a group or revoke the sign-off | excluded | – | – | Only people verify and sign off (editor role, every member verified; same guard family as claims.verify): no tool, and the routes refuse tokens. |
-| Validation | Export a validation report (md, LaTeX, HTML, zip) | tool | projects:read | `export_validation_report` | Confidential evidence is left out whoever exports; share-link guests get no export. |
+| Validation | Export a validation report (md, LaTeX, HTML, zip) | tool | projects:read | `export_validation_report` | Confidential evidence is listed without its excerpt whoever exports; share-link guests get no export. |
 | Review | Read comment threads | tool | projects:read | `list_comments` | Review margin. |
 | Review | See what a comment or claim was first written about | tool | projects:read | `get_annotation_origin` | Original words on every anchor; the passage in the git snapshot of that moment. |
 | Review | Comment on a passage, reply | tool | projects:write | `add_comment`, `reply_comment` | Passages by path + unique quote. |

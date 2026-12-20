@@ -4,7 +4,8 @@ Reading the groups, their progress and sign-off log: viewer (share-link guests t
 renaming, describing, reordering, deleting and assigning claims: editor (people and agent tokens with
 ``projects:write``). Signing off and revoking: people with the editor role only (``review.require_person``;
 agent tokens, guests and the project chat agent get 403). The validation report: members and agent
-tokens, never share-link guests; it leaves confidential evidence out whoever exports it.
+tokens, never share-link guests (it quotes paper text); it lists confidential evidence without its
+excerpt whoever exports it (ADR 10).
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ class SignOff(BaseModel):
 
 
 def _view(who: Who) -> dict:
-    return {"external": who.is_external, "guest": who.hides_confidential}
+    return {"external": who.is_external, "guest": who.is_guest}
 
 
 @router.get("")
@@ -76,8 +77,9 @@ def assign_claims(body: Assign, who: Who = Depends(EDITOR)) -> dict:
 @router.get("/report")
 def export_report(group: UUID | None = None, format: str = Query("md", pattern="^(md|tex|html|zip)$"),
                   who: Who = Depends(VIEWER)) -> Response:
-    """The validation report of one group or of all; confidential evidence is left out."""
-    if who.hides_confidential:
+    """The validation report of one group or of all (excerpts of confidential evidence withheld).
+    Share-link guests read no paper content, and the report quotes the cited excerpts: refused."""
+    if who.is_guest:
         raise api_error(403, "share-link guests cannot export the validation report", "forbidden")
     with access_errors(), db.connection() as conn:
         report = validation_report.collect(conn, who.project_id, str(group) if group else None)

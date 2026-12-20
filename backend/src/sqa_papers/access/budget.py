@@ -254,3 +254,37 @@ def charge_verdict(out: dict, meter: Meter) -> dict:
     meter.take(out, "rationale")
     meter.take(out, "dropped_evidence")
     return out
+
+
+class EvidenceCharger:
+    """The ``reveal`` of ``writing.evidence.for_claims`` for an agent token's claim view (ADR 10 answer 1):
+    the text of each confidential evidence item is charged against the user's budget for its paper (or
+    source), within the per-call cap; an item that does not fit keeps address and locator and is marked
+    ``text_withheld``. Confidential image sources never give text (their pixels stay inside, answer 3).
+    :meth:`charges` / :meth:`source_charges` go on the tool's ``Result`` for the audit rows."""
+
+    def __init__(self, conn, viewer: Viewer) -> None:
+        self.conn, self.viewer = conn, viewer
+        self._papers: dict[str, Meter] = {}
+        self._sources: dict[str, Meter] = {}
+
+    def __call__(self, item: dict) -> bool:
+        if item.get("type") == "source":
+            if item.get("kind") == "image":
+                item.update(text=None, text_withheld=True)
+                return False
+            sid = str(item["source_id"])
+            if sid not in self._sources:
+                row = {"id": sid, "confidential": True, "removed_at": None}
+                self._sources[sid] = Meter(source_remaining(self.conn, self.viewer, row))
+            return self._sources[sid].take(item, "text")
+        pid = str(item["paper_id"])
+        if pid not in self._papers:
+            self._papers[pid] = Meter(remaining_chars(self.conn, self.viewer, pid))
+        return self._papers[pid].take(item, "text")
+
+    def charges(self) -> list[tuple[str | None, int]]:
+        return [(pid, m.chars) for pid, m in self._papers.items()]
+
+    def source_charges(self) -> list[tuple[str, int]]:
+        return [(sid, m.chars) for sid, m in self._sources.items()]

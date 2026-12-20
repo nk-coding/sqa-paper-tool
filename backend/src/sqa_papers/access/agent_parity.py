@@ -187,7 +187,7 @@ ROWS: tuple[Row, ...] = (
     _r("lit.note", "Literature", TOOL, "Note on a paper", "Project text, not paper text.",
        tools=["set_paper_note"], routes=["PATCH /papers/{paper_id}"]),
     _r("lit.confidential", "Literature", NO, "Mark a paper confidential",
-       "Decides what agents get whole and what guests see, so only members set it.",
+       "Decides whether agents get the PDF and full text, so only members set it.",
        routes=["PATCH /papers/{paper_id}"],
        guard=f"{EXCLUSION_GUARD}::test_a_token_cannot_flip_the_confidential_flag"),
     _r("lit.remove", "Literature", TOOL, "Remove a paper", "Its key stays reserved.",
@@ -246,7 +246,7 @@ ROWS: tuple[Row, ...] = (
        "Key stays reserved; citing evidence becomes lost (claims changed).",
        tools=["remove_source"], routes=["DELETE /sources/{source}"]),
     _r("sources.confidential", "Sources", NO, "Mark a source confidential",
-       "Decides what agents get whole and what guests see, so only members set it (like papers).",
+       "Decides whether agents and guests get the content, so only members set it (like papers).",
        routes=["PATCH /sources/{source}"]),
     _r("sources.web", "Sources", TOOL, "Add a web link, refetch it",
        "Only the URL leaves the house; fetched by the worker under the SSRF rules; counts against the "
@@ -258,8 +258,8 @@ ROWS: tuple[Row, ...] = (
        tools=["publish_artefact"]),
     # ── references ─────────────────────────────────────────────────────────────────────
     _r("refs.bib", "References", TOOL, "Keys (Literature rows, BibTeX entry) and the managed sqa-refs.bib",
-       "Keys come with the literature list; the file reads like any other (without confidential papers "
-       "that have no confirmed DOI/arXiv id).",
+       "Keys come with the literature list; the file reads like any other, every paper's entry included "
+       "(ADR 10).",
        tools=["list_project_papers", "read_project_file"], routes=["GET /bib"]),
     _r("refs.unresolved", "References", TOOL,
        "Unresolved \\cite keys (Problems panel warnings) and their quick fix",
@@ -271,7 +271,8 @@ ROWS: tuple[Row, ...] = (
        "One call: key, cite and claim.", tools=["cite_item"]),
     _r("claims.list", "Claims", TOOL,
        "Claims area: the claims, filtered by review state, checker status and file; citations without claim",
-       "Confidential evidence as address and locator only; open papers' items with text.",
+       "Open papers' items with text; confidential ones with text charged to the excerpt budget "
+       "(address and locator once it is spent).",
        tools=["list_project_claims"], routes=["GET /claims", "GET /claims/scan", "GET /claims/context"]),
     _r("claims.edit", "Claims", TOOL, "Create, edit, delete and re-attach claims",
        "link_evidence creates the claim on a sentence.",
@@ -280,7 +281,7 @@ ROWS: tuple[Row, ...] = (
                "PUT /claims/{claim_id}/anchor"]),
     _r("claims.evidence", "Claims", TOOL, "Attach, replace or remove evidence",
        "Any item of a project paper or span of a project source (src:/file: addresses), confidential ones "
-       "included (share-link guests: never confidential).",
+       "included (for share-link guests with an editor link too).",
        tools=["link_evidence", "add_claim_evidence", "replace_claim_evidence", "remove_claim_evidence"],
        routes=["POST /claims/{claim_id}/evidence", "DELETE /claims/{claim_id}/evidence/{paper_id}/{item_key}",
                "DELETE /claims/{claim_id}/evidence", "POST /claims/{claim_id}/suggest-evidence"]),
@@ -326,7 +327,8 @@ ROWS: tuple[Row, ...] = (
        guard="test_agents_can_group_claims_but_never_sign_off_a_group.py::"
              "test_tokens_guests_and_commenters_cannot_sign_off_or_revoke"),
     _r("validation.report", "Validation", TOOL, "Export a validation report (md, LaTeX, HTML, zip)",
-       "Confidential evidence is left out whoever exports; share-link guests get no export.",
+       "Confidential evidence is listed without its excerpt whoever exports; share-link guests get no "
+       "export.",
        tools=["export_validation_report"], routes=["GET /validation-groups/report"]),
     # ── comments and suggestions ───────────────────────────────────────────────────────
     _r("comments.read", "Review", TOOL, "Read comment threads", "Review margin.",

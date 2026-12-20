@@ -89,12 +89,12 @@ or *Suggest evidence* and do not see the project agent's reasons for its suggest
 [Suggestions](./writing-review#suggestions)).
 
 - **Guests** see each claim's status and its evidence as addresses and page positions, but no item
-  text and no verdict. Evidence of confidential papers is hidden from them; they can neither attach
-  nor remove it.
+  text and no verdict. Evidence of confidential papers shows like any other; with an edit link they
+  attach and remove it like any other.
 - **Agent tokens** (since 2026-12-11) may link, cite, see and remove evidence of every paper of the
-  project, confidential ones included. Evidence of open papers comes with its text; of confidential
-  papers only as address and page position — their text reaches agents only through the capped,
-  budgeted and logged agent tools.
+  project, confidential ones included. Evidence of open papers comes with its text; the text of
+  confidential papers' evidence counts against the agent's excerpt budget for that paper (logged like
+  any excerpt), and once that is spent the evidence shows as address and page position only.
 
 ## Citations without claim
 
@@ -132,5 +132,5 @@ words). Re-attaching claims needs the editor role.
 ## In git
 
 The claims are mirrored into the repository as `.sqa/claims.json` (see
-[Sharing, git and history](./writing-sharing#claims-in-git)). Evidence of confidential papers is
-left out of that file, and a push never removes it.
+[Sharing, git and history](./writing-sharing#claims-in-git)), evidence of confidential papers included
+(its address, never its text).

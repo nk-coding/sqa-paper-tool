@@ -56,12 +56,10 @@ its clients.
 **Roles.** The socket is authorised like REST (`projects.access.viewer_for_ws`: session cookie,
 `?share=` + `?guest=`, or a Bearer token). Viewers and commenters (members, view and comment
 links) sync and share presence, but their document updates are dropped (`ydoc_ws.writable`); generated files are read-only for every client. The server
-accepts the socket and then closes with **4401** (no access), **4403** (an agent token or
-share-link guest asking for the generated `sqa-refs.bib`) or **4404** (not a text file of the
+accepts the socket and then closes with **4401** (no access) or **4404** (not a text file of the
 project): browsers only see close codes after the handshake, and y-websocket stops reconnecting
-on 4400–4499. The live `sqa-refs.bib` lists confidential papers, so tokens and guests never join
-its room; they read the filtered copy from `GET …/files/{id}/raw`, which is what the editor loads
-for guests.
+on 4400–4499. Tokens and guests join the live `sqa-refs.bib` room like any other (read-only, as it is
+for everyone): since ADR 10 every copy of the file lists every project paper.
 
 **Re-checks.** Access is not only checked when the socket opens (`projects.access.recheck`, not
 audited): on internal `access` project events (share link revoked, member removed or role
@@ -245,8 +243,7 @@ The editor's search panel ([user guide](../guide/writing-search)) calls
   panel searches again. Each file gets one `ydocs.service.apply_edits` call with the expected
   text at every offset, so live editors receive the edits and anchors on untouched text survive.
   Generated files are skipped (`skipped`); a `files` event (`action: "replaced"`) follows.
-- External callers search `sqa-refs.bib` as it leaves the platform: tokens without the confidential
-  papers that have no confirmed DOI/arXiv id, guests without any confidential paper (`refs.left_out`).
+- Every caller searches the complete `sqa-refs.bib` (ADR 10: an entry is metadata, not paper content).
 - The panel's UX follows mdeo-cloud's workbench search panel (EPL-2.0) and VS Code; it was
   reimplemented, no code copied (credited in `results.ts` and `ProjectSearch.vue`).
 

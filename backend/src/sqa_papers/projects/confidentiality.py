@@ -10,8 +10,8 @@
 - **Every flip is recorded**: one ``audit_log`` row (tool ``confidential:paper`` /
   ``confidential:source``, ``detail.confidential`` the new value), written in the flip's transaction so
   a flip that cannot be logged does not happen, and one ``git_snapshot`` job that commits the project
-  history with a message naming the flip (empty commits allowed). A message never names what is now
-  confidential: git clones leave the house. The owner reads the audit rows back as "Recent
+  history with a message naming the flip and the paper or source (empty commits allowed; its name
+  and metadata are no secret, ADR 10). The owner reads the audit rows back as "Recent
   confidentiality changes" in the project settings (:func:`recent`).
 
 Guard: tests/test_un_flagging_confidential_is_confirmed_audited_and_locked_in_copies.py.
@@ -25,7 +25,9 @@ from .. import jobs
 from ..access import audit as audit_log
 from ..access.common import AccessError
 
-EXPOSED = ("git clones and pushes", "project zips", "share-link guests", "agent tokens (whole, not excerpts)")
+# Only the PDF / content is protected (ADR 10): everything else about it is visible already.
+EXPOSED = ("agent tokens (its PDF and full text, not only capped excerpts)",
+           "share-link guests (a source's content; no paper's)")
 TOOLS = {"paper": "confidential:paper", "source": "confidential:source"}
 RECENT = 20
 
@@ -49,8 +51,8 @@ def _actor(conn, user_id: str) -> str:
 
 
 def _message(kind: str, label: str, confidential: bool, who: str) -> str:
-    if confidential:  # never name it: the commit leaves with every clone
-        return f"A {kind} was marked confidential (by {who})"
+    if confidential:
+        return f"{kind.capitalize()} {label} was marked confidential (by {who})"
     return f"{kind.capitalize()} {label} is no longer confidential (by {who})"
 
 

@@ -36,7 +36,7 @@ class Viewer:
     """Who is asking, and through which project (``access.visibility``).
 
     External (:func:`is_external`: a token, a share link or nobody signed in): caps, budget, audit;
-    guests only the non-confidential papers of ``project_id``. Internal (session) viewers see the
+    guests the papers of ``project_id`` (metadata only, ADR 10). Internal (session) viewers see the
     papers of their projects; with ``project_id`` only that project's."""
 
     user_id: str | None

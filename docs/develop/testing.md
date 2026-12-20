@@ -33,7 +33,7 @@ server, a slow API request or websocket upgrade at the backend.
 ## Guards
 
 A test that pins a rule is named as the rule, as a sentence:
-`test_a_confidential_paper_is_invisible_to_guests.py`,
+`test_confidential_hides_only_the_pdf_and_full_text_from_tokens_and_guests.py`,
 `test_every_route_requires_authentication.py`, `locales.test.ts`. Test file names are
 unique across the repository. When a rule changes, its guard and its documentation change
 in the same commit.

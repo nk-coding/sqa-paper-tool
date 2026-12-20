@@ -196,9 +196,9 @@ self-contained page) or a zip with all three and the cited excerpts under `evide
 sign-off (who, when, note, current or changed) and counts; per claim: the sentence with file and
 line, who verified or rejected it and when, the checker's verdict and rationale, and every evidence
 item with its address, version, title, BibTeX key and the cited excerpt. Reviewers appear by their
-display name. Evidence from confidential papers is left out (the report says how many items were
-withheld), and so is the checker's rationale of claims that cite them; share-link guests cannot
-export.
+display name. Evidence from confidential papers is listed with its address, title and key, but its
+excerpt reads *excerpt withheld (confidential)*, and the checker's rationale of a claim that cites one
+is left out if it quotes that evidence; share-link guests cannot export.
 
 ## Changed since verified
 

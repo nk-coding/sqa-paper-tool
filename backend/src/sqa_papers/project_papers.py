@@ -69,10 +69,9 @@ def _public(row: dict | None, *, external: bool = False) -> dict | None:
 
 
 def list_for(conn, project_id: str, *, external: bool = False, state: str = "", q: str = "") -> list[dict]:
-    """The project's papers (externals: without confidential ones), newest first or by relevance."""
+    """The project's papers, confidential ones included (ADR 10), newest first or by relevance;
+    ``external`` (tokens, guests) leaves out who added them."""
     sql, params = _LIST_SQL, [str(project_id)]
-    if external:
-        sql += " AND NOT pp.confidential"
     if state == "wanted":
         sql += " AND p.state IN ('registered', 'failed')"
     elif state:
@@ -90,8 +89,8 @@ def list_for(conn, project_id: str, *, external: bool = False, state: str = "", 
 
 
 def get_for(conn, project_id: str, paper_id: str, *, external: bool = False) -> dict | None:
-    """One project paper with its file versions; None if the project does not hold it (or hides it)."""
-    sql = _LIST_SQL + " AND p.id = %s" + (" AND NOT pp.confidential" if external else "")
+    """One project paper with its file versions; None if the project does not hold it."""
+    sql = _LIST_SQL + " AND p.id = %s"
     row = conn.execute(sql, (str(project_id), str(paper_id))).fetchone()
     if row is None:
         return None
@@ -103,12 +102,11 @@ def get_for(conn, project_id: str, paper_id: str, *, external: bool = False) -> 
     return _public(row, external=external)
 
 
-def ready_ids(conn, project_id: str, *, external: bool = False) -> list[str]:
+def ready_ids(conn, project_id: str) -> list[str]:
     """Analysed papers of the project (the related-work search scope)."""
-    hidden = " AND NOT pp.confidential" if external else ""
     return [str(r["paper_id"]) for r in conn.execute(
         "SELECT pp.paper_id FROM project_papers pp JOIN papers p ON p.id = pp.paper_id "
-        f"WHERE pp.project_id = %s AND p.state = 'ready'{hidden}", (str(project_id),))]
+        "WHERE pp.project_id = %s AND p.state = 'ready'", (str(project_id),))]
 
 
 def lookup(conn, project_id: str, *, identifier: str = "", sha256: str = "") -> dict:

@@ -81,19 +81,19 @@ tokens: non-confidential project papers; share-link guests: never), `access.budg
 - **What counts:** everything that returns paper text: excerpts, and through `budget.Meter` the
   captions (`list_figures`, `list_tables`, `get_figure`, `get_table`), table cells, equations,
   figure descriptions, the abstract (`paper_overview`), `verify_claim` / `verify_status` evidence
-  quotes, rationale and dropped-evidence text, and confidential sources' version `meta`
+  quotes, rationale and dropped-evidence text, the text of confidential evidence items in
+  `list_project_claims` (`budget.EvidenceCharger`, ADR 10), and confidential sources' version `meta`
   (`get_source`, `read_source`, charged to the source's budget). A field that no longer fits is
   withheld (`null` plus `<field>_withheld: true`); labels, pages, addresses, figure pixels and the
   verdict label always come. Bibliography entries are not charged (citations of other works). No
   PDF, no full text (`confidential`, 403).
 - Papers of other projects do not exist for tokens (`not_found`), even when another project holds
-  the same paper openly. Share-link guests never see confidential papers
-  (`visibility.hides_confidential`).
-- The compiled manuscript PDF and its log may contain confidential bibliography entries; that is
-  deliberate (the manuscript is the project's own output). Git clones, zip downloads and
-  `sqa-refs.bib` read as a file stay the external view: without the confidential papers that have no
-  confirmed DOI/arXiv id (with one, the entry is published metadata and stays, 2026-12-20; guests' own
-  copies leave out every confidential paper; `writing.refs.left_out`).
+  the same paper openly.
+- Everything else about a confidential paper is visible to tokens and share-link guests
+  ([ADR 10](decisions/0010-confidential-protects-the-pdf), 2026-12-20): it is listed with its
+  metadata, its BibTeX entry is in every copy of `sqa-refs.bib` (git clones, zip downloads, the raw
+  route, `read_project_file`, the search), and claims show it as evidence by address. Guests read no
+  paper text at all, open papers included.
 - New uploads: `project_papers.starts_confidential` — a PDF without a public identifier (DOI,
   arXiv id) starts confidential; papers a member adds by identifier start open, papers a token adds
   without uploading their PDF itself confidential (a member's later upload keeps them so; the token's

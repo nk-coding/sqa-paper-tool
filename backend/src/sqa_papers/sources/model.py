@@ -73,24 +73,20 @@ def _is_uuid(value: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}", value or ""))
 
 
-def get(conn, project_id: str, ident: str, *, hide_confidential: bool = False,
-        include_removed: bool = False) -> dict:
-    """A source of the project by key or id; removed ones (and, for ``hide_confidential`` callers,
-    confidential ones) answer not_found, so nothing probes them."""
+def get(conn, project_id: str, ident: str, *, include_removed: bool = False) -> dict:
+    """A source of the project by key or id; removed ones answer not_found."""
     ident = str(ident or "").strip()
     col = "s.id" if _is_uuid(ident) else "s.key"
     row = conn.execute(f"{_SELECT} WHERE s.project_id = %s AND {col} = %s",
                        (str(project_id), ident if col == "s.id" else ident.lower())).fetchone()
     gone = row is None or (row["removed_at"] and not include_removed)
-    if gone or (hide_confidential and row["confidential"]):
+    if gone:
         raise AccessError(f"Source {ident!r} not found", "not_found", 404)
     return row
 
 
-def list_rows(conn, project_id: str, *, hide_confidential: bool = False) -> list[dict]:
+def list_rows(conn, project_id: str) -> list[dict]:
     sql = f"{_SELECT} WHERE s.project_id = %s AND s.removed_at IS NULL"
-    if hide_confidential:
-        sql += " AND NOT s.confidential"
     return conn.execute(sql + " ORDER BY lower(s.name), s.key", (str(project_id),)).fetchall()
 
 

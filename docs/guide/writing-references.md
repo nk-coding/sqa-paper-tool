@@ -21,8 +21,8 @@ and the key; *Save* checks that the text is exactly one entry and marks the line
 ("Line 3: …"). The edited entry belongs to **this project only**: other projects holding the same
 paper keep theirs, and it stays when the paper's metadata changes later. *Reset to generated*
 drops it, so the entry is made from the metadata again (the key stays; an imported entry counts as
-edited and is dropped too). Viewers and guests only read the entry, and never for a confidential
-paper.
+edited and is dropped too). Viewers and guests only read the entry (of every paper, confidential ones
+included: an entry is metadata, not the paper).
 
 - **A new key** must be free: no other paper's key (including keys still reserved for papers that
   left the project) and no entry of any `.bib` file.

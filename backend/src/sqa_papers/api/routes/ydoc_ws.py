@@ -126,14 +126,6 @@ async def _receive(websocket: WebSocket) -> bytes | None:
             return message["bytes"]
 
 
-def _hidden_from(viewer: Any, file: dict) -> bool:
-    """The live generated bibliography lists confidential papers: agent tokens and share-link guests
-    read the filtered copy from the raw route instead of joining its room."""
-    from ...writing.project import BIB_GENERATED, Who
-
-    return file["generated"] == BIB_GENERATED and Who.of(viewer).is_external
-
-
 @router.websocket("/projects/{project_id}/ws/{file_id}")
 async def ydoc_socket(websocket: WebSocket, project_id: str, file_id: str,
                       viewer: Any = Depends(ws_project_viewer)) -> None:
@@ -146,9 +138,6 @@ async def ydoc_socket(websocket: WebSocket, project_id: str, file_id: str,
     file = await asyncio.to_thread(_text_file, project_id, file_id)
     if file is None:
         await websocket.close(code=CLOSE_NOT_FOUND)
-        return
-    if _hidden_from(viewer, file):
-        await websocket.close(code=CLOSE_FORBIDDEN)
         return
     can_write = writable(viewer, bool(file["generated"]))
     watch = access_watch(websocket, project_id, bool(file["generated"]))

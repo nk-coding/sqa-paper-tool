@@ -164,7 +164,7 @@ def log(conn, project_id: str, ref: str) -> list[dict]:
 
 def _manager(who: Who) -> None:
     """Members with the editor role and agent tokens; share-link guests (signed in or not) only read."""
-    if who.hides_confidential:
+    if who.is_guest:
         raise AccessError("Share-link guests can read validation groups but not change them.",
                           "forbidden", 403)
     who.require("editor")

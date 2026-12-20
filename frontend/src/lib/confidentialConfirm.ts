@@ -31,5 +31,10 @@ export function answerUnflag(ok: boolean): void {
     request?.resolve(ok);
 }
 
-/** What becomes visible once something is open (the i18n keys under `library.unflag.exposed`). */
-export const EXPOSED = ["git", "zips", "guests", "tokens"] as const;
+/** What becomes readable once something is open (the i18n keys under `library.unflag.exposed`): only
+ *  the PDF/content is protected (ADR 10); everything else about it is visible already. Guests read no
+ *  paper content at all, so for a paper only agent tokens gain anything. */
+export const EXPOSED: Record<UnflagKind, readonly ("tokens" | "guests")[]> = {
+    paper: ["tokens"],
+    source: ["tokens", "guests"],
+};

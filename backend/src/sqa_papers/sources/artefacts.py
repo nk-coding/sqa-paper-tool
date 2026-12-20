@@ -72,7 +72,7 @@ def _existing(conn, who: Who, key: str | None) -> dict | None:
 
 def document(conn, who: Who, ident: str, version: str | None = None) -> dict:
     """The viewer's payload for one version (default: the head) of an html source."""
-    row = service.get(conn, who, ident)
+    row = service.get_content(conn, who, ident)
     if row["kind"] != "html":
         raise AccessError(f"source {row['key']!r} is not an HTML artefact", "invalid", 422)
     ver = model.version(conn, row, version)

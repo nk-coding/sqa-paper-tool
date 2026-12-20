@@ -60,8 +60,7 @@ In regular-expression mode the replacement may use `$&` (the whole match), `$1`,
 (groups), `$$` (a dollar sign) and `\n`, `\t`. Regular expressions match line by line (`^` and
 `$` mark line starts and ends).
 
-Share-link guests search `sqa-refs.bib` without the entries of confidential papers, agent tokens
-without those of confidential papers that have no confirmed DOI or arXiv id
+Everyone searches the complete `sqa-refs.bib`, guests and agent tokens included
 ([Sharing](./writing-sharing#guests-and-tokens-are-external)).
 
 The search panel's layout follows the workbench search panel of

@@ -1,7 +1,8 @@
 """Project sources (ADR 2): the browser's routes. ``{source}`` is a source's key or id.
 
-Reads: members, and share-link guests for open sources (confidential ones answer 404). Writes (upload,
-cite a project file, add or refetch a web link, notes, remove): members with the editor role. The
+Reads: members, and share-link guests (a confidential source's content routes answer 403, ADR 10).
+Writes (upload, cite a project file, add or refetch a web link, notes, remove): members with the
+editor role. The
 confidential flag: members with the editor role. Agent tokens use the tools (``list_sources``,
 ``read_source``, ``upload_source``, ``add_source``, ``refetch_source``, ``write_source_note``,
 ``publish_artefact``, ``remove_source``; docs/develop/agent-parity.md), which apply the caps and budget

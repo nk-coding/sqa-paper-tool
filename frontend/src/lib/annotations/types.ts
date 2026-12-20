@@ -87,7 +87,7 @@ export interface PaperEvidence {
     note?: string;
     address?: string;
     added_via?: LinkVia;
-    /** The project holds the paper confidentially (agent tokens get no text for it, guests never see it). */
+    /** The project holds the paper confidentially (agent tokens get its text only as budgeted excerpts, ADR 10). */
     confidential?: boolean;
     /**
      * `lost`: a re-analysis of the paper's file no longer has the cited sentence; the key is `lost:<old key>`

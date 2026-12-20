@@ -293,7 +293,8 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
     Agent tokens (``external``, not ``guest``) get the checker's rationale for claims whose evidence
     is all non-confidential (they read those papers whole anyway and must learn why a link fails), and
     for claims with confidential evidence when it quotes none of that evidence (``quotes_none_of``);
-    guests never get it."""
+    guests never get it: it is model text over paper text, and guests read no paper text (ADR 10,
+    answer 2). Everyone sees every evidence item's address."""
     anchors = {str(r["anchor_id"]): c.get("anchor") or {} for r, c in zip(rows, out, strict=True)}
     now_of = current(conn, rows, anchors)
     secret = {} if guest or not external else confidential_texts(
@@ -316,22 +317,18 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
             "original": row.get("review_original")})  # a copy's: reviewed in the original, never current
         quote, secrets = (claim.get("anchor") or {}).get("quote") or "", secret.get(str(row["id"]))
         claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok, secrets, quote))
-    _say_what_changed(conn, rows, out, anchors, hide=external and guest)
+    _say_what_changed(conn, rows, out, anchors)
 
 
-def _say_what_changed(conn, rows: list[dict], out: list[dict], anchors: dict[str, dict], hide: bool) -> None:
-    """``review.changed`` (``review_changes``) on every claim whose review the claim moved on from;
-    ``hide`` (share-link guests): only evidence they see, nothing removed."""
+def _say_what_changed(conn, rows: list[dict], out: list[dict], anchors: dict[str, dict]) -> None:
+    """``review.changed`` (``review_changes``) on every claim whose review the claim moved on from (the
+    same for every caller: confidential evidence is listed like open evidence, ADR 10)."""
     from . import review_changes
 
     moved = [(r, c) for r, c in zip(rows, out, strict=True) if c["review"]["status"] == "changed"]
     found = review_changes.changes(conn, [r for r, _c in moved], anchors)
     for row, claim in moved:
         changed = found.get(str(row["id"])) or {"text": None, "evidence": None}
-        if hide and changed["evidence"] is not None:
-            visible = {e["address"] for e in claim.get("evidence") or []}
-            changed = {**changed, "evidence": [e for e in changed["evidence"]
-                                               if e["change"] != "removed" and e["address"] in visible]}
         claim["review"]["changed"] = changed
 
 

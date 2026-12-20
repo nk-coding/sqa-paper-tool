@@ -2,7 +2,8 @@
 address, kind, file name, version ``v<n>`` and selector, and its excerpt keeps the table's lines (header,
 then the row; cells joined by `` | ``); a JSON pointer keeps its pretty-printed lines. Markdown quotes
 each line, LaTeX escapes the cells (``|``, ``_``, ``%``, ``<``) and breaks lines with ``\\newline``,
-HTML keeps the lines in a pre-wrapped block. A confidential data source is left out and counted."""
+HTML keeps the lines in a pre-wrapped block. A confidential data source is listed by address without
+its rows (ADR 10)."""
 # ruff: noqa: F811
 
 import json
@@ -35,7 +36,8 @@ def test_rows_and_json_excerpts_keep_their_lines_in_every_format(app, fakes):
     # escaped and leading indentation goes (it would start a code block); the lines stay.
     assert "    > model \\| acc\\_% \\| note\n    > ours \\| 70.2 \\| \\<best\\>" in md
     assert '    > \\{\n    > "precision": 0.873\n    > \\}' in md
-    assert "secret" not in md and "1 evidence item withheld (confidential)" in md
+    assert "1 \\| 2" not in md  # the confidential rows
+    assert "(data, “secret.csv”, version v1, row:1, excerpt withheld (confidential))" in md
 
     tex = _report(s, "tex")
     assert ("model \\textbar{} acc\\_\\% \\textbar{} note \\newline ours \\textbar{} 70.2 \\textbar{} "

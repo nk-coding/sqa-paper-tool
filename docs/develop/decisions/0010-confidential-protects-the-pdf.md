@@ -1,9 +1,9 @@
 # ADR 10: Confidential protects the PDF and its content, nothing else
 
-Status: proposed (2026-12-20). The user set the rule that day: "confidential just means the pdf does
+Status: accepted (2026-12-20). The user set the rule that day: "confidential just means the pdf does
 not leak; everything else can be considered accessible by guests and agent keys", with the line drawn
-at the PDF file **and its full content** (anything that reassembles the text). The open questions
-at the end are for the user; the build starts once this record is accepted.
+at the PDF file **and its full content** (anything that reassembles the text), and answered the
+open questions the same day (end of this record).
 
 ## Context
 
@@ -77,6 +77,8 @@ editor link may attach evidence, a viewer link only reads):
    `list_project_claims`, group counts and progress, the git sidecar `.sqa/claims.json` (export and
    import), and `review.changed`. Guests with an editor link attach and remove it like open evidence;
    git pushes may attach it (fixes the sidecar inconsistency); `POST /bib/add` accepts it for tokens.
+   Tokens get the item's text charged against their excerpt budget (answer 1); guests get no item text
+   of any paper (answer 2).
 4. **Checker results.** The verdict, the checked part and the decisive item's address for everyone;
    the **rationale** for tokens and guests, filtered as for tokens today when the claim has
    confidential paper evidence (`review.quotes_none_of`: dropped only if it copies a run of six words
@@ -84,7 +86,8 @@ editor link may attach evidence, a viewer link only reads):
    longer lose the rationale on claims whose evidence is all open.
 5. **Validation report.** Confidential evidence is listed with address, title, BibTeX key, locator
    and version (no longer "n items withheld"); its excerpt is replaced by "excerpt withheld
-   (confidential)"; the rationale follows §2.4. Guests may export reports (today: refused).
+   (confidential)"; the rationale follows §2.4. Guests may export reports (today: refused) — *amended
+   by answer 2: guests stay refused, a report quotes paper text.*
 6. **Labels and texts.** The UI's confidential hints (`library.row.confidentialOn/Hint`, sources'
    `pill.confidentialHint`, `confidential.hint`), the un-flag dialog's list of what opens
    (`confidentialConfirm.ts` `EXPOSED`: only "agent tokens read it whole"), the flip commit message
@@ -112,17 +115,43 @@ to the new rule and renamed where the name states the old one. One new guard pin
 `test_confidential_hides_only_the_pdf_and_full_text_from_tokens_and_guests.py` — a guest and a token
 list the paper, its bib entry, its claim evidence and rationale, and are refused its PDF and full text.
 
-## Open questions (for the user)
+## Answers (2026-12-20)
 
-1. **Evidence item text in claim views.** A claim's evidence on a confidential paper is one sentence
-   or caption each. Listing all claims returns every such text at once, uncapped, and an editor could
-   link many sentences to many claims and read the paper that way. Proposal: keep withholding the
-   *text* of confidential evidence items (address, page and locator shown; the reader or the capped
-   tools give the text), as today for tokens, and do the same for guests. Alternative: show it and
-   charge it against the excerpt budget.
-2. **Guests and excerpts.** Guests read no paper content at all today, open papers included. Should
-   they get capped excerpts and single figures like tokens (a guest reader), or stay as they are?
-   Proposal: stay (not part of this rule).
-3. **Pixels of a confidential source image.** For papers a token gets single figures; for a
-   confidential *image source* ADR 2 decided "no pixels, no vision description". Proposal: keep (an
-   image source is the whole file, like a PDF).
+1. **Evidence item text in claim views: shown to agent tokens, charged to their budget.** A claim view
+   a token reads (`list_claim_reviews`, `list_project_claims`, the claim answers of the evidence tools)
+   carries the text of confidential evidence items, and every such text is charged against the user's
+   per-paper excerpt budget (`access.budget`, 24 h and lifetime, audited per paper like any excerpt).
+   An item whose text no longer fits keeps address, page and locator and is marked `text_withheld`.
+   Guests read no item text at all (answer 2), so nothing changes for them here.
+2. **Guests stay without paper content.** No reader, no PDF, no excerpts, no item text for share-link
+   guests, open papers included — unchanged and not part of this rule.
+3. **Confidential image sources keep their pixels inside.** An image source is the whole file, like a
+   PDF: no pixels and no vision description for tokens or guests (ADR 2, unchanged).
+
+What answer 2 changes in §2: guests get no checker rationale on any claim (§2.4: it is model text
+over paper text), and no validation report export (§2.5: it quotes excerpts). Everything else in §2
+holds for them.
+
+## Outcome (built 2026-12-20)
+
+- Backend: `Who.is_guest` replaces `hides_confidential`; `refs.left_out` and the filtered bib copies
+  (`external_bib`, `external_files`, `visible_text`, the guests' static copy in the editor, the live room
+  refusal) are gone; `sources.service.content_refused` answers 403 `confidential` to guests for a
+  confidential source's content; `access.budget.EvidenceCharger` charges confidential evidence text in
+  `list_project_claims`; the sidecar exports confidential evidence and a push removes it only when its
+  base listed it; the validation report lists it with its excerpt withheld; the flip commit names the
+  paper either way.
+- Pages: [Claim verification → Visibility](../claim-verification#visibility),
+  [Writing for agents](../writing-agents), [Agent API → Exposure limits](../agent-api#exposure-limits),
+  [Git bridge](../git-bridge), [Data model → The confidential flag](../data-model#the-confidential-flag).
+- Guards: `test_confidential_hides_only_the_pdf_and_full_text_from_tokens_and_guests.py`,
+  `test_every_copy_of_the_bib_carries_confidential_papers_entries.py`,
+  `test_guests_list_confidential_sources_but_never_read_their_content.py`,
+  `test_verify_tokens_and_guests_link_confidential_evidence_like_open_evidence.py`,
+  `test_writing_git_carries_confidential_evidence_and_never_literature_pdfs.py`,
+  `test_reorg_core_tokens_and_guests_list_their_projects_papers_confidential_ones_too.py`, the e2e
+  `sources-share-link-guests-read-open-sources-and-only-the-name-of-confidential-ones.spec.ts`, and the
+  rewritten report, claims and sources guards.
+- UI: the confidential hints and the un-flag dialog say what the flag protects; a guest opening a
+  confidential source sees its name and a note instead of the viewer (`SourceView`,
+  `data-source-withheld`).

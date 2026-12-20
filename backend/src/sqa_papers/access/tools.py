@@ -282,8 +282,7 @@ def register_paper(conn, viewer: Viewer, identifier: str) -> Result:
         raise AccessError("This token has no project.", "forbidden", 403)
     _project(conn, viewer, "editor", manuscript=False)  # adding papers needs the editor role (REORG §3)
     paper, added = related.add_by_identifier(conn, viewer.project_id, identifier, user_id=viewer.user_id,
-                                             source="agent", external=visibility.hides_confidential(viewer),
-                                             by_agent=visibility.is_token(viewer))
+                                             source="agent", by_agent=visibility.is_token(viewer))
     data = {**_brief(viewer, paper), "created": added, "hint": state_hint(paper["state"])}
     return Result(jsonable(data))
 
@@ -588,9 +587,7 @@ def read_project_file(conn, viewer: Viewer, path: str, start_line: int = 1,
     from ..writing import agent
 
     _row, who = _project(conn, viewer)
-    return _project_result(who, agent.read_lines(conn, who.project_id, path, start_line, end_line,
-                                                 external=viewer.external,
-                                                 guest=visibility.hides_confidential(viewer)))
+    return _project_result(who, agent.read_lines(conn, who.project_id, path, start_line, end_line))
 
 
 @tool("write_project_file", "projects:write",
@@ -723,15 +720,20 @@ def get_project_word_count(conn, viewer: Viewer, main_path: str | None = None) -
 
 
 @tool("list_project_claims", "projects:read",
-      "Claims of the project: anchored passage (path, quote), kind, cite keys, status, evidence addresses, "
-      "review state and the checker's verdict. Link every sentence about the literature (link_evidence).")
+      "Claims of the project: anchored passage (path, quote), kind, cite keys, status, evidence (address, "
+      "locator and the item's text; a confidential paper's or source's text is charged against your "
+      "excerpt budget for it and marked text_withheld once that is used up), review state and the "
+      "checker's verdict. Link every sentence about the literature (link_evidence).")
 def list_project_claims(conn, viewer: Viewer) -> Result:
     from ..writing import claims
 
     _row, who = _project(conn, viewer, manuscript=False)
-    rows = claims.list_claims(conn, who.project_id, with_text=False, external=viewer.external,
-                              guest=visibility.hides_confidential(viewer))
-    return _project_result(who, {"claims": rows})
+    charger = budget.EvidenceCharger(conn, viewer)
+    rows = claims.list_claims(conn, who.project_id, external=viewer.external,
+                              guest=visibility.is_guest(viewer), reveal=charger)
+    result = _project_result(who, {"claims": rows})
+    result.charges, result.source_charges = charger.charges(), charger.source_charges()
+    return result
 
 
 @tool("add_claim_evidence", "projects:write",
@@ -743,8 +745,7 @@ def add_claim_evidence(conn, viewer: Viewer, claim: str, paper: str,
     from ..writing import claims
 
     _row, who = _project(conn, viewer, "editor", manuscript=False)
-    added = claims.add_evidence(conn, who, claim, paper, item_key, note,
-                                external=visibility.hides_confidential(viewer))
+    added = claims.add_evidence(conn, who, claim, paper, item_key, note)
     result = _project_result(who, {"claim": claim, **added})
     result.item_key = added.get("item_key")
     return result
@@ -767,7 +768,7 @@ def cite_item(conn, viewer: Viewer, path: str, paper: str, item_key: str | None 
             raise AccessError("The excerpt budget for this paper is used up; cite without quote.",
                               "budget_exhausted", 429)
     out = citing.cite_item(conn, who, path=path, paper=paper, item_key=item_key, after=after, offset=offset,
-                           quote=bool(quote), external=visibility.hides_confidential(viewer))
+                           quote=bool(quote))
     result = _project_result(who, out)
     result.item_key = out["item_key"]
     result.charges = [(out["paper_id"], out["quoted_chars"])]

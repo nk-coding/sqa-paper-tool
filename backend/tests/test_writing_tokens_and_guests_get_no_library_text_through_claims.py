@@ -1,9 +1,10 @@
 """Guard: agent tokens and anonymous share-link guests are external callers of the claims and
-references REST routes. Guests never see, attach, remove or add confidential papers and get no library
-text: evidence as addresses and locators (no item text). Agent tokens (decision 2026-12-11) see and
-attach the project's confidential papers too, with item text only for open papers (confidential
-evidence as address and locator). Neither gets the legacy verdict (its quotes are library text) or the
-uncapped internal verification. Members keep the full view."""
+references REST routes. Both see, attach and remove the project's confidential papers as evidence like
+open ones (ADR 10). Guests get no library text: evidence as addresses and locators (no item text).
+Agent tokens get item text only for open papers over REST (confidential evidence as address and
+locator; its budget-charged text comes through ``list_project_claims``). Neither gets the legacy
+verdict (its quotes are library text) or the uncapped internal verification. Members keep the full
+view."""
 # ruff: noqa: F811
 
 import pytest
@@ -57,11 +58,10 @@ def _setup(app, fakes):
 
 def _assert_external_view(claim: dict, s: dict, caller: str) -> None:
     refs_seen = [e["paper_ref"] for e in claim["evidence"]]
+    assert sorted(refs_seen) == sorted([s["secret"]["ref"], s["public"]["ref"]])
     if caller == "guest":
-        assert refs_seen == [s["public"]["ref"]]
         assert all("text" not in e for e in claim["evidence"])
     else:
-        assert sorted(refs_seen) == sorted([s["secret"]["ref"], s["public"]["ref"]])
         for e in claim["evidence"]:  # text of open papers only
             assert ("text" in e) == (e["paper_ref"] == s["public"]["ref"])
     assert all(e["locator"] is not None for e in claim["evidence"])  # addresses and locators stay
@@ -97,36 +97,25 @@ def test_external_callers_read_claims_without_library_text(app, fakes, caller):
     assert ("Attention sentence 5" in added.text) == (caller == "token") and added.json()["verdict"] is None
 
 
-@pytest.mark.parametrize("caller", ["guest"])  # tokens may: test_verify_a_token_links_confidential_…
-def test_guests_cannot_touch_confidential_papers(app, fakes, caller):
+def test_guests_attach_and_remove_confidential_evidence_but_run_no_checks(app, fakes):
     s = _setup(app, fakes)
-    api, pid, cid, secret = s[caller], s["pid"], s["claim"], s["secret"]
+    api, pid, cid, secret = s["guest"], s["pid"], s["claim"], s["secret"]
     attach = api.post(f"/api/projects/{pid}/claims/{cid}/evidence", json={"paper": f"{secret['ref']}#s:3"})
-    assert attach.status_code == 404
-    created = api.post(
-        f"/api/projects/{pid}/claims",
-        json={
-            "file_id": _file_id(pid),
-            "start": 0,
-            "end": 9,
-            "evidence": [{"paper": f"{secret['ref']}#s:4"}],
-        },
-    )
-    assert created.status_code == 404
+    assert attach.status_code == 201, attach.text
+    assert all("text" not in e for e in attach.json()["evidence"])
+    created = api.post(f"/api/projects/{pid}/claims", json={
+        "file_id": _file_id(pid), "start": 0, "end": 9, "evidence": [{"paper": f"{secret['ref']}#s:4"}]})
+    assert created.status_code == 201, created.text
     gone = api.delete(f"/api/projects/{pid}/claims/{cid}/evidence/{secret['id']}/s:2")
-    assert gone.status_code == 404
+    assert gone.status_code == 204, gone.text
     with db.connection() as conn:
-        kept = conn.execute(
-            "SELECT count(*) AS n FROM claim_evidence WHERE claim_id = %s AND paper_id = %s",
-            (cid, secret["id"]),
-        ).fetchone()["n"]
-    assert kept == 1
+        kept = conn.execute("SELECT item_key FROM claim_evidence WHERE claim_id = %s AND paper_id = %s",
+                            (cid, secret["id"])).fetchall()
+    assert [r["item_key"] for r in kept] == ["s:3"]
     assert api.post(f"/api/projects/{pid}/claims/{cid}/verify").status_code == 403
     assert api.post(f"/api/projects/{pid}/claims/{cid}/suggest-evidence").status_code == 403
-    assert api.post(f"/api/projects/{pid}/bib/add", json={"paper_id": str(secret["id"])}).status_code == 404
     bib = api.get(f"/api/projects/{pid}/bib")
-    assert bib.status_code == 200 and secret["ref"] not in bib.text and secret["title"] not in bib.text
-
+    assert bib.status_code == 200 and secret["ref"] in bib.text
 
 def _file_id(pid: str) -> str:
     with db.connection() as conn:

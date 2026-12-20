@@ -1,8 +1,9 @@
 """Guard (ADR 2 §8, CLAUDE.md "agent tokens get open material whole, confidential only as capped
 excerpts"): every source starts open (decision 2026-12-14) and a token reads it whole, raw bytes
 included. Once a member marks it confidential, a token gets only capped excerpts charged against a
-per-user per-source 24 h budget (``audit_log.source_id``), never the raw bytes, and claim views carry
-its evidence as address and locator without text. Tokens cannot flip the flag, and the browser routes
+per-user per-source 24 h budget (``audit_log.source_id``), never the raw bytes; claim views carry its
+evidence with text charged against the same budget, and as address and locator only (``text_withheld``)
+once the budget is spent (ADR 10, answer 1). Tokens cannot flip the flag, and the browser routes
 (uncapped) are closed to them."""
 # ruff: noqa: F811
 
@@ -57,15 +58,23 @@ def test_open_sources_reach_tokens_whole_and_confidential_ones_capped(app, fakes
         assert refused.status_code == 429 and refused.json()["code"] == "budget_exhausted"
 
 
-def test_claim_views_give_tokens_the_address_but_not_the_text_of_confidential_spans(app, fakes):
+def test_claim_views_give_tokens_the_text_of_confidential_spans_charged_to_the_budget(app, fakes):
     s = setup(app, fakes)
-    upload(s["member"], s["pid"], LONG, name="run.py")
+    made = upload(s["member"], s["pid"], LONG, name="run.py").json()
     cid = claim_on_sentence(s, ["src:run-py#L2-L3"])
     s["member"].patch(f"/api/projects/{s['pid']}/sources/run-py", json={"confidential": True})
     listed = tool(s["token"], "list_project_claims").json()["claims"]
     (item,) = next(c for c in listed if c["id"] == cid)["evidence"]
     assert item["address"].startswith("src:run-py@") and item["locator"]["start"] == 2
-    assert "text" not in item and item["confidential"] is True
-    assert "compute(step=2)" not in str(listed)
+    assert "compute(step=2)" in item["text"] and item["confidential"] is True
+    with db.connection() as conn:
+        charged = conn.execute("SELECT source_id, chars_returned FROM audit_log WHERE token_id = %s "
+                               "AND tool = 'list_project_claims' AND source_id IS NOT NULL",
+                               (s["token_id"],)).fetchall()
+    assert [(str(r["source_id"]), r["chars_returned"]) for r in charged] == [(made["id"], len(item["text"]))]
+    with override(external_budget_chars_per_paper=1):
+        spent = tool(s["token"], "list_project_claims").json()["claims"]
+    (item,) = next(c for c in spent if c["id"] == cid)["evidence"]
+    assert item["text"] is None and item["text_withheld"] and item["locator"]["start"] == 2
     sources = tool(s["token"], "list_sources").json()["sources"]
     assert [x["confidential"] for x in sources if x["key"] == "run-py"] == [True]

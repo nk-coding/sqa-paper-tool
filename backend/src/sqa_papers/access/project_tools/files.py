@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from ...writing import _ext
 from ..common import AccessError, Viewer
-from ..visibility import hides_confidential
 from . import limits
 from .common import Result, decode_b64, project, result, tool
 
@@ -91,8 +90,7 @@ def search_project(conn, viewer: Viewer, query: str, regex: bool = False, case: 
 
     _row, who = project(conn, viewer)
     with _ext.project_errors():
-        found = agent.search_files(conn, who.project_id, _query(query, regex, case, word, include, exclude),
-                                   external=viewer.external, guest=hides_confidential(viewer))
+        found = agent.search_files(conn, who.project_id, _query(query, regex, case, word, include, exclude))
     return result(who, _trim(found, max(1, min(int(max_matches), 2000))))
 
 
@@ -124,8 +122,7 @@ def replace_in_project(conn, viewer: Viewer, query: str, replacement: str, regex
     q = _query(query, regex, case, word, include, exclude)
     with _ext.project_errors():
         if expected_total is not None:
-            seen = agent.search_files(conn, who.project_id, q, external=viewer.external,
-                                      guest=hides_confidential(viewer))
+            seen = agent.search_files(conn, who.project_id, q)
             writable = sum(f["count"] for f in seen["files"] if not f["generated"])
             if writable != int(expected_total):
                 raise AccessError(f"{writable} matches now, not {expected_total}; search again",

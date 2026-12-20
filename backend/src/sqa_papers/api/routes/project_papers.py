@@ -1,8 +1,8 @@
 """Related work of a project (docs/REORG.md §4): its papers, adding them (identifier, title, PDF,
 BibTeX, reuse), and the paper reader (structure, items, crops, PDF, search) under the project.
 
-Reads: members, plus agent tokens (confidential papers included) and share-link guests (never
-confidential project papers) for the paper list/metadata. Changes: members with role ≥ editor
+Reads: members, plus agent tokens and share-link guests (confidential papers included, ADR 10) for
+the paper list/metadata. Changes: members with role ≥ editor
 (tokens with projects:write, but never the confidential flag), never guests. The reader and the
 related-work search are for members only — tokens read papers through the agent tools (whole for
 non-confidential papers, capped excerpts for confidential ones; ``access.visibility``).
@@ -36,9 +36,9 @@ _CHUNK = 1024 * 1024
 
 
 def _external(viewer: ProjectViewer) -> bool:
-    """Share-link guests, signed in or not: confidential project papers do not exist for them. Agent
-    tokens see them (decision 2026-12-11, docs/PLAN.md §10) but cannot change the flag (``patch_paper``)."""
-    return viewer.hides_confidential
+    """Share-link guests: the paper list without who added each paper (confidential papers are listed
+    for them like the others, ADR 10)."""
+    return viewer.is_guest
 
 
 def _uid(viewer: ProjectViewer) -> str | None:

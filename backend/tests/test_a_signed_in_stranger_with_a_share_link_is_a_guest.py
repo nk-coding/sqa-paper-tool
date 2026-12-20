@@ -1,9 +1,10 @@
 """Guard (ADR 3 §1, docs/develop/auth.md): a caller is external when it is a token, came through a
 share link, or is anonymous. A signed-in account that is not a member of the project but sends one of
 its share tokens is a guest of that link: for viewer, commenter and editor links it gets exactly what an
-anonymous guest of the same link gets — no confidential source, paper, evidence text, verdict,
-bibliography entry or agent rationale, no validation report, none of the uncapped internal checks, and
-it never verifies, sets or removes needs-evidence marks, signs off or manages groups. Its account stays
+anonymous guest of the same link gets — every paper and source listed, confidential ones too (ADR 10),
+but no confidential source's content, no evidence text, verdict or agent rationale, no validation report,
+none of the uncapped internal checks; it attaches evidence like an anonymous guest and never verifies,
+sets or removes needs-evidence marks, signs off or manages groups. Its account stays
 the author of what it writes (``origin`` ``guest`` with ``user_id`` and ``share_link_id``). A member who
 also sends a share token keeps the membership role and the member view."""
 # ruff: noqa: F811
@@ -23,7 +24,7 @@ from sqa_papers import db
 from sqa_papers.config import settings
 from sqa_papers.projects import access, share
 from sqa_papers.writing import refs, suggestions
-from sqa_papers.writing.project import BIB_GENERATED, Who
+from sqa_papers.writing.project import Who
 
 VERDICT = "Attention sentence 2 quoted by the checker"
 RATIONALE = "Attention sentence 3 of the confidential paper, quoted verbatim"
@@ -76,8 +77,9 @@ def _unzip(data: bytes) -> dict[str, bytes]:
     return {name: archive.read(name) for name in archive.namelist()}
 
 
-def _hidden(s: dict, text: str) -> None:
-    for secret in (s["secret"]["ref"], s["secret"]["title"], s["key"], "hidden", VERDICT, RATIONALE):
+def _no_content(text: str) -> None:
+    """Guests read no paper or source content, no legacy verdict and no agent rationale."""
+    for secret in ("hidden", VERDICT, RATIONALE):
         assert secret not in text, secret
 
 
@@ -91,39 +93,38 @@ def test_a_signed_in_stranger_reads_what_an_anonymous_guest_reads(app, fakes, ro
     anon, stranger, _user = _visitors(app, s, role)
     base, version = s["base"], s["source"]["head"]["version"]
     listed = _same(anon, stranger, "GET", f"{base}/sources")
-    assert [x["key"] for x in listed.json()] == ["open-py"]
-    for path in ("", "/content", "/document", "/image", f"/versions/{version}/raw"):
-        assert _same(anon, stranger, "GET", f"{base}/sources/secret-py{path}").status_code == 404, path
+    assert [x["key"] for x in listed.json()] == ["open-py", "secret-py"]
+    assert _same(anon, stranger, "GET", f"{base}/sources/secret-py").status_code == 200
+    for path in ("/content", "/document", f"/versions/{version}/raw"):
+        assert _same(anon, stranger, "GET", f"{base}/sources/secret-py{path}").status_code == 403, path
     real = ("/search?q=" + s["key"],) if fakes.real else ()  # project search needs the real file store
     for path in ("/claims", "/verify", "/bib", "/papers", "/suggestions?status=", *real):
         seen = _same(anon, stranger, "GET", base + path)
         assert seen.status_code == 200, (path, seen.text)
-        _hidden(s, seen.text)
+        _no_content(seen.text)
     [claim] = _same(anon, stranger, "GET", f"{base}/claims").json()
     assert claim["verdict"] is None and all("text" not in e for e in claim["evidence"])
+    assert s["secret"]["ref"] in {e.get("paper_ref") for e in claim["evidence"]}
     assert _same(anon, stranger, "GET", f"{base}/validation-groups/report").status_code == 403
     if fakes.real:
         with db.connection() as conn:
             bib = refs.P.file_by_path(conn, s["pid"], refs.BIB_PATH)
         raw = _same(anon, stranger, "GET", f"{base}/files/{bib['id']}/raw")
-        assert raw.status_code == 200 and "{" + s["key"] + "," not in raw.text
+        assert raw.status_code == 200 and "{" + s["key"] + "," in raw.text
         guest, other = (_unzip(c.get(f"{base}/download.zip").content) for c in (anon, stranger))
-        assert guest == other and "{" + s["key"] + "," not in guest[refs.BIB_PATH].decode()
+        assert guest == other and "{" + s["key"] + "," in guest[refs.BIB_PATH].decode()
 
 
 @pytest.mark.parametrize("role", ["viewer", "commenter", "editor"])
-def test_a_signed_in_stranger_never_joins_the_live_bibliography(app, fakes, role):
-    from sqa_papers.api.routes.ydoc_ws import _hidden_from
-
+def test_a_signed_in_stranger_resolves_to_a_guest_of_the_link(app, fakes, role):
     s = _project(app, fakes)
     _anon, stranger, _user = _visitors(app, s, role)
     creds = access.Credentials(session=_session(stranger), share=stranger.headers["X-Share-Token"])
     with db.connection() as conn:
         viewer, _ = access.resolve(conn, s["pid"], creds)
     assert viewer.user is not None and viewer.share_link_id and viewer.role == role
-    assert _hidden_from(viewer, {"generated": BIB_GENERATED})
     who = Who.of(viewer)
-    assert who.is_external and who.hides_confidential and not who.token_id
+    assert who.is_external and who.is_guest and not who.token_id
 
 
 @pytest.mark.parametrize("role", ["commenter", "editor"])
@@ -131,10 +132,11 @@ def test_a_signed_in_stranger_gets_no_internal_checks_and_never_verifies(app, fa
     s = _project(app, fakes)
     anon, stranger, _user = _visitors(app, s, role)
     base, cid = s["base"], s["cid"]
-    for page in ("s:3", "page:1"):
-        attach = _same(anon, stranger, "POST", f"{base}/claims/{cid}/evidence",
-                       json={"paper": s["secret"]["ref"], "item_key": page})
-        assert attach.status_code == 404, attach.text
+    for client, item in ((anon, "s:3"), (stranger, "s:4")):  # confidential evidence like open (ADR 10)
+        attach = client.post(f"{base}/claims/{cid}/evidence",
+                             json={"paper": s["secret"]["ref"], "item_key": item})
+        assert attach.status_code == 201, attach.text
+        assert all("text" not in e for e in attach.json()["evidence"])
     for path in (f"/claims/{cid}/suggest-evidence", f"/claims/{cid}/verify", f"/claims/{cid}/check"):
         assert _same(anon, stranger, "POST", base + path).status_code == 403, path
     review = _same(anon, stranger, "PUT", f"{base}/claims/{cid}/review", json={"state": "verified"})

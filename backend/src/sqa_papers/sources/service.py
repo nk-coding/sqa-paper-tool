@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from psycopg.types.json import Jsonb
 
-from ..access import visibility
 from ..access.common import AccessError, jsonable
 from ..writing import evidence as paper_evidence
 from ..writing.project import Who
@@ -33,13 +32,24 @@ def viewer_of(who: Who) -> dict:
             "token_id": who.token_id, "share_link_id": who.share_link_id}
 
 
-def _hidden(who: Who) -> bool:
-    return visibility.hides_confidential(viewer_of(who))
+def content_refused(who: Who, row: dict) -> bool:
+    """A confidential source's content (text, pixels, bytes) stays with members and the capped agent
+    tools; share-link guests see that it exists and its metadata, never its content (ADR 10)."""
+    return bool(row.get("confidential")) and who.is_external and not who.token_id
+
+
+def get_content(conn, who: Who, ident: str) -> dict:
+    """The source row for a read of its content; 403 for a guest on a confidential source."""
+    row = get(conn, who, ident)
+    if content_refused(who, row):
+        raise AccessError("The content of a confidential source stays with the project's members",
+                          "confidential", 403)
+    return row
 
 
 def require_writer(who: Who) -> None:
     """People and agent tokens with the editor role; never share-link visitors, signed in or not."""
-    if who.hides_confidential:
+    if who.is_external and not who.token_id:
         raise AccessError("share-link guests cannot change sources", "forbidden", 403)
     who.require("editor")
 
@@ -75,13 +85,13 @@ def brief(row: dict, citations: dict | None = None) -> dict:
 
 
 def list_sources(conn, who: Who) -> list[dict]:
-    rows = model.list_rows(conn, who.project_id, hide_confidential=_hidden(who))
+    rows = model.list_rows(conn, who.project_id)
     counts = _citations(conn, [str(r["id"]) for r in rows])
     return [brief(r, counts.get(str(r["id"]))) for r in rows]
 
 
 def get(conn, who: Who, ident: str) -> dict:
-    return model.get(conn, who.project_id, ident, hide_confidential=_hidden(who))
+    return model.get(conn, who.project_id, ident)
 
 
 def _evidence_of(conn, source_id: str) -> list[dict]:
@@ -103,7 +113,9 @@ def detail(conn, who: Who, ident: str) -> dict:
     """A source with its versions and the evidence that cites it."""
     row = get(conn, who, ident)
     head = str(row["head_version_id"])
-    versions = [{"id": v.id, "version": v.short, "seq": v.seq, "size": v.size, "mime": v.mime, "meta": v.meta,
+    hide_meta = content_refused(who, row)  # a version's meta describes its content
+    versions = [{"id": v.id, "version": v.short, "seq": v.seq, "size": v.size, "mime": v.mime,
+                 "meta": None if hide_meta else v.meta,
                  "created_at": v.created_at, "created_via": v.created_via, "head": v.id == head}
                 for v in reversed(model.versions(conn, str(row["id"])))]
     out = brief(row, _citations(conn, [str(row["id"])]).get(str(row["id"])))
@@ -117,7 +129,7 @@ def read(conn, who: Who, ident: str, *, version: str | None = None, selector: st
     (a table's rows, a JSON node's children, a log's lines). Callers that cap (agent tools on
     confidential sources) cut ``pieces``, rebuild ``text`` and drop ``data``. ``with_layer`` (the
     people's viewer only): kinds with a text layer add it whole as ``layer``."""
-    row = get(conn, who, ident)
+    row = get_content(conn, who, ident)
     ver = model.version(conn, row, version)
     resolver = resolve.for_kind(row["kind"])
     span = resolver.resolve(ver, address.canonical(selector))
@@ -140,7 +152,7 @@ def image(conn, who: Who, ident: str, *, version: str | None = None, selector: s
           max_side: int | None = None) -> dict:
     """An image source's region (default: the whole image) of a version as PNG, scaled down to
     ``max_side``: ``{row, version, span, png, width, height}``. Callers decide who may get pixels."""
-    row = get(conn, who, ident)
+    row = get_content(conn, who, ident)
     if row["kind"] != "image":
         raise AccessError(f"source {row['key']!r} is not an image", "invalid", 422)
     ver = model.version(conn, row, version)
@@ -151,7 +163,7 @@ def image(conn, who: Who, ident: str, *, version: str | None = None, selector: s
 
 
 def raw(conn, who: Who, ident: str, version: str | None) -> tuple[dict, model.Version, bytes]:
-    row = get(conn, who, ident)
+    row = get_content(conn, who, ident)
     ver = model.version(conn, row, version)
     return row, ver, ver.data
 

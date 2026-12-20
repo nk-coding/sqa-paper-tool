@@ -4,7 +4,8 @@
  * viewer (components/sources/registry.ts) at the version `v` (default: the head), the selection `sel`
  * marked, or two versions compared (`diff`). Above the viewer the spans claims cite, and a selection's
  * address: drag it into the editor or onto a claim card, copy it, or *Link to claim…*. Editors write a
- * note on its head (saved debounced) and flip the confidential flag; guests read open sources.
+ * note on its head (saved debounced) and flip the confidential flag; guests read open sources, and of a
+ * confidential one only what it is (ADR 10: its content stays inside).
  */
 import { BarItem } from "@/components/layout/bar";
 import { computed } from "vue";
@@ -36,6 +37,8 @@ const actions = useSourceActions();
 const canLink = computed(() => !ctx.guest && !!shell && rightsOf(shell.role.value).claim && ctx.manuscript.value);
 const canDrag = computed(() => canLink.value);
 const error = computed(() => view.error.value || actions.error.value);
+/** A share-link guest on a confidential source: its name and pills, never its content. */
+const withheld = computed(() => !!ctx.guest && !!detail.value?.confidential);
 
 function onCompare(v: string | null) {
     if (v === null) return view.setQuery({ diff: null });
@@ -82,7 +85,7 @@ function saved(row: SourceBrief) {
                     </div>
                 </BarItem>
                 <BarItem :priority="20" hideable><SourcePills :source="detail" :only="['confidential', 'changed', 'lost']" /></BarItem>
-                <BarItem v-if="shown" :priority="70" class="ml-auto">
+                <BarItem v-if="shown && !withheld" :priority="70" class="ml-auto">
                     <SourceVersionBar
                         :source="detail"
                         :shown="shown"
@@ -96,9 +99,12 @@ function saved(row: SourceBrief) {
                 </BarItem>
             </template>
         </WorkbenchBar>
-        <p v-if="error" class="px-3 pb-1 text-xs text-destructive">{{ error }}</p>
+        <p v-if="error && !withheld" class="px-3 pb-1 text-xs text-destructive">{{ error }}</p>
         <div v-if="!detail" class="sheet flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
             {{ view.loading.value ? t("shell.common.loading") : t("sources.view.missing") }}
+        </div>
+        <div v-else-if="withheld" class="sheet flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground" data-source-withheld>
+            {{ t("sources.view.confidential") }}
         </div>
         <div v-else-if="!shown && detail.kind === 'web' && !detail.versions.length && ctx.api.value" class="sheet flex flex-1 flex-col" data-web-unfetched>
             <!-- A link before its first fetch: the fetch state (polled) and Refetch, no text yet. -->

@@ -37,15 +37,15 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   a whole-project download by an owner, confidential papers included, written to `audit_log`. Every
   table that reaches `projects` is in its table list or excluded with a reason
   (`test_every_project_table_is_exported_or_excluded_with_a_reason.py`).
-- **Agent tokens get non-confidential papers whole, confidential ones never** (decision
-  2026-12-11, docs/PLAN.md §10; `access.visibility.whole_paper_allowed`). A paper the token's project
-  holds non-confidentially: full text, PDF and figures, no caps or budget. A confidential project
-  paper: only capped excerpts (`EXTERNAL_MAX_SENTENCES`, `EXTERNAL_MAX_CHARS`, per-user per-paper
-  24 h budget) and single figures/tables; no PDF, no full text, nothing that reassembles it. Every
-  token call is written to `audit_log`. Share-link guests never see confidential papers. The
-  `sqa-refs.bib` that leaves the platform (git clones, zips, token reads) carries a confidential paper's
-  entry only once its DOI/arXiv id is confirmed (published metadata, 2026-12-20, `refs.left_out`;
-  guests' own copies never); the compiled PDF/log may cite them, deliberately. An
+- **Agent tokens and share-link guests never get a confidential paper's PDF or full text**
+  (decision 2026-12-11, docs/PLAN.md §10; ADR 10, 2026-12-20; `access.visibility.whole_paper_allowed`).
+  A paper the token's project holds non-confidentially: full text, PDF and figures, no caps or budget.
+  A confidential project paper: only capped excerpts (`EXTERNAL_MAX_SENTENCES`, `EXTERNAL_MAX_CHARS`,
+  per-user per-paper 24 h and lifetime budget; claim evidence text in `list_project_claims` is charged
+  too) and single figures/tables; no PDF, no full text, nothing that reassembles it. Everything else
+  about it (existence, metadata, BibTeX entry in every `sqa-refs.bib`, claims and evidence addresses,
+  checker results) is visible to tokens and guests. Guests read no paper's content at all (no reader,
+  no excerpts, no item text, no checker rationale). Every token call is written to `audit_log`. An
   uploaded PDF without a confirmed public identifier starts confidential (identifiers found inside
   the PDF are only suggestions), and so does a paper an agent token adds without uploading its PDF
   itself; only members flip the flag.
@@ -88,7 +88,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   German only as content: i18n catalogues, prompts.
 - UI strings only via vue-i18n; every key exists in `de` and `en` (parity test).
   Docs are English only (`docs/`); the UI stays bilingual.
-- Tests are guards named as sentences (`test_a_confidential_paper_is_invisible_to_guests.py`,
+- Tests are guards named as sentences (`test_confidential_hides_only_the_pdf_and_full_text_from_tokens_and_guests.py`,
   `tooltipAroundTrigger.test.ts`). Test file names are unique across the repo. When a rule
   changes, its guard and its docs change in the same commit.
 - Functions stay at roughly 50 lines or less; no copy-paste duplication.

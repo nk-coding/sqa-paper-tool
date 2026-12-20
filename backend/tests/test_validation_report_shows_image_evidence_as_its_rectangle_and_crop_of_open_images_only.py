@@ -1,7 +1,8 @@
 """Guard (ADR 2 §7, §8, stream S3): image evidence in the validation report reads as its address, the
 cited rectangle and a note (an image has no text) in every format. The HTML page embeds the crop as a
 ``data:`` PNG and the zip adds it as ``evidence/<n>-<address>.png``, for open images only: a
-confidential image is left out and counted as withheld, so its pixels never leave in a report."""
+confidential image is listed by address and rectangle with its excerpt withheld (ADR 10), and its
+pixels never leave in a report."""
 # ruff: noqa: F811
 
 import base64
@@ -31,13 +32,13 @@ def test_open_image_crops_are_in_the_html_and_the_zip_and_confidential_ones_nowh
 
     md = _report(s, "md").text
     assert f"src:{open_key}@" in md and LEFT in md and "Image region 50×40 px at (0, 0) of a 100×40 px" in md
-    assert secret["key"] not in md and "1 evidence item withheld (confidential)" in md
+    assert f"src:{secret['key']}@" in md and f"{RIGHT}, excerpt withheld (confidential)" in md
 
     page = _report(s, "html").text
     crops = re.findall(r'<img class=crop alt="([^"]+)" src="data:image/png;base64,([^"]+)">', page)
     assert [alt.split("@")[0] for alt, _ in crops] == [f"src:{open_key}"]
     assert Image.open(io.BytesIO(base64.b64decode(crops[0][1]))).size == (50, 40)
-    assert secret["key"] not in page and "<script" not in page.lower()
+    assert "<script" not in page.lower()
 
     names = zipfile.ZipFile(io.BytesIO(_report(s, "zip").content)).namelist()
     pngs = [n for n in names if n.endswith(".png")]

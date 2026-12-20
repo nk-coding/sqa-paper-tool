@@ -6,14 +6,15 @@
   docs/PLAN.md §10), as long as their user is still a member there. How much of a paper they get is
   :func:`whole_paper_allowed`: a non-confidential paper whole (full text, PDF), a confidential one
   only as capped, budgeted excerpts (:mod:`.budget`).
-- Share-link guests see only the non-confidential papers of their link's project
-  (:func:`hides_confidential`), signed in or not: a session never adds membership to a link.
+- Share-link guests see every paper of their link's project, confidential ones included (ADR 10: the
+  flag protects the PDF and full text, which guests never get of any paper), signed in or not: a
+  session never adds membership to a link (:func:`is_guest`).
 - Every paper row belongs to one project (ADR 3 §2): another project never links it, so nothing of
   one project's papers reaches another (only the analysis of byte-identical uploads is reused).
 
-Project sources (ADR 2) follow the same rules through the ``source_*`` twins below: members see all,
-agent tokens all (confidential ones only as capped, budgeted excerpts: :func:`whole_source_allowed`),
-share-link guests only open ones (:func:`source_visible`).
+Project sources (ADR 2) follow the same rules through the ``source_*`` twins below: everyone sees that
+they exist; members read all, agent tokens confidential ones only as capped, budgeted excerpts
+(:func:`whole_source_allowed`), share-link guests only open ones (``sources.service.content_refused``).
 
 A viewer is anything with ``user_id``, ``project_id``, ``external`` and, for tokens, ``token_id``
 (attributes or dict keys): :class:`~.common.Viewer`, a ``ProjectViewer``, or ``{"user_id": …, …}``.
@@ -41,9 +42,8 @@ def is_token(viewer: Any) -> bool:
     return bool(_get(viewer, "external", False) and _get(viewer, "token_id"))
 
 
-def hides_confidential(viewer: Any) -> bool:
-    """Confidential project papers do not exist for this viewer: share-link guests, signed in or not
-    (any external viewer that is not an agent token). Members, the internal chat and tokens see them."""
+def is_guest(viewer: Any) -> bool:
+    """A share-link guest, signed in or not (any external viewer that is not an agent token)."""
     return bool(_get(viewer, "external", False)) and not is_token(viewer)
 
 
@@ -74,8 +74,6 @@ def visible_ids_sql(viewer: Any) -> tuple[str, list]:
         if not project_id:
             return _NOTHING
         sql = "SELECT pp.paper_id FROM project_papers pp WHERE pp.project_id = %s"
-        if hides_confidential(viewer):
-            sql += " AND NOT pp.confidential"
         params: list = [project_id]
         if is_token(viewer) and user_id:  # its user must still be a member of the token's project
             sql += (" AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = pp.project_id"
@@ -128,16 +126,13 @@ def project_paper(conn, project_id: str, paper_id: str) -> dict | None:
 
 
 def source_visible(viewer: Any, source: dict) -> bool:
-    """The source exists for ``viewer``: not removed, and not confidential for guests (who must not
-    learn that it exists: their lookups answer not_found)."""
-    if source.get("removed_at"):
-        return False
-    return not (source.get("confidential") and hides_confidential(viewer))
+    """The source exists for ``viewer``: not removed (confidential ones exist for everyone, ADR 10)."""
+    return not source.get("removed_at")
 
 
 def whole_source_allowed(viewer: Any, source: dict) -> bool:
     """May ``viewer`` get this source whole (all text, raw bytes, no caps or budget)? Internal viewers:
-    yes; agent tokens and guests: open sources only (guests never see confidential ones at all)."""
+    yes; agent tokens and guests: open sources only."""
     if not _get(viewer, "external", False):
         return True
     return source_visible(viewer, source) and not source.get("confidential")

@@ -69,8 +69,8 @@ class ProjectViewer:
         return is_external(self.token_id, self.share_link_id, self.user_id)
 
     @property
-    def hides_confidential(self) -> bool:
-        """Share-link visitors, signed in or not: confidential papers and sources do not exist for them."""
+    def is_guest(self) -> bool:
+        """Share-link visitors, signed in or not (they see confidential papers exist, ADR 10)."""
         return is_guest(self.token_id, self.share_link_id, self.user_id)
 
     @property
@@ -233,7 +233,7 @@ def authorize(project_id: str, creds: Credentials, min_role: str, action: str, *
         viewer, principal = resolve(conn, project_id, creds)
         if viewer.token_id and not tokens_ok:
             raise AccessDenied(403, "agent tokens cannot do this", "forbidden")
-        if viewer.hides_confidential and not guests_ok:  # every share-link visitor, signed in or not
+        if viewer.is_guest and not guests_ok:  # every share-link visitor, signed in or not
             raise AccessDenied(403, "share links cannot do this", "forbidden")
         check_role(viewer, principal, min_role)
         audit(conn, viewer, action)

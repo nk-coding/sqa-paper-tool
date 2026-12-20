@@ -14,7 +14,7 @@ from __future__ import annotations
 from ..sources.address import is_source_address
 from .common import AccessError, Viewer
 from .tools import Result, _project, _project_result, tool
-from .visibility import hides_confidential
+from .visibility import is_guest
 
 LINK_RULE = ("Link EVERY sentence you write that states something about the literature (what other work "
              "did, found or claimed), cited or not: a person verifies each link in the Verify mode. Anchor "
@@ -77,7 +77,7 @@ def link_evidence(conn, viewer: Viewer, path: str, evidence: list[str], quote: s
     refs = _addresses(evidence)
     claim_id = _claim_for(conn, who, path, quote, start, end)
     for ref in refs:
-        claims.add_evidence(conn, who, claim_id, ref, None, note, external=hides_confidential(viewer))
+        claims.add_evidence(conn, who, claim_id, ref, None, note)
     return _project_result(who, _brief_claim(conn, who, claim_id))
 
 
@@ -156,7 +156,7 @@ def list_claim_reviews(conn, viewer: Viewer, filter: str = "open", path: str | N
     if (start_line is not None or end_line is not None) and not path:
         raise AccessError("start_line and end_line need a path", "invalid", 422)
     out = verify_queue.queue(conn, who.project_id, external=viewer.external,
-                             guest=hides_confidential(viewer), flt=filter, path=path, ids=ids, group=group)
+                             guest=is_guest(viewer), flt=filter, path=path, ids=ids, group=group)
     items = [i for i in out["items"] if _on_lines(i, start_line, end_line)]
     return _project_result(who, {"filter": filter, "counts": out["counts"],
                                  "items": [_compact(i) for i in items]})
@@ -224,11 +224,11 @@ def replace_claim_evidence(conn, viewer: Viewer, claim: str, evidence: list[str]
     _row, who = _project(conn, viewer, "editor", manuscript=False)
     keep = set()
     for ref in _addresses(evidence):
-        keep.add(ident(claims.add_evidence(conn, who, claim, ref, None, external=hides_confidential(viewer))))
+        keep.add(ident(claims.add_evidence(conn, who, claim, ref, None)))
     current = claims.get_claim(conn, who.project_id, claim, **claims.views(who))["evidence"]
     for e in current:
         if ident(e) not in keep:
-            detach_item(conn, claim, e, external=who.hides_confidential)
+            detach_item(conn, claim, e)
     claims.changed(conn, who.project_id, claim, who)
     return _project_result(who, _brief_claim(conn, who, claim))
 

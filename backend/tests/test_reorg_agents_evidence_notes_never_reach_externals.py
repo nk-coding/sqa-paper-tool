@@ -56,10 +56,10 @@ def test_agent_notes_stay_internal(temp_db, fakes):
     assert exported["claims"][0]["evidence"][0]["note"] == ""
 
     with db.connection() as conn:  # a push of the exported file (empty notes) keeps the stored note
-        sidecar.import_claims(conn, pid, json.dumps(exported).encode(), external=True)
+        sidecar.import_claims(conn, pid, json.dumps(exported).encode())
         assert claims.list_claims(conn, pid)[0]["evidence"][0]["note"] == NOTE
         exported["claims"][0]["evidence"][0]["note"] = "written in git"
-        sidecar.import_claims(conn, pid, json.dumps(exported).encode(), external=True)
+        sidecar.import_claims(conn, pid, json.dumps(exported).encode())
         assert claims.list_claims(conn, pid)[0]["evidence"][0]["note"] == "written in git"
 
 
@@ -73,7 +73,5 @@ def test_evidence_must_be_a_paper_of_the_claims_project(temp_db, fakes):
     assert err.value.status == 404
     hold(pid, clone_paper(stranger_paper["id"], pid)["id"], confidential=True)  # the project's own row
     guest = Who(project_id=pid, role="editor", user_id=None, share_link_id=str(uuid.uuid4()), origin="guest")
-    with db.connection() as conn, pytest.raises(AccessError):
-        claims.add_evidence(conn, guest, cid, stranger_paper["ref"], "s:1")
-    with db.connection() as conn:
-        assert claims.add_evidence(conn, who, cid, stranger_paper["ref"], "s:1")["item_key"] == "s:1"
+    with db.connection() as conn:  # confidential evidence like open evidence, for guests too (ADR 10)
+        assert claims.add_evidence(conn, guest, cid, stranger_paper["ref"], "s:1")["item_key"] == "s:1"

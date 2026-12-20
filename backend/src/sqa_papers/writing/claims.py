@@ -33,33 +33,32 @@ def _rows(conn, project_id: str, claim_id: str | None = None, ids: list[str] | N
 
 
 def views(who: Who) -> dict:
-    """The claim view of an actor: ``external`` (agent tokens, guests) and ``guest`` (hides
-    confidential papers: share-link guests only, decision 2026-12-11)."""
-    return {"external": who.is_external, "guest": who.hides_confidential}
+    """The claim view of an actor: ``external`` (agent tokens, guests) and ``guest`` (share-link
+    guests: no item text of any paper, ADR 10)."""
+    return {"external": who.is_external, "guest": who.is_guest}
 
 
 def list_claims(conn, project_id: str, *, file_id: str | None = None, with_text: bool = True,
-                hide_confidential: bool = False, external: bool = False,
-                guest: bool | None = None, ids: list[str] | None = None) -> list[dict]:
+                external: bool = False, guest: bool | None = None, ids: list[str] | None = None,
+                reveal=None) -> list[dict]:
     """Claims with evidence (all of the project, or only ``ids``; anchors, evidence and review state
-    are read in bulk), in three views:
+    are read in bulk), confidential evidence included in every view (ADR 10), in three views:
 
     - members (not ``external``): everything;
-    - agent tokens (``external``, ``guest=False``): all evidence, confidential papers included, item text
-      only for non-confidential papers (``evidence.for_claims(open_text_only)``), no evidence notes
-      (free text by members and the project agent; it may quote any paper);
-    - share-link guests (``external``, ``guest`` true or left out — the safe side): no confidential
-      evidence, no item text, no evidence notes.
+    - agent tokens (``external``, ``guest=False``): item text of non-confidential papers, of confidential
+      ones only what ``reveal`` charges to the token's budget (``access.budget.EvidenceCharger``; without
+      it none), no evidence notes (free text by members and the project agent; it may quote any paper);
+    - share-link guests (``external``, ``guest`` true or left out — the safe side): no item text of any
+      paper (they read no paper content), no evidence notes.
     The legacy ``verdict`` (quotes of the uncapped verify) never goes to external callers; the link
     checker's result follows ``review.decorate``."""
     guest = external if guest is None else (external and guest)
     if guest:
-        with_text, hide_confidential = False, True
+        with_text = False
     rows = _rows(conn, project_id, ids=ids)
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
-    ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=with_text,
-                             hide_confidential=hide_confidential, with_notes=not external,
-                             open_text_only=external and not guest)
+    ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=with_text, with_notes=not external,
+                             open_text_only=external, reveal=reveal if external and not guest else None)
     out, kept = [], []
     for r in rows:
         anchor = anchors.get(str(r["anchor_id"]))
@@ -117,11 +116,10 @@ def _kind_and_keys(text: str, kind: str | None, given: list[str] | None = None) 
 def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int | None = None,
            rel_start: str | None = None, rel_end: str | None = None, kind: str | None = None,
            evidence_refs: list[dict] | None = None, note: str = "", claim_id: str | None = None,
-           external: bool = False, cite_keys: list[str] | None = None) -> dict:
+           cite_keys: list[str] | None = None) -> dict:
     """A claim on a range; cite keys come from the anchored text (or the caller's ``cite_keys``),
-    evidence is validated. ``external``: also hide confidential papers (as for ``who.hides_confidential``)."""
+    evidence is validated."""
     who.require("commenter")
-    external = external or who.hides_confidential
     anchor_id = anchored.create(conn, who.project_id, file_id, start, end, rel_start, rel_end)
     quote = anchored.resolve(conn, anchor_id).get("quote") or ""
     kind, keys = _kind_and_keys(quote, kind, cite_keys)
@@ -132,8 +130,7 @@ def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int |
          evidence.via_of(who))).fetchone()
     for ref in evidence_refs or []:
         evidence.attach(conn, row["id"], ref.get("paper") or "", ref.get("item_key"),
-                        note=ref.get("note") or "", user_id=who.user_id, external=external,
-                        via=evidence.via_of(who))
+                        note=ref.get("note") or "", user_id=who.user_id, via=evidence.via_of(who))
     anchored.snapshot_origin(conn, who.project_id)
     notify.record(conn, who, "claim.created", who.project_id,
                   notify.Target("claim", str(row["id"]), str(anchor_id), quote), notify.hint())
@@ -211,13 +208,12 @@ def context(conn, project_id: str, file_id: str, start: int, end: int) -> dict:
     return {"file_id": str(row["id"]), "path": row["path"], **latex.claim_context(text, start, end)}
 
 
-def add_evidence(conn, who: Who, claim_id: str, paper: str, item_key: str | None, note: str = "",
-                 *, external: bool = False) -> dict:
-    """Link one item; ``external`` (or a guest ``who``) cannot reach confidential papers."""
+def add_evidence(conn, who: Who, claim_id: str, paper: str, item_key: str | None, note: str = "") -> dict:
+    """Link one item of a project paper or source (confidential ones included, ADR 10)."""
     who.require("commenter")
     claim_row(conn, who.project_id, claim_id)
     added = evidence.attach(conn, claim_id, paper, item_key, note=note, user_id=who.user_id,
-                            external=external or who.hides_confidential, via=evidence.via_of(who))
+                            via=evidence.via_of(who))
     changed(conn, who.project_id, claim_id, who)
     return added
 
@@ -225,7 +221,7 @@ def add_evidence(conn, who: Who, claim_id: str, paper: str, item_key: str | None
 def remove_evidence(conn, who: Who, claim_id: str, paper_id: str, item_key: str) -> None:
     who.require("commenter")
     claim_row(conn, who.project_id, claim_id)
-    if not evidence.detach(conn, claim_id, paper_id, item_key, external=who.hides_confidential):
+    if not evidence.detach(conn, claim_id, paper_id, item_key):
         raise AccessError("Evidence not found", "not_found", 404)
     changed(conn, who.project_id, claim_id, who)
 
@@ -235,10 +231,9 @@ def remove_evidence_item(conn, who: Who, claim_id: str, address: str) -> dict:
     any version) from the claim; the item as it was."""
     who.require("commenter")
     claim_row(conn, who.project_id, claim_id)
-    items = evidence.for_claims(conn, [str(claim_id)], with_text=False,
-                                hide_confidential=who.hides_confidential).get(str(claim_id), [])
+    items = evidence.for_claims(conn, [str(claim_id)], with_text=False).get(str(claim_id), [])
     hit = evidence.find(items, address)
-    if hit is None or not evidence.detach_item(conn, claim_id, hit, external=who.hides_confidential):
+    if hit is None or not evidence.detach_item(conn, claim_id, hit):
         raise AccessError("This claim has no such evidence", "not_found", 404)
     changed(conn, who.project_id, claim_id, who)
     return hit

@@ -10,7 +10,7 @@ import base64
 
 from ...writing import groups, report_formats, validation_report
 from ..common import AccessError, Viewer
-from ..visibility import hides_confidential
+from ..visibility import is_guest
 from .common import Result, project, result, tool
 
 ORGANISE = ("Groups are the units a person signs off (an RQ, the threats to validity, the numbers of the "
@@ -18,7 +18,7 @@ ORGANISE = ("Groups are the units a person signs off (an RQ, the threats to vali
 
 
 def _view(viewer: Viewer) -> dict:
-    return {"external": viewer.external, "guest": hides_confidential(viewer)}
+    return {"external": viewer.external, "guest": is_guest(viewer)}
 
 
 @tool("list_validation_groups", "projects:read",
@@ -72,10 +72,10 @@ def assign_claims_to_group(conn, viewer: Viewer, claims: list[str], group: str |
       "and counts, per claim the sentence, file:line, review (who, when, note), checker verdict and "
       "rationale, and every evidence item with address, version, title, BibTeX key and the cited excerpt. "
       "`format`: md | tex | html (text in `content`) or zip (base64 in `content_base64`, with evidence/). "
-      "Confidential evidence is left out and counted as withheld.")
+      "Confidential evidence is listed with address, title, key and locator; its excerpt is withheld.")
 def export_validation_report(conn, viewer: Viewer, group: str | None = None, format: str = "md") -> Result:
     _row, who = project(conn, viewer, manuscript=False)
-    if hides_confidential(viewer):
+    if is_guest(viewer):
         raise AccessError("share-link guests cannot export the validation report", "forbidden", 403)
     if format not in report_formats.FORMATS:
         raise AccessError(f"format must be one of {', '.join(report_formats.FORMATS)}", "invalid", 422)

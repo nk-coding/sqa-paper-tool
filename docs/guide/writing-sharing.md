@@ -30,8 +30,8 @@ A guest opening the link (`/s/…`) is asked for a name once; others see it next
 cursor and comments. Members who open a link keep their own role. Anyone else who opens it is a
 guest of the link, **signed in or not**: a signed-in visitor uses their account name and stays the
 author of what they write, but gets exactly what an anonymous guest of the same link gets (no
-confidential papers or sources, no verifying, no sign-off). A guest's rail has **Files**, **Search & replace** and **Literature** only
-(without the project's confidential papers): no chat, history, members, share links or settings.
+paper text or confidential source content, no verifying, no sign-off). A guest's rail has **Files**, **Search & replace** and **Literature** only:
+no chat, history, members, share links or settings.
 Every request made with a share link is written to the audit log.
 
 **Revoke** ends a link: every new request with it is refused at once, and open browser tabs
@@ -44,18 +44,15 @@ edits are no longer accepted, without a reload.
 Share-link guests (whether or not they are signed in) and [agent tokens](./agent-tokens) count as
 **outside the platform**, like an external agent, even on an edit link:
 
-- **Confidential papers are invisible** to guests (agent tokens see them as capped excerpts since
-  2026-12-11, [Agent tokens](./agent-tokens); everything else in this list holds for both): guests cannot add one to the references, see
-  or attach it as evidence, or find it in the project search. They read `sqa-refs.bib` without
-  the entries of confidential papers (a comment at the top says how many are left out); the
-  live file is not opened for them in the editor, they get this filtered copy instead.
+- **Confidential means the PDF and full text stay inside.** Guests and agent tokens see a
+  confidential paper like any other — in the literature list, in `sqa-refs.bib`, as claim evidence —
+  but never its PDF or full text; agent tokens read it in capped excerpts
+  ([Agent tokens](./agent-tokens)), guests read no paper's text at all.
 - **No paper text through claims**: they see a claim's status and its evidence as addresses
   and page positions, but not the item text or the verdict, and cannot run *Verify against the
   evidence* or *Suggest evidence* ([Claims](./writing-claims#guests-and-agent-tokens)).
-- **Downloads** (ZIP) by a guest leave confidential papers out of `sqa-refs.bib`; a token's keep
-  the entries of confidential papers whose DOI or arXiv id is confirmed (see *Clones* below).
-  Compiles inside the platform always use the complete file, so the PDF is the same for
-  everyone.
+- **Downloads** (ZIP) hold the same files for everyone, `sqa-refs.bib` complete, so a build outside
+  the platform resolves every citation.
 
 ## Git
 
@@ -70,13 +67,10 @@ Every project is also a git repository. You can clone it, work locally, and push
   plain URL with user name `share` and the share token as password. View and comment links
   fetch, edit links push.
 
-**Clones leave the platform.** Every git clone, by members too (and by share links), contains
-`sqa-refs.bib` without the entries of confidential papers that have no confirmed DOI or arXiv id, and
-`.sqa/claims.json` without any confidential paper's evidence. A confidential paper with a confirmed DOI
-or arXiv id keeps its entry: that is published metadata, and a build outside the platform needs it
-(its PDF and text stay in the platform). Pushing such a
-file back removes nothing: entries and evidence that were left out stay in the project. Clones
-and ZIP downloads hold only the project's own files: the PDFs of the literature, confidential or
+**Clones leave the platform.** Every git clone contains the complete `sqa-refs.bib` and
+`.sqa/claims.json` with every claim's evidence by address, confidential papers included (their PDF and
+text stay in the platform). A clone made before 2026-12-20 did not list confidential evidence; pushing
+from it removes none. Clones and ZIP downloads hold only the project's own files: the PDFs of the literature, confidential or
 not, stay in the platform and are never part of either.
 
 **The repository follows the live text.** The tool commits the live state about two minutes

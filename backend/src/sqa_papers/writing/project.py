@@ -47,9 +47,10 @@ class Who:
         return is_external(self.token_id, self.share_link_id, self.user_id)
 
     @property
-    def hides_confidential(self) -> bool:
-        """Confidential project papers and sources do not exist for share-link visitors, signed in or
-        not; agent tokens see them (decision 2026-12-11; how much a token gets is ``access.visibility``)."""
+    def is_guest(self) -> bool:
+        """A share-link visitor, signed in or not: reads no paper content (no item text, reader or
+        excerpts) and changes no papers, sources or groups; sees confidential papers exist like everyone
+        (ADR 10)."""
         return is_guest(self.token_id, self.share_link_id, self.user_id)
 
     @property

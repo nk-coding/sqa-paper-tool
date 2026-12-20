@@ -15,7 +15,7 @@ export default {
         version: "v{n}",
         versionHint: "Version {n}: jede Änderung der Quelle ergibt eine neue Version",
         confidential: "vertraulich",
-        confidentialHint: "Vertraulich: Agenten-Tokens erhalten nur begrenzte Auszüge, Gäste über Freigabelinks sehen sie nie",
+        confidentialHint: "Vertraulich: ihr Inhalt bleibt im Haus (Agenten-Tokens erhalten begrenzte Auszüge, Gäste über Freigabelinks keine); gelistet ist sie für alle",
         changed: "geändert",
         changedHint: "Geändert: eine neuere Version hat {n} zitierten Abschnitt verändert | Geändert: eine neuere Version hat {n} zitierte Abschnitte verändert",
         lost: "verloren",
@@ -32,7 +32,7 @@ export default {
         label: "Vertraulich",
         on: "Vertraulich – klicken, um sie zu öffnen",
         off: "Offen – klicken, um sie als vertraulich zu markieren",
-        hint: "Vertrauliche Quellen erreichen Agenten-Tokens nur als begrenzte Auszüge und bleiben Gästen über Freigabelinks verborgen",
+        hint: "Der Inhalt einer vertraulichen Quelle bleibt im Haus: Agenten-Tokens lesen ihn nur als begrenzte Auszüge, Gäste über Freigabelinks gar nicht. Ihr Name und die Claims, die sie zitieren, bleiben für beide sichtbar.",
         locked: "Eine Projektdatei bleibt offen: Sie steht ohnehin im Dateibaum, in Git und in Zips",
     },
     add: {
@@ -176,6 +176,7 @@ export default {
         download: "Diese Version herunterladen",
         cited: "Zitiert in {n} Claim: | Zitiert in {n} Claims:",
         missing: "Diese Quelle gehört nicht zum Projekt (oder ist für Sie nicht offen).",
+        confidential: "Diese Quelle ist vertraulich: ihr Inhalt bleibt bei den Mitgliedern des Projekts.",
         noVersion: "Diese Version gibt es bei der Quelle nicht.",
     },
     selection: {

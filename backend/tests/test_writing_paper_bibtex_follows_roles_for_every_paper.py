@@ -1,6 +1,6 @@
-"""Guard: a paper's BibTeX entry over REST and the agent tools. Share-link guests never see a
-confidential paper's entry (404 like an unknown paper); agent tokens do (entries are metadata, not
-paper content; decision 2026-12-11, docs/PLAN.md §10); tokens read with ``projects:read`` and get,
+"""Guard: a paper's BibTeX entry over REST and the agent tools. Share-link guests and agent tokens read
+every paper's entry, confidential ones too (entries are metadata, not paper content; ADR 10); tokens
+read with ``projects:read`` and get,
 set (also a new key, cited keys only with rename_citations) and reset with ``projects:write``, the
 same rules as the UI; guests only read. A paper cited through a user .bib entry is shown from that
 file, read-only; saving it is refused with the file and line of that entry and the way out."""
@@ -31,13 +31,13 @@ def _setup(app):
     return client, pid, secret, public
 
 
-def test_guests_never_see_a_confidential_entry_but_tokens_do(app, fakes):
+def test_guests_and_tokens_read_a_confidential_papers_entry(app, fakes):
     client, pid, secret, public = _setup(app)
     token, _ = agent_client(app, client, scopes=("projects:read", "projects:write"), project_id=pid)
     guest = TestClient(app, headers={"X-Share-Token": share_link(client, pid, "editor")["token"],
                                      "X-Guest-Name": quote("Gast")})
     assert client.get(f"/api/projects/{pid}/papers/{secret['id']}/bibtex").status_code == 200
-    assert guest.get(f"/api/projects/{pid}/papers/{secret['id']}/bibtex").status_code == 404
+    assert guest.get(f"/api/projects/{pid}/papers/{secret['id']}/bibtex").status_code == 200
     for who in (token, guest):
         assert who.get(f"/api/projects/{pid}/papers/{public['id']}/bibtex").status_code == 200
     assert token.get(f"/api/projects/{pid}/papers/{secret['id']}/bibtex").status_code == 200

@@ -45,8 +45,8 @@ guests and agent tokens do not sign in and are unaffected by the mode.
   `current_principal_var`) for audit columns such as `created_by`.
 - **Visibility** (`access.visibility`, docs/REORG.md §3): the project
   owns everything. A user sees a paper iff they are a member of a project that holds it (any
-  role); share-link guests only the non-confidential papers of their project, tokens all papers of
-  their project (confidential ones only as capped excerpts, decision 2026-12-11). Members
+  role); share-link guests and tokens all papers of their project (guests never open a paper's
+  reader or PDF; tokens read confidential ones only as capped excerpts, decision 2026-12-11, ADR 10). Members
   with role ≥ editor add and remove project papers and flip *confidential*. Chats and reports
   belong to a project and are private to their owner unless shared with the project's members.
   There is no global library and no paper visible to everybody.
@@ -56,10 +56,10 @@ guests and agent tokens do not sign in and are unaffected by the mode.
 One definition ([ADR 3 §1](decisions/0003-untrusted-editors#_1-one-definition-of-external),
 `access.common.is_external`): a caller is **external** when it is an agent token, **or came
 through a share link**, or nobody is signed in. Only signed-in project members (and the project chat
-acting for one) are internal. Everything that hides confidential material or gates an internal
-feature asks this one function, through `Who.is_external` / `Who.hides_confidential` (writing),
-`access.common.Viewer.external`, `ProjectViewer.external` / `.hides_confidential`, the sources
-service's `viewer_of` and `access.visibility`.
+acting for one) are internal. Everything that withholds confidential content or gates an internal
+feature asks this one function, through `Who.is_external` / `Who.is_guest` (writing),
+`access.common.Viewer.external`, `ProjectViewer.external` / `.is_guest`, the sources service's
+`viewer_of` and `access.visibility`.
 
 - **Resolution order** (`projects.access.resolve`): a bearer token; else a session of a **member**
   (the membership role, even when a share token is sent too); else a share token. A signed-in

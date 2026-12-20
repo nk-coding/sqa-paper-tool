@@ -1,9 +1,8 @@
-"""Guard: confidential papers stay in the managed bibliography (members compile with it), but agent
-tokens never see those without a confirmed public identifier in sqa-refs.bib read through the tools or
-in ``GET /bib`` (with one, the entry is published metadata and shows, guard
-``test_a_confidential_paper_with_a_public_identifier_keeps_its_entry_in_exported_bibs.py``), and cannot
-run the uncapped internal verification. As claim evidence tokens may use them (decision 2026-12-11), but get
-their item text only through the capped paper tools: claim views show it as address and locator."""
+"""Guard (ADR 10): agent tokens read confidential papers' entries in sqa-refs.bib through the tools and
+in ``GET /bib`` like open ones (an entry is metadata, not paper content), and cannot run the uncapped
+internal verification. As claim evidence tokens may use them (decision 2026-12-11); the REST claim
+views show their items as address and locator, the budget-charged text comes through
+``list_project_claims``."""
 # ruff: noqa: F811
 
 from db_fixtures import agent_client, app, signed_in, temp_db  # noqa: F401
@@ -29,17 +28,17 @@ def _setup(app, fakes):
     return client, token, owner, pid, secret, public, keys, bib
 
 
-def test_tokens_read_the_bib_without_confidential_entries(app, fakes):
+def test_tokens_read_the_bib_with_confidential_entries(app, fakes):
     _client, token, _owner, pid, secret, public, keys, bib = _setup(app, fakes)
     entry = "{" + keys[secret["ref"]] + ","
     assert entry in bib and secret["title"] in bib  # the live file is complete
     seen = token.post("/api/v1/agent/tools/read_project_file", json={"path": "sqa-refs.bib"})
     assert seen.status_code == 200, seen.text
     assert "{" + keys[public["ref"]] + "," in seen.json()["text"]
-    assert entry not in seen.json()["text"] and secret["title"] not in seen.json()["text"]
+    assert entry in seen.json()["text"] and secret["title"] in seen.json()["text"]
     rows = token.get(f"/api/projects/{pid}/bib")
     assert rows.status_code == 200, rows.text
-    assert {r["key"] for r in rows.json()} == {keys[public["ref"]]}
+    assert {r["key"] for r in rows.json()} == set(keys.values())
 
 
 def test_tokens_get_confidential_evidence_without_text_and_no_internal_verification(app, fakes):

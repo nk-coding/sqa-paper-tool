@@ -14,9 +14,7 @@ import { useI18n } from "vue-i18n";
 import type * as Monaco from "monaco-editor";
 import type { MonacoBinding } from "y-monaco";
 import type { Awareness } from "y-protocols/awareness";
-import { openYFile, staticYFile } from "@/lib/collab";
-import { API_BASE } from "@/lib/api";
-import { shareQuery } from "@/lib/writing/http";
+import { openYFile } from "@/lib/collab";
 import type { Diagnostic, EditorFile } from "@/lib/writing/types";
 import { annotationContributions } from "./annotations";
 import { EDITOR_CTX } from "./context";
@@ -52,17 +50,7 @@ let binding: MonacoBinding | null = null;
 let disposables: Monaco.IDisposable[] = [];
 let unmounted = false;
 
-/** Guests never join the live room of the generated bibliography (it lists confidential papers);
- *  they read the filtered copy from the raw route instead. */
 function openFile(): Handle {
-    if (ctx.shareToken && props.file.generated) {
-        const url = `${API_BASE}/projects/${encodeURIComponent(ctx.projectId)}/files/${encodeURIComponent(props.file.id)}/raw?${shareQuery({ shareToken: ctx.shareToken })}`;
-        return staticYFile(async () => {
-            const res = await fetch(url, { credentials: "include" });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.text();
-        });
-    }
     return openYFile(ctx.projectId, props.file.id, { shareToken: ctx.shareToken ?? undefined, user: ctx.user });
 }
 

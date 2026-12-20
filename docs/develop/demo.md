@@ -137,7 +137,7 @@ spell check English with a project dictionary, auto-compile on.
     panel shows that, the sentence and its claim are left out, and the seed says so (*Refetch*, then
     re-run `--only sources`).
   - *Confidential*: admin uploaded `partner-ci.log` (an invented partner's nightly CI export) and
-    marked it confidential; agents get capped excerpts only, guests do not see it.
+    marked it confidential; agents get capped excerpts only, guests see it listed but not its content.
   - *Drift* after the reviews: `results.json` v2 changes `/rq1` (its verified claim turns **changed**,
     Verify shows the diff and the number check now misses 66.3) but not `/rq3` (its claim stays
     verified); `coverage_eval.py` v2 gains a header, so the cited lines **move** (`L17-L20` →
@@ -200,8 +200,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
         in the text any more*; it keeps its *Verified* state); Literature → *Claims* lists it under
         *Orphaned* with *Re-attach*.
   - [ ] *Its authors sum the tool up in one sentence:* holds a quotation inserted by `cite_item`.
-  - [ ] Agent view: `list_claim_reviews` with the token shows the claims on the confidential
-        report without item text or checker rationale.
+  - [ ] Agent view: `list_project_claims` with the token shows the claims on the confidential
+        report with item text charged to the token's excerpt budget.
 - [ ] **Validation groups** (Claims, the group bar above the queue):
   - [ ] *Group by group* (list-tree button): header rows *RQ1 Coverage numbers* 3/6, *RQ2 Correctness
         and readability* 2/7, *Related work: tool facts* 3/3 *Signed off*, *Bug reproduction* 1/3,
@@ -214,7 +214,7 @@ Sign in as `admin` / `admin`, open the demo project, and check:
   - [ ] The group switch (*All groups* / a group / *Ungrouped*): filters, counts and progress follow
         it. *Groups…* (gear) lists the five with their descriptions.
   - [ ] Export (download icon) as Markdown, LaTeX, HTML or zip: the confidential evidence of
-        *Threats to validity* appears only as *n evidence items withheld*, the zip's `evidence/`
+        *Threats to validity* is listed with *excerpt withheld (confidential)*, the zip's `evidence/`
         holds the excerpts of open papers only.
   - [ ] Editor, review margin: the group filter under the margin's header (each group's progress,
         *Signed off*, *Changed since sign-off*); pick *Related work: tool facts* to see only its
@@ -243,8 +243,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
 - [ ] **Git & history**: commits by different authors with diffs, versions *Outline* and *First
       full draft*, restore a file; clone URL.
 - [ ] **Share & members**: four members with roles; share links of each role, revoked and expired
-      ones; open the view or comment link in a private window (guest name prompt, reduced rail, no
-      confidential paper).
+      ones; open the view or comment link in a private window (guest name prompt, reduced rail; the
+      confidential report listed, no paper's reader).
 - [ ] **Chat**: the two mock chats, the *Reports* tab with the shared report and its exports.
 - [ ] **Project settings**: engine, main file, auto-compile, spell language, agent tokens with
       their call logs, *Connect an agent*.

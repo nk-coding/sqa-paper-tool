@@ -13,7 +13,7 @@
 - A paper cited through an entry of a user .bib file is shown from that file, read-only.
 - Viewers read, editors write (tokens with ``projects:write``, never share-link guests). Entries are
   metadata, not paper content: agent tokens read and edit confidential papers' entries too
-  (decision 2026-12-11); share-link guests never reach confidential papers.
+  (decision 2026-12-11), and share-link guests read them (ADR 10).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from .project import Who
 
 
 def _require_visible(conn, who: Who, paper_id: str) -> None:
-    if not related.holds(conn, who.project_id, paper_id, external=who.hides_confidential):
+    if not related.holds(conn, who.project_id, paper_id):
         raise AccessError("No such paper in this project.", "not_found", 404)
 
 
@@ -75,7 +75,7 @@ def get(conn, who: Who, paper_id: str) -> dict:
 
 def _writable(conn, who: Who, paper_id: str) -> None:
     who.require("editor")
-    if who.hides_confidential:  # like every paper change: never share-link visitors
+    if who.is_guest:  # like every paper change: never share-link visitors
         raise AccessError("Share-link guests cannot change papers.", "forbidden", 403)
     _require_visible(conn, who, paper_id)
     refs._lock(conn, who.project_id)

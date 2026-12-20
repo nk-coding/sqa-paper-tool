@@ -15,7 +15,7 @@ export default {
         version: "v{n}",
         versionHint: "Version {n}: every change of the source makes a new version",
         confidential: "confidential",
-        confidentialHint: "Confidential: agent tokens get only capped excerpts, share-link guests never see it",
+        confidentialHint: "Confidential: its content stays inside (agent tokens get capped excerpts, share-link guests none); it is listed for everyone",
         changed: "changed",
         changedHint: "Changed upstream: a newer version changed {n} cited span | Changed upstream: a newer version changed {n} cited spans",
         lost: "lost",
@@ -32,7 +32,7 @@ export default {
         label: "Confidential",
         on: "Confidential — click to open it",
         off: "Open — click to mark it confidential",
-        hint: "Confidential sources reach agent tokens only as capped excerpts and are hidden from share-link guests",
+        hint: "A confidential source's content stays inside: agent tokens read it only as capped excerpts, share-link guests not at all. Its name and the claims citing it stay visible to both.",
         locked: "A project file stays open: it is in the tree, git and zips anyway",
     },
     add: {
@@ -176,6 +176,7 @@ export default {
         download: "Download this version",
         cited: "Cited in {n} claim: | Cited in {n} claims:",
         missing: "This source is not in the project (or not open to you).",
+        confidential: "This source is confidential: its content stays with the project's members.",
         noVersion: "This source has no such version.",
     },
     selection: {

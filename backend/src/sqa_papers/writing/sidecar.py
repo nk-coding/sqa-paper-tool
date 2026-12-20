@@ -30,11 +30,12 @@ Import rules (a push that changed the file):
 - ``status`` is export-only: verdicts come from verification, never from a pushed file.
 - A claim missing from the file is **kept**. Only ids listed in ``deleted`` are deleted.
 
-Confidential papers and sources never leave the platform: the export omits their evidence, and an
-import never removes it (it was not in the file). Pushers are external (every git login is an agent
-token or a share link), so a pushed file cannot attach evidence of a confidential paper or source
-either. Source evidence follows its source's head version, so an exported ``src:`` address may name an
-older version on import; it is attached there and follows to the head.
+Confidential papers and sources are exported and imported like open ones (ADR 10: only their PDF and
+text stay inside; the sidecar carries addresses). One transition rule: clones made before ADR 10 have
+a sidecar without confidential evidence, so an import removes a confidential item only when the base
+sidecar (the commit the push builds on) listed it for that claim; without a base it is kept. Source
+evidence follows its source's head version, so an exported ``src:`` address may name an older version
+on import; it is attached there and follows to the head.
 """
 
 from __future__ import annotations
@@ -66,8 +67,7 @@ def export_claims(conn, project_id: str) -> bytes | None:
     rows = _export_rows(conn, project_id)
     if not rows:
         return None
-    ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=False, hide_confidential=True,
-                             with_notes=False)
+    ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=False, with_notes=False)
     out = []
     for r in rows:
         items = sorted(({"address": e["address"], "note": e["note"] or ""} for e in ev.get(str(r["id"]), [])),
@@ -97,16 +97,15 @@ def _locate(conn, project_id: str, anchor: dict) -> tuple[str, int, int] | None:
 ANCHOR_KEYS = ("path", "quote", "prefix", "suffix")
 
 
-def _anchor_entries(data: bytes | str | None) -> dict[str, tuple] | None:
-    """claim id → its anchor entry in a sidecar (None: no readable sidecar to compare with)."""
+def _base_items(data: bytes | str | None) -> dict[str, dict] | None:
+    """claim id → its entry in a sidecar (None: no readable sidecar to compare with)."""
     try:
         doc = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data) if data else None
     except (UnicodeDecodeError, ValueError):
         return None
     if not isinstance(doc, dict):
         return None
-    return {str(item.get("id")): _entry(item.get("anchor")) for item in doc.get("claims") or []
-            if isinstance(item, dict)}
+    return {str(item.get("id")): item for item in doc.get("claims") or [] if isinstance(item, dict)}
 
 
 def _entry(anchor) -> tuple:
@@ -114,9 +113,15 @@ def _entry(anchor) -> tuple:
     return tuple(str(anchor.get(k) or "") for k in ANCHOR_KEYS)
 
 
-def _pushed_anchor(cid: str, anchor: dict, base: dict[str, tuple] | None) -> bool:
+def _pushed_anchor(cid: str, anchor: dict, base: dict[str, dict] | None) -> bool:
     """Did the pusher change this claim's anchor entry (always, without a base to compare with)?"""
-    return base is None or base.get(cid) != _entry(anchor)
+    return base is None or cid not in base or _entry(base[cid].get("anchor")) != _entry(anchor)
+
+
+def _base_addresses(cid: str, base: dict[str, dict] | None) -> set[str]:
+    """The evidence addresses the base sidecar listed for a claim (what the pusher was shown)."""
+    item = (base or {}).get(cid) or {}
+    return {str(e.get("address") or "") for e in item.get("evidence") or [] if isinstance(e, dict)}
 
 
 def _anchor_moved(conn, claim: dict, anchor: dict) -> bool:
@@ -126,7 +131,7 @@ def _anchor_moved(conn, claim: dict, anchor: dict) -> bool:
     return not current or current["quote"] != anchor.get("quote") or current["path"] != anchor.get("path")
 
 
-def _attach(conn, project_id: str, claim_id: str, item: dict, external: bool) -> tuple | None:
+def _attach(conn, project_id: str, claim_id: str, item: dict) -> tuple | None:
     """One evidence entry of the file (paper ``ref#key`` or source ``src:…``); its identity, or None
     when it names nothing the pusher may link."""
     addr, note = str(item.get("address") or ""), str(item.get("note") or "")
@@ -134,23 +139,23 @@ def _attach(conn, project_id: str, claim_id: str, item: dict, external: bool) ->
         with conn.transaction():
             if is_source_address(addr) or evidence.is_lost_address(addr):
                 return evidence.ident(evidence.attach(conn, claim_id, addr, None, note=note,
-                                                      external=external, keep_note=True, via="git"))
-            paper, it = evidence.resolve_item(conn, project_id, addr, None, external=external)
-            evidence.attach(conn, claim_id, str(paper["id"]), it["key"], note=note, external=external,
-                            keep_note=True)
+                                                      keep_note=True, via="git"))
+            paper, it = evidence.resolve_item(conn, project_id, addr, None)
+            evidence.attach(conn, claim_id, str(paper["id"]), it["key"], note=note, keep_note=True)
             return "paper", str(paper["id"]), it["key"]
     except AccessError as exc:
         log.info("sidecar evidence %s skipped: %s", addr, exc.detail)
         return None
 
 
-def _sync_evidence(conn, project_id: str, claim_id: str, items: list[dict], external: bool) -> None:
-    """Evidence follows the file; confidential evidence (never exported) is left alone."""
-    wanted = {found for item in items if (found := _attach(conn, project_id, claim_id, item, external))}
-    shown = evidence.for_claims(conn, [claim_id], with_text=False, hide_confidential=True)
-    for e in shown.get(claim_id, []):
-        if evidence.ident(e) not in wanted:
-            evidence.detach_item(conn, claim_id, e)
+def _sync_evidence(conn, project_id: str, claim_id: str, items: list[dict], shown: set[str]) -> None:
+    """Evidence follows the file; a confidential item goes only if the pusher's base listed it
+    (``shown``: clones from before ADR 10 never saw it)."""
+    wanted = {found for item in items if (found := _attach(conn, project_id, claim_id, item))}
+    for e in evidence.for_claims(conn, [claim_id], with_text=False).get(claim_id, []):
+        if evidence.ident(e) in wanted or (e.get("confidential") and e["address"] not in shown):
+            continue
+        evidence.detach_item(conn, claim_id, e)
 
 
 def _claim_fields(item: dict) -> tuple[str, list[str], str]:
@@ -173,18 +178,18 @@ def _state(conn, cid: str) -> tuple:
     return (dict(row or {}), sorted(review.evidence_keys(conn, [cid]).get(cid, [])))
 
 
-def _upsert(conn, project_id: str, item: dict, external: bool, user_id: str | None = None,
-            base: dict[str, tuple] | None = None) -> str:
+def _upsert(conn, project_id: str, item: dict, user_id: str | None = None,
+            base: dict[str, dict] | None = None) -> str:
     """'updated' | 'created' | 'skipped' for one claim of the file; a claim the push changed is the
     pusher's (its author when created, else its last editor: ``four_eyes``)."""
-    outcome = _upsert_row(conn, project_id, item, external, user_id, base)
+    outcome = _upsert_row(conn, project_id, item, user_id, base)
     if outcome[0] != "skipped" and (outcome[0] == "created" or outcome[2] != _state(conn, outcome[1])):
         four_eyes.record_edit(conn, outcome[1], user_id, "git")
     return outcome[0]
 
 
-def _upsert_row(conn, project_id: str, item: dict, external: bool, user_id: str | None,
-                base: dict[str, tuple] | None) -> tuple[str, str, tuple | None]:
+def _upsert_row(conn, project_id: str, item: dict, user_id: str | None,
+                base: dict[str, dict] | None) -> tuple[str, str, tuple | None]:
     """(outcome, claim id, its state before the push)."""
     cid = str(item.get("id") or "")
     existing = None
@@ -214,7 +219,7 @@ def _upsert_row(conn, project_id: str, item: dict, external: bool, user_id: str 
              user_id)).fetchone()
         cid = str(row["id"])
         outcome = "created"
-    _sync_evidence(conn, str(project_id), cid, list(item.get("evidence") or []), external)
+    _sync_evidence(conn, str(project_id), cid, list(item.get("evidence") or []), _base_addresses(cid, base))
     if "group" in item:
         name = item.get("group")
         group_id = groups.ensure_by_name(conn, str(project_id), str(name)) if name else None
@@ -222,12 +227,12 @@ def _upsert_row(conn, project_id: str, item: dict, external: bool, user_id: str 
     return outcome, cid, before
 
 
-def import_claims(conn, project_id: str, data: bytes, *, external: bool = True,
-                  user_id: str | None = None, base: bytes | None = None) -> dict:
+def import_claims(conn, project_id: str, data: bytes, *, user_id: str | None = None,
+                  base: bytes | None = None) -> dict:
     """Apply a pushed sidecar (rules in the module doc); returns counts (D may ignore them).
 
-    ``external`` is the pusher's: True for every git login (agent token or share link). ``base``: the
-    sidecar of the commit the push builds on (None: every anchor entry counts as the pusher's)."""
+    ``base``: the sidecar of the commit the push builds on (None: every anchor entry counts as the
+    pusher's, and no confidential evidence is removed)."""
     try:
         doc = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data)
     except (UnicodeDecodeError, ValueError):
@@ -236,10 +241,10 @@ def import_claims(conn, project_id: str, data: bytes, *, external: bool = True,
     if not isinstance(doc, dict):
         return {"error": "not an object"}
     counts = {"created": 0, "updated": 0, "skipped": 0, "deleted": 0}
-    entries = _anchor_entries(base)
+    entries = _base_items(base)
     for item in doc.get("claims") or []:
         if isinstance(item, dict):
-            counts[_upsert(conn, project_id, item, external, user_id, entries)] += 1
+            counts[_upsert(conn, project_id, item, user_id, entries)] += 1
     for cid in doc.get("deleted") or []:
         if P._is_uuid(str(cid)):
             counts["deleted"] += claims.soft_delete(conn, project_id, [str(cid)], None)

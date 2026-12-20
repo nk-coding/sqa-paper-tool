@@ -90,10 +90,10 @@ def test_writing_a_file_replaces_it_and_generated_files_stay_read_only(app, fake
     assert resp.status_code == 409 and resp.json()["code"] == "read_only"
 
 
-def test_claim_evidence_from_tokens_may_name_confidential_papers_without_their_text(app, fakes):
+def test_claim_evidence_from_tokens_may_name_confidential_papers_and_read_it_within_the_budget(app, fakes):
     user, owner = signed_in(app)
     pid = make_project(owner)
-    writer, _ = agent_client(app, user, scopes=("projects:read", "projects:write"), project_id=pid)
+    writer, made = agent_client(app, user, scopes=("projects:read", "projects:write"), project_id=pid)
     fid = add_file(fakes, pid, "main.tex", "Attention sentence 1 matters \\cite{x}.\n")
     secret, public = held_paper(pid, confidential=True), held_paper(pid)
     from sqa_papers.writing import claims
@@ -118,4 +118,10 @@ def test_claim_evidence_from_tokens_may_name_confidential_papers_without_their_t
     listed = _tool(writer, "list_project_claims").json()["claims"]
     assert sorted(e["address"] for e in listed[0]["evidence"]) == sorted(
         [f"{secret['ref']}#s:1", f"{secret['ref']}#s:2", f"{public['ref']}#s:2"])
-    assert all("text" not in e for e in listed[0]["evidence"])
+    assert all(e["text"] for e in listed[0]["evidence"])  # confidential text charged (ADR 10)
+    with db.connection() as conn:
+        charged = conn.execute("SELECT paper_id, chars_returned FROM audit_log WHERE token_id = %s "
+                               "AND tool = 'list_project_claims' AND paper_id IS NOT NULL",
+                               (made["token"]["id"],)).fetchall()
+    secret_text = sum(len(e["text"]) for e in listed[0]["evidence"] if e["confidential"])
+    assert [(str(r["paper_id"]), r["chars_returned"]) for r in charged] == [(str(secret["id"]), secret_text)]

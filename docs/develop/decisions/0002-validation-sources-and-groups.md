@@ -1,6 +1,10 @@
 # ADR 2: Validation beyond papers: project sources and validation groups
 
 Status: accepted (2026-12-14; proposed the same day, answers recorded below). Built in phases, see "Build plan".
+*Since [ADR 10](0010-confidential-protects-the-pdf) (2026-12-20)* a confidential source keeps only its
+content inside: share-link guests list it and see its evidence by address, git and reports carry it
+by address (the report with "excerpt withheld (confidential)"); the tables below show the rule as
+first decided.
 
 > The author's earlier validation tool (files not provided yet) may refine this ADR: its report
 > layout, its grouping and its states should be compared with the ones below before acceptance.
@@ -637,13 +641,13 @@ Guards (named as the repo names them):
 - `test_link_fetch_refuses_private_loopback_metadata_and_rebinding_addresses.py` (redirect hops included)
 - `test_link_fetch_sends_only_the_url.py` (no cookies, referer, auth or body)
 - `test_confidential_sources_reach_tokens_only_as_capped_budgeted_excerpts.py`
-- `test_confidential_sources_are_invisible_to_guests_and_left_out_of_exports_and_git.py`
+- `test_guests_list_confidential_sources_but_never_read_their_content.py` (since ADR 10)
 - `test_the_checker_never_judges_notes_or_images_without_a_vision_model.py`
 - `test_vision_output_is_stored_beside_the_text_layer_never_over_it.py`
 - `test_html_artefacts_are_served_only_as_inert_attachments.py`
 - `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts`
 - `test_agents_can_group_claims_but_never_sign_off_a_group.py`
 - `test_a_signed_off_group_shows_changed_when_a_member_claim_changes.py`
-- `test_validation_report_lists_claims_evidence_and_reviewers_without_confidential_items.py`
+- `test_validation_report_lists_claims_evidence_and_reviewers_and_withholds_confidential_excerpts.py`
 - `test_every_evidence_reader_goes_through_for_claims.py`
 - the existing parity guards, extended by the rows in §10.

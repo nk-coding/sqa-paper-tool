@@ -10,7 +10,7 @@ from __future__ import annotations
 from ... import bibtex, papers, project_papers
 from ..common import AccessError, Viewer, jsonable
 from ..resolve import get_paper, state_hint
-from ..visibility import hides_confidential, is_token
+from ..visibility import is_guest, is_token
 from . import limits
 from .common import Result, decode_b64, project, result, tool
 
@@ -39,13 +39,13 @@ def _regenerate(conn, project_id: str) -> None:
       "GROBID: no sections, references, citations); `state` filters (or 'wanted'), `q` searches.")
 def list_project_papers(conn, viewer: Viewer, state: str = "", q: str = "") -> Result:
     _row_, who = project(conn, viewer, manuscript=False)
-    rows = project_papers.list_for(conn, who.project_id, external=hides_confidential(viewer),
+    rows = project_papers.list_for(conn, who.project_id, external=is_guest(viewer),
                                    state=str(state or ""), q=str(q or ""))
     return result(who, {"papers": jsonable([_row(r) for r in rows])})
 
 
 def _visible(conn, viewer: Viewer, who, paper_id) -> dict | None:
-    row = project_papers.get_for(conn, who.project_id, str(paper_id), external=hides_confidential(viewer))
+    row = project_papers.get_for(conn, who.project_id, str(paper_id), external=is_guest(viewer))
     return _row(row) if row else None
 
 
@@ -132,5 +132,5 @@ def assign_citation_key(conn, viewer: Viewer, paper: str, key: str | None = None
     except AccessError:
         paper_id, identifier = None, paper
     out = refs.add(conn, who.project_id, user_id=viewer.user_id, paper_id=paper_id, identifier=identifier,
-                   key=key, external=hides_confidential(viewer), by_agent=is_token(viewer))
+                   key=key, by_agent=is_token(viewer))
     return result(who, out)

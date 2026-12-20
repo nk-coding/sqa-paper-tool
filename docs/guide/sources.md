@@ -26,7 +26,8 @@ address, upload a new version (uploaded files), mark confidential, remove. Selec
 source in the main area; clicking the active rail item folds the panel away, and **Show the source
 list** brings it back.
 
-Share-link guests see the open sources, read-only; confidential ones are hidden from them.
+Share-link guests read the open sources, read-only; a confidential one is listed for them, but its
+content stays closed (agent tokens get it only in capped excerpts).
 
 **Find in a source** with Ctrl+F (⌘F on a Mac) once you clicked into it: text, code, notes and logs
 search with the editor's own find; a web link's text and an HTML artefact's *Elements* list get the
