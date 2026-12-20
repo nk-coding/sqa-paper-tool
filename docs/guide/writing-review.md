@@ -106,7 +106,8 @@ two places:
 
 In the text a suggestion shows as a tracked change: the old words struck through, the new ones
 next to them, in the colour of its author. Typing with [track changes](#track-changes) on makes
-suggestions too. Its card shows the word-level diff and who proposed it. Editors *Accept* or
+suggestions too. Its card shows the word-level diff (only the changed words with a little context
+around them; long unchanged text is cut to "…") and who proposed it. Editors *Accept* or
 *Reject* it on the card or right in the text; the focused card also offers *Accept all* for the
 whole group (for example everything one chat answer proposed), which applies them in order and
 stops at the first one that no longer fits.

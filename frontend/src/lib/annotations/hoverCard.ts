@@ -11,7 +11,7 @@
  * Pure (no Monaco, no i18n instance) so tests drive it.
  */
 import { personName } from "./display";
-import { wordDiff, type DiffOp } from "./diff";
+import { clipContext, textDiff, type DiffOp } from "@/lib/text/diff";
 import { mdEscape } from "./review";
 import type { Comment, Person, Suggestion, Thread } from "./types";
 
@@ -88,57 +88,19 @@ export function threadHoverMd(th: Thread, ctx: HoverContext, canComment: boolean
     return parts.join("\n\n");
 }
 
-/** Long unchanged stretches keep only their ends. */
-function clipSame(text: string): string {
-    if (text.length <= CONTEXT_KEEP * 2 + 3) return text;
-    return `${text.slice(0, CONTEXT_KEEP)} … ${text.slice(-CONTEXT_KEEP)}`;
-}
-
 /** One diff part: removed text struck through, inserted text bold, whitespace outside the marks. */
 function opMd(d: DiffOp): string {
-    const text = d.op === "same" ? clipSame(d.text) : d.text;
-    const flat = literal(text.replace(/\r?\n/g, " ⏎ "));
+    const flat = literal(d.text.replace(/\r?\n/g, " ⏎ "));
     if (d.op === "same") return flat;
     const m = /^(\s*)(.*?)(\s*)$/s.exec(flat)!;
     if (!m[2]) return flat;
     return d.op === "del" ? `${m[1]}~~${m[2]}~~${m[3]}` : `${m[1]}**${m[2]}**${m[3]}`;
 }
 
-/**
- * Adjacent changes joined into one removal and one insertion: without colours, "~~quick brown~~
- * **slow red**" reads better than "~~quick~~**slow** ~~brown~~**red**".
- */
-export function joinChanges(ops: readonly DiffOp[]): DiffOp[] {
-    const out: DiffOp[] = [];
-    let del = "";
-    let ins = "";
-    let gap = "";
-    const flush = () => {
-        if (del) out.push({ op: "del", text: del });
-        if (ins) out.push({ op: "ins", text: ins });
-        if (gap) out.push({ op: "same", text: gap });
-        del = ins = gap = "";
-    };
-    for (const d of ops) {
-        if (d.op === "same" && (!/^\s+$/.test(d.text) || !(del || ins))) {
-            flush();
-            out.push(d);
-        } else if (d.op === "same") gap += d.text;
-        else {
-            if (del) del += gap;
-            if (ins) ins += gap;
-            gap = "";
-            if (d.op === "del") del += d.text;
-            else ins += d.text;
-        }
-    }
-    flush();
-    return out;
-}
-
-/** What a suggestion would change, as one markdown paragraph. */
+/** What a suggestion would change, as one markdown paragraph (whitespace changes do not show in it,
+ *  so a re-wrapped line is no change; long unchanged context keeps only its ends). */
 export function diffMd(before: string, after: string): string {
-    const ops = joinChanges(wordDiff(before, after));
+    const ops = clipContext(textDiff(before, after, { ignoreWhitespace: true }), CONTEXT_KEEP);
     return ops.map((d, i) => (d.op === "ins" && ops[i - 1]?.op === "del" ? " " : "") + opMd(d)).join("").trim();
 }
 

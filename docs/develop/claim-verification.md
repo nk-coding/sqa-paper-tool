@@ -832,7 +832,8 @@ over the static text (what the checker judges).
   view reloads through the viewer's `saved` event; failed: the reason by `code`,
   `sources.web.error.<code>`, the server's `error` as tooltip) and *Refetch* (`POST …/refetch`; editors,
   head, `view` mode). `WebSourceDiff` compares two versions block by block (common prefix and suffix,
-  then an LCS of the block texts), striking removed blocks and marking added ones, the evidence's span
+  then an LCS of the block texts), striking removed blocks and marking added ones (a replaced block
+  marks only its changed words, architecture.md "Diffs"), the evidence's span
   before (amber) and now (blue).
 
 ## Guards

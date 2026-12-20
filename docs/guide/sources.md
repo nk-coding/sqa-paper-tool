@@ -155,7 +155,7 @@ To cite: **select text** to cite the sentences it touches (`s:3-4`), **click a p
 (`p:5`), or use the **#** button beside a heading (shown on hover) to cite its section, the heading up
 to the next heading of its level (`sec:2`). In Verify the cited passage is marked and scrolled into
 view. **Compare** shows two fetches block by block: removed paragraphs struck through, added ones
-marked.
+marked; in a paragraph that was only edited, just the changed words are marked.
 
 ## HTML artefacts
 

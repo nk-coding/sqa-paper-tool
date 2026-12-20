@@ -1,4 +1,6 @@
 /** Unified diff text → classified lines for display (pure). */
+import { pairedChanges, type DiffOp } from "@/lib/text/diff";
+
 export type DiffLineKind = "add" | "del" | "hunk" | "meta" | "ctx";
 
 export interface DiffLine {
@@ -36,4 +38,12 @@ export function diffLines(diff: string): DiffLine[] {
         }
     }
     return out;
+}
+
+const PAIR_OP = { add: "ins", del: "del", hunk: "same", meta: "same", ctx: "same" } as const;
+
+/** Per line, the changed words inside a replaced line (removed lines followed by added ones, paired
+ *  in order when similar; `lib/text/diff.ts`), or null where the line is shown whole. */
+export function lineParts(lines: readonly DiffLine[]): (DiffOp[] | null)[] {
+    return pairedChanges(lines.map((l) => ({ op: PAIR_OP[l.kind], text: l.text })));
 }

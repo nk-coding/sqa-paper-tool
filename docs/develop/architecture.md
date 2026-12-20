@@ -517,6 +517,29 @@ Guards: vitest `onlyAWindowOfPdfPagesIsMountedAndPlaceholdersKeepTheHeight.test.
 `long-pdfs-margins-and-queues-render-only-what-is-in-view.spec.ts` (counts, not timings: bounded
 page components for a 400-page PDF, bounded margin DOM, a later page's mark in view in Verify).
 
+## Diffs
+
+Every text diff the UI draws goes through one helper, `lib/text/diff.ts` (backend counterpart:
+`ydocs/service.py` `diff_edits`). Its users: the suggestion preview (`DiffPreview`) and the editor's
+hover card (`diffMd`), the git history's changed lines (`DiffView` over `lib/writing/diff.ts`), and a
+web link's changed blocks (`WebSourceDiff` over `blockDiff`).
+
+- **Only what changed is marked.** Tokens are words, LaTeX commands, single punctuation marks and
+  whitespace. The common start and end come off before the LCS, so the cap (`MAX_TOKENS`, 400 per
+  side) applies to the changed middle only: a one-word edit in a long paragraph stays one word. Shared
+  runs of at most two characters between two changes (a space, a comma, "of") are folded into them,
+  so a rewritten phrase reads as one removal and one insertion. The hover card ignores whitespace
+  changes (Markdown cannot show them).
+- **Context is clipped** (`clipContext`): a long unchanged stretch keeps about 40 characters next to
+  the change, cut at a word, with "…" for the rest, so a clamped preview always shows the change.
+- **Replaced lines show their changed words** (`pairedChanges`): in a run of removed lines or blocks
+  followed by added ones, the k-th removed and the k-th added are diffed word by word when they share
+  at least 40 % of their characters; otherwise both are shown whole.
+- **Diff text wraps** (`diff-text` in `index.css`: `white-space: pre-wrap; overflow-wrap: anywhere`),
+  never scrolls sideways; on a phone the git diff keeps one line-number column.
+
+Guards: `aTextDiffMarksOnlyWhatChanged.test.ts`, `aDiffWrapsOnANarrowScreen.test.ts`.
+
 ## Zoom and links
 
 **Zoom** (`usePdfZoom.ts`, `zoomAnchor.ts`). Every zoom keeps a place of the document where it is on

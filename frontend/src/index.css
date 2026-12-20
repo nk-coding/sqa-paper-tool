@@ -380,6 +380,14 @@
    halo, changes no radius and moves nothing. The 3 px ring stays with real controls (buttons,
    inputs). A row whose main link sits inside it (`data-row-main`) reads as focused when that
    link is, and the link itself draws nothing. Keys: lib/rowList.ts. */
+/* Diff text (suggestion previews, git history, web link diffs): whitespace kept, and long words, LaTeX
+   commands and URLs wrap anywhere, so a diff never runs off a narrow screen
+   (aDiffWrapsOnANarrowScreen.test.ts). */
+@utility diff-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 @utility row-focus {
     &:focus-visible,
     &:has([data-row-main]:focus-visible) {
