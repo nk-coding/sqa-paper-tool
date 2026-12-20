@@ -2,12 +2,13 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { test, expect, uniq, apiProject, openProject } from "../fixtures";
 
 /**
- * ADR 11 (ADR 5's placement carried over): in the PDF layout the rail's Review panel lists the whole
- * document's items (every file the PDF is built from), grouped by file; items the PDF does not show
- * are pinned as "Not in the PDF", and the scope switch is gone. Opening a row marks its passage without
- * opening the source; *Show in source* opens it beside the PDF. Every listed item's passage is marked
- * faintly in the PDF: hovering it marks the row, clicking it opens the row. A comment on a PDF
- * selection is written in the panel, the layout stays. The editor and the PDF keep their width.
+ * ADR 11 §2a (ADR 5's placement and alignment carried over): in the PDF layout the rail's Review panel
+ * shows the whole document's items (every file the PDF is built from) as cards level with their
+ * passages in the PDF; items the PDF does not show are pinned as "Not in the PDF", and the scope switch
+ * is gone. Opening a card marks its passage without opening the source; *Show in source* opens it
+ * beside the PDF. Every listed item's passage is marked faintly in the PDF: hovering it marks the card,
+ * clicking it opens the card. A comment on a PDF selection is written in a popover, the layout stays.
+ * The editor and the PDF keep their width.
  */
 // Compiles through the dev compiler container (see start-backend.sh); the machine may be busy.
 test.setTimeout(240_000);
@@ -46,33 +47,42 @@ async function openPanel(api: APIRequestContext, page: Page, name: string) {
     await expect(panel(page)).toBeVisible();
 }
 
-test("the PDF layout lists the whole document's review items by file, and pins what the PDF does not show", async ({ api, authedPage: page }) => {
+test("the PDF layout shows the whole document's review items as cards level with the PDF, and pins what the PDF does not show", async ({ api, authedPage: page }) => {
     await openPanel(api, page, "PdfPanel");
     await expect(reviewItem(page).locator("[data-review-count]")).toHaveText("3");
     await expect(panel(page).locator("[data-review-scope]")).toHaveCount(0);
 
-    // Both typeset files' comments as rows in their groups, the notes file's pinned as not in the PDF.
-    await expect(panel(page).locator("[data-review-file] [data-review-item]")).toHaveCount(2, { timeout: 20_000 });
+    // Both typeset files' comments as cards, the notes file's pinned as not in the PDF.
+    const cards = panel(page).locator("[data-review-cards] [data-margin-card]");
+    await expect(cards).toHaveCount(2, { timeout: 20_000 });
     await expect(panel(page).locator("[data-review-pinned]")).toContainText("Not in the PDF (1)");
+    // The first card sits level with its passage in the PDF (the panel is left of the PDF, not beside the line).
+    const quokkas = cards.filter({ hasText: "About: Quokkas are s" });
+    await expect.poll(async () => {
+        const [card, words] = [await quokkas.boundingBox(), await pdfText(page, "Quokkas").boundingBox()];
+        return card && words ? Math.abs(card.y - words.y) : Infinity;
+    }, { timeout: 15_000 }).toBeLessThan(24);
 
     // No column beside the PDF.
     await expect(page.getByTestId("pdf-review-rail")).toHaveCount(0);
 
-    // Opening a row marks the passage in the PDF and keeps the PDF layout (the source stays closed).
-    const row = panel(page).locator("[data-review-item]").filter({ hasText: "About: Wombats produ" });
-    await row.locator("[data-review-row]").click();
+    // Opening a card marks the passage in the PDF and keeps the PDF layout (the source stays closed).
+    const row = cards.filter({ hasText: "About: Wombats produ" });
+    await row.click();
     await expect(row).toHaveAttribute("data-expanded", "true");
     await expect(page.getByTestId("pdf-pane").locator(".pdf-mark:not(.pdf-mark-item)").first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("source-panel")).toHaveAttribute("data-state", "collapsed");
 
-    // Show in source: the file opens beside the PDF; the list stays the document's.
+    // Show in source: the file opens beside the PDF; the panel shows that file's card (This file).
     await row.locator("[data-show-in-source]").click();
     await expect(page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "Both", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("editor-tabs").getByText("chapter.tex")).toBeVisible();
-    await expect(reviewItem(page).locator("[data-review-count]")).toHaveText("3");
+    await expect(panel(page).locator("[data-review-list]")).toHaveAttribute("data-review-mode", "editor");
+    await expect(cards.filter({ hasText: "About: Wombats produ" })).toBeVisible();
+    await expect(reviewItem(page).locator("[data-review-count]")).toHaveText("1"); // the badge counts what the panel shows
 });
 
-test("every listed item's passage is marked faintly in the PDF; hovering it marks the row, clicking it opens the row", async ({ api, authedPage: page }) => {
+test("every listed item's passage is marked faintly in the PDF; hovering it marks the card, clicking it opens the card", async ({ api, authedPage: page }) => {
     await openPanel(api, page, "PdfItemMarks");
     const itemMarks = page.getByTestId("pdf-pane").locator(".pdf-mark-item");
     await expect(itemMarks).toHaveCount(2, { timeout: 20_000 }); // one line each; the notes file is not in the PDF
@@ -80,7 +90,7 @@ test("every listed item's passage is marked faintly in the PDF; hovering it mark
 
     const words = (await pdfText(page, "Wombats").boundingBox())!;
     await page.mouse.move(words.x + 10, words.y + words.height / 2);
-    await expect(item.locator("[data-row]")).toHaveAttribute("data-hovered", "true");
+    await expect(item).toHaveAttribute("data-hovered", "true");
     await expect(page.getByTestId("pdf-pane").locator(".pdf-mark-item[data-hovered]")).toHaveCount(1);
 
     await page.mouse.click(words.x + 10, words.y + words.height / 2);
@@ -88,9 +98,9 @@ test("every listed item's passage is marked faintly in the PDF; hovering it mark
     await expect(page.getByTestId("pdf-pane").locator(".pdf-mark:not(.pdf-mark-item)").first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("source-panel")).toHaveAttribute("data-state", "collapsed");
 
-    // Off the marks: no row is marked.
+    // Off the marks: no card is marked.
     await page.mouse.move(words.x + 10, words.y - 80);
-    await expect(panel(page).locator("[data-row][data-hovered]")).toHaveCount(0);
+    await expect(panel(page).locator("[data-hovered]")).toHaveCount(0);
 });
 
 test("a comment on a PDF selection is written in a popover at the selection, and the layout stays", async ({ api, authedPage: page }) => {

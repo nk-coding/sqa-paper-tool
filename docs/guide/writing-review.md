@@ -24,11 +24,20 @@ collapse button) to close it. Its badge counts what waits for someone: open comm
 suggestions and claims whose review needs work (rejected, changed since the review, text deleted, or
 the checker disagrees). Nothing opens the panel by itself; opening an item does (see *Focus*).
 
-- **Document or this file**: the switch in the panel's header lists the whole document, one group
-  per file in the order the PDF typesets them (files the build does not typeset come after them), or
-  only the file of the active tab. With *Document*, the active file's group opens and comes into view
-  when you switch tabs; click a group's header to fold it. The choice is remembered per project. In
-  the *PDF* layout the panel always lists the whole document.
+- **This file or Document**: the switch in the panel's header shows the items of the active tab's
+  file, or lists the whole document. The choice is remembered per project; a project starts with
+  *This file*.
+- **This file: cards beside their lines**: each item is a card level with its line in the editor, as
+  in a margin, only on the left. The cards scroll with the editor (scrolling over them scrolls the
+  editor too); where items are close together, the cards stack downward with a thin line to their
+  place. Click a card to open it: it expands where it is, and the others make room.
+- **The PDF layout: cards beside the PDF**: with only the PDF shown, the cards of the whole document
+  sit level with their passages in the PDF and follow its zoom and scrolling. Items the PDF does not
+  show are listed at the top (*Not in the PDF*). With the PDF in its own window, the panel lists the
+  document as rows instead.
+- **Document: rows by file**: one group per file in the order the PDF typesets them (files the build
+  does not typeset come after them). The active file's group opens and comes into view when you switch
+  tabs; click a group's header to fold it.
 - **Rows**: each item is one row in the order of the text: its kind, author or review state, when,
   the quoted passage and the first words of the comment or the suggested text. Pointing at a row
   shows its quick actions at the row's end: resolve a comment, accept or reject a suggestion (as far
@@ -41,9 +50,9 @@ the checker disagrees). Nothing opens the panel by itself; opening an item does 
 - **Focus from the text**: a plain click in highlighted text only places the cursor, so you can
   edit there without anything opening. To open an item, Ctrl+click (Cmd+click on a Mac) its
   highlight, click its dot in the gutter, or use *Show in the Review panel* in its hover card: the
-  side panel switches to Review and the item's row opens and scrolls into view (with *This file*, an
-  item of another file switches the list to *Document*). While the panel is open, the row of the item
-  the cursor is in is marked, but it does not open and nothing moves.
+  side panel switches to Review and the item's card or row opens and comes into view (with *This
+  file*, an item of another file, such as one clicked in the PDF, opens that file). While the panel is
+  open, the item the cursor is in is marked, but it does not open and nothing moves.
 - **Hover**: with the panel closed, rest the mouse on a comment or a suggestion to read it in a small
   card: author, date and text (the first comment and the latest replies), or for a suggestion what it
   would change and why. Its links show it in the panel, resolve the comment or accept / reject the

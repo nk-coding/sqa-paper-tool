@@ -1,10 +1,12 @@
 # ADR 11: Review in a side panel of the project rail
 
-Status: accepted (2026-12-20); built the same day (all three phases). The choices under "Decided by the user" were
-made that day, in answer to "comments in the middle are annoying; put them in the left side panel,
-similar to Overleaf", and the user accepted the record with the defaults of its open points. This
-record replaces ADR 5's aligned rail (§1, §2, §5 there) and its "Not on the left" (ADR 5, decided 2);
-ADR 5's whole-document listing, item placement and PDF marks carry over (§3 here). Where the code
+Status: accepted (2026-12-20); built the same day (all three phases); amended the same night (§2a,
+built: aligned cards in *This file* and in the *PDF* layout). The choices under "Decided by the user"
+were made that day, in answer to "comments in the middle are annoying; put them in the left side
+panel, similar to Overleaf", and the user accepted the record with the defaults of its open points.
+This record replaces ADR 5's rail column (§5 there) and its "Not on the left" (ADR 5, decided 2);
+ADR 5's whole-document listing, item placement, PDF marks and, since the amendment, its PDF alignment
+(§1, §2 there) carry over (§2a, §3 here). Where the code
 lives and how it works: docs/develop/architecture.md, "Review panel"; user guide:
 docs/guide/writing-review.md.
 
@@ -51,6 +53,19 @@ you act on it. A side panel replaces the file tree only while it is chosen, as S
    anything.
 7. **ADR first**, then build (as for ADR 5, 9 and 10).
 
+### Amendment (decided by the user, 2026-12-20)
+
+After using the list, the user asked that "even in the left panel the comments should still be at
+their appropriate positions like it was before", "of course only feasible for the current file mode",
+and "for pdf mode only when the pdf is the only open thing". Asked about the open points, the user chose:
+
+8. ***This file* shows cards level with their lines** in the editor, the old margin cards (folded
+   cards, stacking downward, the focused one expanded on its line), now in the side panel.
+   *Document* stays the list of rows by file. This replaces "not aligned to lines" in 1 for *This file*.
+9. **The *PDF* layout** (the PDF the only pane) **shows cards level with the PDF**, as ADR 5's rail did.
+   *Both* aligns to the editor (with *This file*), never to the PDF.
+10. ***This file* is the default scope** and comes first in the toggle.
+
 ## Decision
 
 ### 1. The Review section
@@ -71,7 +86,7 @@ says there is something to see.
 ### 2. The list
 
 **Header** (a `--panel-header` band, one line at any width, `BarItem`/`BarAction`, "Bars fit"):
-*Document | This file* (`Segmented`, hidden in the *PDF* layout), the kind filter chips (folding into
+*This file | Document* (`Segmented`, hidden in the *PDF* layout), the kind filter chips (folding into
 one menu when narrow, as `MarginFilterBar` does now), the validation-group filter, previous/next, and
 the review-all menu (accept or reject all, per file; with *Document*, in each file group's header).
 
@@ -85,7 +100,8 @@ by path), then by offset. This is the order of `reviewList.ts`, which the phone'
 uses, so both shells share it.
 
 **Groups**: with *Document*, one collapsible group per file (its path and count). The active file's
-group is expanded and scrolled to when the active tab changes. With *This file*, there are no groups.
+group is expanded and scrolled to when the active tab changes. *This file* and the *PDF* layout show
+cards instead of rows (§2a).
 A pinned group at the top collects what has no place: orphaned items, and, in the *PDF* layout, items
 the PDF does not show (ADR 5 §2.3, carried over).
 
@@ -93,12 +109,28 @@ the PDF does not show (ADR 5 §2.3, carried over).
 `ReattachForm`). These are the same components the phone's `ReviewItemSheet` uses, so a feature lands in
 all three places. Only one row is expanded at a time. Escape or a click on the empty list folds it.
 
+### 2a. Cards level with their passages (amendment)
+
+`reviewMode(scope, pdfLayout, pdfHere)` (lib/annotations/reviewPanel.ts) picks how the panel shows its
+items: `editor` (*This file* in *Source* or *Both*), `pdf` (the *PDF* layout with the PDF in this tab),
+or `list` (*Document*, and the *PDF* layout while the PDF is in its own window: nothing to line up with).
+`AlignedCards` draws the cards for both aligned modes with the old margin's layout code
+(`marginLayout.ts`: stacking, the focused card on its line; `marginWindow.ts`: only the cards near the
+view are rendered; `useCardHeights`) and its geometry (`margin/geometry.ts`: the editor's line tops
+through `useMarginGeometry`, or the PDF's places at its zoom through `usePdfGeometry`, which the PDF pane
+hands over as `pdfRail`). Positions are measured on screen (the editor's or the PDF scroller's rect
+against the cards' box), so the cards line up although the panel sits left of the editor, below its
+own header. A card is the item body the rows expand into (`ReviewItemBody`, folded until focused).
+The pinned group (orphaned items; in *PDF* also items the PDF does not show) stays rows, above the
+cards. A wheel over the cards scrolls the editor or the PDF. Drafts are unchanged: comments and
+suggested edits in the popover (§4), claims and needs-evidence marks at the top of the panel.
+
 ### 3. Between the list, the editor and the PDF
 
 | Action | Effect |
 |---|---|
 | Click a row | Focus and expand it. Reveal its passage: in *Source*/*Both* the file opens (or its tab activates) and the editor scrolls to the range. In *PDF* the PDF scrolls to the item's position (ADR 5 §2.1). Keyboard focus stays in the list. |
-| Ctrl/Cmd+click a highlight, click its gutter dot or review mark, or the hover card's link | The side panel switches to Review (opening it if needed), and the row is focused, expanded and scrolled into view. In *This file* scope a row of another file switches the scope to *Document*. |
+| Ctrl/Cmd+click a highlight, click its gutter dot or review mark, or the hover card's link | The side panel switches to Review (opening it if needed), and the row is focused, expanded and scrolled into view. In *This file*, an item of another file opens that file beside the editor (its card then sits at its line). |
 | Plain click or cursor movement in the text | Places the cursor only. With the panel open, the row under the cursor gets the hover ring (`caretItem`). |
 | Hover a highlight or a PDF item mark | Panel closed: the hover card (as now). Panel open: the row gets the hover ring (`hoveredItem`). |
 | Click a PDF item mark | As Ctrl/Cmd+click on a highlight. The faint marks over every listed item (ADR 5 §6.1) are drawn while the panel is open, in every layout. |
@@ -126,6 +158,7 @@ list, with the evidence picker (`ClaimDraft`, `NeedsEvidenceDraft`).
 - The geometry and layout of aligned cards: `useMarginGeometry`, `margin/geometry.ts`, `marginLayout.ts`,
   `marginWindow.ts`, `useCardHeights`, and the PDF geometry of ADR 5 §1. The list renders rows. A
   virtual list is only needed beyond a few hundred rows, and the expanded row is one element.
+  (Removed in phase 3, restored by the amendment for §2a; their guards came back with them.)
 - `ReviewToggle` in the top bar. Its count moves to the rail badge.
 - The guards of the aligned layout (cards level with their line, stacking, banding, heights kept
   apart, the PDF rail following zoom). They are replaced by the guards below, in the same commits.
@@ -154,6 +187,8 @@ rights decide what a row offers, and nothing names an item they cannot already s
 2. Popover drafts for *Comment* and *Suggest edit*, from the editor and from the PDF (§4). **Built
    2026-12-20.**
 3. Remove the aligned-layout code and its guards that phase 1 left unused (§5). **Built 2026-12-20.**
+4. Amendment: cards level with their passages in *This file* and the *PDF* layout (§2a), *This file*
+   the default. **Built 2026-12-20.**
 
 ## Guards (tests named as sentences)
 
@@ -165,11 +200,13 @@ rights decide what a row offers, and nothing names an item they cannot already s
 - The editor and the PDF keep their full width while review items are listed.
 - A comment from a selection is written in a popover, and the side panel stays as it was.
 - A plain click in a highlight only places the caret (built, §6).
+- In *This file* the cards line up with their lines, in the *PDF* layout with the PDF; *Document* lists rows.
 
 ## Open points
 
 Accepted with the defaults (2026-12-20): the Review item sits **after Search**; the badge is a
-**count**; the scope starts at ***Document*** and is remembered per project.
+**count**; the scope starts at ***Document*** and is remembered per project. The amendment changed
+the start to ***This file*** (decided 10).
 
 Still open: a **keyboard shortcut** that toggles the Review panel. Ctrl+Shift+M is taken on macOS
 (Monaco's tab-focus mode); none is bound yet.

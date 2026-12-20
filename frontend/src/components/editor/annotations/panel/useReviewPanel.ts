@@ -1,7 +1,7 @@
 /**
  * What the Review panel (ADR 11) lists and how it follows the rest of the project: the scope
- * (*Document* grouped by file, or *This file*; the *PDF* layout always the document), the rows in
- * reading order, the pinned group (orphaned items; in the *PDF* layout also items the PDF does not
+ * (*This file* or *Document*; the *PDF* layout always the document), the mode (cards level with the
+ * editor or the PDF, or rows by file: `reviewMode`), the items in reading order, the pinned group (orphaned items; in the *PDF* layout also items the PDF does not
  * show), the chip counts, previous / next, and the watchers that keep the focused row open, listed
  * and in view (a Ctrl/Cmd+clicked highlight, a PDF mark, a deep link).
  */
@@ -9,7 +9,8 @@ import { computed, nextTick, reactive, watch, type Ref } from "vue";
 import { countsFor, documentCounts, reviewMargin } from "@/lib/annotations/margin";
 import { documentEntries, marginEntries, type MarginEntry } from "@/lib/annotations/marginEntries";
 import { navPosition, stepEntry } from "@/lib/annotations/marginNav";
-import { bindReviewScope, effectiveScope, groupByFile, inReadingOrder, pdfShows, reviewScope, setReviewScope } from "@/lib/annotations/reviewPanel";
+import { bindReviewScope, effectiveScope, groupByFile, inReadingOrder, pdfShows, reviewMode, reviewScope } from "@/lib/annotations/reviewPanel";
+import { pdfRail } from "../margin/geometry";
 import type { EditorSession } from "../../shell/session";
 import type { useAnnotations } from "../useAnnotations";
 import { useFileRanks } from "./useFileRanks";
@@ -23,6 +24,7 @@ export function useReviewPanel(a: Annotations, session: EditorSession, list: Ref
     const ranks = useFileRanks(session);
     const pdfLayout = computed(() => session.shownLayout.value === "pdf");
     const scope = computed(() => effectiveScope(reviewScope.scope, pdfLayout.value));
+    const mode = computed(() => reviewMode(reviewScope.scope, pdfLayout.value, !!pdfRail.value));
     const activeFile = computed(() => ctx.activeFileId.value);
 
     const listed = computed(() => (scope.value === "file"
@@ -39,7 +41,7 @@ export function useReviewPanel(a: Annotations, session: EditorSession, list: Ref
             notInPdf: inReadingOrder(placed.filter((e) => !inPdf(e)), a.pathOf, undefined, ranks.value),
         };
     });
-    const groups = computed(() => (scope.value === "document" ? groupByFile(sorted.value.rows, a.pathOf) : null));
+    const groups = computed(() => (mode.value === "list" ? groupByFile(sorted.value.rows, a.pathOf) : null));
     const counts = computed(() => (scope.value === "file"
         ? countsFor(store, activeFile.value, reviewMargin.group)
         : documentCounts(store, reviewMargin.group)));
@@ -71,23 +73,30 @@ export function useReviewPanel(a: Annotations, session: EditorSession, list: Ref
     }
     const findEntry = (id: string) => [...sorted.value.rows, ...sorted.value.orphaned, ...sorted.value.notInPdf].find((e) => e.key === id);
 
-    /** An item got focus anywhere: listed (its kind shown, no group filter hiding it, its file in scope), open, in view. */
+    /** An item got focus anywhere: listed (its kind shown, no group filter hiding it), open, in view.
+     *  Beside the editor, an item of another file (a PDF mark, the Claims area) opens its file there. */
     watch(() => store.focus, (f) => {
         if (!f) return;
         reviewMargin.reveal(f.kind);
         const item = [...store.threads, ...store.claims, ...store.suggestions].find((x) => x.id === f.id);
         if (reviewMargin.group && !findEntry(f.id)) reviewMargin.group = null;
-        if (item && reviewMargin.open && scope.value === "file" && item.anchor.file_id !== activeFile.value) setReviewScope("document");
         folded.delete(item?.anchor.file_id ?? null);
+        if (mode.value !== "list") return void (item && openElsewhere(f.kind, item));
         scrollTo(`[data-review-item="${CSS.escape(f.id)}"]`, "nearest");
     });
+    function openElsewhere(kind: MarginEntry["kind"], item: MarginEntry["item"]) {
+        if (mode.value !== "editor" || !reviewMargin.open || !item.anchor.file_id) return;
+        void nextTick(() => {
+            if (store.focus?.id === item.id && item.anchor.file_id !== activeFile.value) a.reveal(kind, item.id, item.anchor, { keepFocus: true });
+        });
+    }
     /** Another tab became active: its group opens and comes into view (unless the focused item is there). */
     watch(activeFile, (id) => {
-        if (scope.value !== "document" || !reviewMargin.open) return;
+        if (mode.value !== "list" || !reviewMargin.open) return;
         folded.delete(id);
         const focused = store.focus ? findEntry(store.focus.id) : null;
         if (focused?.item.anchor.file_id !== id && id) scrollTo(`[data-review-group="${CSS.escape(id)}"]`, "start");
     });
 
-    return { scope, pdfLayout, activeFile, sorted, groups, counts, resolved, position, empty, folded, open, step };
+    return { scope, mode, pdfLayout, activeFile, sorted, groups, counts, resolved, position, empty, folded, open, reveal, step };
 }

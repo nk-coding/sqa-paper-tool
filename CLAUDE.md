@@ -128,7 +128,8 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   side panel; clicking the active item toggles it (VS Code). Share-link guests (`/s/:token`) get
   the same shell with a reduced rail; no rail on `/login`. Comments, claims and suggestions are the
   rail's **Review** panel (after Search, a count badge; ADR 11), not a column beside the editor or
-  the PDF. Pages keep a slim header.
+  the PDF; in *This file* and the *PDF* layout its cards sit level with their passages, *Document*
+  lists rows by file. Pages keep a slim header.
   The logo is drawn only by `AppLogo`.
 - **No product name in the UI** (2026-12-11): the mark alone (teal #14b8a6 → blue #3b6cf6
   squircle, LaTeX braces around an anchored point) in rail, login, favicon; tab titles are the

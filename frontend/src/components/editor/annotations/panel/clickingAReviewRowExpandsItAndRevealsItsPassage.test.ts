@@ -9,7 +9,7 @@ describe("clicking a review row expands it and reveals its passage in the editor
     const entry = (f: ReturnType<typeof fakeReviewPanel>, key: string) => f.panel.sorted.value.rows.find((e) => e.key === key)!;
 
     it("opens the file at the passage in the source layouts, keeping the keyboard in the list", () => {
-        const f = fakeReviewPanel({ layout: "both" });
+        const f = fakeReviewPanel({ layout: "both", scope: "document" });
         stop = f.stop;
         f.panel.open(entry(f, "t-intro"));
         expect(f.a.reveal).toHaveBeenCalledWith("thread", "t-intro", expect.objectContaining({ file_id: "intro" }), { keepFocus: true });

@@ -81,7 +81,7 @@ test("a 400-page PDF mounts only the pages near the view, from the first page to
     await expect(column.locator("[data-page='1'][data-page-placeholder]")).toHaveCount(1);
 });
 
-test("the Review panel renders one compact row per item, and the queue the rows in view; the mark of a later page is scrolled to", async ({ api, authedPage: page }) => {
+test("the Review panel renders only the cards near the view, one compact row per item with Document, and the queue the rows in view; the mark of a later page is scrolled to", async ({ api, authedPage: page }) => {
     // 120 sentences, ten per page: comments on all, claims on the first 80.
     const lines = Array.from({ length: 120 }, (_, n) => `Sentence ${n} says something about wombats.${n % 10 === 9 ? "\n\\clearpage" : "\n"}`);
     const body = lines.join("\n");
@@ -93,6 +93,12 @@ test("the Review panel renders one compact row per item, and the queue the rows 
 
     await openProject(page, id, "Sentence 0 says");
     await page.getByTestId("project-rail").locator('[data-section="review"]').click();
+    // This file: cards level with their lines, only those within a screen of the view in the DOM.
+    const cards = page.locator("[data-review-panel] [data-margin-card]");
+    await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+    expect(await cards.count()).toBeLessThan(60);
+    // Document: rows.
+    await page.locator("[data-review-scope]").getByRole("radio", { name: "Document" }).click();
     const reviewRows = page.locator("[data-review-panel] [data-review-item]");
     await expect(reviewRows).toHaveCount(120, { timeout: 30_000 }); // the comments (claims are filtered out by default)
     // Rows, not cards: a bounded number of elements per row, no card body but the open one.

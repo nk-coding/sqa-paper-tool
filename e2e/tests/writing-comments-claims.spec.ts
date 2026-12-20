@@ -18,7 +18,7 @@ const panel = (page: Page) => page.locator("[data-review-panel]");
 const railItem = (page: Page) => page.locator('[data-testid="project-rail"] [data-section="review"]');
 const count = (page: Page) => railItem(page).locator("[data-review-count]");
 
-test("comments and claims live in the rail's Review panel, which nothing opens by itself", async ({ api, browser, authedPage: page }) => {
+test("comments and claims live in the rail's Review panel, level with their lines, and nothing opens it by itself", async ({ api, browser, authedPage: page }) => {
     test.slow(); // three page loads (owner, second browser, reload): longer than one default budget
     const { id } = await apiProject(api, uniq("Annotations"), { "main.tex": MAIN });
     await openProject(page, id, COMMENTED);
@@ -41,7 +41,14 @@ test("comments and claims live in the rail's Review panel, which nothing opens b
     // The rail item opens the panel, and the new thread is listed there.
     await railItem(page).click();
     await expect(railItem(page)).toHaveAttribute("aria-current", "page");
-    await expect(panel(page).locator("[data-review-item]", { hasText: "Are they, though?" })).toBeVisible();
+    const card = panel(page).locator("[data-margin-card]", { hasText: "Are they, though?" });
+    await expect(card).toBeVisible();
+    // This file: the card sits level with its line in the editor, although the panel is on the left.
+    const line = page.locator(".view-line", { hasText: COMMENTED }).first();
+    await expect.poll(async () => {
+        const [c, l] = [await card.boundingBox(), await line.boundingBox()];
+        return c && l ? Math.abs(c.y - l.y) : Infinity;
+    }, { timeout: 10_000 }).toBeLessThan(24);
 
     // Typing before the passage moves the anchor along, live and on the server. (A click below
     // first: the selection menu still covers the line above the selection.)

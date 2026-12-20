@@ -3,7 +3,8 @@
  * reloads the list it changed. Owner: R5.
  */
 import { groupSuggestions } from "@/lib/annotations/display";
-import type { Suggestion, Thread } from "@/lib/annotations/types";
+import type { MarginEntry } from "@/lib/annotations/marginEntries";
+import type { Claim, Suggestion, Thread } from "@/lib/annotations/types";
 import type { useAnnotations } from "../useAnnotations";
 
 type Annotations = ReturnType<typeof useAnnotations>;
@@ -40,4 +41,11 @@ export function suggestionHandlers(a: Annotations, s: Suggestion) {
                 for (const x of groupOf(a.store.pending, s)) if (!(await a.store.decide(x.id, "accept"))) break;
             }),
     };
+}
+
+/** The handlers of an entry's card, whatever its kind. */
+export function entryHandlers(a: Annotations, claims: { handlers: (c: Claim) => Record<string, (...args: never[]) => unknown> }, e: MarginEntry) {
+    if (e.kind === "thread") return threadHandlers(a, e.item);
+    if (e.kind === "suggestion") return suggestionHandlers(a, e.item);
+    return claims.handlers(e.item);
 }

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { effectiveScope, reviewScope, setReviewScope, SCOPE_KEY_PREFIX } from "@/lib/annotations/reviewPanel";
+import { bindReviewScope, effectiveScope, reviewScope, setReviewScope, SCOPE_KEY_PREFIX } from "@/lib/annotations/reviewPanel";
 import panel from "./ReviewPanel.vue?raw";
 import { fakeReviewPanel } from "./fakeReviewPanel";
 
-/** ADR 11 §3 (decided 3): *Document | This file* in Source and Both; the PDF layout lists the whole document. */
+/** ADR 11 §3 (decided 3), §2a: *This file | Document* in Source and Both, *This file* first; the PDF layout shows the whole document. */
 describe("the scope toggle shows only in the source layouts, and the PDF layout always lists the whole document", () => {
     let stop = () => {};
     afterEach(() => stop());
@@ -12,6 +12,14 @@ describe("the scope toggle shows only in the source layouts, and the PDF layout 
         const at = panel.indexOf("data-review-scope");
         const item = panel.slice(panel.lastIndexOf("<BarItem", at), at);
         expect(item).toContain(`v-if="!p.pdfLayout.value"`);
+    });
+
+    it("starts at This file in a project that has not chosen, and offers it first", () => {
+        localStorage.clear();
+        reviewScope.projectId = null;
+        bindReviewScope("fresh");
+        expect(reviewScope.scope).toBe("file");
+        expect(panel.indexOf(`value: "file"`)).toBeLessThan(panel.indexOf(`value: "document"`));
     });
 
     it("lists only the active file with This file, without groups, and remembers the choice per project", () => {

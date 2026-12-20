@@ -11,7 +11,7 @@ describe("the Review panel lists the document's items by file in reading order",
     afterEach(() => stop());
 
     it("groups the document's rows by file, in reading order, and pins the orphaned ones", () => {
-        const f = fakeReviewPanel();
+        const f = fakeReviewPanel({ scope: "document" });
         stop = f.stop;
         expect(f.panel.groups.value?.map((g) => [g.path, g.entries.map((e) => e.key)])).toEqual([
             ["chapters/intro.tex", ["t-intro"]],
@@ -34,7 +34,7 @@ describe("the Review panel lists the document's items by file in reading order",
     });
 
     it("opens the active file's group again when its tab becomes active", async () => {
-        const f = fakeReviewPanel({ active: "main" });
+        const f = fakeReviewPanel({ active: "main", scope: "document" });
         stop = f.stop;
         const { reviewMargin } = await import("@/lib/annotations/margin");
         reviewMargin.open = true;

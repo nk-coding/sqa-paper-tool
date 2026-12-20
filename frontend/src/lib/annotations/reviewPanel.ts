@@ -2,8 +2,10 @@
  * The Review panel of the project rail (ADR 11): what it lists, in which order, grouped how, and what
  * its rail badge counts. Pure apart from the remembered scope. Owner: R5.
  *
- * - **Scope**: *Document* (every file's items, grouped by file) or *This file* (the active file's,
- *   no groups), remembered per project; the *PDF* layout always lists the document.
+ * - **Scope**: *This file* (the active file's items as cards level with their lines, ADR 11 §2a) or
+ *   *Document* (every file's items as rows, grouped by file), remembered per project, *This file*
+ *   when none. The *PDF* layout has no scope: its cards line up with the PDF (the whole document),
+ *   or, while the PDF is in its own window, the document is listed (`reviewMode`).
  * - **Reading order** (shared with the phone's Review tab, `mobile/review/reviewList.ts`): by file in
  *   the order the build typesets them (`fileRanks`, from the build's positions), files it does not
  *   typeset after them by path, then by place in the file; items whose passage is gone come last in
@@ -34,14 +36,14 @@ function storage(): Storage | null {
 /** The panel's scope, per project. */
 export const reviewScope = reactive({
     projectId: null as string | null,
-    scope: "document" as ReviewScope,
+    scope: "file" as ReviewScope,
 });
 
-/** Use the scope remembered for this project (*Document* when none). Idempotent. */
+/** Use the scope remembered for this project (*This file* when none). Idempotent. */
 export function bindReviewScope(projectId: string): void {
     if (reviewScope.projectId === projectId) return;
     reviewScope.projectId = projectId;
-    reviewScope.scope = storage()?.getItem(SCOPE_KEY_PREFIX + projectId) === "file" ? "file" : "document";
+    reviewScope.scope = storage()?.getItem(SCOPE_KEY_PREFIX + projectId) === "document" ? "document" : "file";
 }
 
 export function setReviewScope(scope: ReviewScope): void {
@@ -49,9 +51,19 @@ export function setReviewScope(scope: ReviewScope): void {
     if (reviewScope.projectId) storage()?.setItem(SCOPE_KEY_PREFIX + reviewScope.projectId, scope);
 }
 
-/** The scope that applies: the *PDF* layout always lists the whole document. */
+/** The scope that applies: the *PDF* layout always shows the whole document. */
 export function effectiveScope(scope: ReviewScope, pdfLayout: boolean): ReviewScope {
     return pdfLayout ? "document" : scope;
+}
+
+/**
+ * How the panel shows its items: cards level with the active file's lines (*This file* beside the
+ * editor), cards level with the PDF (the *PDF* layout, the PDF shown here), or rows by file.
+ */
+export type ReviewMode = "editor" | "pdf" | "list";
+export function reviewMode(scope: ReviewScope, pdfLayout: boolean, pdfHere: boolean): ReviewMode {
+    if (pdfLayout) return pdfHere ? "pdf" : "list";
+    return scope === "file" ? "editor" : "list";
 }
 
 /**

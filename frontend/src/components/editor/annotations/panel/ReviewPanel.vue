@@ -1,15 +1,19 @@
 <script setup lang="ts">
 /**
- * The Review panel of the project rail (ADR 11): the manuscript's comments, claims and suggestions as
- * a list of rows in reading order, beside the editor and the PDF instead of between them.
+ * The Review panel of the project rail (ADR 11): the manuscript's comments, claims and suggestions,
+ * beside the editor and the PDF instead of between them. *This file* shows the active file's items as
+ * cards level with their lines in the editor (AlignedCards, §2a); the *PDF* layout shows the
+ * document's as cards level with the PDF; *Document* lists every file's as rows in reading order,
+ * grouped by file (and so does the *PDF* layout while the PDF is in its own window).
  *
- * Header: the panel band (title, *Document | This file* in the source layouts, collapse), then the
+ * Header: the panel band (title, *This file | Document* in the source layouts, collapse), then the
  * kind chips with previous / next and resolved on/off (MarginFilterBar; the review-all menu there in
  * *This file*), then the validation-group filter. Body: a claim or needs-evidence draft being written
- * (comments and suggestions are written in a popover at the selection, DraftPopover), the pinned group (orphaned items; in the *PDF* layout also items the PDF does not show),
- * then the rows, grouped by file with *Document*. The focused row expands into its card; Escape or a
- * click on the empty list folds it. Rows follow the list rules (lib/rowList.ts). A claim's row takes
- * paper items and source spans dragged from the literature as evidence.
+ * (comments and suggestions are written in a popover at the selection, DraftPopover), the pinned
+ * group as rows (orphaned items; in the *PDF* layout also items the PDF does not show), then the cards
+ * or the rows. The focused row expands into its card; Escape or a click on the empty list folds it.
+ * Rows follow the list rules (lib/rowList.ts). A claim's row or card takes paper items and source spans
+ * dragged from the literature as evidence.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -17,6 +21,7 @@ import { BarItem } from "@/components/layout/bar";
 import ReviewAllMenu from "@/components/editor/trackChanges/ReviewAllMenu.vue";
 import { useValidationGroups } from "@/components/verify/groups/useValidationGroups";
 import { reviewScope, setReviewScope, type ReviewScope } from "@/lib/annotations/reviewPanel";
+import { pdfRail } from "../margin/geometry";
 import { useRowListKeys } from "@/lib/rowList";
 import PanelHeader from "../../shell/PanelHeader.vue";
 import Segmented from "../../shell/Segmented.vue";
@@ -28,6 +33,7 @@ import MarginGroupFilter from "../margin/MarginGroupFilter.vue";
 import { useEvidenceCardDrop } from "../margin/useEvidenceCardDrop";
 import ReattachForm from "../parts/ReattachForm.vue";
 import { useAnnotations } from "../useAnnotations";
+import AlignedCards from "./AlignedCards.vue";
 import ReviewGroupHeader from "./ReviewGroupHeader.vue";
 import ReviewPanelItem from "./ReviewPanelItem.vue";
 import { useReviewPanel } from "./useReviewPanel";
@@ -44,9 +50,19 @@ useRowListKeys(list);
 const p = useReviewPanel(a, session, list);
 
 const scopeOptions = computed(() => [
-    { value: "document" as const, label: t("annotations.panel.document") },
     { value: "file" as const, label: t("annotations.panel.file") },
+    { value: "document" as const, label: t("annotations.panel.document") },
 ]);
+const aligned = computed(() => p.mode.value !== "list");
+/** A new PDF pane (another rail) gets new cards: they hold the rail they were made with. */
+const rails = new WeakMap<object, number>();
+let railCount = 0;
+const cardsKey = computed(() => {
+    const rail = pdfRail.value;
+    if (p.mode.value !== "pdf" || !rail) return p.mode.value;
+    if (!rails.has(rail)) rails.set(rail, ++railCount);
+    return `pdf-${rails.get(rail)}`;
+});
 const scope = computed<ReviewScope>({ get: () => reviewScope.scope, set: setReviewScope });
 const listed = (key: string) => [...p.sorted.value.rows, ...p.sorted.value.orphaned, ...p.sorted.value.notInPdf].some((e) => e.key === key);
 /** Re-attaching an item that has no row here (another file in *This file*, a filtered kind): on top. */
@@ -101,18 +117,38 @@ function onKeydown(e: KeyboardEvent) {
         <div v-if="reattachPinned && store.reattaching" class="shrink-0 border-b border-border p-2.5">
             <ReattachForm :target="store.reattaching" :picked="store.picked" :busy="busy === 'reattach'" @confirm="confirmReattach" @cancel="store.cancelReattach()" />
         </div>
-        <div ref="list" class="min-h-0 flex-1 overflow-y-auto" data-review-list @click.self="store.clearFocus()" @keydown="onKeydown">
+        <div
+            ref="list"
+            class="min-h-0 flex-1"
+            :class="aligned ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'"
+            data-review-list
+            :data-review-mode="p.mode.value"
+            @click.self="store.clearFocus()"
+            @keydown="onKeydown"
+        >
             <p v-if="p.scope.value === 'file' && !p.activeFile.value" class="p-4 text-xs text-muted-foreground">{{ t("annotations.margin.noFile") }}</p>
             <p v-else-if="p.empty.value" class="p-4 text-xs text-muted-foreground" data-review-empty>
                 {{ rights.comment ? t("annotations.panel.emptyHint") : t("annotations.panel.empty") }}
             </p>
-            <section v-if="pinned.length" data-review-pinned>
+            <section v-if="pinned.length" :class="aligned && 'max-h-1/3 shrink-0 overflow-y-auto border-b border-border'" data-review-pinned>
                 <ReviewGroupHeader :label="pinnedLabel" :open="!p.folded.has(PINNED)" @toggle="toggle(PINNED)" />
                 <template v-if="!p.folded.has(PINNED)">
                     <ReviewPanelItem v-for="e in pinned" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" :drop="cardDrop" :in-group="false" :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
                 </template>
             </section>
-            <template v-if="p.groups.value">
+            <AlignedCards
+                v-if="aligned && (p.mode.value === 'pdf' || p.activeFile.value)"
+                :key="cardsKey"
+                :entries="p.sorted.value.rows"
+                :file-id="p.mode.value === 'editor' ? p.activeFile.value : null"
+                :pdf="p.mode.value === 'pdf' ? pdfRail : null"
+                :a="a"
+                :claim-actions="claimActions"
+                :drop="cardDrop"
+                @open="p.reveal"
+            />
+            <template v-else-if="aligned" />
+            <template v-else-if="p.groups.value">
                 <section v-for="g in p.groups.value" :key="g.fileId ?? ''" :data-review-file="g.fileId">
                     <ReviewGroupHeader
                         :label="g.path"

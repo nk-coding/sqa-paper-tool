@@ -501,17 +501,19 @@ or as soon as the reader scrolls. Later marks in the open document scroll there 
 
 **Review panel** (ADR 11; `annotations/panel/`, `lib/annotations/reviewPanel.ts`). Comments, claims
 and suggestions are a side panel of the project rail (section `review`, after Search), not a column
-between the editor and the PDF: the editor and the PDF keep their width, and the list renders rows,
-not cards aligned to lines. `reviewMargin.open` means "the Review panel is the side panel on screen":
+between the editor and the PDF: the editor and the PDF keep their width. `reviewMargin.open` means "the Review panel is the side panel on screen":
 the workbench sets it from the route's section and the side panel's state, and registers an opener
 (`reviewMargin.attach`) through which `setOpen` goes, so a Ctrl/Cmd+click on a highlight, a PDF mark,
 a draft or a deep link switches the side panel to Review (`router.push(to("review"))`). Nothing opens
-it by itself. `useReviewPanel` derives the rows: the scope (*Document* grouped by file, *This file*;
-the *PDF* layout always the document), the reading order shared with the phone's Review tab
+it by itself. `useReviewPanel` derives the items: the scope (*This file*, the default, or *Document*;
+the *PDF* layout always the document), the mode (`reviewMode`: cards level with the editor in *This
+file*, with the PDF in the *PDF* layout while the PDF is in this tab, rows by file otherwise), the
+reading order shared with the phone's Review tab
 (`inReadingOrder`: files in the order the shown build typesets them, `fileRanks` from its positions
 via `useFileRanks`, then by path; then by offset), the pinned group (orphans; in the *PDF* layout the
 items the PDF does not place, from `pdfShows`, which the PDF pane fills), and watchers that keep the
-focused row listed, open and in view. A row click focuses the item and, in the source layouts,
+focused row listed, open and in view (in *This file*, an item of another file focused from elsewhere
+opens its file). A row click focuses the item and, in the source layouts,
 opens its file at the passage with `openFile(…, { keepFocus: true })` (`applyReveal` selects without
 focusing the editor); in the *PDF* layout the focus alone moves the PDF (the review mark). The
 expanded row is `ReviewItemBody`, which the phone's item sheet uses too. The rail badge
@@ -522,6 +524,22 @@ suggestions and claims whose review needs work. Guards: `theProjectRailHasARevie
 `ctrlClickingAHighlightSwitchesTheSidePanelToReview.test.ts`,
 `theEditorAndThePdfKeepTheirFullWidthWhileReviewItemsAreListed.test.ts`,
 `theReviewPanelOpensThroughTheShellAndNeverByItself.test.ts`.
+
+**Aligned cards** (ADR 11 §2a, ADR 5 §1). `AlignedCards` draws the cards of both aligned modes: the
+layout (`marginLayout.ts`: each card at its line, overlapping ones stacked downward with a connector,
+the focused one expanded on its line), the band (`marginWindow.ts`: only cards within a screen of the
+view are in the DOM, plus the focused one, the one being re-attached and a drop target), measured
+heights (`useCardHeights`, folded and expanded apart) and a geometry (`margin/geometry.ts`):
+`editorGeometry` over `useMarginGeometry` (the active file's Monaco line tops, its scroll and layout
+events) or `usePdfGeometry` over `pdfRail`, which the PDF pane sets while it shows the PDF (the
+viewer's page tops and zoom, `places` by item key). The geometry's `offset` is measured from screen
+rects (the editor's DOM node or the PDF scroller against the cards' box), so the cards line up from
+the side panel on the left, below its header and the pinned rows. A card is `ReviewItemBody` with
+`expanded` while focused. Guards: `inThisFileTheReviewCardsLineUpWithTheirPassages.test.ts`,
+`marginCardsStackBelowOverlapsAndFocusSitsOnItsLine.test.ts`,
+`marginCardsOutsideTheBandAreNotRenderedButTheFocusedOneIs.test.ts`,
+`aCardKeepsItsFoldedAndExpandedHeightsApartWhenFocusMoves.test.ts`,
+`aPdfRailCardFollowsItsPlaceThroughZoomAndWalksInPdfOrder.test.ts`.
 
 **Drafts in a popover** (ADR 11 §4). *Comment* and *Suggest edit* (`POPOVER_DRAFTS`) start a draft with
 `at`, a function that returns where its passage is on screen: `editorDraftAnchor` (editor/draftAnchor.ts)

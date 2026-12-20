@@ -11,7 +11,8 @@
  *
  * While the rail's Review panel is open (ADR 11), in every layout, every listed item's passage is
  * marked faintly in the PDF: hovering one marks its row, clicking it opens the row. The items the PDF
- * places are handed to the panel (`pdfShows`), which pins the others in the PDF layout. A selection's
+ * places are handed to the panel (`pdfShows`), which pins the others in the PDF layout, and so is the
+viewer's geometry (`pdfRail`), which the PDF layout's cards line up with (ADR 11 §2a). A selection's
  * comment or suggestion is written in a popover at the selection, a claim in the panel, the source
  * opened in the background (useSelectionDrafts). Items of files that are not open are marked and placed from the server's
  * text (useDocumentTexts).
@@ -46,6 +47,7 @@ import { hoveredItem } from "../annotations/editor/hover";
 import { documentEntries } from "@/lib/annotations/marginEntries";
 import { reviewMargin } from "@/lib/annotations/margin";
 import { pdfShows } from "@/lib/annotations/reviewPanel";
+import { pdfRail, type PdfRail } from "../annotations/margin/geometry";
 import PdfDraftActions from "./PdfDraftActions.vue";
 import { rectDraftAnchor } from "../annotations/editor/draftAnchor";
 import { TooltipButton } from "@/components/ui/button";
@@ -77,7 +79,13 @@ const m = useManuscriptPdf({ session, markLayout, itemsShown: () => itemsShown.v
 const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, reviewMark, itemMarks } = m;
 /** What the PDF places, for the panel's "not in the PDF" group (nothing known before anything is placed). */
 watch([() => m.places.value, itemsShown], ([places, on]) => (pdfShows.value = on && places.size ? new Set(places.keys()) : null), { immediate: true });
-onBeforeUnmount(() => (pdfShows.value = null));
+/** The *PDF* layout's Review panel lines its cards up with this PDF (margin/geometry.ts). */
+const rail: PdfRail = { viewer: computed(() => viewer.value?.geometry ?? null), places: m.places };
+watch(itemsShown, (on) => (pdfRail.value = on ? rail : null), { immediate: true });
+onBeforeUnmount(() => {
+    pdfShows.value = null;
+    if (pdfRail.value === rail) pdfRail.value = null;
+});
 /** Drafts from a PDF selection open in the Review panel, the source in the background (the layout stays). */
 const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, background: true, anchor: selectionAnchor });
 /** The PDF's text selection on screen, for a comment's or suggestion's popover (null: nothing selected). */

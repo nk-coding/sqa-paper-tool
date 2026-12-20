@@ -6,16 +6,20 @@
 import { effectScope, reactive, ref, shallowRef } from "vue";
 import { vi } from "vitest";
 import { reviewMargin } from "@/lib/annotations/margin";
-import { reviewScope } from "@/lib/annotations/reviewPanel";
+import { reviewScope, setReviewScope, type ReviewScope } from "@/lib/annotations/reviewPanel";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import { useReviewPanel } from "./useReviewPanel";
 
 const anchor = (file_id: string | null, start: number, state = "ok") => ({ file_id, start, end: start + 4, state, path: null, quote: "q" });
 
-export function fakeReviewPanel(opts: { layout?: EditorLayout; active?: string | null } = {}) {
+export function fakeReviewPanel(opts: { layout?: EditorLayout; active?: string | null; scope?: ReviewScope } = {}) {
     reviewMargin.projectId = null;
     reviewScope.projectId = null;
     localStorage.clear();
+    if (opts.scope) {
+        reviewScope.projectId = "p1";
+        setReviewScope(opts.scope);
+    }
     const store = reactive({
         threads: [
             { id: "t-main", anchor: anchor("main", 50), resolved_at: null, comments: [] },
