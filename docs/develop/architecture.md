@@ -469,7 +469,12 @@ or scroll key stops this; Verify's queue keys (V/R/S/←/→ while the PDF has t
 viewer's own scrolling do not. A page jump's late re-alignment (0.2 s after it, `reveal.jumped`)
 yields to a settling reveal and to the reader scrolling meanwhile (a reader who scrolled right after a
 document opened was thrown back to page 1), and a rebuild checks the mark again unless the reader has
-scrolled since.
+scrolled since. **A document opening at a mark** (Verify switched to the PDF, a pane mounted with
+a selected item) does not scroll there: its pages stay hidden (`opening` in `PdfViewer`) until the
+mark is drawn (`exact`, its painted boxes; the SyncTeX estimate may be one line of a sentence that
+spans several), are centred on it at once and then shown, at most 1 s later (then at the estimate),
+or as soon as the reader scrolls. Later marks in the open document scroll there smoothly
+(`aJustOpenedPdfShowsItsMarkAtOnceAndLaterMarksScrollThere.test.ts`).
 
 **Review margin** (`ReviewMargin.vue`, `lib/annotations/marginWindow.ts`). The layout of all items
 stays (it is pure and cheap, and a card far down still pushes the ones after it), but only the

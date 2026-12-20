@@ -14,8 +14,9 @@ import { markPlace, markScrollTarget, READER_GRACE_MS } from "./mark";
 /** A place to bring into view: `key` changes when the reader asks for another place. */
 export interface RevealGoal {
     key: string;
-    /** The place in the scroller's content (px), or null while it cannot be located. */
-    locate(): { top: number; bottom: number } | null;
+    /** The place in the scroller's content (px), or null while it cannot be located; `exact` once it
+     *  is where it is drawn (not an estimate that may still move). */
+    locate(): { top: number; bottom: number; exact?: boolean } | null;
 }
 
 export interface RevealHost {
@@ -50,8 +51,11 @@ export function createReveal(host: RevealHost) {
     /** Where the active goal was put: its top's offset in the viewport (null: not placed yet). */
     let placed: number | null = null;
 
-    /** Scroll to the goal if it is not fully in view, or put it back where it was put if the layout moved it. */
-    function apply(goal: RevealGoal, smooth: boolean) {
+    /**
+     * Scroll to the goal if it is not fully in view, or put it back where it was put if the layout moved
+     * it; `place` puts it in its place (centred) even when it is in view already.
+     */
+    function apply(goal: RevealGoal, smooth: boolean, place = false) {
         const span = goal.locate();
         if (!span) return;
         const [at, h] = [host.scrollTop(), host.viewHeight()];
@@ -59,7 +63,7 @@ export function createReveal(host: RevealHost) {
         // In view, but at an edge (a jump to its page put it at the bottom): shown properly instead.
         const edge = Math.min(EDGE_PX, h / 8);
         const seen = markScrollTarget({ top: span.top - edge, bottom: span.bottom + edge }, at, h) === null;
-        const top = drifted || !seen ? markPlace(span, h) : null;
+        const top = place || drifted || !seen ? markPlace(span, h) : null;
         if (top !== null && top !== at) host.scrollTo(top, smooth);
         placed = span.top - (top ?? at);
     }
@@ -71,16 +75,28 @@ export function createReveal(host: RevealHost) {
     }
 
     return {
-        /** Reveal `goal` once per key, if `ready` (shown and loaded); a goal not ready is tried on the next call. */
-        request(goal: RevealGoal | null, ready: boolean) {
+        /**
+         * Reveal `goal` once per key, if `ready` (shown and loaded); a goal not ready is tried on the next
+         * call. `smooth` false puts it there at once and centred, even if the page jump showed it at an
+         * edge already (the first place a just-opened document shows: one position, not two).
+         */
+        request(goal: RevealGoal | null, ready: boolean, smooth = true) {
             if (!goal || goal.key === shown || !ready) return;
             shown = goal.key;
             if (host.now() - readerAt < READER_GRACE_MS) return;
             active = goal;
             revealedAt = host.now();
             placed = null;
-            apply(goal, true);
+            apply(goal, smooth, !smooth);
             SETTLE_CHECKS_MS.forEach((ms, i) => host.later(() => check(goal, i === SETTLE_CHECKS_MS.length - 1), ms));
+        },
+        /** Whether `goal` is located where it is drawn (an opening viewer waits for that, `place`). */
+        exact: (goal: RevealGoal) => !!goal.locate()?.exact,
+        /** Put `goal` in its place at once, centred (an opening viewer, once the goal is drawn). */
+        place(goal: RevealGoal) {
+            if (active !== goal) return;
+            placed = null;
+            apply(goal, false, true);
         },
         /** Page sizes or the zoom changed: an unsettled goal is located and scrolled to again. */
         layoutChanged() {

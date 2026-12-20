@@ -27,7 +27,7 @@ import ScrollThumb from "./ScrollThumb.vue";
 import SelectionPopover from "./SelectionPopover.vue";
 import { firstSpan, itemMarksByPage, type ItemMark, type PageItemMark, type PdfMark } from "./mark";
 import type { PdfViewerGeometry } from "./geometry";
-import { createReveal, isScrollKey } from "./reveal";
+import { createReveal, isScrollKey, type RevealGoal } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
 import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionEnds, type PdfSelection } from "./selection";
 import { CONTEXT_DRAG_MIME, useSelectionDrag, type SelectedPassage } from "./selectionDrag";
@@ -142,6 +142,7 @@ const reveal = createReveal({
 // Not a plain click into the page, nor other keys (Verify walks its queue with V/R/S/←/→ while the
 // PDF has the focus): neither scrolls.
 function readerMoves() {
+    opening.value = false;
     resumeTracking();
     reveal.reader();
 }
@@ -296,6 +297,8 @@ watch(
     (url, old) => {
         const root = scrollRoot.value;
         reveal.documentChanged();
+        // A rebuild keeping the view (keepView) moves on smoothly from where it was; a new document opens at its mark.
+        if (!props.keepView || !old) markShown = false;
         keptView = props.keepView && url && old && root && pdf.baseSize.value
             ? { fitted, scale: pdf.scale.value, top: root.scrollTop, left: root.scrollLeft }
             : null;
@@ -377,6 +380,25 @@ watch(
 );
 
 // ---- Source mark (props.mark) ----------------------------------------------
+/** Whether this document has shown a mark yet: the first one is put in place at once (switching to the
+ *  PDF opens it at the mark, it does not scroll there from page 1); later ones scroll smoothly. */
+let markShown = false;
+/** Opening at a mark: the pages stay hidden until the mark is drawn and centred, so the PDF appears
+ *  once, in place (the SyncTeX estimate may be a line where the drawn sentence is several). */
+const opening = ref(false);
+const OPENING_MAX_MS = 1000;
+function openAt(goal: RevealGoal) {
+    opening.value = true;
+    const until = performance.now() + OPENING_MAX_MS;
+    const step = () => {
+        if (!opening.value) return;
+        const drawn = reveal.exact(goal);
+        if (drawn) reveal.place(goal);
+        if (drawn || performance.now() > until) opening.value = false;
+        else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
 /**
  * Bring a new mark into view once (shown and loaded), unless the reader is scrolling right now;
  * after a pending page jump (the next tick), and settled as the layout changes (reveal.ts).
@@ -387,7 +409,10 @@ function flushMark() {
         if (!m || !showing.value || !ready.value) return;
         const page = firstSpan(m)?.page;
         if (page) currentPage.value = page;
-        reveal.request(markGoal(m, () => scrollRoot.value, pageEl, () => pdf.scale.value), true);
+        const goal = markGoal(m, () => scrollRoot.value, pageEl, () => pdf.scale.value);
+        reveal.request(goal, true, markShown);
+        if (!markShown) openAt(goal);
+        markShown = true;
     });
 }
 
@@ -686,7 +711,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
              white in dark mode, on a muted desk. -->
         <div ref="stageEl" class="relative min-h-0 flex-1 bg-muted/40">
             <div ref="viewportHost" class="group/scroll h-full w-full">
-                <div ref="scrollRoot" class="scrollbar-none h-full w-full overflow-auto">
+                <div ref="scrollRoot" class="scrollbar-none h-full w-full overflow-auto" :class="opening && 'invisible'" :data-pdf-opening="opening || undefined">
                     <div
                         ref="pageColumn"
                         class="flex min-w-fit flex-col items-center"

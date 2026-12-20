@@ -1,7 +1,7 @@
 /**
  * The viewer's two kinds of reveal goals (reveal.ts), located in the scroller's content:
- * - a source mark: its painted boxes once its page is rendered, before that its SyncTeX boxes on
- *   the page's box (which exists for every page, mounted or not, pageWindow.ts);
+ * - a source mark: its painted boxes once its page is rendered (`exact`), before that its SyncTeX
+ *   boxes on the page's box (which exists for every page, mounted or not, pageWindow.ts);
  * - a citation focus: its painted highlight once there (the jump to its page is the first step).
  */
 import { firstSpan, type PdfMark } from "./mark";
@@ -35,7 +35,7 @@ export function markGoal(m: PdfMark, root: () => HTMLElement | null, pageEl: (n:
             const page = span && pageEl(span.page);
             if (!r || !span || !page) return null;
             const painted = union(page.querySelectorAll(".pdf-mark"), r);
-            if (painted) return painted;
+            if (painted) return { ...painted, exact: true };
             const top = extent(page, r).top;
             return { top: top + span.top * scale(), bottom: top + span.bottom * scale() };
         },
