@@ -58,6 +58,10 @@ const props = defineProps<{
     /** A phone (ADR 7): a selection is made by touch (it settles without a pointer-up, so it is read when
      *  it stops changing) and its bar goes below it, clear of the system's own menu above it. */
     touch?: boolean;
+    /** The viewer ends inside a column, not at the sheet's edge (the Claims area's manuscript PDF): one
+     *  page gap of the grey desk below the pages' window, so a page cut off at the bottom reads as cut
+     *  off by the window, not as a page that runs on. */
+    framed?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -709,7 +713,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
              over it, so the box that scrolls never appears together with the
              pages (and with it a scrollbar that comes and goes). Pages stay
              white in dark mode, on a muted desk. -->
-        <div ref="stageEl" class="relative min-h-0 flex-1 bg-muted/40">
+        <div ref="stageEl" class="relative min-h-0 flex-1 bg-muted/40" :style="framed ? { paddingBottom: `${PAGE_GAP}px` } : undefined" :data-pdf-framed="framed || undefined">
             <div ref="viewportHost" class="group/scroll h-full w-full">
                 <div ref="scrollRoot" class="scrollbar-none h-full w-full overflow-auto" :class="opening && 'invisible'" :data-pdf-opening="opening || undefined">
                     <div

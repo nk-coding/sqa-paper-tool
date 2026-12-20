@@ -461,7 +461,11 @@ built when search is first opened (`ensureText`), not at load. pdf.js has no che
 all page sizes than one `getPage` per page, so sizes arrive with the pages instead. Every page has
 one gap around it (`PAGE_GAP`, the column's padding too): a fitted page has one at each side, a
 document opens with page 1 one gap below the toolbar (scroll 0), and a page jump keeps one gap above
-its page instead of aligning the page's edge flush with the toolbar.
+its page instead of aligning the page's edge flush with the toolbar. A viewer that ends inside a
+column rather than at the sheet's edge (`framed`: the Claims area's manuscript PDF, details below it)
+keeps one more gap of the grey desk under its window, so a page cut off at the bottom reads as cut
+off by the window, not as a page that runs on (the owner's report, 2026-12-20); viewers that fill
+their sheet end at its edge as before.
 
 **Revealing a place** (`reveal.ts`, `revealGoals.ts`). The source mark of the selected margin item
 or Verify sentence and a citation's evidence are brought into view in two steps that repeat until

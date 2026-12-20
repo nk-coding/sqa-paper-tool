@@ -3,7 +3,8 @@ import { test, expect, uniq, apiProject, apiClaimOn, openProject } from "../fixt
 /**
  * ADR 9: Verify's PDF view, with "Mark all claims" on (the default), marks every listed claim in its
  * state's colour with a legend naming them; text without a claim stays plain; clicking a mark selects
- * that claim in the queue; switched off, only the current sentence is marked.
+ * that claim in the queue; switched off, only the current sentence is marked. The PDF ends in its column
+ * on a band of the grey desk.
  */
 // Compiles through the dev compiler container (see start-backend.sh); the machine may be busy.
 test.setTimeout(240_000);
@@ -32,6 +33,10 @@ test("Verify's PDF marks every claim and a click on a mark selects it", async ({
     const keys = new Set(await marks.evaluateAll((els) => els.map((e) => e.getAttribute("data-mark-key"))));
     expect([...keys].sort()).toEqual([first, second].sort());
     await expect(page.locator("[data-verify-document-legend] [data-legend-state=unverified]")).toContainText("2");
+
+    // The PDF ends inside the column: a band of the grey desk below its window, as wide as a page gap.
+    const framed = page.locator("[data-verify-sentence-pdf] [data-pdf-framed]");
+    await expect(framed).toHaveCSS("padding-bottom", "12px");
 
     // The plain sentence has no mark: its words lie outside every mark's box.
     const plain = (await page.locator("[data-verify-sentence-pdf] [data-page] span", { hasText: "Echidnas" }).first().boundingBox())!;

@@ -70,6 +70,7 @@ defineExpose({ draft: drafts.draft, showPdf });
                 :mark="shownMark"
                 :items="coverage ? doc.marks.value : undefined"
                 keep-view
+                framed
                 @item-hover="(id) => emit('itemHover', id)"
                 @item-click="(id) => emit('itemClick', id)"
             >

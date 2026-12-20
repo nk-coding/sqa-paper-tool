@@ -106,6 +106,8 @@ claims. It opens the queue: every claim and every passage marked as needing evid
   **approximate position** (the text moved; editors *Confirm position* or *Re-attach*), the words the
   claim was **first written about** once they read differently (with the git snapshot of that moment),
   and the evidence *Suggest evidence* found.
+  The PDF ends in its column on a band of the grey desk, so a page cut off at the bottom reads as cut
+  off by the window.
 - **Right**: the evidence — paper, item, page, who linked it — and the PDF page of the selected
   item with the passage highlighted. Editors remove an item with the bin on its row. A [source](./sources) span shows in its viewer instead, the span
   marked; one a newer version changed shows as a diff. Evidence marked *lost* cites a sentence that a
