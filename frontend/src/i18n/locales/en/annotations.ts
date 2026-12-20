@@ -227,6 +227,7 @@ export default {
         group: "Group",
         all: "All groups",
         ungrouped: "Ungrouped",
+        noClaims: "only unsupported sentences",
         byGroup: "Group by group",
         manage: "Groups…",
         manageIntro: "Claims join named groups (an RQ, the threats to validity, the numbers of the evaluation). A person with the editor role signs a group off once every claim in it is verified.",

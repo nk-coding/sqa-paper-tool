@@ -17,6 +17,8 @@ import SignoffPill from "./SignoffPill.vue";
  * number of listed claims, the group's progress bar and pills, its sign-off. Enter, Space or a
  * click folds it; hover actions (Sign off for those who may, Export) overlay its end; the others
  * read the sign-off from the spelled-out pill (who and when in its tooltip). `group` null: "Ungrouped".
+ * On the panel-header band the track and pill take their tone from the foreground (`--muted` is
+ * nearly the band's colour); "Ungrouped" with no claim (only unsupported statements) shows no 0/0.
  */
 const props = defineProps<{
     group: ValidationGroup | null;
@@ -54,14 +56,17 @@ const signoffHint = computed(() => {
         >
             <span class="flex min-w-0 items-center gap-1 text-xs font-medium">
                 <component :is="collapsed ? ChevronRight : ChevronDown" class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span class="min-w-0 truncate" :class="!group && 'text-muted-foreground'">{{ group?.name ?? t("annotations.groups.ungrouped") }}</span>
+                <span class="min-w-0 truncate">{{ group?.name ?? t("annotations.groups.ungrouped") }}</span>
                 <span class="shrink-0 text-[11px] font-normal text-muted-foreground tabular-nums">{{ count }}</span>
             </span>
             <span class="flex min-w-0 items-center gap-1.5 pl-4.5">
-                <span class="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                    <span class="block h-full rounded-full bg-house-in" :style="{ width: `${progressPct(progress)}%` }" />
-                </span>
-                <ProgressPill v-if="progress" :progress="progress" />
+                <template v-if="progress?.total">
+                    <span class="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-foreground/12" aria-hidden="true">
+                        <span class="block h-full rounded-full bg-house-in" :style="{ width: `${progressPct(progress)}%` }" />
+                    </span>
+                    <ProgressPill :progress="progress" />
+                </template>
+                <span v-else-if="!group && count" class="text-[11px] text-foreground/70">{{ t("annotations.groups.noClaims") }}</span>
                 <Tooltip v-if="group">
                     <TooltipTrigger as-child>
                         <span class="inline-flex min-w-0"><SignoffPill :status="group.signoff.status" :compact="canSignOff" /></span>

@@ -227,6 +227,7 @@ export default {
         group: "Gruppe",
         all: "Alle Gruppen",
         ungrouped: "Ohne Gruppe",
+        noClaims: "nur Sätze ohne Beleg",
         byGroup: "Nach Gruppen gliedern",
         manage: "Gruppen…",
         manageIntro: "Claims gehören zu benannten Gruppen (eine Forschungsfrage, die Threats to Validity, die Zahlen der Evaluation). Eine Person mit der Rolle Bearbeiten zeichnet eine Gruppe ab, sobald jeder Claim darin verifiziert ist.",

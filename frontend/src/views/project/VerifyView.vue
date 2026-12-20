@@ -70,6 +70,8 @@ const decidable = computed(() => !!claim.value && canDecide(claim.value));
 const sentenceView = useSentenceView();
 const sentencePane = ref<InstanceType<typeof SentencePane> | null>(null);
 const pdfNotice = ref<string | null>(null);
+/** The manuscript PDF is shown: it takes the column's free height, the claim's details a capped strip below. */
+const pdfShown = computed(() => !!sentencePane.value?.showPdf);
 
 /** A selection in the manuscript PDF could not be placed in the source: say why, for a moment. */
 function notice(key: string) {
@@ -201,22 +203,24 @@ function attached(address: string) {
                                 <TooltipButton v-if="claim && canReview" variant="ghost" size="icon-xs" :disabled="q.busy.value" :tooltip="t('annotations.verification.checkNow')" @click="q.checkNow()"><Bot /></TooltipButton>
                             </span>
                         </div>
-                        <div class="min-h-0 flex-1 space-y-3 overflow-auto p-3">
-                            <div v-if="q.current.value.type === 'statement'" class="rounded-md bg-accent-amber/10 px-3 py-2 text-xs" data-verify-statement>
+                        <div class="flex min-h-0 flex-1 flex-col gap-3 p-3" :class="pdfShown ? 'overflow-hidden' : 'overflow-auto'">
+                            <div v-if="q.current.value.type === 'statement'" class="shrink-0 rounded-md bg-accent-amber/10 px-3 py-2 text-xs" data-verify-statement>
                                 <p class="font-medium">{{ t("annotations.verify.statement") }}</p>
                                 <p class="mt-0.5 text-muted-foreground">{{ t("annotations.verify.statementHint") }}</p>
                             </div>
-                            <SentencePane ref="sentencePane" :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" @notice="notice" @drafted="drafted" />
-                            <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
-                                <DraftCard :draft="sentencePane.draft" :a="a" />
+                            <SentencePane ref="sentencePane" :class="pdfShown ? 'min-h-48 flex-1' : 'shrink-0'" :item="q.current.value" :view="sentenceView" :project-id="a.ctx.projectId" @notice="notice" @drafted="drafted" />
+                            <div class="shrink-0 space-y-3" :class="pdfShown && 'max-h-[40%] overflow-auto'" data-verify-details>
+                                <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
+                                    <DraftCard :draft="sentencePane.draft" :a="a" />
+                                </div>
+                                <p v-if="claim" class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                                    <GroupPill :name="g.currentGroup.value?.name ?? null" class="font-sans" />
+                                    <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
+                                </p>
+                                <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
+                                <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
+                                <p v-if="q.error.value || a.notice.value || pdfNotice" class="text-xs text-destructive">{{ q.error.value || a.notice.value || pdfNotice }}</p>
                             </div>
-                            <p v-if="claim" class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                                <GroupPill :name="g.currentGroup.value?.name ?? null" class="font-sans" />
-                                <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
-                            </p>
-                            <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
-                            <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
-                            <p v-if="q.error.value || a.notice.value || pdfNotice" class="text-xs text-destructive">{{ q.error.value || a.notice.value || pdfNotice }}</p>
                         </div>
                         <div v-if="canReview" class="flex shrink-0 flex-wrap items-center gap-1.5 bg-panel-header px-2 py-1.5" data-verify-actions>
                             <Button v-if="claim && !decidable" size="xs" variant="outline" :disabled="q.busy.value || !a.rights.value.claim" data-verify-action="reattach" @click="reattach()"><Link2 />{{ t("annotations.anchor.reattach") }}</Button>
@@ -240,7 +244,8 @@ function attached(address: string) {
                                 <Button size="xs" variant="ghost" data-verify-action="group"><Layers />{{ t("annotations.groups.assignKey") }}<kbd class="ml-1 opacity-70">G</kbd></Button>
                             </AssignGroupPopover>
                         </div>
-                        <p class="shrink-0 px-3 py-1 text-[11px] text-muted-foreground">{{ t("annotations.verify.keys") }}</p>
+                        <!-- In the PDF view the buttons' key caps say it: the PDF gets the two lines. -->
+                        <p v-if="!pdfShown" class="shrink-0 px-3 py-1 text-[11px] text-muted-foreground">{{ t("annotations.verify.keys") }}</p>
                     </div>
                     <p v-else class="p-6 text-sm text-muted-foreground">{{ t("annotations.verify.empty") }}</p>
                 </ResizablePanel>

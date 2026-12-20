@@ -71,6 +71,8 @@ are included).
   line; the checker's verdict and rationale; the review so far (who, when, note). The switch
   *LaTeX | PDF* in the pane's header shows the sentence in the compiled manuscript instead, its
   words marked, and follows the queue as you walk it; the choice is remembered in this browser.
+  The PDF takes the pane's whole free height; the claim's details sit in a strip below it (at most
+  two fifths of the pane, scrolling on its own).
   Without a build that has a PDF and SyncTeX data for the sentence, the source is shown with a hint.
   Select words in that PDF to **comment** on them (editors may also *Link claim* or *Suggest edit*),
   as in the editor's PDF: the form opens right under the sentence, so you stay on the claim; the
