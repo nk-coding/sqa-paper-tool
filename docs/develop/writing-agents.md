@@ -45,7 +45,8 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   per .tex file with `expect` on every span (a concurrent change → `409 conflict`, the transaction
   rolls back), so open editors update live and anchors survive; `claims.cite_keys` follow by
   `array_replace`. Papers matched to a user .bib entry (source `user`) are read-only here
-  (`mode: user`, path and line; `409 defined_in_user_bib`). Viewers read, editors write, share-link
+  (`mode: user`, path and line; saving answers `409 defined_in_user_bib` naming that file and line and
+  the two ways out: edit the entry there, or delete it there and set the entry here with the same key). Viewers read, editors write, share-link
   guests never write (as for every paper change); external callers get 404 for confidential papers.
 - `POST /bib/add` with `key` assigns exactly that key (the quick-fix for an unresolved
   `\cite`): `409 key_taken` if another paper or any .bib file has it, `409 paper_has_key` if the

@@ -3,7 +3,7 @@ confidential paper's entry (404 like an unknown paper); agent tokens do (entries
 paper content; decision 2026-12-11, docs/PLAN.md §10); tokens read with ``projects:read`` and get,
 set (also a new key, cited keys only with rename_citations) and reset with ``projects:write``, the
 same rules as the UI; guests only read. A paper cited through a user .bib entry is shown from that
-file, read-only."""
+file, read-only; saving it is refused with the file and line of that entry and the way out."""
 # ruff: noqa: F811
 
 from urllib.parse import quote
@@ -76,7 +76,8 @@ def test_an_entry_from_a_user_bib_is_shown_read_only(app, fakes):
     client, pid, _secret, public = _setup(app)
     arxiv_id = public["ref"].split(":", 1)[1]
     entry = f"@article{{mine2020,\n  title = {{Own title}},\n  eprint = {{{arxiv_id}}},\n}}"
-    add_file(fakes, pid, "refs/own.bib", "% my refs\n\n" + entry + "\n")
+    bib = add_file(fakes, pid, "refs/own.bib", "% my refs\n\n" + entry + "\n")
+    add_file(fakes, pid, "main.tex", "As shown \\cite{mine2020}.\n")
     seen = client.get(f"/api/projects/{pid}/papers/{public['id']}/bibtex")
     assert seen.status_code == 200, seen.text
     body = seen.json()
@@ -85,3 +86,10 @@ def test_an_entry_from_a_user_bib_is_shown_read_only(app, fakes):
     assert body["text"].strip() == entry
     put = client.put(f"/api/projects/{pid}/papers/{public['id']}/bibtex", json={"text": entry})
     assert put.status_code == 409 and put.json()["code"] == "defined_in_user_bib"
+    assert "refs/own.bib, line 3" in put.json()["detail"]  # where to fix it, and how
+    assert "delete it from refs/own.bib" in put.json()["detail"] and "'mine2020'" in put.json()["detail"]
+    fakes.docs.texts[bib] = "% my refs\n"  # the way out the refusal names: delete it there, set it here
+    moved = client.put(f"/api/projects/{pid}/papers/{public['id']}/bibtex", json={"text": entry})
+    assert moved.status_code == 200 and moved.json()["mode"] == "managed", moved.text
+    with db.connection() as conn:
+        assert refs.unresolved(conn, pid) == []

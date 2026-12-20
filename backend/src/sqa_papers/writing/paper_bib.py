@@ -82,8 +82,18 @@ def _writable(conn, who: Who, paper_id: str) -> None:
     refs.sync_user_bibs(conn, who.project_id)
     user = _user_key(conn, who.project_id, paper_id)
     if user is not None:
-        raise AccessError(f"This paper is cited as {user['key']!r} from {user['bib_path']}; edit the entry "
-                          "there.", "defined_in_user_bib", 409)
+        raise _defined_in_user_bib(_user_view(conn, who.project_id, paper_id, user))
+
+
+def _defined_in_user_bib(view: dict) -> AccessError:
+    """409 naming the user .bib file and line that define the paper's key, with the two ways out."""
+    key, path = view["key"], view["bib_path"]
+    where = f"{path}, line {view['line']}" if view["line"] else path
+    return AccessError(
+        f"This paper is cited as {key!r} through the entry in {where} (a user .bib file), so its entry is "
+        f"edited there, not here. Either edit that entry in {path}, or delete it from {path} and then set "
+        f"this entry again with the key {key!r}, so every \\cite{{{key}}} keeps resolving.",
+        "defined_in_user_bib", 409)
 
 
 def _parse(text: str) -> bibtex.BibEntry:
