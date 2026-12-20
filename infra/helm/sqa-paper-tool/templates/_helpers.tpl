@@ -40,6 +40,26 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 {{- end -}}
 
+{{/* Where this install may run. Every workload that carries state gets the same placement: the app
+     (its /data volume), the bundled Postgres and GROBID. A cluster whose storage class lives only on
+     tainted nodes cannot place its database otherwise -- the volume provisions and then fails to
+     attach ("node.longhorn.io <node> not found"). The compile service keeps its own
+     compiler.k8s.nodeSelector for build pods, which is a different question (the TeX image). */}}
+{{- define "papers.scheduling" -}}
+{{- with .Values.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.affinity }}
+affinity:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
 {{/* Notifications (ADR 6): is any external channel on, and the worker-only Secret with its credentials. */}}
 {{- define "papers.notifyEnabled" -}}
 {{- if or .Values.notifications.mail.enabled .Values.notifications.rocketchat.enabled -}}true{{- end -}}
@@ -112,17 +132,30 @@ app.kubernetes.io/component: {{ .component }}
 {{- if not $base -}}
 {{- fail "config.publicBaseUrl is required without ingress.host (e.g. http://<ip> with allowInsecureHttp=true)" -}}
 {{- end -}}
+{{- if not (has .Values.auth.mode (list "local" "oidc" "both")) -}}
+{{- fail (printf "auth.mode must be local, oidc or both, not %q" .Values.auth.mode) -}}
+{{- end -}}
+{{- $oidc := has .Values.auth.mode (list "oidc" "both") -}}
+{{- $urls := dict "config.publicBaseUrl" $base -}}
+{{- if $oidc -}}
 {{- if not .Values.oidc.issuer -}}
-{{- fail "oidc.issuer is required: sign-in is via Keycloak (https://<keycloak>/realms/<realm>)" -}}
+{{- fail "oidc.issuer is required with auth.mode=oidc or both (https://<keycloak>/realms/<realm>)" -}}
 {{- end -}}
 {{- if not .Values.oidc.clientId -}}
-{{- fail "oidc.clientId is required" -}}
+{{- fail "oidc.clientId is required with auth.mode=oidc or both" -}}
 {{- end -}}
 {{- if and .Values.secret.create (not .Values.secret.oidcClientSecret) -}}
-{{- fail "secret.oidcClientSecret is required (the Keycloak client's secret)" -}}
+{{- fail "secret.oidcClientSecret is required with auth.mode=oidc or both (the Keycloak client's secret)" -}}
+{{- end -}}
+{{- $urls = merge $urls (dict "oidc.issuer" .Values.oidc.issuer "oidc.redirectUri" (include "papers.oidcRedirectUri" .)) -}}
+{{- end -}}
+{{- /* With no Keycloak there is only the password in this instance's database: without one nobody
+       can sign in at all, so refuse to render rather than ship a locked-out install. */ -}}
+{{- if and (eq .Values.auth.mode "local") .Values.secret.create (not .Values.secret.adminPassword) -}}
+{{- fail "secret.adminPassword is required with auth.mode=local (the only way in; config.adminUsername names the account)" -}}
 {{- end -}}
 {{- if not .Values.allowInsecureHttp -}}
-{{- range $name, $url := dict "oidc.issuer" .Values.oidc.issuer "config.publicBaseUrl" $base "oidc.redirectUri" (include "papers.oidcRedirectUri" .) -}}
+{{- range $name, $url := $urls -}}
 {{- if not (hasPrefix "https://" $url) -}}
 {{- fail (printf "%s must be https (%s); plain HTTP only with allowInsecureHttp=true" $name $url) -}}
 {{- end -}}

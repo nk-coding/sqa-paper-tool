@@ -14,6 +14,25 @@ helm template papers "$chart" $ok > /dev/null
 helm template papers "$chart" $ok --set worker.mode=deployment --set persistence.accessMode=ReadWriteMany > /dev/null
 helm template papers "$chart" $ok --set postgres.enabled=false --set secret.databaseUrl=postgresql://u:p@db/papers > /dev/null
 helm template papers "$chart" $ok $ip --set allowInsecureHttp=true > /dev/null
+
+# Sign-in modes (docs/develop/auth.md). `local` needs no Keycloak at all, and the password it signs
+# in with is the one thing it cannot render without.
+local_only="--set image.repository=$repo --set secret.secretPepper=ci --set secret.postgresPassword=ci --set ingress.tls.enabled=false --set ingress.host= --set config.publicBaseUrl=http://192.0.2.10 --set allowInsecureHttp=true --set auth.mode=local"
+helm template papers "$chart" $local_only --set secret.adminPassword=ci > "$out"
+grep -q 'AUTH_MODE: "local"' "$out"
+grep -q 'OIDC_ISSUER: ""' "$out"
+if helm template papers "$chart" $local_only > /dev/null 2>&1; then
+  echo "auth.mode=local renders without secret.adminPassword: nobody could sign in" >&2; exit 1
+fi
+if helm template papers "$chart" $ok --set auth.mode=sso > /dev/null 2>&1; then
+  echo "auth.mode=sso renders: the mode is not checked" >&2; exit 1
+fi
+# `both` keeps every OIDC requirement of `oidc`.
+helm template papers "$chart" $ok --set auth.mode=both > "$out"
+grep -q 'AUTH_MODE: "both"' "$out"
+if helm template papers "$chart" $ok --set auth.mode=both --set oidc.issuer= > /dev/null 2>&1; then
+  echo "auth.mode=both renders without oidc.issuer" >&2; exit 1
+fi
 # Served under a path prefix: the public URL, the redirect URI and the Ingress carry it.
 helm template papers "$chart" $ok $ip --set allowInsecureHttp=true --set basePath=/paper > "$out"
 grep -q 'PUBLIC_BASE_URL: "http://192.0.2.10/paper"' "$out"
@@ -265,4 +284,18 @@ done
 refuses "mail notifications without a relay" $ok --set notifications.mail.enabled=true
 refuses "Rocket.Chat notifications without the bot's token" $ok --set notifications.rocketchat.enabled=true --set notifications.rocketchat.url=https://chat.example.invalid
 refuses "notification egress without addresses" $ok $notify --set notifications.egress.enabled=true
+# Placement reaches every workload that carries state, the bundled Postgres above all: where its
+# storage class lives only on tainted nodes, a database that ignores tolerations provisions its
+# volume and then cannot attach it (docs/develop/deployment.md, "Placing the install").
+helm template papers "$chart" $ok \
+  --set 'nodeSelector.disk=fast' \
+  --set 'tolerations[0].key=example/taint' --set 'tolerations[0].effect=NoSchedule' > "$out"
+for workload in papers-sqa-paper-tool papers-sqa-paper-tool-postgres papers-sqa-paper-tool-grobid papers-sqa-paper-tool-compiler; do
+  kind=Deployment
+  [ "$workload" = papers-sqa-paper-tool-postgres ] && kind=StatefulSet
+  body="$(obj "$kind" "$workload")"
+  echo "$body" | grep -q "example/taint" || { echo "$workload does not take .Values.tolerations" >&2; exit 1; }
+  echo "$body" | grep -q "disk: fast" || { echo "$workload does not take .Values.nodeSelector" >&2; exit 1; }
+done
+
 echo "chart renders; compiler sandboxes k8s and bwrap render as specified, none is refused; notifications stay with the worker; fail-closed guards hold"

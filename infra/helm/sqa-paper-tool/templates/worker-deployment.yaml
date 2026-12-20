@@ -41,12 +41,5 @@ spec:
             claimName: {{ include "papers.claimName" . }}
         - name: worker-tmp
           emptyDir: {}
-      {{- with .Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "papers.scheduling" . | nindent 6 }}
 {{- end }}

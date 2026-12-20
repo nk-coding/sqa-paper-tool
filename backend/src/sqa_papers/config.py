@@ -91,6 +91,7 @@ class Settings:
     grobid_url: str
     llm_provider: str
     llm_base_url: str
+    embed_base_url: str
     llm_api_key: str
     llm_model: str
     llm_fast_model: str
@@ -212,6 +213,10 @@ def load_settings() -> Settings:
         grobid_url=_env("GROBID_URL", "http://localhost:8070").rstrip("/"),
         llm_provider=_env("LLM_PROVIDER", "mock").lower(),
         llm_base_url=_llm_base(_env("LLM_BASE_URL", "https://llm-proxy.sqa.iste.uni-stuttgart.de")),
+        # Usually the same endpoint; a server that serves one model family per path (a GPU
+        # orchestrator with /proxy/<service>/v1) needs the embedding model addressed separately.
+        embed_base_url=_llm_base(_env("EMBED_BASE_URL")
+                                 or _env("LLM_BASE_URL", "https://llm-proxy.sqa.iste.uni-stuttgart.de")),
         llm_api_key=_secret("LLM_API_KEY"),
         llm_model=_env("LLM_MODEL", "qwen4-35b-a3b"),
         llm_fast_model=_env("LLM_FAST_MODEL", "qwen4-35b-a3b"),

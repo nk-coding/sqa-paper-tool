@@ -32,6 +32,7 @@ spec:
         {{- include "papers.selectorLabels" (dict "root" . "component" "grobid") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- include "papers.scheduling" . | nindent 6 }}
       containers:
         - name: grobid
           image: {{ .Values.grobid.image | quote }}

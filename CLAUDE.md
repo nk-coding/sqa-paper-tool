@@ -64,8 +64,10 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   notification unsubscribe `/api/notify/unsubscribe`). A test walks all
   routes via `sqa_papers.api.app.api_routes(app)` (FastAPI 0.167 hides `APIRoute`s inside
   included routers).
-- **Sign-in** (docs/develop/auth.md): `AUTH_MODE` local (dev/test) | oidc (Keycloak; the Helm
-  chart's only mode, `EMERGENCY_LOCAL_ADMIN` reopens passwords for local admins) | both. Transport
+- **Sign-in** (docs/develop/auth.md): `AUTH_MODE` local (dev/test) | oidc (Keycloak;
+  `EMERGENCY_LOCAL_ADMIN` reopens passwords for local admins) | both. The Helm chart's `auth.mode`
+  picks it and stays `oidc` by default; `local` is for an install with no realm and will not render
+  without `secret.adminPassword`. Transport
   fails closed: `APP_ENV=production` (default) needs https and Secure cookies; plain HTTP only with
   `APP_ENV=development|test` plus `ALLOW_INSECURE_HTTP=true` (`scripts/dev.sh` sets both).
 - Agent tokens are created inside a project and see only that project's papers and files; they

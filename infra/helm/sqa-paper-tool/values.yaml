@@ -45,13 +45,21 @@ allowInsecureHttp: false
 # <origin>/paper/api/auth/oidc/callback.
 basePath: ""
 
-# Sign-in is "Sign in with SQA" via the institute Keycloak only (AUTH_MODE=oidc): accounts are
+# Sign-in is "Sign in with SQA" via the institute Keycloak by default (auth.mode below): accounts are
 # created on first sign-in. Admins are the members of oidc.adminGroup (re-synced on every sign-in);
 # without that group the first account to sign in is admin and roles are set in the app.
 auth:
+  # local | oidc | both (docs/develop/auth.md). `oidc` is the default and the only one a shared
+  # install should use: accounts come from Keycloak and no password is stored here.
+  #
+  # `local` means passwords in this instance's own database, starting with the bootstrap admin
+  # (config.adminUsername / secret.adminPassword) -- for a test or demo instance that has no realm
+  # to point at. It needs none of the oidc block below. `both` offers each sign-in side by side.
+  mode: oidc
   # Emergency door for when Keycloak is down or misconfigured: local *admin* accounts (the
   # bootstrap admin from config.adminUsername/secret.adminPassword, or `sqa-papers create-admin` in
   # the app pod) may sign in with a password. Leave false; switch on only for the repair.
+  # Pointless with mode=local or both, where local sign-in is already open.
   emergencyLocalAdmin: false
 
 # The Keycloak client (confidential, standard flow; see docs/develop/auth.md for the client setup).
@@ -75,6 +83,10 @@ config:
                                # required without a host (http://<ip>)
   llmProvider: openai          # openai | mock
   llmBaseUrl: https://llm-proxy.sqa.iste.uni-stuttgart.de
+  # Empty = embeddings go to llmBaseUrl, which is what a gateway that routes by model name
+  # wants. Set it only for a server that serves one model family per path (a GPU orchestrator
+  # with /proxy/<service>/v1): then the chat model and the embedding model have two addresses.
+  embedBaseUrl: ""
   llmModel: qwen4-35b-a3b
   llmFastModel: qwen4-35b-a3b
   llmVisionModel: ""           # empty = no figure descriptions

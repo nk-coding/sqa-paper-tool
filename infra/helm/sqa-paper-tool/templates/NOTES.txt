@@ -8,6 +8,7 @@ SQA Paper Tool {{ .Chart.AppVersion }} is installed.
   then open http://127.0.0.1:8080
 {{- end }}
 
+{{- if has .Values.auth.mode (list "oidc" "both") }}
 Sign-in: "Sign in with SQA" via {{ .Values.oidc.issuer }} (client {{ .Values.oidc.clientId | quote }}).
   Keycloak client redirect URI: {{ include "papers.oidcRedirectUri" . }}
 {{- if .Values.oidc.adminGroup }}
@@ -15,6 +16,12 @@ Sign-in: "Sign in with SQA" via {{ .Values.oidc.issuer }} (client {{ .Values.oid
 {{- else }}
   oidc.adminGroup is empty: the first account to sign in becomes admin, roles are set in the app
   (repair: `sqa-papers set-role <username> admin` in the app pod).
+{{- end }}
+{{- end }}
+{{- if has .Values.auth.mode (list "local" "both") }}
+Sign-in: username and password, kept in this instance's own database (auth.mode={{ .Values.auth.mode }}).
+  First account: {{ .Values.config.adminUsername | quote }}, password from secret.adminPassword;
+  further users are created by an admin, and `sqa-papers create-admin` in the app pod adds another.
 {{- end }}
 Agent tokens are created inside a project (project settings → Agent tokens).
 {{- if .Values.auth.emergencyLocalAdmin }}

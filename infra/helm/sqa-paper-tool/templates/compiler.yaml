@@ -123,14 +123,7 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 1Gi
-      {{- with .Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- include "papers.scheduling" . | nindent 6 }}
 ---
 # The compiler takes requests from the app (and worker) pods only. In modes bwrap and none it may
 # open no connection at all: user documents never reach the network (biber remote data sources,

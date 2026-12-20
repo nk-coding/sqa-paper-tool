@@ -16,7 +16,7 @@ data:
   ADMIN_USERNAME: {{ .Values.config.adminUsername | quote }}
   APP_ENV: {{ ternary "development" "production" .Values.allowInsecureHttp | quote }}
   ALLOW_INSECURE_HTTP: {{ .Values.allowInsecureHttp | toString | quote }}
-  AUTH_MODE: oidc
+  AUTH_MODE: {{ .Values.auth.mode | quote }}
   EMERGENCY_LOCAL_ADMIN: {{ .Values.auth.emergencyLocalAdmin | toString | quote }}
   OIDC_ISSUER: {{ .Values.oidc.issuer | quote }}
   OIDC_CLIENT_ID: {{ .Values.oidc.clientId | quote }}
@@ -29,6 +29,7 @@ data:
   GROBID_URL: {{ printf "http://%s-grobid:8070" (include "papers.fullname" .) | quote }}
   LLM_PROVIDER: {{ .Values.config.llmProvider | quote }}
   LLM_BASE_URL: {{ .Values.config.llmBaseUrl | quote }}
+  EMBED_BASE_URL: {{ .Values.config.embedBaseUrl | default "" | quote }}
   LLM_MODEL: {{ .Values.config.llmModel | quote }}
   LLM_FAST_MODEL: {{ .Values.config.llmFastModel | quote }}
   LLM_VISION_MODEL: {{ .Values.config.llmVisionModel | quote }}

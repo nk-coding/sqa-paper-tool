@@ -250,7 +250,7 @@ def embed(texts: list[str], *, timeout: float = 60) -> list[list[float]] | None:
         return mock_embed(texts)
     try:
         resp = httpx.post(
-            f"{settings.llm_base_url}/embeddings",
+            f"{settings.embed_base_url}/embeddings",
             json={"model": settings.embed_model, "input": texts},
             headers=_headers(),
             timeout=timeout,

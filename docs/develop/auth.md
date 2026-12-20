@@ -1,9 +1,15 @@
 # Accounts and sign-in
 
 Two ways to sign in, chosen by `AUTH_MODE`: `local` (username + password; the default for
-development and tests), `oidc` ("Sign in with SQA" via the institute Keycloak; the only mode of
-the Helm chart) or `both`. Either way the result is the same server-side session; share-link
-guests and agent tokens do not sign in and are unaffected by the mode.
+development and tests), `oidc` ("Sign in with SQA" via the institute Keycloak) or `both`. Either way
+the result is the same server-side session; share-link guests and agent tokens do not sign in and are
+unaffected by the mode.
+
+The Helm chart picks the mode with `auth.mode`, and it stays `oidc` by default — a shared install
+should keep accounts in Keycloak and store no password of its own. `local` exists for an instance
+with no realm to point at (a test or demo install): it needs none of the `oidc` block, and because
+the bootstrap password is then the only way in at all, the chart refuses to render `local` without
+`secret.adminPassword`. `both` keeps every OIDC requirement of `oidc`.
 
 - **Local accounts**: passwords hashed with argon2id plus a server pepper
   (`SECRET_PEPPER`). The first account is created with `sqa-papers create-admin` or from

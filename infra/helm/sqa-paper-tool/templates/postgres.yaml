@@ -36,6 +36,7 @@ spec:
         {{- include "papers.selectorLabels" (dict "root" . "component" "postgres") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- include "papers.scheduling" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
