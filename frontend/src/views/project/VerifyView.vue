@@ -87,7 +87,7 @@ const citations = computed(() => q.filter.value === "citations");
 const toggleCitations = () => (q.filter.value = citations.value ? "open" : "citations");
 const sites = computed(() => cites.unlinked.value.filter((s) => !q.refine.file || s.file_id === q.refine.file));
 const counts = computed(() => ({ ...(q.counts.value ?? {}), citations: sites.value.length }));
-const files = computed(() => itemFiles(q.queue.value?.items ?? [], cites.unlinked.value));
+const files = computed(() => itemFiles(q.queue.value?.items ?? [], cites.unlinked.value, a.pathOf));
 /** The group switch's items: what the checker-status counts are over. */
 const inGroup = computed(() => (q.queue.value?.items ?? []).filter((i) => inScope(i, q.scope.value)));
 const claim = computed(() => (q.current.value?.type === "claim" ? q.current.value : null));

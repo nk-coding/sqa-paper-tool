@@ -20,10 +20,15 @@ export function matchesRefine(item: VerifyItem, r: ClaimRefine): boolean {
     return !r.status || (item.type === "claim" && item.status === r.status);
 }
 
-/** The files the items (and cite sites) are in, by path, for the file filter. */
-export function itemFiles(items: readonly VerifyItem[], sites: readonly Pick<ScanSite, "file_id" | "path">[] = []): { id: string; path: string }[] {
+/** The files the items (and cite sites) are in, by path, for the file filter; an anchor without its
+ *  path takes the project's (`pathOf`), the id only when neither knows it. */
+export function itemFiles(
+    items: readonly VerifyItem[],
+    sites: readonly Pick<ScanSite, "file_id" | "path">[] = [],
+    pathOf: (fileId: string) => string | null | undefined = () => null,
+): { id: string; path: string }[] {
     const paths = new Map<string, string>();
-    for (const i of items) if (i.anchor.file_id) paths.set(i.anchor.file_id, i.anchor.path || i.anchor.file_id);
+    for (const i of items) if (i.anchor.file_id) paths.set(i.anchor.file_id, i.anchor.path || pathOf(i.anchor.file_id) || i.anchor.file_id);
     for (const s of sites) paths.set(s.file_id, s.path);
     return [...paths].map(([id, path]) => ({ id, path })).sort((x, y) => x.path.localeCompare(y.path));
 }

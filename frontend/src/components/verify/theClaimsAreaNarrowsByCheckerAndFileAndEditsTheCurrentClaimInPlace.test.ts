@@ -37,9 +37,14 @@ describe("the Claims area's filters", () => {
         ]);
     });
 
+    it("names a file by the project's path when its claims come without one, never by its id", () => {
+        const bare = { ...claim("c9", "supported", "app"), anchor: { ...anchor("app"), path: "" } } as VerifyItem;
+        expect(itemFiles([bare], [], (id) => (id === "app" ? "sections/approach.tex" : ""))).toEqual([{ id: "app", path: "sections/approach.tex" }]);
+    });
+
     it("lists cite sites, not queue items, under \"Citations without claim\", and keeps it in the address", () => {
         expect(items.some((i) => matchesFilter(i, "citations"))).toBe(false);
-        expect(queueStart({ filter: "citations" })).toEqual({ item: null, filter: "citations" });
+        expect(queueStart({ filter: "citations" })).toMatchObject({ item: null, filter: "citations" });
     });
 });
 

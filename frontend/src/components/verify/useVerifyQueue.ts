@@ -32,10 +32,13 @@ export interface QueueArrangement {
     hidden: (item: VerifyItem) => boolean;
 }
 
-/** Where the queue opens: the item and filter of the route (back/forward, a link to a claim). */
+/** Where the queue opens: the item, filter and narrowing of the route (back/forward, a link to a claim). */
 export interface QueueStart {
     item?: string | null;
     filter?: QueueFilter | null;
+    scope?: string;
+    status?: ClaimRefine["status"];
+    file?: string | null;
 }
 
 export function useVerifyQueue(start: QueueStart = {}) {
@@ -44,9 +47,9 @@ export function useVerifyQueue(start: QueueStart = {}) {
     const queue = shallowRef<VerifyQueue | null>(null);
     const filter = ref<QueueFilter>(start.filter ?? "open");
     /** The checker's status and the file (the Claims area's narrowing beside the review filter). */
-    const refine = reactive<ClaimRefine>({ status: null, file: null });
+    const refine = reactive<ClaimRefine>({ status: start.status ?? null, file: start.file ?? null });
     /** The group switch: every item, one validation group (its id) or the ungrouped ones. */
-    const scope = ref<string>(ALL_GROUPS);
+    const scope = ref<string>(start.scope ?? ALL_GROUPS);
     const currentId = ref<string | null>(start.item ?? null);
     const error = ref<string | null>(null);
     const busy = ref(false);

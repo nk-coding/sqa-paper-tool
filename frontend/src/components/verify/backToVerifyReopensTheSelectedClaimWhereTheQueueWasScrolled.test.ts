@@ -19,8 +19,16 @@ describe("back to Verify reopens the selected claim where the queue was scrolled
         expect(queueQuery({ x: "1" }, "c7", "open")).toEqual({ x: "1", item: "c7" });
         expect(queueQuery({ item: "c7", filter: "all" }, "c8", "rejected")).toEqual({ item: "c8", filter: "rejected" });
         expect(queueQuery({ item: "c7" }, null, "open")).toEqual({});
-        expect(queueStart({ item: "c8", filter: "rejected" })).toEqual({ item: "c8", filter: "rejected" });
-        expect(queueStart({ filter: "nonsense" })).toEqual({ item: null, filter: null });
+        expect(queueStart({ item: "c8", filter: "rejected" })).toMatchObject({ item: "c8", filter: "rejected" });
+        expect(queueStart({ filter: "nonsense" })).toMatchObject({ item: null, filter: null });
+    });
+
+    it("keeps the group, the checker's status and the file in the query too, and starts from them", () => {
+        const n = { scope: "g1", status: "unsupported" as const, file: "f2" };
+        expect(queueQuery({}, "c7", "open", n)).toEqual({ item: "c7", scope: "g1", checker: "unsupported", file: "f2" });
+        expect(queueQuery({ scope: "g1", checker: "unsupported", file: "f2" }, null, "open", { scope: "all", status: null, file: null })).toEqual({});
+        expect(queueStart({ scope: "g1", checker: "unsupported", file: "f2" })).toEqual({ item: null, filter: null, scope: "g1", status: "unsupported", file: "f2" });
+        expect(queueStart({ checker: "nonsense" })).toMatchObject({ scope: "all", status: null, file: null });
     });
 
     describe("the history entry", () => {

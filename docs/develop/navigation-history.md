@@ -32,12 +32,14 @@ time; the history brings you back to where you were, down to the file and line.
 ## Where entries come from
 
 - **The Claims area** (`/claims`, `components/verify/useVerifyHistory.ts`; the old `/verify` address
-  redirects with its query): the selected item and a filter other than
-  *To verify* are in the route query (`?item=<id>&filter=<f>`, *Citations without claim* too, kept with `router.replace`, so
+  redirects with its query): the selected item, a filter other than *To verify* and the narrowing
+  when set (the group switch `scope`, the checker's status `checker`, the `file`; `scope`, because
+  `?group=` is a notification's one-off link) are in the route query
+  (`?item=<id>&filter=<f>&scope=<g>&checker=<s>&file=<id>`, *Citations without claim* too, kept with `router.replace`, so
   walking the queue adds no entries and replaces the current one), the queue's scroll is the entry's
   view state, taken when the area is left (`onBeforeRouteLeave` → `record("track")`; *open in the
   editor* records it as the place left of its jump). Back in the area the queue opens on that item
-  (`useVerifyQueue({item, filter})`) and scroll instead of the first open claim; a link with `?item=`
+  (`useVerifyQueue({item, filter, scope, status, file})`) and scroll instead of the first open claim; a link with `?item=`
   opens it too (guards `backToVerifyReopensTheSelectedClaimWhereTheQueueWasScrolled.test.ts`,
   e2e `back-to-verify-reopens-the-selected-claim-where-the-queue-was-scrolled.spec.ts`).
 
