@@ -28,7 +28,11 @@ const rail = computed(() => !!auth.me && !phone.value && route.matched.length > 
     <!-- A hint opens on hover, a long press or KEYBOARD focus only: focus a dialog gives back to its
          trigger, or a tap's late focus on a phone, would open it with nothing to close it (TooltipTrigger). -->
     <TooltipProvider :delay-duration="300" ignore-non-keyboard-focus>
-        <div class="flex h-dvh w-full bg-desk">
+        <!-- `relative overflow-clip`: the app is one window high and the page itself never scrolls. An
+             absolutely placed element with no positioned ancestor (an `sr-only` label in a list row)
+             escapes every `overflow-hidden` box on its way up; without a clipping containing block here
+             it stretched the document and left a blank area to scroll to below a short window. -->
+        <div class="relative flex h-dvh w-full overflow-clip bg-desk" data-app-root>
             <AppRail v-if="rail" />
             <main class="flex min-w-0 flex-1 flex-col" :class="route.meta.shell || route.meta.detached ? '' : rail ? SHELL_PAD : phone ? 'px-1.5 pb-1.5' : 'p-1.5'">
                 <RouterView />
