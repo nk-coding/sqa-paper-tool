@@ -305,7 +305,9 @@ async function createFromSite(site: ScanSite) {
                                 @item-hover="(id) => (hoveredId = id)"
                                 @item-click="markClicked"
                             />
-                            <div class="shrink-0 space-y-3" :class="pdfShown && 'max-h-[40%] overflow-auto'" data-verify-details>
+                            <!-- Scrolling beside the PDF: the box reaches 4 px into the padding around it, so the 3 px
+                                 focus ring of a field in it (the reject note) is not cut off at its edges. -->
+                            <div class="shrink-0 space-y-3" :class="pdfShown && '-m-1 max-h-[40%] overflow-auto p-1'" data-verify-details>
                                 <MarkDetails v-if="q.current.value.type === 'statement'" :item="q.current.value" :hint="canReview" class="text-xs" />
                                 <div v-if="sentencePane?.draft" class="rounded-md bg-muted/50 p-2.5" data-verify-draft>
                                     <DraftCard :draft="sentencePane.draft" :a="a" />
