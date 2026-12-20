@@ -250,7 +250,10 @@ editor's top edge was cut off and laid over its own button, and it flickered ope
 pointer moved between them. `setup.ts` points that container at one fixed, pointer-transparent
 `monaco-component` layer on `<body>` (`--z-tooltip`). The context menu renders in the page
 (`useShadowDOM: false`), not in a shadow root, so the stylesheet reaches it; its colours also come from
-the theme's `menu.*` entries. Guard:
+the theme's `menu.*` entries. The find and replace boxes are drawn like the app's `Input`
+(`--input` border; on focus a `--ring` border and 3 px ring). The annotation selection menu opens only
+while the text has the keyboard, so it never covers the find widget whose match it would otherwise
+react to (`theSelectionMenuStaysAwayFromTheFindWidgetsMatch.test.ts`). Guard:
 `monacoHintsAndMenusRenderOutsideTheClippedEditorInTheAppLook.test.ts`.
 
 ## Mobile shell

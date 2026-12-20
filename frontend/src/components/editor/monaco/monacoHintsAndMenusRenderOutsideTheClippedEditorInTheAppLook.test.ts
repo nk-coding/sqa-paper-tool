@@ -51,3 +51,11 @@ describe("Monaco context menu", () => {
         expect(css).toMatch(/\.monaco-menu-container \.monaco-menu \{[^}]*var\(--popover\)/);
     });
 });
+
+describe("Monaco find and replace boxes", () => {
+    it("look like the app's Input: --input border, and a --ring border with a ring on focus", () => {
+        expect(css).toMatch(/\.find-widget \.monaco-inputbox \{[^}]*border: 1px solid var\(--input\)/);
+        expect(css).toMatch(/\.find-widget \.monaco-inputbox\.synthetic-focus \{[^}]*border-color: var\(--ring\)[^}]*box-shadow: 0 0 0 3px/);
+    });
+});
+

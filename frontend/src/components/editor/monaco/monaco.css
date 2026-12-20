@@ -17,12 +17,27 @@
     border-radius: 0 0 0.5rem 0.5rem;
     box-shadow: 0 6px 16px -8px rgb(15 23 42 / 0.18) !important;
 }
+/* The find and replace boxes look like the app's Input (ui/input/Input.vue): 1 px --input border,
+ * rounded-md, transparent (--input at 30 % in dark), and on focus a --ring border with a 3 px ring.
+ * Monaco sets background and border inline, hence !important; the box's scroll wrapper would clip
+ * the ring, so it lets it show. */
+.monaco-editor .find-widget .monaco-findInput > .monaco-scrollable-element {
+    overflow: visible !important;
+}
 .monaco-editor .find-widget .monaco-inputbox {
-    border-radius: 0.375rem;
+    border: 1px solid var(--input) !important;
+    border-radius: calc(var(--radius) - 2px);
+    background-color: transparent !important;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    transition: border-color 150ms, box-shadow 150ms;
+}
+.dark .monaco-editor .find-widget .monaco-inputbox {
+    background-color: color-mix(in oklch, var(--input) 30%, transparent) !important;
 }
 .monaco-editor .find-widget .monaco-inputbox.synthetic-focus {
-    outline: 2px solid color-mix(in oklch, var(--ring) 50%, transparent) !important;
-    outline-offset: 0 !important;
+    border-color: var(--ring) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
 }
 .monaco-editor .find-widget .matchesCount {
     font-size: 11px;

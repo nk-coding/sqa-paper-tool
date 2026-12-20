@@ -4,7 +4,8 @@
  * turns the selection into a draft (range + Yjs sticky positions + quote) that the review margin
  * completes; "Ask the agent" hands the selection to the chat dock. Either way the selection
  * collapses so the menu closes. While an annotation is being re-attached
- * (`suspended`) the menu stays closed: the selection is the new passage. Owner: M3.
+ * (`suspended`) the menu stays closed: the selection is the new passage. It shows only while the
+ * text has the keyboard (not for the match find/replace selects from its widget). Owner: M3.
  */
 import type * as Monaco from "monaco-editor";
 import { zVar } from "@/lib/layers";
@@ -82,7 +83,9 @@ export function selectionMenu(monaco: MonacoApi, editor: Monaco.editor.IStandalo
 
     function update() {
         const sel = editor.getSelection();
-        const kinds: MenuKind[] = sel && !sel.isEmpty() && !hooks.suspended?.() ? menuKinds(hooks.rights()) : [];
+        // Only for a selection made in the text: find/replace selects its match while the keyboard is
+        // in the find widget, and the menu would cover the search box.
+        const kinds: MenuKind[] = sel && !sel.isEmpty() && editor.hasTextFocus() && !hooks.suspended?.() ? menuKinds(hooks.rights()) : [];
         at = kinds.length && sel ? sel.getStartPosition() : null;
         if (at) render(kinds);
         if (at && !shown) editor.addContentWidget(widget);
@@ -93,6 +96,8 @@ export function selectionMenu(monaco: MonacoApi, editor: Monaco.editor.IStandalo
 
     return [
         editor.onDidChangeCursorSelection(update),
+        editor.onDidFocusEditorText(update),
+        editor.onDidBlurEditorText(update),
         { dispose: () => shown && editor.removeContentWidget(widget) },
     ];
 }
