@@ -127,11 +127,11 @@ defineExpose({ focus: () => field.value?.focus(), setText });
                 @keydown="onKeydown"
                 @focus="emit('focus')"
             />
-            <TooltipButton v-if="busy" variant="ghost" size="icon-sm" :tooltip="t('chat.composer.stop')" @click="emit('stop')">
+            <TooltipButton v-if="busy" variant="ghost" size="icon-xs" :tooltip="t('chat.composer.stop')" @click="emit('stop')">
                 <Square class="size-3.5 fill-current" />
             </TooltipButton>
-            <TooltipButton v-else-if="phone" variant="ghost" size="icon-sm" :tooltip="t('chat.composer.send')" :disabled="disabled || !text.trim()" data-chat-send @mousedown.prevent @click="submit">
-                <SendHorizontal class="size-4" />
+            <TooltipButton v-else-if="phone" variant="ghost" size="icon-xs" :tooltip="t('chat.composer.send')" :disabled="disabled || !text.trim()" data-chat-send @mousedown.prevent @click="submit">
+                <SendHorizontal class="size-3.5" />
             </TooltipButton>
         </div>
         <p v-if="!compact && !phone" class="mt-1 text-[11px] text-muted-foreground">{{ t("chat.composer.hint") }}</p>
