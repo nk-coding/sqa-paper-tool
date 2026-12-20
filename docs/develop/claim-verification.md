@@ -79,6 +79,21 @@ it served only this comparison, and keeping it would leave a link from one proje
 (ADR 3 §2). Every holder's verified claims and signed groups stay current (guard
 `test_a_split_paper_keeps_every_holders_verifications_current.py`).
 
+**What changed** (`writing/review_changes.py`, 2026-12-20). A `changed` claim carries
+`review.changed = {text, evidence}`: the review log row its review wrote keeps the evidence keys the
+person saw (`claim_review_log.evidence`), so `text` is whether the fingerprint over today's passage and
+sentence with those *reviewed* keys differs from the reviewed one, and `evidence` lists every item
+`added`, `removed` or cited in a `new_version` since (`{address, change}`; a new PDF under a cited item,
+a changed source span). Reviews from before the log kept keys say `null` (unknown). Share-link guests
+see only evidence in their view and nothing removed. The claim stays `changed` and uncounted either
+way — the reviewer never saw the new evidence — but an evidence-only change is re-confirmed in one step:
+*Still verified* / *Still rejected* re-sends the same state and note on the new fingerprint (review
+margin, Verify, phone). The queue's counts tell the two apart: `verified` (and `done`) count current
+verified reviews; `reviewed_verified` / `reviewed_rejected` count people's stored states whatever
+changed since; `changed_evidence_only` counts the `changed` claims whose text is as reviewed (guards
+`test_a_changed_review_says_whether_the_text_or_only_the_evidence_changed.py`,
+`aChangedReviewSaysWhatChangedAndKeepsAnEvidenceOnlyChangeInOneStep.test.ts`).
+
 An orphaned anchor (the sentence was deleted) has no fingerprint: the claim's derived status is
 **`orphaned`**, whatever its stored state. It is not counted as verified (`counts.done`), it matches
 only the filters `orphaned` and `open` (not `verified`, `disagrees` or `unsupported`: the only useful

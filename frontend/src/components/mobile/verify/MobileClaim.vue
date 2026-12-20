@@ -73,7 +73,7 @@ const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a
             </div>
             <template v-if="tab === 'claim'">
                 <p v-if="claim?.cite_keys.length" class="truncate font-mono text-xs text-muted-foreground">{{ citeCommand(claim.cite_keys) }}</p>
-                <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
+                <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :can-keep="canReview" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
                 <p v-if="claim && !decidable" class="text-xs text-muted-foreground">{{ t("mobile.desktopOnly") }}</p>
             </template>
             <p v-if="q.error.value || a.notice.value" class="text-xs text-destructive">{{ q.error.value || a.notice.value }}</p>

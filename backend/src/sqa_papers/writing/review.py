@@ -297,6 +297,23 @@ def decorate(conn, rows: list[dict], out: list[dict], *, external: bool = False,
         claim["check"] = jsonable(_check_view(row, now, external, visible, text_ok,
                                               secret.get(str(row["id"])) if not guest else None,
                                               (claim.get("anchor") or {}).get("quote") or ""))
+    _say_what_changed(conn, rows, out, anchors, hide=external and guest)
+
+
+def _say_what_changed(conn, rows: list[dict], out: list[dict], anchors: dict[str, dict], hide: bool) -> None:
+    """``review.changed`` (``review_changes``) on every claim whose review the claim moved on from;
+    ``hide`` (share-link guests): only evidence they see, nothing removed."""
+    from . import review_changes
+
+    moved = [(r, c) for r, c in zip(rows, out, strict=True) if c["review"]["status"] == "changed"]
+    found = review_changes.changes(conn, [r for r, _c in moved], anchors)
+    for row, claim in moved:
+        changed = found.get(str(row["id"])) or {"text": None, "evidence": None}
+        if hide and changed["evidence"] is not None:
+            visible = {e["address"] for e in claim.get("evidence") or []}
+            changed = {**changed, "evidence": [e for e in changed["evidence"]
+                                               if e["change"] != "removed" and e["address"] in visible]}
+        claim["review"]["changed"] = changed
 
 
 def require_person(who: Who) -> None:

@@ -15,8 +15,12 @@ import ReviewPill from "./ReviewPill.vue";
  * A claim's verification in a card or row: the people's state (who, when, note), the checker's
  * verdict and rationale, and — for people who may review — Verify / Reject (with a note agents
  * read) / back to unverified. `rejecting` can be opened from outside (the R key of the Verify mode).
+ * A changed claim says what changed since its review (text, or which evidence); an evidence-only change
+ * can be confirmed in one step (same state and note, on the new fingerprint).
  */
-const props = defineProps<{ claim: Claim; canReview: boolean; busy?: boolean; showRationale?: boolean }>();
+/** `canKeep`: offer "still verified/rejected" for an evidence-only change where the review buttons
+ * live elsewhere (the Verify mode's action bar). */
+const props = defineProps<{ claim: Claim; canReview: boolean; canKeep?: boolean; busy?: boolean; showRationale?: boolean }>();
 const emit = defineEmits<{ review: [state: ReviewState, note?: string] }>();
 const { t, locale } = useI18n();
 const rejecting = ref(false);
@@ -29,6 +33,13 @@ const numbers = computed(() => {
     return n && !props.claim.check?.stale && (n.missing.length || n.matched.length) ? n : null;
 });
 const review = computed(() => props.claim.review);
+/** Status changed: what moved on since the review; an evidence-only change can be confirmed in one step. */
+const changed = computed(() => (review.value?.status === "changed" ? review.value.changed ?? { text: null, evidence: null } : null));
+const evidenceOnly = computed(() => changed.value?.text === false && (review.value?.state === "verified" || review.value?.state === "rejected"));
+function keep() {
+    const r = review.value;
+    if (r && (r.state === "verified" || r.state === "rejected")) emit("review", r.state, r.note);
+}
 const who = computed(() => {
     const r = review.value;
     const o = r?.original;
@@ -66,6 +77,22 @@ defineExpose({ startReject, confirmReject, rejecting });
                 </template>
                 <TooltipButton v-if="review && review.state !== 'unverified'" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.verification.reset')" @click="emit('review', 'unverified')"><RotateCcw /></TooltipButton>
             </span>
+        </div>
+        <div v-if="changed" class="space-y-1 rounded-md bg-muted/60 px-2 py-1 text-xs" data-review-changed>
+            <p v-if="changed.text">{{ t("annotations.verification.changedText") }}</p>
+            <template v-else-if="changed.text === false">
+                <p>{{ t("annotations.verification.changedEvidence") }}</p>
+                <ul class="space-y-0.5">
+                    <li v-for="e in changed.evidence ?? []" :key="e.address + e.change" class="flex min-w-0 gap-1.5" data-review-change>
+                        <span class="shrink-0 text-muted-foreground">{{ t(`annotations.verification.evidenceChange.${e.change}`) }}</span>
+                        <span class="truncate font-mono text-[11px]">{{ e.address }}</span>
+                    </li>
+                </ul>
+            </template>
+            <p v-else>{{ t("annotations.verification.changedUnknown") }}</p>
+            <TooltipButton v-if="(canReview || canKeep) && evidenceOnly && canDecide(claim)" variant="outline" size="xs" :disabled="busy" :tooltip="t('annotations.verification.keepHint')" data-review="keep" @click="keep">
+                <Check />{{ t(review?.state === "rejected" ? "annotations.verification.keepRejected" : "annotations.verification.keepVerified") }}
+            </TooltipButton>
         </div>
         <p v-if="review?.note && !rejecting" class="rounded-md bg-destructive/5 px-2 py-1 text-xs whitespace-pre-wrap" data-review-note>{{ review.note }}</p>
         <p v-if="showRationale && claim.check?.rationale" class="text-xs text-muted-foreground" :class="claim.check.stale && 'opacity-70'" data-check-rationale>

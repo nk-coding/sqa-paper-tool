@@ -76,8 +76,17 @@ def counts(items: list[dict]) -> dict:
     out = {f: sum(1 for i in items if matches(i, f)) for f in FILTERS}
     claim_items = [i for i in items if i["type"] == "claim"]
     out.update(claims=len(claim_items), statements=len(items) - len(claim_items),
-               done=sum(1 for i in claim_items if i["review"]["status"] == "verified"))
+               done=sum(1 for i in claim_items if i["review"]["status"] == "verified"),
+               reviewed_verified=sum(1 for i in claim_items if i["review"]["state"] == "verified"),
+               reviewed_rejected=sum(1 for i in claim_items if i["review"]["state"] == "rejected"),
+               changed_evidence_only=sum(1 for i in claim_items if _evidence_only(i)))
     return out
+
+
+def _evidence_only(item: dict) -> bool:
+    """A ``changed`` claim whose text is as reviewed: only its evidence moved on (one-step re-confirm)."""
+    review = item["review"]
+    return review["status"] == "changed" and (review.get("changed") or {}).get("text") is False
 
 
 def in_group(item: dict, group: str) -> bool:

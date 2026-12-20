@@ -151,6 +151,14 @@ export interface ClaimReview {
     at: string | null;
     /** In a project copy: the review in the original (ADR 3 §7), shown but never current. */
     original?: FromOriginal | null;
+    /** Status `changed`: what moved on since the review (null: unknown, an older review). */
+    changed?: ReviewChange;
+}
+
+/** What changed since a claim's review: its text (passage or sentence) and which evidence items. */
+export interface ReviewChange {
+    text: boolean | null;
+    evidence: { address: string; change: "added" | "removed" | "new_version" }[] | null;
 }
 
 /** A review or sign-off made in the project a copy was made from. */
