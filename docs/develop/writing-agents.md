@@ -25,7 +25,13 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   `GET|PUT|DELETE /projects/{id}/papers/{paper_id}/bibtex` and the tools `get_paper_bibtex`,
   `set_paper_bibtex`, `reset_paper_bibtex` (one implementation). The entry in `sqa-refs.bib` is
   `project_papers.entry` (`{type, fields, order}`; jsonb loses key order, so `order` keeps the
-  typed field order) or, without one, generated from `papers` metadata. Why on `project_papers`:
+  typed field order) or, without one, generated from `papers` metadata. Generated values are
+  escaped for LaTeX (`bibtex.latex_text`, guard
+  `test_generated_bibtex_escapes_latex_special_characters.py`): metadata is plain text, so a title
+  "Q&A" must not break pdflatex; `& % $ # _ ~ ^ \` are escaped outside inline math (`& % #` inside
+  it too), what already is LaTeX (`\&`, `\'e`, `$O(n^2)$`, any `\command`) stays, `doi` and
+  `eprint` stay verbatim (styles pass them to `\url`/`\doi`). A stored entry is BibTeX as its
+  author wrote it and is kept as is. Why on `project_papers`:
   the paper row is shared by every project holding it, and one project's BibTeX taste (booktitle
   spelling, protected capitals) must neither leak into nor be overwritten by another's. `PUT` takes
   exactly one entry (`bibtex.parse_one`: values as written minus the outer delimiter, whitespace

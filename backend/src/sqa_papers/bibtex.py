@@ -365,12 +365,52 @@ def _paper_for_entry(conn, project_id: str, entry: BibEntry, row: dict,
     return str(paper["id"]), created
 
 
+# Generated values: metadata (Crossref, arXiv, GROBID, typed titles) is plain text that may carry LaTeX
+# (arXiv titles: ``$O(n)$``, ``\'e``, ``\&``). Inline math follows pandoc's rule (an opening ``$`` before
+# a non-space, a closing one after a non-space and not before a digit), so "$5 and $10" stays text.
+_MATH = re.compile(r"(?<!\\)\$(?![\s$])(?:\\.|[^$\\])*?(?<![\s\\])\$(?!\d)")
+# What already is LaTeX and stays as written: a command word or a known control symbol.
+_CONTROL = re.compile(r"\\(?:[A-Za-z]+|[&%$#_{}~^\\'\"`.=,;:! \-@/()\[\]])")
+_TEXT_ESCAPES = {"&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_", "$": r"\$",
+                 "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "\\": r"\textbackslash{}"}
+_MATH_ESCAPES = "&%#"  # break even inside math
+
+
+def _escape_run(text: str, *, math: bool) -> str:
+    out, i = [], 0
+    while i < len(text):
+        control = _CONTROL.match(text, i) if text[i] == "\\" else None
+        if control:
+            out.append(control.group(0))
+            i = control.end()
+            continue
+        ch = text[i]
+        escape = ch in _MATH_ESCAPES if math else ch in _TEXT_ESCAPES
+        out.append(_TEXT_ESCAPES[ch] if escape else ch)
+        i += 1
+    return "".join(out)
+
+
+def latex_text(value: str) -> str:
+    """Plain metadata text as a BibTeX value pdflatex typesets: ``& % $ # _ ~ ^ \\`` are escaped outside
+    inline math (``& % #`` inside it too); what already is LaTeX (``\\&``, ``\\'e``, ``$x_1$``) stays,
+    so escaping twice changes nothing. Braces are left to :func:`balanced`."""
+    out, pos = [], 0
+    for m in _MATH.finditer(value or ""):
+        out += [_escape_run(value[pos:m.start()], math=False), _escape_run(m.group(0), math=True)]
+        pos = m.end()
+    out.append(_escape_run((value or "")[pos:], math=False))
+    return "".join(out)
+
+
 def _generated(m: dict, taken: set[str]) -> BibEntry:
+    """The entry made from metadata; text fields escaped for LaTeX, ``doi``/``eprint`` as they are
+    (styles hand them to ``\\url``/``\\doi``, which take them verbatim)."""
     key = m["bibtex_key"] or make_key(m["authors"] or [], m["year"], m["title"] or "", taken)
     fields = {
-        "author": " and ".join(a.get("name", "") for a in m["authors"] or []),
-        "title": m["title"] or "",
-        "journal": m["venue"] or "",
+        "author": " and ".join(latex_text(a.get("name", "")) for a in m["authors"] or []),
+        "title": latex_text(m["title"] or ""),
+        "journal": latex_text(m["venue"] or ""),
         "year": str(m["year"] or ""),
         "doi": m["doi"] or "",
     }
