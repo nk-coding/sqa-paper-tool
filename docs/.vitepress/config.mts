@@ -69,6 +69,7 @@ const SECTIONS: Section[] = [
       { path: 'decisions/0009-verify-document-view', title: "ADR 9: Every claim marked on Verify's PDF" },
       { path: 'decisions/0010-confidential-protects-the-pdf', title: 'ADR 10: Confidential protects the PDF and its content, nothing else' },
       { path: 'decisions/0011-review-panel-in-the-rail', title: 'ADR 11: Review in a side panel of the project rail' },
+      { path: 'decisions/0012-citation-markers-resolved', title: 'ADR 12: Citation markers say which work they mean' },
       { path: 'testing', title: 'Testing' },
       { path: 'demo', title: 'Demo data' },
     ],
