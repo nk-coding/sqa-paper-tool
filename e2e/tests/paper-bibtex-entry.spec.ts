@@ -61,10 +61,14 @@ test("a paper's BibTeX entry is edited in its dialog, a cited key renamed togeth
     await expect(dialog.locator(".view-lines")).toContainText("transformer2017");
     await page.keyboard.press("Escape");
 
+    // The row's "…" menu (no hover actions) offers the entry; choosing it opens the dialog.
     const row = page.locator(`[data-paper='${added.id}']`);
-    await row.hover();
-    await expect(row.locator("[data-row-bibtex]")).toBeVisible();
+    await row.locator("[data-row-menu]").click();
+    await expect(page.locator("[role=menu] [data-row-bibtex]")).toBeVisible();
     await shot(page, "5-row-action");
+    await page.locator("[role=menu] [data-row-bibtex]").click();
+    await expect(page.locator("[data-paper-bibtex]")).toBeVisible();
+    await page.keyboard.press("Escape");
 });
 
 test("a paper cited through the user's own .bib shows that entry read-only and opens the file there", async ({ api, authedPage: page }) => {

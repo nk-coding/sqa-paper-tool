@@ -154,7 +154,9 @@ as focused, the link draws nothing. The 3 px ring belongs to controls (buttons, 
 it was a thick grey box inside the row that any arrow key after a click revealed (Chrome's
 focus-visible). Hover actions sit over the row's end without re-wrapping the title; in the
 focused row they are laid out but transparent until Tab reaches one, so arrowing through a list
-never covers a title. The file tree keeps its own model and wears the same look.
+never covers a title. The file tree keeps its own model and wears the same look. The literature
+list has no hover actions (the user's choice, 2026-12-20): a paper row's actions are a menu, opened
+by its "…" button, a right-click or a long press, one set of entries for both (`PaperRowMenuItems`).
 
 **Form controls come from the ui kit, never from the browser** (`components/ui`, after the
 same-stack app note): `Select` (reka, a listbox in the `motion-anchored` popover; ↑/↓, type-ahead,

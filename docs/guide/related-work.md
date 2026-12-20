@@ -28,9 +28,11 @@ the paper, your note and a state pill (ready papers need none):
 Filter the list by text (title, author, key, DOI, note) and by state (the pills with their
 counts). The list follows changes by itself: a paper added by identifier shows its title as
 soon as the metadata lookup has answered, a state pill moves on when the analysis is done.
-Hovering a row (or focusing it) shows its actions: BibTeX, note, confidential, remove. The note
-under the title is only shown there; a click on it opens the paper like the rest of the row, and it
-is changed only through the note action.
+A row's actions are in its menu: the **…** button at the row's end or a right-click on the row (a
+long press on a phone) offers the BibTeX entry and, for editors, *Upload the PDF* (when it is
+missing), *Add a note* / *Edit the note*, *Mark as confidential* / *No longer confidential* and
+*Remove from project*. The note under the title is only shown there; a click on it opens the paper
+like the rest of the row, and it is changed only through the menu.
 
 ## Search in papers
 
