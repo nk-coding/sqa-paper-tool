@@ -19,11 +19,13 @@ def test_malformed_answers_become_not_found():
 
 
 def test_a_number_missing_from_the_evidence_downgrades_support():
-    claim, evidence = "accuracy rose to 93.4% on 12 tasks", "accuracy rose to 93,4 % on twelve tasks"
+    claim, evidence = "accuracy rose to 93.4% on 12 tasks", "accuracy rose to 93,4 % on eleven tasks"
     assert missing_numbers(claim, evidence) == ["12"]
+    assert missing_numbers(claim, "accuracy rose to 93,4 % on twelve tasks") == []
     verdict = apply_number_check({"label": "supported", "evidence": ["s:1"], "rationale": ""},
                                  "F1 of 0.82 in 2023", "an F1 of 0.80 was reached")
     assert verdict["label"] == "partially" and verdict["missing_numbers"] == ["0.82"]
+    assert verdict["capped_by"] == "numbers" and "Not found in the evidence: 0.82." in verdict["rationale"]
 
 
 def test_mock_judge_answers_in_the_verdict_shape():

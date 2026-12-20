@@ -5,8 +5,9 @@
    ``label`` in supported | partially | refuted | not_found.
 3. Code checks the verdict: evidence keys must be candidates (invented ones are dropped;
    a positive verdict without valid evidence becomes ``not_found``), and every number in the
-   claim must occur in the evidence (mpa's mechanical number check) — otherwise a
-   ``supported`` is downgraded to ``partially`` with the missing values named.
+   claim must occur in the evidence (``sources.number_check``: rounding at the claim's own precision,
+   scale words, notation) — otherwise a ``supported`` is downgraded to ``partially`` with the missing
+   values named (``capped_by: numbers``).
 
 The external call waits up to ``VERIFY_WAIT_SECONDS``; slower runs continue in a thread
 and are finished on their ``jobs`` row, which ``verify_status`` reads.
@@ -15,7 +16,6 @@ and are finished on their ``jobs`` row, which ``verify_status`` reads.
 from __future__ import annotations
 
 import logging
-import re
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 
@@ -23,6 +23,7 @@ from psycopg.types.json import Jsonb
 
 from .. import db, jobs, llm, llm_priority
 from ..config import settings
+from ..sources import number_check
 from . import search
 from .common import address, deep_link, jsonable
 
@@ -30,7 +31,6 @@ log = logging.getLogger(__name__)
 
 LABELS = ("supported", "partially", "refuted", "not_found")
 MAX_CHECKED = 400
-_NUMBER = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)*(?:\s?%)?")
 _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="verify")
 
 SYSTEM_PROMPT = """VERIFY_JUDGE
@@ -47,21 +47,21 @@ Answer with one JSON object and nothing else:
 Evidence must be keys exactly as given in brackets, at most 4."""
 
 
-def numbers(text: str) -> set[str]:
-    """Numbers in a text, normalised (``1,5`` → ``1.5``, thousands separators dropped)."""
-    out = set()
-    for raw in _NUMBER.findall(text or ""):
-        value = raw.replace(" ", "").rstrip("%")
-        if re.fullmatch(r"[-+]?\d{1,3}(,\d{3})+", value):
-            value = value.replace(",", "")
-        out.add(value.replace(",", ".").lstrip("+"))
-    return out
+def number_report(claim: str, evidence_text: str, found: tuple[str, ...] = ()) -> dict | None:
+    """``{matched, missing}`` for the numbers the claim states against the evidence text, with the
+    sentence's rounding, scale words and notation allowed (``sources.number_check``); ``found`` are
+    numbers already matched elsewhere (cited data). None when the claim states no number."""
+    stated = number_check.sentence_numbers(claim)
+    if not stated:
+        return None
+    values = number_check.data_values([evidence_text])
+    matched = [n.text for n in stated if n.text in found or any(number_check.matches(n, v) for v in values)]
+    return {"matched": matched, "missing": [n.text for n in stated if n.text not in matched]}
 
 
 def missing_numbers(claim: str, evidence_text: str) -> list[str]:
-    """Numbers of the claim that do not occur in the evidence (years and citation markers aside)."""
-    have = numbers(evidence_text)
-    return sorted(n for n in numbers(claim) if n not in have and not re.fullmatch(r"(19|20)\d\d", n))
+    """Numbers of the claim that the evidence does not state (years and references to parts aside)."""
+    return (number_report(claim, evidence_text) or {}).get("missing", [])
 
 
 def parse_verdict(raw: str, candidate_keys: set[str]) -> dict:
@@ -84,13 +84,15 @@ def parse_verdict(raw: str, candidate_keys: set[str]) -> dict:
     return verdict
 
 
-def apply_number_check(verdict: dict, claim: str, evidence_text: str) -> dict:
+def apply_number_check(verdict: dict, claim: str, evidence_text: str, found: tuple[str, ...] = ()) -> dict:
+    """Cap a ``supported`` at ``partially`` when a number of the claim is not in the evidence; the
+    verdict then says so apart from the judge's rationale (``capped_by: numbers``, ``missing_numbers``)."""
     if verdict["label"] != "supported":
         return verdict
-    missing = missing_numbers(claim, evidence_text)
+    missing = (number_report(claim, evidence_text, found) or {}).get("missing")
     if missing:
         note = f" Not found in the evidence: {', '.join(missing)}."
-        verdict = {**verdict, "label": "partially", "missing_numbers": missing,
+        verdict = {**verdict, "label": "partially", "missing_numbers": missing, "capped_by": "numbers",
                    "rationale": (verdict["rationale"] + note).strip()}
     return verdict
 

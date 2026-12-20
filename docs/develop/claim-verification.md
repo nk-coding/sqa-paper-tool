@@ -461,14 +461,24 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   and suffix first and diffs a middle of at most 100 000 items with `difflib`; a larger middle is
   aligned greedily (equal runs, resynchronising over inserted or deleted blocks within 10 000 items,
   an item found nowhere maps one to one). Spans are cached per version and selector.
-- **Number check** (`sources/number_check.py`, pure): when a claim cites data, every number of its
-  sentence must match a cited value, allowing for the sentence's rounding (`|v − s| ≤ ½·10⁻ᵈ`), fraction
-  → percent (`0.702` ↔ *70.2 %*, also *F1 of 87.3* ↔ `0.873`) and percent → fraction (`87.3%` ↔ *0.87*);
-  the sign is ignored. Years, numbers glued to letters (*RQ1*, *F1*) and part references (*Table 3*,
-  *Section 4.1*, `\ref{…}`) are not checked. The checker runs it over the cited data spans before the
-  string check `verify.apply_number_check` (which then counts the matched numbers as found and is
+- **Number check** (`sources/number_check.py`, pure): every number of a claim's sentence must match a
+  value of its evidence: cited data spans, and the text of the paper or source items the judge chose
+  (`verify.number_report`, the same matcher). It allows for the sentence's rounding (`|v − s| ≤ ½·step`,
+  `step = 10⁻ᵈ`), fraction → percent (`0.702` ↔ *70.2 %*, also *F1 of 87.3* ↔ `0.873`) and percent →
+  fraction (`87.3%` ↔ *0.87*); the sign is ignored. The step is the precision the sentence writes:
+  a scale word or suffix scales it (*1.1 million*, *1.1M* = 1,100,000 ± 50,000 ↔ `1,085,074`), and a
+  hedged integer (*about*, *roughly*, *approximately*, `\approx` …) is precise to its last non-zero
+  digit (*about 354,000* ↔ `353,727`; an unhedged *354,000* is not). Evidence is read with thousands
+  separators (`,`, thin or no-break space, `\,`, `{,}`), a decimal comma as a second reading (`93,4`),
+  and the number words *zero* … *twenty*; trailing zeros of a value do not matter (*4.1* ↔ `4.10`).
+  Fractions in words (*a fifth*) and unit conversions (GB ↔ GiB) are not matched: such a claim is
+  `partly` until a person verifies it. Years, numbers glued to letters (*RQ1*, *F1*) and part
+  references (*Table 3*, *Section 4.1*, `\ref{…}`) are not checked. The checker runs it over the cited
+  data spans first, then over the chosen items' text (counting the numbers the data matched as found;
   skipped when all chosen items are data): a miss caps `supports` at `partly`, the rationale names the
-  number and the closest cited value, and `check_result.numbers = {matched, missing}`.
+  number (and, for data, the closest cited value), `check_result.numbers = {matched, missing}` lists both
+  apart from the rationale, and `check_result.capped_by = "numbers"` says the judge found the rest
+  supported (Verify says so under the rationale).
 - **Follow the latest version.** A new version of a source moves every current evidence row onto it in
   the same transaction (`sources/follow.py`): lines are mapped with `difflib` (equal blocks, and
   replaced blocks of equal length line by line, so editing the cited lines in place still maps); a
@@ -889,6 +899,7 @@ over the static text (what the checker judges).
 `test_data_sources_read_as_windows_and_follow_json_pointers_and_log_lines.py`,
 `test_data_parsers_refuse_oversized_deep_and_binary_input.py`,
 `test_the_number_check_catches_wrong_numbers_and_accepts_rounding_and_percent_fractions.py`,
+`test_rounded_and_scaled_numbers_match_the_evidence_at_the_claims_own_precision.py`,
 `test_validation_report_shows_data_evidence_as_rows_in_md_tex_and_html.py`, vitest
 `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts`,
 `webLinksShowTheirTextLayerFetchStateAndCitePassages.test.ts`, vitest

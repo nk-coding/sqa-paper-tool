@@ -73,6 +73,7 @@ defineExpose({ startReject, confirmReject, rejecting });
         </p>
         <p v-if="showRationale && claim.check?.checked && !claim.check.stale" class="text-xs text-muted-foreground" data-check-checked>{{ t("annotations.verification.checkedPart", { part: claim.check.checked }) }}</p>
         <p v-if="showRationale && numbers" class="flex flex-wrap gap-x-3 text-xs" data-check-numbers>
+            <span v-if="claim.check?.capped_by === 'numbers'" class="w-full text-muted-foreground" data-check-capped>{{ t("annotations.verification.numbersCapped") }}</span>
             <span v-if="numbers.missing.length" class="text-destructive">{{ t("annotations.verification.numbersMissing", { numbers: numbers.missing.join(", ") }) }}</span>
             <span v-if="numbers.matched.length" class="text-muted-foreground">{{ t("annotations.verification.numbersMatched", { numbers: numbers.matched.join(", ") }) }}</span>
         </p>

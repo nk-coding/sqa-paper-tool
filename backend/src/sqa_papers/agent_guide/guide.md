@@ -247,8 +247,12 @@ and link fetches count against the upload allowance.
 
 A table's rows follow new versions by their content, or by the columns you name with
 `set_source_row_key`; columns follow by header name. The checker compares every number of a sentence
-with the cited data (rounding and % ↔ fraction allowed: 70.2 % matches 0.702); a number missing there
-caps the verdict at `partly`.
+with the evidence (cited data and the text of cited items) at the precision the sentence writes it:
+rounding and % ↔ fraction (70.2 % matches 0.702), scale words (*1.1 million* matches 1,085,074), and a
+hedged integer is precise to its last non-zero digit (*about 354,000* matches 353,727; a bare *354,000*
+does not). Fractions in words (*a fifth*) and unit conversions are not matched: write the number. A
+number missing there caps the verdict at `partly`; the check then shows `numbers: {matched, missing}`
+and `capped_by: numbers`, apart from the rationale.
 
 A web link is fetched in the background by the server's worker (HTML, plain text, Markdown, CSV, JSON
 ≤ 10 MB; a PDF belongs in the literature as a paper). Only the URL leaves the server: public `http`/`https`

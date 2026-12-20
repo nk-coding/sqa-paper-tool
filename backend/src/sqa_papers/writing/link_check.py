@@ -14,8 +14,10 @@ Source evidence (ADR 2) is judged over the snapshot it cites: code with its line
 small table with row numbers, JSON values pretty-printed (each item at most ``MAX_ITEM_CHARS``), HTML
 artefacts by the static text of the cited element (an element only the page's scripts fill is
 ``cannot_judge``); notes never reach the judge (people verify them) and lost spans have nothing to
-judge. For data evidence the deterministic number check (``sources.number_check``) caps a ``supports``
-at ``partly`` when a number of the sentence matches no cited value (``check_result.numbers``). Images
+judge. The deterministic number check (``sources.number_check``, over cited data and the text of the
+chosen items) caps a ``supports`` at ``partly`` when a number of the sentence matches no cited value at
+the sentence's own precision (``check_result.numbers`` = ``{matched, missing}``, ``capped_by: numbers``
+when the cap and not the judge made it ``partly``). Images
 have no text: only with ``LLM_VISION_MODEL`` the vision judge (``sources.vision``) gets the cited region
 and the sentence; its verdicts join the text verdict (the best wins, ``contradicted`` when any refutes)
 and are listed in ``check_result.vision``. Without a vision model image evidence is ``cannot_judge``
@@ -239,7 +241,8 @@ def _judge_texts(text: str, usable: list[dict], listed: list[dict], background: 
             **({"checked": verdict["checked"]} if verdict.get("checked") else {}),
             "decisive": _decisive(chosen[0]) if chosen else None,
             "items": [{**i, "relevant": i["address"] in relevant} for i in listed],
-            **({"numbers": {k: numbers[k] for k in ("matched", "missing")}} if numbers else {})}
+            **({"numbers": {k: numbers[k] for k in ("matched", "missing")}} if numbers else {}),
+            **({"capped_by": "numbers"} if verdict.get("capped_by") else {})}
 
 
 def _flat(text: str) -> str:
@@ -262,15 +265,19 @@ def _numbers_checked(verdict: dict, text: str, usable: list[dict],
                      chosen: list[dict]) -> tuple[dict, dict | None]:
     """Number checks on a verdict: the deterministic one (ADR 2 §6) over the cited data spans first,
     then ``verify.apply_number_check`` over the chosen items' text, unless they are all data (checked
-    already); numbers the data matched count as found there."""
+    already); numbers the data matched count as found there. The report (``{matched, missing}``) covers
+    both, so a reviewer sees a number the evidence lacks apart from the judge's rationale."""
     spans = [e.get("text") or "" for e in usable if e.get("type") == "source" and e.get("kind") == "data"]
     numbers = number_check.check(text, spans) if spans else None
-    verdict = number_check.apply(verdict, numbers)
-    if not (numbers and all(e.get("kind") == "data" for e in chosen)):
-        matched = " ".join(numbers["matched"]) if numbers else ""
-        verdict = verify.apply_number_check(verdict, text,
-                                            " ".join([*(e.get("text") or "" for e in chosen), matched]))
-    return verdict, numbers
+    capped = number_check.apply(verdict, numbers)
+    if capped is not verdict:
+        capped = {**capped, "capped_by": "numbers"}
+    if numbers and all(e.get("kind") == "data" for e in chosen):
+        return capped, numbers
+    found = tuple(numbers["matched"]) if numbers else ()
+    chosen_text = " ".join(e.get("text") or "" for e in chosen)
+    return (verify.apply_number_check(capped, text, chosen_text, found),
+            verify.number_report(text, chosen_text, found) or numbers)
 
 
 def _with_vision(out: dict | None, seen: list[dict], pictures: list[dict], listed: list[dict]) -> dict:
@@ -293,6 +300,7 @@ def _with_vision(out: dict | None, seen: list[dict], pictures: list[dict], liste
                                                                           for v in answered),
               "items": [{**i, "relevant": i["relevant"] or i["address"] in relevant} for i in items],
               **({"numbers": out["numbers"]} if out and out.get("numbers") else {}),
+              **({"capped_by": out["capped_by"]} if out and out.get("capped_by") else {}),
               **({"checked": out["checked"]} if out and out.get("checked") else {})}
     if source == "text":
         return {**result, "rationale": out["rationale"], "decisive": out["decisive"]}

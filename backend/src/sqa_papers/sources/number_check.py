@@ -19,6 +19,20 @@ A sentence number ``s`` written with ``d`` decimals matches a cited value ``v`` 
 - ``v' = v / 100`` when the cited value carries ``%`` (*0.87* ↔ ``87.3%``).
 
 So *72.0* never matches ``70.2``.
+
+The precision ``½·10⁻ᵈ`` widens in two cases (the sentence's own precision, not a fudge factor):
+
+- a scale word or suffix multiplies number and precision: *1.1 million* (or *1.1M*) is 1,100,000 ± 50,000,
+  so ``1,085,074`` matches; *354 thousand*, *354k* likewise;
+- a hedged integer (*about*, *around*, *approximately*, *roughly*, *nearly*, *almost*, *circa*, ``\\sim``,
+  ``\\approx``, ≈) is precise to its last non-zero digit: *about 354,000* is 354,000 ± 500, so
+  ``353,727`` matches; an unhedged *354,000* still needs 353,500–354,500.
+
+Cited values are read with thousands separators (``353,727``, ``353 727`` with a thin or no-break space,
+``353\\,727``, ``353{,}727``), with a decimal comma as a second reading (``93,4`` is 93 and 4 and 93.4),
+and small number words (*zero* … *twenty*) count as values. Fractions in words (*a fifth*, *half*) and
+unit conversions (GB ↔ GiB) are not matched: a sentence that uses them is ``partly`` until a person
+verifies it.
 """
 
 from __future__ import annotations
@@ -29,10 +43,19 @@ from decimal import Decimal, InvalidOperation
 
 _LATEX_REFS = re.compile(r"\\(?:[a-zA-Z]*ref|label|cite[a-zA-Z]*|url|href|input|include)\*?"
                          r"(?:\[[^\]]*\])*\{[^}]*\}")
-_THIN = re.compile(r"(?<=\d)(?:\\,|\\thinspace\s*|\{,\}|\\!)(?=\d)")
+_THIN = re.compile(r"(?<=\d)(?:\\,|\\thinspace\s*|\{,\}|\\!|[\u2009\u202f\u00a0])(?=\d)")
+_SCALES = {"thousand": 3, "k": 3, "million": 6, "m": 6, "billion": 9, "bn": 9, "b": 9, "trillion": 12}
 _SENTENCE_NUMBER = re.compile(
-    r"(?<![\w.,])(\d{1,3}(?:,\d{3})+(?![\d,])|\d+(?:[.,]\d+)?)(?![\w])(\s*(?:\\?%|percent\b|per\s+cent\b))?",
-    re.IGNORECASE)
+    r"(?<![\w.,])(\d{1,3}(?:,\d{3})+(?![\d,])|\d+(?:[.,]\d+)?)"
+    r"(?:([kKMB]|bn)(?![\w])|(?:(?:\s|~|\\,)*(thousand|million|billion|trillion)\b)|(?![\w]))"
+    r"(\s*(?:\\?%|percent\b|per\s+cent\b))?", re.IGNORECASE)
+_HEDGE = re.compile(r"(?:\b(?:about|around|approximately|approx\.|roughly|nearly|almost|circa|ca\.)|"
+                    r"\\sim|\\approx|\\textasciitilde|≈)[\s~$]*$", re.IGNORECASE)
+_WORDS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve "
+                                     "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+                                     .split())}
+_WORD = re.compile(r"\b(" + "|".join(_WORDS) + r")\b", re.IGNORECASE)
+_DECIMAL_COMMA = re.compile(r"(?<![\w.,])(\d+),(\d{1,2})(?![\d,])")
 _VALUE = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+(?![\d.])|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|\.\d+)"
                     r"(?![\w])(\s*%)?")
 _PART = re.compile(r"(?:\b(?:table|tab|figure|fig|section|sec|chapter|ch|appendix|app|equation|eq|eqn|"
@@ -45,9 +68,10 @@ _YEAR = re.compile(r"(19|20)\d\d")
 @dataclass(frozen=True)
 class Number:
     text: str        # as written (``70.2%``)
-    value: Decimal   # absolute value
+    value: Decimal   # absolute value, scaled (*1.1 million* → 1100000)
     decimals: int
     percent: bool
+    step: Decimal = Decimal(1)  # the precision it is written with: matches within ``step / 2``
 
 
 def _decimal(digits: str) -> Decimal | None:
@@ -65,19 +89,29 @@ def _sentence_digits(raw: str) -> tuple[str, int]:
     return digits, len(digits.split(".", 1)[1]) if "." in digits else 0
 
 
+def _step(digits: str, decimals: int, exponent: int, hedged: bool) -> Decimal:
+    """The precision a sentence number is written with (see the module doc)."""
+    if hedged and not decimals and digits.strip("0"):
+        exponent += len(digits) - len(digits.rstrip("0"))
+    return Decimal(1).scaleb(exponent - decimals)
+
+
 def sentence_numbers(sentence: str) -> list[Number]:
     """The numbers a sentence states (see the module doc), in order, without repeats."""
     text = _THIN.sub("", _LATEX_REFS.sub(" ", sentence or ""))
     out: dict[str, Number] = {}
     for m in _SENTENCE_NUMBER.finditer(text):
-        raw, percent = m.group(1), bool(m.group(2))
+        raw, scale, percent = m.group(1), (m.group(2) or m.group(3) or "").lower(), bool(m.group(4))
         digits, decimals = _sentence_digits(raw)
-        if _PART.search(text[:m.start()]) or (not percent and not decimals and _YEAR.fullmatch(digits)):
+        before = text[:m.start()]
+        if _PART.search(before) or (not percent and not decimals and not scale and _YEAR.fullmatch(digits)):
             continue
         value = _decimal(digits)
         if value is not None:
-            written = raw + ("%" if percent else "")
-            out.setdefault(written, Number(written, value, decimals, percent))
+            exponent = _SCALES.get(scale, 0)
+            written = m.group(0).strip() if scale else raw + ("%" if percent else "")
+            step = _step(digits, decimals, exponent, bool(_HEDGE.search(before)))
+            out.setdefault(written, Number(written, value.scaleb(exponent), decimals, percent, step))
     return list(out.values())
 
 
@@ -88,16 +122,26 @@ class Value:
     percent: bool
 
 
+def _readings(text: str):
+    """(as written, digits, percent) of every number in a cited text (see the module doc)."""
+    for m in _VALUE.finditer(text):
+        raw = m.group(1).replace(",", "") if _THOUSANDS.fullmatch(m.group(1)) else m.group(1)
+        yield m.group(0).strip(), raw, bool(m.group(2))
+    for m in _DECIMAL_COMMA.finditer(text):
+        yield m.group(0), f"{m.group(1)}.{m.group(2)}", False
+    for m in _WORD.finditer(text):
+        yield m.group(0), str(_WORDS[m.group(1).lower()]), False
+
+
 def data_values(texts: list[str]) -> list[Value]:
-    """The numbers of cited data (cells, JSON values, log lines), with a ``%`` mark where written."""
+    """The numbers of cited data or evidence text (cells, JSON values, log lines, sentences), with a
+    ``%`` mark where written."""
     out: dict[tuple[Decimal, bool], Value] = {}
     for text in texts:
-        for m in _VALUE.finditer(text or ""):
-            raw = m.group(1).replace(",", "") if _THOUSANDS.fullmatch(m.group(1)) else m.group(1)
+        for written, raw, percent in _readings(_THIN.sub("", text or "")):
             value = _decimal(raw)
             if value is not None and value.is_finite():
-                percent = bool(m.group(2))
-                out.setdefault((value, percent), Value(m.group(0).strip(), value, percent))
+                out.setdefault((value, percent), Value(written, value, percent))
     return list(out.values())
 
 
@@ -112,7 +156,7 @@ def _candidates(s: Number, v: Value) -> list[Decimal]:
 
 def matches(s: Number, v: Value) -> bool:
     """Whether the cited value ``v`` is the sentence's number ``s`` (see the module doc)."""
-    tolerance = Decimal(5).scaleb(-(s.decimals + 1))
+    tolerance = s.step / 2
     return any(abs(c - s.value) <= tolerance for c in _candidates(s, v))
 
 

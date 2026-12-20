@@ -124,7 +124,7 @@ spell check English with a project dictionary, auto-compile on.
     the **row key** `project` + `tool`, cited as a row range (`row:3-4`), a cell (`cell:7:line_coverage`)
     and a row (`row:6`) whose claim says 58.1 % where the row says 55.1: the mock judge finds the words
     and says *supported*, the **number check** caps it at *partly* (*Not in the cited data: 58.1%
-    (closest cited value: 55.1)*). `data/results.json` cited by JSON pointers (`key:/rq1/…`, `key:/rq3`);
+    (closest cited value: 55.1)*; Verify: *Not found in the evidence: 58.1%*). `data/results.json` cited by JSON pointers (`key:/rq1/…`, `key:/rq3`);
     `logs/flaky-run.log` by a line range through `file:`.
   - *Image*: the existing `figures/coverage.png` as an image source, cited with `rect:360,60,440,252`
     (the flask bar); judged by people (no vision model).

@@ -188,9 +188,12 @@ export interface LinkCheck {
     added: string[];
     /** The verdict before the checker added evidence. */
     previous?: CheckVerdict;
-    /** The deterministic number check over cited data (ADR 2 §6): the sentence's numbers the data holds
-     * and those it does not. Present when both hold numbers. */
+    /** The deterministic number check over cited data and evidence text (ADR 2 §6): the sentence's
+     * numbers the evidence states (at the sentence's own precision) and those it does not. Present when
+     * the sentence states numbers. */
     numbers?: { matched: string[]; missing: string[] };
+    /** "numbers": the judge said supported, a missing number made it partly. */
+    capped_by?: "numbers";
     error?: string;
     checked_at: string | null;
     /** The sentence or evidence changed since: a new check is due. */
