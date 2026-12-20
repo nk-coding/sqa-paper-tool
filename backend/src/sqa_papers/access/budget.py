@@ -13,7 +13,10 @@ rationale and dropped-evidence text, captions, table cells, equations, figure de
 abstract; figure pixels, outlines and verdict labels are not. A field that no longer fits is withheld,
 the rest of the answer stays. Check and charge happen under a per-user advisory lock
 (:func:`lock_user`) in the tool call's transaction, together with the audit row the charge is summed
-from, so parallel calls cannot overrun the budget. Internal viewers are never capped.
+from, so parallel calls cannot overrun the budget. The lock is taken when a call first reads a budget
+(:func:`left`, :func:`source_remaining`), not when the call starts: a call on open papers (no budget)
+never waits for another, and a search's model calls (embedding, reranking) run before the lock, so one
+slow call does not hold up the user's others. Internal viewers are never capped.
 
 Confidential project sources (ADR 2) get the same caps per call and their own per-user per-source
 24 h budget of the same size (``audit_log.source_id``): :func:`source_caps_for`; their version ``meta``
@@ -75,7 +78,8 @@ def lifetime_used(conn, user_id: str, paper_id: str) -> int:
 
 
 def lock_user(conn, viewer: Viewer) -> None:
-    """Serialise budget check + charge of one user's external calls (until the transaction ends)."""
+    """Serialise budget check + charge of one user's external calls (until the transaction ends; taking
+    it again in the same transaction is a no-op wait)."""
     if viewer.external:
         conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("sqa-budget:" + str(viewer.user_id),))
 
@@ -91,6 +95,7 @@ def left(conn, viewer: Viewer, paper_id: str) -> tuple[int | None, str]:
     """``(chars left, which limit binds: "daily" | "lifetime")``; ``(None, "")`` = unlimited."""
     if unlimited(conn, viewer, paper_id):
         return None, ""
+    lock_user(conn, viewer)  # held until the call's transaction ends, with the charge's audit row
     daily = settings.external_budget_chars_per_paper - used_chars(conn, viewer.user_id, paper_id)
     lifetime = lifetime_cap(conn, paper_id) - lifetime_used(conn, viewer.user_id, paper_id)
     return (max(0, lifetime), "lifetime") if lifetime < daily else (max(0, daily), "daily")
@@ -142,6 +147,7 @@ def source_remaining(conn, viewer: Viewer, source: dict) -> int | None:
 
     if whole_source_allowed(viewer, source):
         return None
+    lock_user(conn, viewer)
     return settings.external_budget_chars_per_paper - used_source_chars(conn, viewer.user_id, source["id"])
 
 

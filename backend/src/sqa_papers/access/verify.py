@@ -167,7 +167,8 @@ def _run_and_store(job_id: int, paper: dict, file_id: str, claim: str, project_i
 
 def verify_or_job(paper: dict, file_id: str, claim: str, wait: float | None = None,
                   user_id: str | None = None, project_id: str | None = None) -> dict:
-    """Verdict if ready within ``wait`` seconds, else ``{"job_id", "status": "running"}``.
+    """Verdict if ready within ``wait`` seconds, else ``{"job_id", "status": "running"}``; when the check
+    failed (the model server), ``{"job_id", "status": "failed", "error"}`` — never nothing.
 
     ``user_id`` is stored on the job so only that user can read it back (:func:`job_status`);
     ``project_id`` (the token's project) makes the evidence links point into its reader."""
@@ -181,6 +182,9 @@ def verify_or_job(paper: dict, file_id: str, claim: str, wait: float | None = No
     except FutureTimeout:
         return {"job_id": job_id, "status": "running",
                 "hint": "Verification takes longer; call verify_status with this job_id."}
+    except Exception as exc:  # noqa: BLE001 - the model server failed: say so, in the documented shape
+        return {"job_id": job_id, "status": "failed", "error": f"{type(exc).__name__}: {exc}"[:300],
+                "hint": "The check could not run (model server unavailable?); try again later."}
 
 
 def job_status(job_id: int, paper_visible, user_id: str | None) -> dict:

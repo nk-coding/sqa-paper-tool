@@ -108,7 +108,15 @@ therefore part of the call ([ADR 3](decisions/0003-untrusted-editors) §8):
 
 - **Fail closed.** `access.tools.call` runs the tool, charges the budget and writes the row (or one row
   per paper or source it returned text of) in one transaction, under the per-user lock
-  (`budget.lock_user`), so check and charge stay atomic. `access.audit.record` raises `AuditFailed`
+  (`budget.lock_user`), so check and charge stay atomic. The lock is taken when the call first reads a
+  budget (`budget.left`, `budget.source_remaining`), not when it starts (2026-12-20): calls on open
+  papers never wait for each other, and a search's embedding and reranking run before the lock, so one
+  slow `search_paper` (the model server busy behind the analysis worker) no longer holds up the user's
+  other calls. `search_paper` also gives the model server 15 s (embedding) and 20 s (reranking) instead
+  of 60 s each and then answers from the keyword arms (`search_file(quick=True)`; guard
+  `test_a_tool_call_takes_the_users_budget_lock_only_once_it_reads_a_budget.py`). `verify_claim`
+  answers `status: failed` with the error when the judge's model call fails, never without a verdict
+  or job (`test_verify_claim_answers_failed_when_the_model_server_fails.py`). `access.audit.record` raises `AuditFailed`
   when the insert fails: the transaction rolls back (the tool's database writes too) and the agent gets
   `audit_failed` (HTTP 500) instead of the answer. The evidence charge of `verify_claim` (its own
   transaction after the verdict) fails the same way: no quotes without their row. This holds for

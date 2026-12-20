@@ -140,7 +140,6 @@ def _call(name: str, viewer: Viewer, args: dict) -> Result:
     (``audit.AuditFailed``) the transaction rolls back and the call returns nothing."""
     refusal: AccessError | None = None
     with db.connection() as conn:
-        budget.lock_user(conn, viewer)  # budget check and charge below are atomic per user
         try:
             spec, kwargs = _admit(name, viewer, args)
             with conn.transaction():  # savepoint: the refusal's audit row must survive
@@ -404,7 +403,7 @@ def get_reference(conn, viewer: Viewer, paper: str, ref: str) -> Result:
 @tool("search_paper", "read", "Sentences of one paper matching a query (hybrid search), with page and link.")
 def search_paper(conn, viewer: Viewer, paper: str, query: str, k: int = 8) -> Result:
     row, file_id = _paper(conn, viewer, paper)
-    hits = search.search_file(conn, file_id, query, k=max(1, min(int(k), 20)))
+    hits = search.search_file(conn, file_id, query, k=max(1, min(int(k), 20)), quick=True)
     return _capped(conn, viewer, row, hits, {"query": query})
 
 
@@ -491,7 +490,7 @@ def _check_verify_rate(conn, viewer: Viewer) -> None:
 def _charge_evidence(viewer: Viewer, paper_id: str, out: dict) -> dict:
     """Charge the verdict's paper text (quotes, rationale, dropped evidence) against the budget; text
     beyond it is withheld (the label stays). Check, charge and audit row share one transaction."""
-    if not viewer.external or out.get("status") == "running":
+    if not viewer.external or out.get("status") in ("running", "failed"):
         return out
     with db.connection() as conn:
         budget.lock_user(conn, viewer)

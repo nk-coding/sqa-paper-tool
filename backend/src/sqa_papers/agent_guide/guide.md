@@ -117,10 +117,10 @@ try again.
 | `get_figure` | read | `paper`, `figure` (`3`, `Figure 3`, `fig:3`) | PNG image + caption, page, link |
 | `get_table` | read | `paper`, `table`, `include_image` | Markdown cells + caption (+ PNG) |
 | `get_reference` | read | `paper`, `ref` | one parsed reference |
-| `search_paper` | read | `paper`, `query`, `k` | matching sentences (capped for confidential papers) |
+| `search_paper` | read | `paper`, `query`, `k` | matching sentences (capped for confidential papers). Answers within about 40 s even when the model server is busy (then from keyword matching alone); parallel calls do not wait for each other. A client timeout of 60 s is enough |
 | `get_passage` | read | `paper`, `item` (`s:412` or `sec:2.1`), `around` | sentences (capped for confidential papers) |
 | `find_statement` | read | `paper`, `text` | where a quoted sentence is (key, page, link) |
-| `verify_claim` | verify | `paper`, `claim` | `supported`/`partially`/`refuted`/`not_found`, rationale, evidence quotes with links; or `job_id` after ~60 s |
+| `verify_claim` | verify | `paper`, `claim` | `supported`/`partially`/`refuted`/`not_found`, rationale, evidence quotes with links; or `job_id` with `status: running` after ~60 s (poll `verify_status`); or `status: failed` with `error` when the model server could not answer (try again later) |
 | `verify_status` | verify | `job_id` | the finished verdict or the job state |
 | `search_papers` | read | `query`, `k` | best sentences across the project's analysed papers (capped for confidential papers) |
 
@@ -293,7 +293,11 @@ Everything a member does in the editor has a tool, except what is deliberately l
 chat and its reports). Passages are named by `path` plus a `quote` that occurs exactly once in the
 file. Binary files travel as base64 (at most 25 MB; larger ones as multipart
 `POST <base>/api/projects/{id}/files/upload` with the same token); uploads count against 120 per user
-and hour.
+and hour. Anything over a few hundred kB is better sent as multipart over REST with the same token
+than as base64 through MCP (a base64 argument passes through your context): project files as above,
+paper PDFs as `POST <base>/api/projects/{id}/papers/upload` (form fields `file`, optional `paper_id`),
+sources as `POST <base>/api/projects/{id}/sources/upload` (`file`, optional `key`), e.g.
+`curl -H "Authorization: Bearer $TOKEN" -F file=@paper.pdf <base>/api/projects/{id}/papers/upload`.
 
 | Tool | Scope | Arguments | Returns |
 |---|---|---|---|

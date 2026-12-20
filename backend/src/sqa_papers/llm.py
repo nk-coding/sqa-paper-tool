@@ -268,7 +268,7 @@ _QUERY_CACHE: OrderedDict[tuple[str, str], list[float]] = OrderedDict()
 _QUERY_LOCK = threading.Lock()
 
 
-def embed_queries(texts: list[str]) -> list[list[float] | None] | None:
+def embed_queries(texts: list[str], *, timeout: float = 60) -> list[list[float] | None] | None:
     """Query vectors for ``texts``, the missing ones in ONE request; ``None`` when embeddings are off.
 
     Search queries repeat (a claim checked against several papers, the agent re-asking, the reader's
@@ -280,7 +280,7 @@ def embed_queries(texts: list[str]) -> list[list[float] | None] | None:
         return None
     with _QUERY_LOCK:
         missing = list(dict.fromkeys(t for t in texts if (model, t) not in _QUERY_CACHE))
-    fresh = dict(zip(missing, embed(missing) or [], strict=False)) if missing else {}
+    fresh = dict(zip(missing, embed(missing, timeout=timeout) or [], strict=False)) if missing else {}
     with _QUERY_LOCK:
         out = [fresh.get(text) or _QUERY_CACHE.get((model, text)) for text in texts]
         for text, vec in zip(texts, out, strict=True):
@@ -292,9 +292,9 @@ def embed_queries(texts: list[str]) -> list[list[float] | None] | None:
     return out
 
 
-def embed_query(text: str) -> list[float] | None:
+def embed_query(text: str, *, timeout: float = 60) -> list[float] | None:
     """One query vector (cached, :func:`embed_queries`)."""
-    return (embed_queries([text]) or [None])[0]
+    return (embed_queries([text], timeout=timeout) or [None])[0]
 
 
 def rerank(query: str, documents: list[str], *, timeout: float = 60) -> list[float] | None:

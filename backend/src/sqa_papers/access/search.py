@@ -71,8 +71,12 @@ def _keyword_chunks(conn, file_id: str, query: str, limit: int) -> list[dict]:
     return _chunk_sentences(conn, file_id, rows, query)
 
 
-def _dense_chunks(conn, file_id: str, query: str, limit: int) -> list[dict]:
-    vector = llm.embed_query(query)
+QUICK_EMBED_SECONDS = 15   # an agent's search_paper: a busy model server costs at most this, then the
+QUICK_RERANK_SECONDS = 20  # keyword arms answer alone (no dense arm / no reranking)
+
+
+def _dense_chunks(conn, file_id: str, query: str, limit: int, timeout: float = 60) -> list[dict]:
+    vector = llm.embed_query(query, timeout=timeout)
     if not vector:
         return []
     try:
@@ -88,13 +92,15 @@ def _dense_chunks(conn, file_id: str, query: str, limit: int) -> list[dict]:
     return _chunk_sentences(conn, file_id, rows, query)
 
 
-def search_file(conn, file_id: str, query: str, k: int = 8) -> list[dict]:
-    """Top ``k`` sentences of one file for ``query`` with fused (and maybe reranked) scores."""
+def search_file(conn, file_id: str, query: str, k: int = 8, *, quick: bool = False) -> list[dict]:
+    """Top ``k`` sentences of one file for ``query`` with fused (and maybe reranked) scores. ``quick``
+    (an agent waiting on the call): the model calls give up after ``QUICK_*_SECONDS`` instead of 60 s
+    each, and the search answers with what it has."""
     pool = max(k * 4, 30)
     arms = [
         _keyword_sentences(conn, file_id, query, pool),
         _keyword_chunks(conn, file_id, query, pool // 3),
-        _dense_chunks(conn, file_id, query, pool // 3),
+        _dense_chunks(conn, file_id, query, pool // 3, QUICK_EMBED_SECONDS if quick else 60),
     ]
     rows: dict[str, dict] = {}
     for arm in arms:
@@ -102,7 +108,8 @@ def search_file(conn, file_id: str, query: str, k: int = 8) -> list[dict]:
             rows.setdefault(row["key"], row)
     fused = rrf([[r["key"] for r in arm] for arm in arms if arm])[:pool]
     hits = [{**rows[key], "score": round(score, 5)} for key, score in fused]
-    scores = llm.rerank(query, [h["text"] or "" for h in hits[:30]])
+    scores = llm.rerank(query, [h["text"] or "" for h in hits[:30]],
+                        timeout=QUICK_RERANK_SECONDS if quick else 60)
     if scores:
         head = sorted(zip(scores, hits[:30], strict=False), key=lambda p: -p[0])
         hits = [{**h, "score": round(s, 4)} for s, h in head] + hits[30:]
