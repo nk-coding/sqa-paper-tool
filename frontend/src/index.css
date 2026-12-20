@@ -26,6 +26,7 @@
     --color-destructive-foreground: var(--destructive-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
+    --color-field: var(--field);
     --color-ring: var(--ring);
     /* Shell surfaces (see the token block below) as utilities: bg-desk,
        bg-panel-header, border-seam. */
@@ -89,7 +90,10 @@
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.577 0.245 27.325);
     --border: oklch(0.928 0.006 264.531);
-    --input: oklch(0.928 0.006 264.531);
+    /* Fields (Input, Textarea, Select, NumberField): a filled box with a darker edge, so a field
+       reads as one on the grey desk and bands as well as on a sheet (2026-12-21). */
+    --input: oklch(0.13 0.028 261.692 / 18%); /* --foreground at 18 %, literal: Monaco reads it */
+    --field: var(--background);
     --ring: oklch(0.707 0.022 261.325);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
@@ -204,7 +208,8 @@
     --destructive: oklch(0.704 0.191 22.216);
     --destructive-foreground: oklch(0.637 0.237 25.331);
     --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
+    --input: oklch(1 0 0 / 22%);
+    --field: oklch(0.091 0.02 261.692); /* --background darkened by 30 % */
     --ring: oklch(0.551 0.027 264.364);
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);

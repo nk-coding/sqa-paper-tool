@@ -115,7 +115,7 @@ defineExpose({ focus: () => field.value?.focus(), setText });
                 </button>
             </li>
         </ul>
-        <div class="flex items-end gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        <div class="flex items-end gap-1.5 rounded-md border border-input bg-field px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
             <textarea
                 ref="field"
                 v-model="text"

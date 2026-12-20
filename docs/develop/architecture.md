@@ -166,7 +166,10 @@ and the wheel scrolls the page instead of changing a focused box), `Checkbox`, `
 `RadioGroup`, `Input`, `Textarea`. A native `<select>` or `type="number|checkbox|radio|date"`
 draws itself in the OS look and ignores the theme. `Select` has no empty value, so a "no filter"
 choice is a value of its own (`*`). Triggers and number boxes share sizes: default h-9, `sm` h-8,
-`xs` h-7. The only native `<input>` left is the hidden file picker
+`xs` h-7. Every field is a filled box with a darker edge (`bg-field`, `border-input`; tokens `--field`,
+`--input` in `index.css`): with a transparent fill and the hairline of `--border`, a select on the grey
+desk or a panel band barely read as a box (2026-12-21; `fieldsAreFilledBoxesWithADarkerEdge.test.ts`).
+The only native `<input>` left is the hidden file picker
 (`noPlainBrowserFormControlsOutsideTheUiKit.test.ts`). reka's `SelectValue` shows the selected
 item's text as it was when the item first rendered, so a select whose item labels hold a value (a
 count such as "All statuses (23)", loaded after the first render) renders the trigger's label itself:

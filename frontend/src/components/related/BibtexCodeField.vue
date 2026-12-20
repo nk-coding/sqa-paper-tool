@@ -67,7 +67,7 @@ watch(() => [props.errorLine, props.errorText], mark);
 </script>
 
 <template>
-    <div class="h-64 overflow-hidden rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50" data-paper-bibtex-editor>
+    <div class="h-64 overflow-hidden rounded-md border border-input bg-field focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50" data-paper-bibtex-editor>
         <div ref="host" class="h-full w-full" />
     </div>
 </template>
