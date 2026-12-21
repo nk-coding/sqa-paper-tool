@@ -388,6 +388,8 @@ ROWS: tuple[Row, ...] = (
     _r("build.status", "Compile", TOOL, "Build status and problems",
        "Diagnostics point at project files and lines.", tools=["get_project_build",
        "get_project_diagnostics"], routes=["GET /builds", "GET /builds/{n}"]),
+    _r("build.cite_labels", "Compile", TOOL, "How the compiled PDF cites each paper",
+       "`cited_as` on every paper evidence.", tools=["list_project_claims"], routes=["GET /cite-labels"]),
     _r("build.log", "Compile", TOOL, "Raw log", "Paged.", tools=["get_project_build_log"],
        routes=["GET /builds/{n}/log"]),
     _r("build.pdf", "Compile", TOOL, "Compiled PDF (view, download)",

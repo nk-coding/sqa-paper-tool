@@ -724,15 +724,20 @@ def get_project_word_count(conn, viewer: Viewer, main_path: str | None = None) -
 @tool("list_project_claims", "projects:read",
       "Claims of the project: anchored passage (path, quote), kind, cite keys, status, evidence (address, "
       "locator and the item's text; a confidential paper's or source's text is charged against your "
-      "excerpt budget for it and marked text_withheld once that is used up), review state and the "
+      "excerpt budget for it and marked text_withheld once that is used up; cited_as: how the compiled PDF "
+      "cites the paper, e.g. [10], null if it does not), review state and the "
       "checker's verdict. Link every sentence about the literature (link_evidence).")
 def list_project_claims(conn, viewer: Viewer) -> Result:
+    from ..builds import cite_labels
     from ..writing import claims
 
     _row, who = _project(conn, viewer, manuscript=False)
     charger = budget.EvidenceCharger(conn, viewer)
     rows = claims.list_claims(conn, who.project_id, external=viewer.external,
                               guest=visibility.is_guest(viewer), reveal=charger)
+    labels = cite_labels.of_papers(conn, who.project_id)
+    for ev in (e for c in rows for e in c["evidence"] if e.get("type") == "paper"):
+        ev["cited_as"] = labels.get(str(ev["paper_id"]))
     result = _project_result(who, {"claims": rows})
     result.charges, result.source_charges = charger.charges(), charger.source_charges()
     return result

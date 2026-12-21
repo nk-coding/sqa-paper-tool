@@ -11,6 +11,7 @@ deduplicated per project under the ``builds:<project>`` advisory lock:
 - the source key (SHA-256 over engine, main file and the manifest of the materialised sources) is
   stored on the row (``source_sha256``, not part of the API); if the newest build finished with
   the same key as ``success``/``failed``, it is returned without compiling;
+- a build with a PDF but without citation labels (from before migration 041) is not reused;
 - while a build of the project runs, further requests wait for it: viewer-level callers get that
   build, editors get it if the key matches and otherwise compile again once it is done;
 - below editor, a new build starts at most every ``VIEWER_MIN_INTERVAL`` seconds per project (429);
@@ -40,14 +41,15 @@ from psycopg.types.json import Jsonb
 from .. import blobs, hourly_limits
 from ..config import settings
 from ..projects import paths
-from . import client, logparse, positions
+from . import cite_labels, client, logparse, positions
 
 log = logging.getLogger(__name__)
 
 ConnFactory = Callable[[], AbstractContextManager]
 _COLUMNS = """id, project_id, number, status, engine, main_path, started_by, started_at, finished_at,
               duration_ms, pdf_sha256, synctex_sha256, log_sha256, diagnostics, counts, source_sha256,
-              positions_status, positions_reason, positions_sha256"""
+              positions_status, positions_reason, positions_sha256,
+              (pdf_sha256 IS NOT NULL AND cite_labels IS NULL) AS unlabelled"""
 REUSABLE = ("success", "failed")   # deterministic outcomes; error/timeout builds are retried
 VIEWER_MIN_INTERVAL = 10           # seconds between builds started below editor role, per project
 WAIT_POLL = 0.5                    # seconds between checks while waiting for a running build
@@ -193,7 +195,8 @@ def _claim(conn, project_id: str, project: dict, key: str, limited: bool,
     last = _latest_locked(conn, project_id, project["main_path"])
     if last and last["status"] == "running":
         return "wait", last
-    if last and last["status"] in REUSABLE and last["source_sha256"] == key:
+    if last and last["status"] in REUSABLE and last["source_sha256"] == key \
+            and not last["unlabelled"]:
         return "reuse", last
     recent = last["recent"] if last else _any_recent(conn, project_id)
     if limited and recent:
@@ -257,7 +260,8 @@ def _diag(message: str, raw: str | None = None) -> dict:
     return out
 
 
-def _finish(conn, row: dict, result: dict, outputs: dict[str, bytes], main_path: str) -> dict:
+def _finish(conn, row: dict, result: dict, outputs: dict[str, bytes], main_path: str,
+            labels: dict[str, str]) -> dict:
     diags = _diagnostics(result, outputs, main_path)
     counts = logparse.counts(diags)
     pdf = blobs.put(outputs["output.pdf"]) if "output.pdf" in outputs else None
@@ -268,10 +272,10 @@ def _finish(conn, row: dict, result: dict, outputs: dict[str, bytes], main_path:
     return conn.execute(
         f"""UPDATE project_builds SET status = %s, finished_at = now(), duration_ms = %s,
                    pdf_sha256 = %s, synctex_sha256 = %s, log_sha256 = %s, diagnostics = %s, counts = %s,
-                   positions_status = %s, positions_reason = %s, positions_at = now()
+                   positions_status = %s, positions_reason = %s, positions_at = now(), cite_labels = %s
             WHERE id = %s RETURNING {_COLUMNS}""",
         (result["status"], result.get("duration_ms"), pdf, synctex, log_sha, Jsonb(diags),
-         Jsonb(counts), pos_status, pos_reason, row["id"]),
+         Jsonb(counts), pos_status, pos_reason, Jsonb(labels), row["id"]),
     ).fetchone()
 
 
@@ -331,8 +335,9 @@ def _execute(conn_factory: ConnFactory, project_id: str, project: dict, srcs: di
     try:
         result, outputs = _run(project_id, project, srcs)
     finally:
+        labels = cite_labels.of_build(outputs)  # reads the PDF: before a connection is taken
         with conn_factory() as conn:
-            row = _finish(conn, row, result, outputs, project["main_path"])
+            row = _finish(conn, row, result, outputs, project["main_path"], labels)
             _publish(conn, project_id, row)
     return row
 

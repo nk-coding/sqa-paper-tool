@@ -23,13 +23,14 @@ import time
 from pathlib import Path
 
 from . import nofollow
-from .outputs import parse_texcount, rewrite_synctex
+from .outputs import cite_lines, included_aux, parse_texcount, rewrite_synctex
 from .sandbox import Limits, Sandbox, project_home_path
 from .workspace import OUTDIR, SyncError, safe_main
 
 ENGINE_FLAGS = {"pdflatex": "-pdf", "xelatex": "-xelatex", "lualatex": "-lualatex"}
 JOBNAME = "output"
 MAX_POSITIONS = 8 * 1024 * 1024  # bytes of output.sqapos returned at most
+MAX_AUX = 8 * 1024 * 1024  # bytes read of an .aux or .bbl for the citation labels
 # Patched texcount (see the module docstring); under /usr so bwrap's read-only /usr bind has it.
 TEXCOUNT = os.environ.get("COMPILER_TEXCOUNT", "/usr/local/share/sqa-compiler/texcount.pl")
 # The service's own latexmk rules (glossaries, nomenclature; compiler/latexmkrc), read after -norc.
@@ -74,6 +75,39 @@ def _output(out: int, ext: str, limit: int | None = None) -> tuple[bytes, os.sta
     return nofollow.read_file(out, f"{JOBNAME}.{ext}", None if limit is None else limit + 1)
 
 
+def _included(work: Path, aux: bytes) -> list[bytes]:
+    """The included chapters' .aux files, ``MAX_AUX`` bytes of them at most."""
+    parts, left = [], MAX_AUX
+    for name in included_aux(aux):
+        folder, _, base = name.rpartition("/")
+        try:
+            fd = nofollow.open_dir(work, f"{OUTDIR}/{folder}")
+        except OSError:
+            continue
+        try:
+            found = nofollow.read_file(fd, base, left)
+        finally:
+            os.close(fd)
+        if found is not None:
+            parts.append(found[0])
+            left -= len(found[0])
+        if left <= 0:
+            break
+    return parts
+
+
+def _cites(work: Path, out: int) -> dict[str, bytes]:
+    """What names the printed citation labels (backend builds/cite_labels): the ``\\bibcite`` lines of
+    the .aux and the .aux files it includes, and biblatex's .bbl (which writes no such lines)."""
+    found, files = _output(out, "aux", MAX_AUX), {}
+    if found is not None:
+        files["output.aux"] = cite_lines([found[0], *_included(work, found[0])])
+    bbl = _output(out, "bbl", MAX_AUX)
+    if bbl is not None and b"\\datalist" in bbl[0] and len(bbl[0]) <= MAX_AUX:
+        files["output.bbl"] = bbl[0]
+    return files
+
+
 def _collect(sandbox: Sandbox, work: Path, started: float, max_log: int) -> dict[str, bytes]:
     """Outputs of this run. When latexmk ran nothing (sources unchanged since a run with the same
     errors) the previous outputs are still the right ones; when the engine ran but wrote no PDF,
@@ -89,6 +123,7 @@ def _collect(sandbox: Sandbox, work: Path, started: float, max_log: int) -> dict
         pdf = _output(out, "pdf")
         if pdf is not None and (pdf[1].st_mtime >= started or not engine_ran):
             files["output.pdf"] = pdf[0]
+            files.update(_cites(work, out))
             positions = _output(out, "sqapos", MAX_POSITIONS)
             if positions is not None:  # the position markers of a shadow build (backend builds/markers)
                 files["output.sqapos"] = _head(positions[0], MAX_POSITIONS)
@@ -114,7 +149,7 @@ def _after_run(work: Path) -> None:
 
 def compile_project(sandbox: Sandbox, work: Path, engine: str, main: str, limits: Limits,
                     max_log: int) -> tuple[dict, dict[str, bytes]]:
-    """Run latexmk; return (result json, {name: bytes} of output.pdf/.synctex.gz/.log/.blg)."""
+    """Run latexmk; return (result json, {name: bytes} of output.pdf/.synctex.gz/.log/.blg/.aux/.bbl)."""
     os.close(nofollow.open_dir(work, OUTDIR, create=True))
     started = time.time() - 0.05  # file mtimes use the coarse kernel clock
     run = sandbox.run(work, latexmk_cmd(engine, main), limits, max_log)

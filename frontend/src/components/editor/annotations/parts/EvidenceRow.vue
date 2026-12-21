@@ -5,6 +5,7 @@ import { TooltipButton } from "@/components/ui/button";
 import { hasCrop } from "@/lib/annotations/display";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import { itemAddress } from "@/lib/paper";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import CitedText from "@/components/related/citations/CitedText.vue";
 import type { CitationMarker } from "@/types";
 
@@ -38,6 +39,7 @@ const cropUrl = () => store.api().papers.imageUrl(props.paperId!, props.itemKey)
     <li class="group flex items-start gap-2 py-1 text-xs">
         <div role="button" tabindex="0" class="min-w-0 flex-1 cursor-pointer text-left" @click="emit('open')" @keydown.enter.self="emit('open')" @keydown.space.self.prevent="emit('open')">
             <p class="truncate text-muted-foreground">
+                <CiteLabel :paper-id="paperId" show-uncited class="mr-1" />
                 <span class="font-mono">{{ itemAddress(paperRef, itemKey) }}</span>
                 <template v-if="title"> · {{ title }}</template>
                 <template v-if="score != null"> · {{ score.toFixed(2) }}</template>

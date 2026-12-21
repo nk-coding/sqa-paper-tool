@@ -7,6 +7,7 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import { Button } from "@/components/ui/button";
 import type { CiteCardShown } from "./citeHover";
 
@@ -41,7 +42,7 @@ const place = computed(() => {
             >
                 <div v-for="e in card.entries" :key="e.key" class="flex flex-col gap-1">
                     <template v-if="e.known">
-                        <p class="font-medium leading-snug">{{ e.title }}</p>
+                        <p class="font-medium leading-snug"><CiteLabel :cite-key="e.key" class="mr-1" />{{ e.title }}</p>
                         <p v-if="e.meta" class="text-muted-foreground">{{ e.meta }}</p>
                         <Button v-if="canOpen && e.paperRef" variant="link" size="xs" class="h-auto self-start p-0" @click="emit('open', e.paperRef)">
                             {{ t("latex.hover.openInReader") }}

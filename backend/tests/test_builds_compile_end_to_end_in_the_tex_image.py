@@ -21,7 +21,7 @@ import pytest
 from db_fixtures import app, override, temp_db  # noqa: F401
 from test_projects_support import live_text, owner_with_project  # noqa: F401
 
-from sqa_papers.builds import client, logparse
+from sqa_papers.builds import cite_labels, client, logparse
 
 IMAGE = os.environ.get("SQA_TEST_COMPILER_IMAGE", "sqa-paper-tool/compiler:local")
 
@@ -94,6 +94,7 @@ def test_a_real_compile_yields_pdf_synctex_and_diagnostics(compiler_url):
         assert any(line.endswith(":main.tex") for line in inputs)
         assert any(line.endswith(":sections/a.tex") for line in inputs)
         assert not any("/work" in line or "/var/lib" in line for line in inputs)
+        assert cite_labels.of_build(out) == {"knuth": "[1]"}  # biblatex, from its .bbl and the PDF
         diags = logparse.parse(out["output.log"].decode(), out.get("output.blg", b"").decode() or None)
         assert logparse.counts(diags)["errors"] == 0, diags
 
@@ -105,6 +106,17 @@ def test_a_real_compile_yields_pdf_synctex_and_diagnostics(compiler_url):
 
         counts = client.wordcount(pid, "main.tex", sources)
         assert counts["words"] > 5 and {f["path"] for f in counts["per_file"]} >= {"main.tex"}
+
+
+def test_the_labels_of_a_bibliography_in_an_included_chapter_are_read(compiler_url):
+    sources = {"main.tex": b"\\documentclass{book}\\begin{document}\\include{ch/a}\\include{ch/refs}"
+                           b"\\end{document}",
+               "ch/a.tex": b"See \\cite{knuth}.", "refs.bib": BIB,
+               "ch/refs.tex": b"\\bibliographystyle{alpha}\\bibliography{refs}"}
+    with override(compiler_url=compiler_url):
+        result, out = client.compile(f"e2e-{uuid.uuid4().hex[:8]}", "pdflatex", "main.tex", sources, 120)
+    assert result["status"] == "success", result["latexmk_output"][-2000:]
+    assert cite_labels.of_build(out) == {"knuth": "[Knu84]"}
 
 
 def test_the_article_template_compiles_cleanly_through_the_api(app, live_text, compiler_url):

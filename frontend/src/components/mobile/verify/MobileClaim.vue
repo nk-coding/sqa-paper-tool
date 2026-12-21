@@ -22,6 +22,7 @@ import CheckStatusLine from "@/components/editor/annotations/parts/CheckStatusLi
 import ReviewControls from "@/components/editor/annotations/parts/ReviewControls.vue";
 import EvidencePane from "@/components/verify/EvidencePane.vue";
 import MarkDetails from "@/components/verify/MarkDetails.vue";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useClaimEdits } from "@/components/verify/useClaimEdits";
 import type { useVerifyQueue } from "@/components/verify/useVerifyQueue";
@@ -78,7 +79,7 @@ const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a
                 <DraftCard :draft="pane.draft" :a="a" />
             </div>
             <template v-if="tab === 'claim'">
-                <p v-if="claim?.cite_keys.length" class="truncate font-mono text-xs text-muted-foreground">{{ citeCommand(claim.cite_keys) }}</p>
+                <p v-if="claim?.cite_keys.length" class="truncate font-mono text-xs text-muted-foreground"><CiteLabel v-for="k in claim.cite_keys" :key="k" :cite-key="k" class="mr-1" />{{ citeCommand(claim.cite_keys) }}</p>
                 <ReviewControls v-if="claim" ref="controls" :key="claim.id" :claim="claim" :can-review="false" :can-keep="canReview" :busy="q.busy.value" show-rationale @review="(s, n) => q.review(s, n)" />
                 <template v-if="claim">
                     <CheckStatusLine :claim="claim" :manual-check="check" />

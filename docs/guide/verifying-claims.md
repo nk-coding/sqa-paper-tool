@@ -136,6 +136,11 @@ claims. It opens the queue: every claim and every passage marked as needing evid
   linked again to the sentence as it is now. Evidence whose sentence was found again moves along by
   itself and keeps its verification.
 
+**The paper's citation in your PDF.** Each paper in the evidence starts with the short citation your
+compiled PDF uses for it, such as `[10]` or `Smith et al., 2020`, so you can match it with the page. The
+same label stands in the Literature list and on the claim's cite keys. *not cited* means that the PDF does
+not cite this paper. The label follows each new build.
+
 **Citations in evidence.** An evidence sentence that itself cites other work ("as [34] showed") shows
 its markers as small blue pills, in the evidence list and on the claim's card in the Review panel;
 the evidence's PDF shows them too. Point at a pill (tap on a phone) for the reference card: which work

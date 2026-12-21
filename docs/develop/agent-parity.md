@@ -184,6 +184,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Compile | Compile (main file or another root document) | tool | projects:read | `compile_project` | Waits or returns at once; viewers are rate-limited like in the UI. |
 | Compile | Compile targets | tool | projects:read | `list_compile_targets` | Root documents. |
 | Compile | Build status and problems | tool | projects:read | `get_project_build`, `get_project_diagnostics` | Diagnostics point at project files and lines. |
+| Compile | How the compiled PDF cites each paper | tool | projects:read | `list_project_claims` | `cited_as` on every paper evidence. |
 | Compile | Raw log | tool | projects:read | `get_project_build_log` | Paged. |
 | Compile | Compiled PDF (view, download) | tool | projects:read | `get_project_pdf` | The project's own output, not literature. |
 | Compile | SyncTeX and exact positions: source line ↔ PDF position | tool | projects:read | `find_pdf_for_source`, `find_source_for_pdf` | Agents cannot click; the tools answer both directions (with the position build's exact point). |
@@ -198,5 +199,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-101 → tool: 75, REST only: 6, git: 1, excluded: 19, in progress: 0
+102 → tool: 76, REST only: 6, git: 1, excluded: 19, in progress: 0
 <!-- parity:end -->

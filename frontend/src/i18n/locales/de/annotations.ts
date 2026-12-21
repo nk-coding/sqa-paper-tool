@@ -97,6 +97,7 @@ export default {
         hideReplies: "Antworten ausblenden",
         send: "Antwort senden (Enter)",
     },
+    citeLabel: { hint: "Im kompilierten PDF als {label} zitiert", uncited: "nicht zitiert", uncitedHint: "Das kompilierte PDF zitiert dieses Paper nicht" },
     claims: {
         filterStatus: "Nach Status filtern",
         filterFile: "Nach Datei filtern",

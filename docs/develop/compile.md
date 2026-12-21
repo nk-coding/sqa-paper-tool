@@ -9,6 +9,7 @@ LaTeX runs in a separate container, never in the API process. Code: `compiler/sq
  POST /api/projects/{id}/compile ─▶ builds.service ── tar of changed files ──▶ compiler :8060
    materialise live sources            ◀── tar: result.json, output.pdf,        (TeX Live full,
    project_builds row, blobs                output.synctex.gz, .log, .blg,         sandboxed)
+                                            .aux (cite lines), biblatex's .bbl,
                                             output.sqapos of a position build)
 ```
 
@@ -39,6 +40,34 @@ LaTeX runs in a separate container, never in the API process. Code: `compiler/sq
   A project update with another main file is refused; an older project with one gets 422
   `invalid_main_file` on compile. No project path segment may start with `-` (it would read as
   an option); older files with such a segment are left out of builds.
+
+### Citation labels
+
+Wherever a paper stands beside the manuscript, the UI shows the short citation the compiled PDF prints
+for it ("[10]", "[Knu84]", "Smith et al., 2020"), so a reader finds it in the PDF and back. The label is
+read from what LaTeX wrote, never guessed (`builds/cite_labels.py`), and kept on the build
+(`project_builds.cite_labels`, cite key → label, migration 041):
+
+- The compile service returns the `\bibcite` lines of the `.aux` (and of `\include`d chapters' `.aux`
+  files) and, for biblatex, the `.bbl`; nothing else of them. BibTeX styles and a hand-written
+  `thebibliography` put the printed label there.
+- natbib writes number, year and authors whatever the document prints, and biblatex numbers entries only
+  while typesetting: there the PDF's text decides between "[3]" and author-year. biblatex entries count
+  in the `.bbl`'s order; one with `skiplab` (`dataonly`) takes no number, one with only `skipbib` does.
+- `GET …/cite-labels[?main=]` gives `{build, labels: {key: label}, papers: {paper id: [keys]}}` of the
+  target's newest build with a PDF; agents read it as `cited_as` on the paper evidence of
+  `list_project_claims`.
+- A build from before labels were kept (NULL) is not reused and counts as stale, so opening the project
+  builds it once more. Labels that cannot be read never fail a build.
+- **In the browser** the session loads them for each new build with a PDF into `lib/citeLabels.ts`, and
+  `CiteLabel.vue` draws the pill: on evidence rows and claim cards, suggested evidence, a claim's cite
+  keys, the PDF's citation card, the Literature list and the paper reader's header. Evidence of a paper
+  the PDF does not cite says *not cited* rather than nothing. The blue pills *inside* an evidence
+  sentence are another thing: the cited paper's own numbering (ADR 12).
+
+Guards: `test_papers_carry_the_citation_label_the_compiled_pdf_prints.py`,
+`test_builds_compile_end_to_end_in_the_tex_image.py` (real TeX),
+`everyPaperBesideTheManuscriptShowsHowThePdfCitesIt.test.ts`.
 
 ### Reuse, coalescing, cooldown
 

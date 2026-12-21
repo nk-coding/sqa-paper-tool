@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defineComponent, h } from "vue";
 import { mount, RouterLinkStub } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import en from "@/i18n/locales/en/library";
 import type { ProjectPaper } from "@/types";
@@ -27,7 +28,7 @@ function row(canEdit: boolean) {
         props: { paper, to: "/", canEdit },
         attachTo: document.body,
         global: {
-            plugins: [i18n],
+            plugins: [createPinia(), i18n],
             stubs: {
                 RouterLink: RouterLinkStub,
                 TooltipHint: slot,

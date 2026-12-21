@@ -7,6 +7,7 @@ import { citeCommand } from "@/lib/annotations/display";
 import { verdictText } from "@/lib/annotations/status";
 import { isSourceEvidence, type Claim, type Evidence, type EvidenceCandidate, type SourceEvidence } from "@/lib/annotations/types";
 import { evidenceAddressOf, evidenceTitle } from "@/lib/sources/evidence";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import SourceEvidenceRow from "@/components/sources/SourceEvidenceRow.vue";
 import type { Item, Paper } from "@/types";
 import { EDITOR_CTX } from "@/components/editor/context";
@@ -80,6 +81,9 @@ const summary = computed(() => {
     return t("annotations.claims.evidenceSummary", { n: ev.length, first }, ev.length);
 });
 
+/** The papers behind the evidence, each once: their labels head the closed card's summary. */
+const evidencePapers = computed(() => [...new Set(props.claim.evidence.flatMap((e) => (isSourceEvidence(e) ? [] : [e.paper_id])))]);
+
 const groups = useGroupsStore();
 const group = computed(() => groups.byId(props.claim.group_id));
 const assigning = ref(false);
@@ -133,7 +137,7 @@ function attached(address: string) {
             <QuoteText :text="claim.anchor.quote" />
         </button>
         <CheckStatusLine :claim="claim" :manual-check="manualCheck" />
-        <p v-if="!full" class="truncate text-xs text-muted-foreground">{{ summary }}</p>
+        <p v-if="!full" class="truncate text-xs text-muted-foreground"><CiteLabel v-for="id in evidencePapers" :key="id" :paper-id="id" class="mr-1" />{{ summary }}</p>
         <template v-else>
             <GroupPill v-if="group" :name="group.name" />
             <p v-if="groupError" class="text-xs text-destructive">{{ groupError }}</p>

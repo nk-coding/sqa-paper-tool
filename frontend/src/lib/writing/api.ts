@@ -4,6 +4,7 @@
  * see docs/CONTRACTS-WRITING.md. Guests of a shared project pass their {@link ShareAuth}:
  * requests carry X-Share-Token, direct URLs (PDF, downloads, EventSource) `?share=`.
  */
+import type { CiteLabels } from "@/lib/citeLabels";
 import { apiUrl } from "@/lib/api";
 import { shareQuery, writingRequest, type ShareAuth } from "./http";
 import type {
@@ -139,6 +140,8 @@ function buildRoutes(base: string, auth: ShareAuth | null) {
         builds: (limit = 20, main?: string) => req<Build[]>("/builds", { query: { limit, main } }),
         compileTargets: () => req<CompileTarget[]>("/compile-targets"),
         build: (n: number | "latest") => req<Build>(`/builds/${n}`),
+        /** How the newest PDF of the target cites each paper (lib/citeLabels.ts). */
+        citeLabels: (main?: string) => req<CiteLabels>("/cite-labels", { query: { main } }),
         pdfUrl: (n: number | "latest") => artifact(n, "output.pdf"),
         synctexUrl: (n: number | "latest") => artifact(n, "output.synctex.gz"),
         /** Exact PDF positions from the build's position build (lib/positions). */

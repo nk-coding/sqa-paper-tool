@@ -30,6 +30,23 @@ def relative_source(path: str, roots: list[str]) -> str:
     return path
 
 
+_INPUT = re.compile(rb"^\\@input\{([^{}]+\.aux)\}", re.MULTILINE)
+_BIBCITE = re.compile(rb"^\\bibcite.*$", re.MULTILINE)
+MAX_CITES = 2 * 1024 * 1024  # bytes of citation lines returned at most
+
+
+def included_aux(aux: bytes) -> list[str]:
+    """The .aux files of ``\\include``d chapters the main one reads in, as paths below the output folder
+    (the file is untrusted: a path that is absolute or climbs is left out)."""
+    names = (m.decode("utf-8", "replace") for m in _INPUT.findall(aux))
+    return [n for n in names if "\0" not in n and not {"", ".", ".."} & set(n.split("/"))]
+
+
+def cite_lines(auxes: list[bytes]) -> bytes:
+    """Only the ``\\bibcite`` lines (which label each cited key prints), not the rest of the .aux."""
+    return b"\n".join(line for aux in auxes for line in _BIBCITE.findall(aux))[:MAX_CITES]
+
+
 def rewrite_synctex(data: bytes, roots: list[str]) -> bytes:
     """gunzip (at most ``MAX_SYNCTEX_INFLATED`` bytes, else ``SynctexTooLarge``), rewrite
     ``Input:<tag>:<path>`` lines to project-relative paths, gzip."""

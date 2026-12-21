@@ -8,6 +8,7 @@
  */
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import AnchorOriginNote from "@/components/editor/annotations/parts/AnchorOriginNote.vue";
 import AnchorState from "@/components/editor/annotations/parts/AnchorState.vue";
 import CandidateList from "@/components/editor/annotations/parts/CandidateList.vue";
@@ -44,6 +45,7 @@ defineExpose({ startReject: () => controls.value?.startReject() });
     <div class="space-y-3" data-claims-details>
         <p class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
             <GroupPill :name="groupName" class="font-sans" />
+            <CiteLabel v-for="k in claim.cite_keys" :key="k" :cite-key="k" />
             <span v-if="claim.cite_keys.length" class="min-w-0 truncate">{{ citeCommand(claim.cite_keys) }}<template v-if="claim.created_via && claim.created_via !== 'user'"> · {{ t(`annotations.verification.via.${claim.created_via}`) }}</template></span>
         </p>
         <CheckStatusLine :claim="claim" :manual-check="manualCheck" />

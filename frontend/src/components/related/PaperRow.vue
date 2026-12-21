@@ -17,6 +17,7 @@ import { Ellipsis, FileUp, Lock } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TooltipHint } from "@/components/ui/tooltip";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import { authorShort, paperTitle } from "@/lib/paper";
 import { relatedState } from "@/lib/relatedApi";
 import type { ProjectPaper } from "@/types";
@@ -91,7 +92,7 @@ function picked(e: Event) {
             >
                 <div class="min-w-0 flex-1">
                     <RouterLink :to="to" class="block after:absolute after:inset-0 after:content-['']" :aria-current="active ? 'page' : undefined" data-row-main>
-                        <span class="line-clamp-2 text-xs leading-snug font-medium break-words">{{ paperTitle(paper) }}</span>
+                        <span class="line-clamp-2 text-xs leading-snug font-medium break-words"><CiteLabel :paper-id="paper.id" class="relative z-10 mr-1" />{{ paperTitle(paper) }}</span>
                         <span class="block truncate text-[11px] text-muted-foreground">
                             <MetaParts
                                 :parts="[

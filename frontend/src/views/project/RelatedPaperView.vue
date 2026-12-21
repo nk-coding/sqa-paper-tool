@@ -32,6 +32,7 @@ import { useRelatedPapers } from "@/components/related/useRelatedPapers";
 import type { SelectedPassage } from "@/components/pdf/selectionDrag";
 import type { ItemMark } from "@/components/pdf/mark";
 import { errorText } from "@/lib/api";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import { authorShort, copyText, paperTitle } from "@/lib/paper";
 import { PAPER_COLUMNS_SAVE_ID } from "@/lib/storageKeys";
 import { usePdfStore } from "@/stores/pdf";
@@ -166,7 +167,7 @@ async function cite() {
             <template v-if="paper">
                 <BarItem :priority="90" :flex="112">
                     <div class="min-w-0">
-                        <p class="truncate text-sm leading-tight font-medium">{{ paperTitle(paper) }}</p>
+                        <p class="truncate text-sm leading-tight font-medium"><CiteLabel :paper-id="paper.id" class="mr-1.5" />{{ paperTitle(paper) }}</p>
                         <p class="truncate text-[11px] leading-tight text-muted-foreground">
                             <MetaParts :parts="[{ text: authorShort(paper.authors) }, { text: paper.year }, { text: paper.ref, mono: true }, { text: paper.key, mono: true }]" />
                         </p>

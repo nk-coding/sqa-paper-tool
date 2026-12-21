@@ -12,7 +12,8 @@
                                         "background"?} + the changed files at their project paths
         200 application/x-tar  result.json {status: success|failed|timeout, exit_code, duration_ms,
                                sandbox, latexmk_output}, output.pdf, output.synctex.gz (paths
-                               project-relative), output.log, output.blg, output.sqapos (position
+                               project-relative), output.log, output.blg, output.aux (its
+                               bibcite lines), output.bbl (biblatex), output.sqapos (position
                                records of a shadow build; each only if produced)
         409 {"code": "missing", "missing": [paths]}  resend these files (nothing was compiled)
         422 {"code": "engine_disabled"}    lualatex without a sandbox (COMPILER_ALLOW_LUALATEX_UNSANDBOXED)

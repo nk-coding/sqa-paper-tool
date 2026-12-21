@@ -104,15 +104,17 @@ SELECT extract(epoch FROM due - now()) AS wait FROM (
 """
 
 _STALE_SQL = """
-WITH last AS (SELECT status, started_at, finished_at FROM project_builds
+WITH last AS (SELECT status, started_at, finished_at,
+                     pdf_sha256 IS NOT NULL AND cite_labels IS NULL AS unlabelled FROM project_builds
               WHERE project_id = %(p)s AND main_path = %(m)s ORDER BY number DESC LIMIT 1),
      t AS (SELECT settled_at FROM project_build_targets WHERE project_id = %(p)s AND main_path = %(m)s)
 UPDATE projects p SET autobuild_since = '-infinity'
 WHERE p.id = %(p)s AND p.manuscript AND coalesce(p.settings->>'auto_compile', 'true') <> 'false'
-  AND coalesce(p.sources_changed_at, 'infinity'::timestamptz) > greatest(
+  AND (EXISTS (SELECT 1 FROM last WHERE unlabelled)
+       OR coalesce(p.sources_changed_at, 'infinity'::timestamptz) > greatest(
         coalesce((SELECT settled_at FROM t), '-infinity'::timestamptz),
         coalesce((SELECT started_at FROM last WHERE status IN ('success', 'failed')),
-                 '-infinity'::timestamptz))
+                 '-infinity'::timestamptz)))
   AND NOT EXISTS (SELECT 1 FROM last WHERE
         coalesce(finished_at, started_at) > now() - make_interval(secs => %(cooldown)s)
         OR (status = 'running' AND started_at > now() - make_interval(secs => %(stale)s)))
@@ -166,8 +168,9 @@ def _known_target(conn, project_id: str, main_path: str | None) -> str | None:
 
 def request_if_stale(conn, project_id: str, main_path: str | None = None) -> bool:
     """Record the target as viewed and make an automatic build due now unless its sources as of their
-    last change are settled (a ``success``/``failed`` build started after it, or ``settled_at``), a
-    build of it runs, or its newest build ended less than ``VIEWER_MIN_INTERVAL`` s ago."""
+    last change are settled (a ``success``/``failed`` build started after it, or ``settled_at``) and its
+    PDF has its citation labels (``cite_labels``), a build of it runs, or its newest build ended less than
+    ``VIEWER_MIN_INTERVAL`` s ago."""
     from . import service
 
     target = _known_target(conn, project_id, main_path)

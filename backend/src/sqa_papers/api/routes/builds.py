@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ... import blobs, db
-from ...builds import auto, positions, service
+from ...builds import auto, cite_labels, positions, service
 from ...projects.access import ProjectViewer, project_viewer
 from ..errors import api_error
 
@@ -79,6 +79,14 @@ def list_builds(project_id: UUID, viewer: Viewer, main: Target = None,
     with db.connection() as conn:
         auto.request_if_stale(conn, str(project_id), main)
         return service.list_builds(conn, str(project_id), limit, main)
+
+
+@router.get("/{project_id}/cite-labels")
+def get_cite_labels(project_id: UUID, viewer: Viewer, main: Target = None) -> dict:
+    """``{build, labels: {cite key: label}, papers: {paper id: [cite keys]}}``: how the newest PDF of the
+    target (default: the main file) cites each paper, "[10]" or "Smith et al., 2020"."""
+    with db.connection() as conn:
+        return cite_labels.for_project(conn, str(project_id), main)
 
 
 @router.get("/{project_id}/compile-targets")

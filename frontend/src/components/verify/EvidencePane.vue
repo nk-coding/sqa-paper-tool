@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { BookOpen, Paperclip, Star, Trash2 } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { EDITOR_CTX } from "@/components/editor/context";
+import CiteLabel from "@/components/common/CiteLabel.vue";
 import CitedText from "@/components/related/citations/CitedText.vue";
 import PaperPdf from "@/components/related/citations/PaperPdf.vue";
 import ReferenceCardHost from "@/components/related/citations/ReferenceCardHost.vue";
@@ -71,6 +72,7 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
                     <span class="min-w-0 flex-1">
                         <span class="flex min-w-0 items-center gap-1 text-xs font-medium">
                             <component :is="kindIcon(e.kind)" v-if="isSourceEvidence(e)" class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <CiteLabel v-if="!isSourceEvidence(e)" :paper-id="e.paper_id" show-uncited />
                             <span class="truncate">{{ evidenceTitle(e) }}</span>
                             <span v-if="e.state === 'lost'" class="shrink-0 rounded-full bg-destructive/10 px-1.5 text-[10px] font-normal text-destructive">{{ t("sources.evidence.lost") }}</span>
                             <span v-else-if="sourceEvidenceChanged(e)" class="shrink-0 rounded-full bg-accent-amber/15 px-1.5 text-[10px] font-normal text-accent-amber">{{ t("sources.evidence.changed") }}</span>

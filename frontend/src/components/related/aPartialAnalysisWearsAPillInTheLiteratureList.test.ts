@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mount, RouterLinkStub } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import en from "@/i18n/locales/en/library";
 import type { ProjectPaper } from "@/types";
@@ -17,7 +18,7 @@ function pill(p: ProjectPaper) {
     const i18n = createI18n({ legacy: false, locale: "en", messages: { en: { library: en } } });
     const w = mount(PaperRow, {
         props: { paper: p, to: "/", canEdit: false },
-        global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub, TooltipHint: { template: "<span><slot /></span>" }, TooltipButton: true } },
+        global: { plugins: [createPinia(), i18n], stubs: { RouterLink: RouterLinkStub, TooltipHint: { template: "<span><slot /></span>" }, TooltipButton: true } },
     });
     return w.find("[data-partial]");
 }

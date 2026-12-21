@@ -108,8 +108,8 @@ def _refusal(resp: httpx.Response) -> str:
 def compile(project_id: str, engine: str, main: str, sources: dict[str, bytes],
             timeout: int, background: bool = False) -> tuple[dict, dict[str, bytes]]:
     """Run latexmk remotely; returns (result, {output.pdf, output.synctex.gz, output.log, output.blg,
-    output.sqapos}). ``background``: a low-priority position build that the service may decline
-    (``Busy``)."""
+    output.aux (its ``\\bibcite`` lines), output.bbl (biblatex), output.sqapos}).
+    ``background``: a low-priority position build that the service may decline (``Busy``)."""
     request = {"engine": engine, "main": main, "timeout": timeout}
     if background:
         request["background"] = True

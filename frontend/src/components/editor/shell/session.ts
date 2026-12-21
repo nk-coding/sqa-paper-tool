@@ -8,6 +8,7 @@ import type { EditorContext, ProjectRole } from "@/components/editor/context";
 import { shellRouteName } from "@/components/layout/projectShell";
 import { sectionById, type SectionId } from "@/components/layout/nav";
 import { ApiError, errorText } from "@/lib/api";
+import { useCiteLabelsStore } from "@/lib/citeLabels";
 import { positionsChanged } from "@/lib/positions/load";
 import { useRelatedStore } from "@/components/related/store";
 import { findPaper, relatedApi } from "@/lib/relatedApi";
@@ -190,6 +191,20 @@ function useDiagramSweep(api: ProjectApi, registry: EditorRegistry, canEdit: Ref
     });
 }
 
+/** The shown PDF's citation labels (CiteLabel.vue): loaded for every new build with a PDF. */
+function useBuildCiteLabels(api: ProjectApi, builds: ReturnType<typeof useBuilds>): () => void {
+    const store = useCiteLabelsStore();
+    store.reset();
+    const stop = watch(() => builds.pdfBuild.value?.id ?? null, (id) => {
+        if (id) void store.load(() => api.citeLabels(builds.target.value));
+        else store.reset();
+    }, { immediate: true });
+    return () => {
+        stop();
+        store.reset();
+    };
+}
+
 export function createEditorSession(opts: SessionOptions) {
     const { projectId, guestName } = opts;
     const auth: ShareAuth = { shareToken: opts.shareToken, get guestName() { return guestName.value; } };
@@ -204,6 +219,7 @@ export function createEditorSession(opts: SessionOptions) {
         compileTarget(view.chosenTarget.value, mainPath.value, files.value.length ? files.value.map((f) => f.path) : null),
     );
     const builds = useBuilds(api, state.autoCompile, target);
+    const stopCiteLabels = useBuildCiteLabels(api, builds);
     const registry = new EditorRegistry(opts.user.name);
     const events = new ProjectEvents(api.eventsUrl());
     const feeds = useLiveFeeds(events, registry);
@@ -269,6 +285,7 @@ export function createEditorSession(opts: SessionOptions) {
     function dispose(): void {
         events.stop();
         diagrams.stop();
+        stopCiteLabels();
         pdfWindow.dispose();
     }
 
