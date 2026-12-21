@@ -13,21 +13,25 @@ import type { useValidationGroups } from "./useValidationGroups";
  * The Verify queue's group bar (as high as the sentence pane's bar): the group switch (all, one
  * group, ungrouped), "group by group", "Groups…" (editors) and the report of what the switch shows.
  * The default slot sits beside the switch, sharing the row with it (a wide queue column puts the
- * review state there, VerifyView).
+ * review state there, VerifyView). `half`: the switch takes exactly half the row, as the first of two
+ * equal selects in a row below it (`gap-1`, same padding) does, so the seams of both rows line up; the
+ * slot then starts 4 px after it (`ml-0.5` + the bar's 2 px gap) and the icons take from its end.
  */
-const props = defineProps<{ vg: ReturnType<typeof useValidationGroups> }>();
+const props = defineProps<{ vg: ReturnType<typeof useValidationGroups>; half?: boolean }>();
 const scope = defineModel<string>("scope", { required: true });
 const byGroup = defineModel<boolean>("byGroup", { required: true });
 const emit = defineEmits<{ manage: []; export: [format: ReportFormat] }>();
 const { t } = useI18n();
 const scoped = computed(() => props.vg.store.byId(scope.value));
+/** Half the content box less half the 4 px gap of the row below (QueueFilters). */
+const HALF = "w-[calc((100%-0.25rem)/2)] flex-none";
 const exportHint = computed(() => (scoped.value ? `${t("annotations.groups.export")}: ${scoped.value.name}` : t("annotations.groups.exportAll")));
 </script>
 
 <template>
     <div class="flex h-9 shrink-0 items-center gap-0.5 bg-panel-header px-2" data-verify-groups-bar>
         <Select v-model="scope">
-            <SelectTrigger size="xs" class="min-w-0 flex-1 basis-0 text-xs" :aria-label="t('annotations.groups.filter')" data-verify-group-scope><SelectValue>{{ scopeLabel(scope, vg.store.groups, t) }}</SelectValue></SelectTrigger>
+            <SelectTrigger size="xs" class="min-w-0 text-xs" :class="half ? HALF : 'flex-1 basis-0'" :aria-label="t('annotations.groups.filter')" data-verify-group-scope><SelectValue>{{ scopeLabel(scope, vg.store.groups, t) }}</SelectValue></SelectTrigger>
             <SelectContent>
                 <SelectItem :value="ALL_GROUPS" class="text-xs">{{ t("annotations.groups.all") }}</SelectItem>
                 <SelectSeparator v-if="vg.store.groups.length" />

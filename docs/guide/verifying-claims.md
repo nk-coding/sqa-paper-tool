@@ -88,7 +88,7 @@ claims. It opens the queue: every claim and every passage marked as needing evid
   evidence, plus the passages marked as needing evidence), *All* —, then the **checker** (*Checker
   disagrees*: partly or not supported; or one status: unchecked, supported, partial, unsupported,
   contradicted, error; each with its count) and the **file**. A wide queue column (480 px and more)
-  puts the review state beside the group switch, in one row. Whatever narrows the list beyond the
+  puts the review state beside the group switch, in one row, each select over the one below it. Whatever narrows the list beyond the
   review state (the group, the checker, the file) shows as a chip under the selects; a click on a chip
   removes it, *Reset* removes them all. The review state's counts follow the narrowing. The top bar
   keeps only the title, *Citations without claim* (a toggle with its count, as it lists no claims) and

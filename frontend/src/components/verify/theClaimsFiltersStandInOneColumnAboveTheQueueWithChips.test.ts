@@ -11,6 +11,8 @@ import { matchesRefine, type ClaimRefine } from "@/lib/annotations/claimFilters"
 import { REVIEW_FILTERS, type Claim, type VerifyItem } from "@/lib/annotations/types";
 import view from "@/views/project/VerifyView.vue?raw";
 import QueueFilters from "./QueueFilters.vue";
+import filters from "./QueueFilters.vue?raw";
+import groupBar from "./groups/GroupScopeBar.vue?raw";
 import { queueStart } from "./useVerifyHistory";
 
 const anchor = { id: "a", file_id: "main", path: "main.tex", start: 0, end: 5, quote: "Hello", state: "ok" as const, confidence: 1, rel_start: null, rel_end: null };
@@ -43,6 +45,10 @@ describe("the Claims filters stand in one column above the queue, with chips", (
     it("puts the review state beside the group switch once the column is wide, never twice", async () => {
         const bar = view.slice(view.indexOf("<GroupScopeBar"), view.indexOf("</GroupScopeBar>"));
         expect(bar).toMatch(/<ReviewStateSelect v-if="wideQueue"/);
+        // The two rows share their seam: the switch takes half the row, as the checker below does.
+        expect(bar).toMatch(/:half="wideQueue"/);
+        expect(groupBar).toMatch(/HALF = "w-\[calc\(\(100%-0\.25rem\)\/2\)\] flex-none"/);
+        expect(filters).toMatch(/<div class="flex items-center gap-1">/);
         expect(view).toMatch(/<QueueFilters[^>]*:review-state="!wideQueue"/);
         expect(view).toMatch(/const wideQueue = computed\(\(\) => queueWidth\.value >= WIDE_QUEUE\)/);
         const w = mount(QueueFilters, {

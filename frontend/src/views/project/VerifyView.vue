@@ -248,8 +248,8 @@ async function createFromSite(site: ScanSite) {
             <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="splitterSaveId(a.ctx.projectId, 'verify')" class="min-h-0 flex-1">
                 <ResizablePanel :default-size="22" :min-size="14" :max-size="40" class="flex min-h-0 flex-col">
                     <div ref="queueTop" class="flex shrink-0 flex-col" data-verify-queue-filters :data-wide="wideQueue || undefined">
-                        <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))">
-                            <ReviewStateSelect v-if="wideQueue" v-model="q.filter.value" :counts="counts" trigger-class="min-w-0 flex-1 basis-0" />
+                        <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" :half="wideQueue" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))">
+                            <ReviewStateSelect v-if="wideQueue" v-model="q.filter.value" :counts="counts" trigger-class="ml-0.5 min-w-0 flex-1 basis-0" />
                         </GroupScopeBar>
                         <QueueFilters
                             v-model:filter="q.filter.value"
