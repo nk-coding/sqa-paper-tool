@@ -21,6 +21,8 @@ import CopyProjectDialog from "@/components/editor/shell/CopyProjectDialog.vue";
 import PendingInvitations from "@/components/editor/shell/PendingInvitations.vue";
 import TemplatePicker from "@/components/editor/shell/TemplatePicker.vue";
 import ImportProjectDialog from "@/components/projects/ImportProjectDialog.vue";
+import FileDrop from "@/components/common/FileDrop.vue";
+import { isProjectArchive } from "@/components/projects/archiveFile";
 import ManageTagsDialog from "@/components/projects/ManageTagsDialog.vue";
 import ProjectRow from "@/components/projects/ProjectRow.vue";
 import TagFilterBar from "@/components/projects/TagFilterBar.vue";
@@ -47,7 +49,16 @@ const template = ref<ProjectStart>("article");
 const copying = ref<ProjectSummary | null>(null);
 const copyOpen = ref(false);
 const importOpen = ref(false);
-const openImport = () => ((createOpen.value = false), (importOpen.value = true));
+/** A project archive dropped on the list: the import starts with it. */
+const importFile = ref<File | null>(null);
+const openImport = () => ((createOpen.value = false), (importFile.value = null), (importOpen.value = true));
+function dropped(files: File[]) {
+    const file = files.find(isProjectArchive);
+    if (!file) return;
+    createOpen.value = false;
+    importFile.value = file;
+    importOpen.value = true;
+}
 
 const tags = ref<ProjectTagUse[] | null>(null);
 const manageOpen = ref(false);
@@ -158,6 +169,7 @@ onMounted(reloadAll);
             </AppHeader>
         </template>
         <p v-if="error" class="px-3 py-2 text-xs text-destructive">{{ error }}</p>
+        <FileDrop any-file :label="t('editor.archive.drop')" class="flex min-h-0 flex-1 flex-col" data-projects-drop @files="dropped">
         <div class="min-h-0 flex-1 overflow-auto">
             <PendingInvitations @joined="load" />
             <p v-if="loaded && !shown.length" class="p-6 text-center text-sm text-muted-foreground">
@@ -187,6 +199,7 @@ onMounted(reloadAll);
                 </template>
             </ul>
         </div>
+        </FileDrop>
 
         <Dialog v-model:open="createOpen">
             <DialogContent class="max-h-[90vh] max-w-md overflow-auto">
@@ -208,7 +221,7 @@ onMounted(reloadAll);
                 </form>
             </DialogContent>
         </Dialog>
-        <ImportProjectDialog v-model:open="importOpen" @imported="load" />
+        <ImportProjectDialog v-model:open="importOpen" :file="importFile" @imported="load" />
         <ManageTagsDialog v-model:open="manageOpen" :tags="tags ?? []" @changed="reloadAll" />
         <CopyProjectDialog v-if="copying" v-model:open="copyOpen" :project-id="copying.id" :title="copying.title" />
     </PageShell>

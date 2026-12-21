@@ -146,7 +146,9 @@ export default {
         files: "Dateien und PDFs werden kopiert …",
         failed: "Der Auftrag ist fehlgeschlagen.",
         importTitle: "Projekt importieren",
-        importHint: "Wähle ein Projektarchiv (.sqaproj.zip), exportiert hier oder auf einer anderen Instanz. Es wird ein neues Projekt von dir; Bestehendes ändert sich nicht.",
+        importHint: "Wähle ein Projektarchiv (.sqaproj.zip) oder lege es ab, exportiert hier oder auf einer anderen Instanz. Es wird ein neues Projekt von dir; Bestehendes ändert sich nicht.",
+        drop: "Archiv ablegen, um es als neues Projekt zu importieren",
+        dropHere: "Eine .sqaproj.zip hier ablegen oder auswählen",
         choose: "Archiv wählen …",
         imported: "Importiert als „{title}“.",
         trust: {

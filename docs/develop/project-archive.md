@@ -159,4 +159,6 @@ project owned by a person are decisions for people).
 - `test_an_archive_embedded_with_another_model_is_embedded_again.py`
 - `test_only_owners_export_and_only_the_starter_gets_the_file.py`
 - `anArchiveJobIsFollowedUntilItEndsAndItsReportNamesWhoCameAlong.test.ts`
+- `aProjectArchiveDroppedOnTheProjectListIsImported.test.ts` (a `.zip` dropped on the project list or
+  the import dialog starts the import as *Choose archive* does)
 - e2e `a-project-exported-from-its-settings-imports-again-as-a-new-project.spec.ts`

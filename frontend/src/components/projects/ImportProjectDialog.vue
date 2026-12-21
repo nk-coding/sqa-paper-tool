@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * "Import project" on the project list (ADR 8): choose a `.sqaproj.zip`, upload it, follow the import
+ * "Import project" on the project list (ADR 8): choose or drop a `.sqaproj.zip` (`file`: one dropped on
+ * the list, imported as soon as the dialog opens), upload it, follow the import
  * job, then read what happened (people restored as members, invited, or kept only by name; rows left
  * out; embeddings) and open the new project. Any signed-in user imports, always as a new project of
  * their own.
@@ -13,8 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorText } from "@/lib/api";
 import { archiveApi, droppedCount, followJob, unmatched, type ArchiveJob, type ArchivePerson } from "@/lib/projectArchive";
+import FileDrop from "@/components/common/FileDrop.vue";
 import ArchiveProgress from "./ArchiveProgress.vue";
+import { isProjectArchive } from "./archiveFile";
 
+const props = defineProps<{ file?: File | null }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ imported: [] }>();
 const { t } = useI18n();
@@ -37,12 +41,21 @@ watch(open, (now) => {
     error.value = "";
 });
 onBeforeUnmount(() => stop.abort());
+watch(() => [open.value, props.file] as const, ([on, file]) => on && file && !running.value && void start(file), { immediate: true });
 
-async function picked(e: Event) {
+function picked(e: Event) {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
-    if (!file) return;
+    if (file) void start(file);
+}
+/** An archive dropped on the dialog (while nothing runs). */
+function dropped(files: File[]) {
+    const file = files.find(isProjectArchive);
+    if (file && !running.value) void start(file);
+}
+
+async function start(file: File) {
     error.value = "";
     job.value = null;
     uploading.value = true;
@@ -76,6 +89,9 @@ async function openProject() {
             </DialogHeader>
             <input ref="picker" type="file" accept=".zip,application/zip" class="hidden" data-import-file @change="picked" />
             <ArchiveProgress v-if="running" :job="job" :uploading="uploading" />
+            <FileDrop v-else-if="!report" any-file :label="t('editor.archive.drop')" data-import-drop @files="dropped">
+                <p class="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">{{ t("editor.archive.dropHere") }}</p>
+            </FileDrop>
             <div v-else-if="report" class="space-y-2 text-xs" data-import-report>
                 <p class="text-sm font-medium">{{ t("editor.archive.imported", { title: report.project.title }) }}</p>
                 <p v-if="report.trusted" class="text-muted-foreground">{{ t(`editor.archive.trust.${report.trust}`) }}</p>

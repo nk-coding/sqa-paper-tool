@@ -146,7 +146,9 @@ export default {
         files: "Copying files and PDFs …",
         failed: "The job failed.",
         importTitle: "Import project",
-        importHint: "Choose a project archive (.sqaproj.zip) exported here or on another instance. It becomes a new project of yours; nothing existing changes.",
+        importHint: "Choose or drop a project archive (.sqaproj.zip) exported here or on another instance. It becomes a new project of yours; nothing existing changes.",
+        drop: "Drop the archive to import it as a new project",
+        dropHere: "Drop a .sqaproj.zip here, or choose one",
         choose: "Choose archive …",
         imported: "Imported as “{title}”.",
         trust: {

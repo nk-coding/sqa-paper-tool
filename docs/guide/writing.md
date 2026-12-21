@@ -71,7 +71,7 @@ can reach it. The export runs in the background; *Download* appears when it is r
 for you only.
 
 **Import project** (the project list's header; on a phone in the *New project* dialog) uploads such a
-file and makes it a **new** project of yours; nothing that exists changes, and importing the same file
+file — or drop the `.sqaproj.zip` anywhere on the project list, or on the import dialog — and makes it a **new** project of yours; nothing that exists changes, and importing the same file
 twice gives two projects. Papers and sources keep their *confidential* flag and lock. People are found by
 their account:
 
