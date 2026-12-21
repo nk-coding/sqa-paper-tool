@@ -185,6 +185,9 @@ function onPointerDown(event: PointerEvent, bar: Bar, axis: "x" | "y") {
     if (event.button !== 0) return;
     // The bar, not a place in the content: keep focus and selection where they are.
     event.preventDefault();
+    // The bar of a box in a dialog, popover or menu belongs to that surface, but stands outside it in
+    // the DOM: reka would read the press as one outside (it listens on the document) and close it.
+    if (bar.el.closest("[data-dismissable-layer]")) event.stopPropagation();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     dragged = bar.el;
     grab = axis === "y" ? { at: event.clientY, offset: bar.el.scrollTop } : { at: event.clientX, offset: bar.el.scrollLeft };

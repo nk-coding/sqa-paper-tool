@@ -238,7 +238,10 @@ the layer has no box of its own (`display: contents`) and each bar is a fixed el
 z-index, `thumbZ(surfaceZ(box))`: the z-index of the box's outermost positioned ancestor that sets
 one (the surface it sits on, e.g. reka's popper wrapper or a dialog); page boxes get
 `--z-scroll-thumb`, a box on a surface at or above that layer gets surface + 1 (a dialog's list
-over the dialog, a select's options over the select, still under the next layer). A raw z-index
+over the dialog, a select's options over the select, still under the next layer). Because the bars stand outside the dialog or popover whose box they
+scroll, the layer keeps a press on such a bar from reaching the document, where reka would take it
+for a press outside and close the surface (guard: the browser test
+`dragging-a-dialogs-scroll-thumb-scrolls-it-and-keeps-it-open.spec.ts`). A raw z-index
 (`z-10`, `z-index: 2`) is fine for ordering siblings inside one component and must stay below
 `--z-scroll-thumb`. Guard: `theStackingScaleKeepsTooltipsAndPopoversAboveScrollThumbs.test.ts`
 (the scale is complete and ordered, the overlay kit uses it, no raw z-index at or above the
