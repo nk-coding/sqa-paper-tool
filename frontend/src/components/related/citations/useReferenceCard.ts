@@ -20,7 +20,16 @@ export interface ReferenceCardShown {
     box: DOMRect;
     /** Opened from a marker in the paper's own PDF (its reference list is on screen). */
     inPdf: boolean;
+    /** The citing sentence's item key (what the quote search looks for in the cited work). */
+    sentence: string;
     /** Opened from a claim's evidence: what is found in the cited work is proposed for this claim. */
+    claimId: string | null;
+}
+
+/** Where a marker pill is: the paper and sentence it is in, and the claim whose evidence that is. */
+export interface PillAt {
+    paperId: string;
+    sentence: string;
     claimId: string | null;
 }
 
@@ -81,7 +90,7 @@ export function useReferenceCard() {
     });
 
     /** The card for references `refKeys` of `paperId`'s list. */
-    function target(paperId: string, refKeys: string[], marker: string, anchor: Element, box: DOMRect, from: { inPdf: boolean; claimId: string | null }): Target {
+    function target(paperId: string, refKeys: string[], marker: string, anchor: Element, box: DOMRect, from: { inPdf: boolean; sentence: string; claimId: string | null }): Target {
         return {
             anchor,
             id: `${paperId}:${refKeys.join(",")}:${Math.round(box.top)}:${Math.round(box.left)}`,
@@ -108,7 +117,7 @@ export function useReferenceCard() {
         const [x0, y0, x1, y1] = hit[0].rects[0];
         const box = new DOMRect(page.left + x0 * scale, page.top + y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale);
         const pageEl = (e.target as HTMLElement).closest("[data-page]")!;
-        return target(paperId, hit.map((m) => m.ref_key), hit[0].marker, pageEl, box, { inPdf: true, claimId: null });
+        return target(paperId, hit.map((m) => m.ref_key), hit[0].marker, pageEl, box, { inPdf: true, sentence: hit[0].sentence, claimId: null });
     }
 
     let moveSeq = 0;
@@ -145,13 +154,13 @@ export function useReferenceCard() {
 
     /** A marker pill in evidence text: hover shows, a click (tap) pins. */
     const pill = {
-        enter(paperId: string, refKeys: string[], marker: string, el: HTMLElement, claimId: string | null = null) {
+        enter(at: PillAt, refKeys: string[], marker: string, el: HTMLElement) {
             if (phone.value || pinned.value) return;
-            ctl.enter(target(paperId, refKeys, marker, el, el.getBoundingClientRect(), { inPdf: false, claimId }));
+            ctl.enter(target(at.paperId, refKeys, marker, el, el.getBoundingClientRect(), { inPdf: false, sentence: at.sentence, claimId: at.claimId }));
         },
         leave: () => !pinned.value && ctl.leave(),
-        click(paperId: string, refKeys: string[], marker: string, el: HTMLElement, claimId: string | null = null) {
-            pin(target(paperId, refKeys, marker, el, el.getBoundingClientRect(), { inPdf: false, claimId }));
+        click(at: PillAt, refKeys: string[], marker: string, el: HTMLElement) {
+            pin(target(at.paperId, refKeys, marker, el, el.getBoundingClientRect(), { inPdf: false, sentence: at.sentence, claimId: at.claimId }));
         },
     };
 

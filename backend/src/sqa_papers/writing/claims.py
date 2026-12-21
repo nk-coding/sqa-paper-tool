@@ -71,6 +71,12 @@ def list_claims(conn, project_id: str, *, file_id: str | None = None, with_text:
             "evidence": ev.get(str(r["id"]), []), "updated_at": r["updated_at"],
             "verified_at": r["verified_at"], "group_id": r.get("group_id")}))
     review.decorate(conn, kept, out, external=external, guest=guest)  # review state + checker verdict
+    from . import cited_quotes  # lazy: it builds on this module
+
+    proposals = {} if guest else cited_quotes.proposals_for(conn, [str(r["id"]) for r in kept],
+                                                            with_text=not external)
+    for c in out:
+        c["proposals"] = jsonable(proposals.get(str(c["id"]), []))
     return out
 
 

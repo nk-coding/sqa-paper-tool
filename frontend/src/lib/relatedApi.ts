@@ -8,6 +8,7 @@ import { ApiError, apiUrl, normaliseStructure, type RawStructure } from "@/lib/a
 import { shareQuery, writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { PaperBibtex } from "@/components/related/bibtexEntry";
 import type { PaperCitations } from "@/lib/paperCitations";
+import type { QuoteSearch, StartedSearch } from "@/lib/citedQuotes";
 import type {
     AddedPaper, BibtexPreviewRow, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState, TextBlock,
 } from "@/types";
@@ -130,9 +131,18 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
                 .then((r) => (Array.isArray(r) ? r : r.rows)),
         bibtexImport: (text: string, keys: string[]) =>
             req<BibtexImportCounts>(`${papers}/bibtex/import`, { body: { text, keys } }),
-        /** The paper's entry as in sqa-refs.bib (or its user .bib entry); save / reset are for editors. */
         /** A paper's citation markers with their boxes and its references with their project match (ADR 12). */
         citations: (paperId: string) => req<PaperCitations>(`${papers}/${enc(paperId)}/citations`),
+        /**
+         * Add the work reference `refKey` of `paperId` names (when the project lacks it) and search it for
+         * what backs sentence `sentence` (ADR 12 §6); for `claimId` the passages become its proposals.
+         */
+        findQuotes: (paperId: string, refKey: string, sentence: string, claimId: string | null) =>
+            req<Omit<StartedSearch, "paper"> & { paper: Record<string, unknown> }>(`${papers}/${enc(paperId)}/references/${enc(refKey)}/quotes`, {
+                body: { sentence, claim_id: claimId ?? undefined },
+            }).then((r) => ({ ...r, paper: normaliseProjectPaper(r.paper) })),
+        quoteSearch: (id: number) => req<QuoteSearch>(`${base}/quote-searches/${id}`),
+        /** The paper's entry as in sqa-refs.bib (or its user .bib entry); save / reset are for editors. */
         paperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`),
         savePaperBibtex: (paperId: string, text: string, renameCitations = false) =>
             req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`, { method: "PUT", body: { text, rename_citations: renameCitations } }),

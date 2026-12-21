@@ -66,6 +66,7 @@ TABLES: tuple[Table, ...] = (
     Table("claims", _OWN),
     Table("claim_evidence", f"t.claim_id IN ({_CLAIMS})"),
     Table("claim_source_evidence", f"t.claim_id IN ({_CLAIMS})"),
+    Table("evidence_proposals", f"t.claim_id IN ({_CLAIMS})", "t.id", refs=(("search_id", NEVER),)),
     Table("claim_review_log", f"t.claim_id IN ({_CLAIMS})", "t.id"),
     Table("validation_group_log", f"t.group_id IN ({_GROUPS})", "t.id"),
     Table("comment_threads", _OWN),
@@ -95,6 +96,8 @@ EXCLUDED: dict[str, str] = {
     "audit_log": "the instance's record of agent calls and flips; export and import write their own rows",
     "llm_usage": "the instance's model usage accounting",
     "excerpt_budget_resets": "agent excerpt budgets belong to this instance's tokens and people",
+    "cited_quote_searches": "a quote search is a request to this instance's worker (its job and requester); "
+                            "what it found travels as evidence_proposals",
 }
 
 # People columns whose person the import cannot name (unmatched, or an archive it cannot vouch for).

@@ -227,6 +227,20 @@ the project's rule at its top and marks every self-verification and self-sign-of
    paper tools, capped when confidential) and drop it with `dismiss_checker_proposal`; guests get
    neither proposal nor dismissed list (`review._proposal_view`; guard
    `test_a_partly_claim_gets_a_proposed_item_that_people_and_agents_take_or_dismiss.py`).
+   Passages a quote search in a cited work found for the claim (ADR 12 §6) are separate proposals,
+   possibly several: `evidence_proposals` (docs/develop/ingest.md, "What a citation backs"), in
+   `list_claims` as `proposals` (their text for members only, nothing for guests), taken with the
+   add-evidence route, dropped with `POST …/claims/{id}/proposals/{proposal}/dismiss` or
+   `dismiss_evidence_proposal`; agent tokens see them in `list_claim_reviews` as addresses.
+   **Secondary citations** (ADR 12 §8). An evidence sentence that itself cites other work reaches the
+   judge with a `CITES:` line after it ("[34] = Smith et al., 2020, <title>", `references.cited_works`:
+   the reference it names in its paper's list and the project paper that is, if any); the system
+   prompt says the line does not change the label. The result keeps them as `check_result.cites`, and
+   the check shows "This evidence cites …" with the reference card (`CheckCites.vue`). Agent tokens
+   get the list only on claims without confidential evidence (it is reference-list text), guests never
+   (`review._check_view`). Guards:
+   `test_the_checker_names_the_works_an_evidence_sentence_cites_without_changing_its_verdict.py`,
+   `theCheckSaysWhichWorksItsEvidenceCitesWithTheirReferenceCard.test.ts`.
 4. Stores `check_result` (with `context_fp`, `review.context_fingerprint`: the sha256 of the
    sentences before the claim it read as context), `check_fingerprint` (of the sentence it read plus
    the keys after its own additions, so its fix does not make the claim due again) and maps the verdict onto the claim's

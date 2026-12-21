@@ -79,7 +79,7 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
                             {{ evidenceSpan(e, t("sources.evidence.whole")) }}<template v-if="isSourceEvidence(e)"> · v{{ e.version_seq }}</template><template v-else-if="e.locator?.page"> · p. {{ e.locator.page }}</template><template v-if="e.added_via && e.added_via !== 'user'"> · {{ t(`annotations.verification.via.${e.added_via}`) }}</template>
                         </span>
                         <span v-if="e.text && isSourceEvidence(e)" class="mt-0.5 line-clamp-3 block font-mono text-[11px] whitespace-pre-wrap">{{ e.text }}</span>
-                        <span v-else-if="e.text && !isSourceEvidence(e)" class="mt-0.5 line-clamp-3 block text-xs" data-evidence-text><CitedText :text="e.text" :citations="e.citations" :paper-id="e.paper_id" :claim-id="item.id" /></span>
+                        <span v-else-if="e.text && !isSourceEvidence(e)" class="mt-0.5 line-clamp-3 block text-xs" data-evidence-text><CitedText :text="e.text" :citations="e.citations" :paper-id="e.paper_id" :sentence="e.item_key" :claim-id="item.id" /></span>
                     </span>
                     <TooltipButton v-if="isSourceEvidence(e)" variant="ghost" size="icon-xs" :tooltip="t('sources.evidence.open')" @click.stop="emit('open', e)"><Paperclip /></TooltipButton>
                     <TooltipButton v-else variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.openInReader')" @click.stop="emit('open', e)"><BookOpen /></TooltipButton>

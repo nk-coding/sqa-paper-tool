@@ -100,3 +100,8 @@ export function markersAt(markers: readonly PdfMarker[], page: number, x: number
     const same = (m: PdfMarker) => m.page === hit.page && m.marker === hit.marker && m.sentence === hit.sentence && JSON.stringify(m.rects) === JSON.stringify(hit.rects);
     return markers.filter(same);
 }
+
+/** The server can look the work up: it has a DOI, an arXiv id or a title (what it sends out, in that order). */
+export function identifiable(r: PaperReference["reference"]): boolean {
+    return !!(r.doi || r.arxiv || r.title?.trim());
+}

@@ -136,7 +136,15 @@ its markers as small blue pills, in the evidence list and on the claim's card in
 the evidence's PDF shows them too. Point at a pill (tap on a phone) for the reference card: which work
 it means, *Open* it when it is in the project, or *Add to Literature*
 ([Literature](./related-work#reader)). Worth a look: the sentence may only be reporting what the
-cited work found.
+cited work found. The checker says so too: under its reason, "This evidence cites [34] Smith et al.,
+2020", with the same card on the marker. That is a hint for you; the checker's verdict does not
+count it.
+
+Added from a claim's evidence, the work is searched for the passages that back the citing sentence,
+and they are **proposed to the claim**: listed on its card under *Found in the cited work*, each with
+its place, text, the checker's reason and the sentence that cited it. Commenters and up add one as
+evidence or dismiss it (it is not proposed again); a row opens the passage in the reader. A work with
+no PDF yet is searched once its PDF is analysed, and you get a notification then.
 
 Keys (not while typing in a field):
 

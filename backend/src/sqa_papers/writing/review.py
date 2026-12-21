@@ -224,7 +224,8 @@ def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, v
     evidence they see (``visible``), and the rationale and decisive quote only when ``text_ok`` (agent
     tokens on claims without confidential evidence; never guests) and the result is current. An agent
     token on a claim with confidential evidence (``secrets``: that evidence's text) gets the rationale
-    only when it quotes none of it (``quotes_none_of``), never the decisive quote."""
+    only when it quotes none of it (``quotes_none_of``), never the decisive quote; ``cites`` only with
+    ``text_ok``."""
     res = row.get("check_result")
     if not res:
         return None
@@ -245,6 +246,9 @@ def _check_view(row: dict, now: tuple[str | None, str | None], external: bool, v
     decisive = out.get("decisive") or {}
     out["decisive"] = decisive if decisive.get("address") in visible else None
     out["added"] = [a for a in res.get("added") or [] if a in visible]
+    # The works the evidence cites (ADR 12 §8) are entries of its paper's reference list: paper text, so
+    # only for tokens on claims without confidential evidence, never for guests.
+    out["cites"] = [c for c in res.get("cites") or [] if c.get("address") in visible] if text_ok else []
     return _proposal_view(out, res, token=text_ok or secrets is not None)
 
 

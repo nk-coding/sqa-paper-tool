@@ -133,6 +133,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Add by DOI, arXiv id or title | tool | register | `register_paper` | The project's own row from the public metadata lookup (ADR 3 §2); only identifiers leave the house. Starts confidential unless the agent uploads its PDF itself ([Ingest](./ingest#the-confidential-flag-at-the-start)). |
 | Literature | Upload a paper's PDF | tool | register | `upload_paper_pdf` | Rate-limited per user; a PDF starts confidential unless the project entered its DOI/arXiv id. |
 | Literature | Import BibTeX | tool | register | `import_bibtex` | Ambiguous entries are skipped (a person resolves them in the dialog). Newly held papers start confidential, as with `register_paper`. |
+| Literature | Add a cited work from its reference card and find the passages that back the citing sentence | tool | projects:read, projects:write | `find_cited_quotes`, `get_cited_quotes` | Adds the work by DOI, arXiv id or title when the project lacks it; passages come back as addresses (text through get_passage, so a confidential work only as capped excerpts); waits for a missing PDF. |
 | Literature | Note on a paper | tool | register | `set_paper_note` | Project text, not paper text. |
 | Literature | Mark a paper confidential | excluded | – | – | Decides whether agents get the PDF and full text, so only members set it. |
 | Literature | Remove a paper | tool | register | `remove_project_paper` | Its key stays reserved. |
@@ -161,6 +162,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Claims | Check links (verdicts), verify queue, review states | tool | projects:read, projects:write | `request_claim_check`, `list_claim_reviews` | Agents request checks and read verdicts and the people's review states. |
 | Claims | Mark a passage as needing evidence (selection menu, optional note); remove a mark (Claims area, key D) | tool | projects:write | `mark_needs_evidence`, `remove_needs_evidence` | Nothing is marked automatically; members and agents set marks and remove them alike. |
 | Claims | Take or dismiss the evidence the checker proposes for a partly claim (claim card) | tool | projects:write | `add_claim_evidence`, `dismiss_checker_proposal` | Taking it is adding evidence; a dismissed item is never proposed or attached again for the claim. |
+| Claims | Take or dismiss the passages a cited work's search proposes for a claim (evidence list, claim card) | tool | projects:write | `add_claim_evidence`, `dismiss_evidence_proposal` | Taking one is adding evidence; a dismissed passage is not proposed again. |
 | Claims | Verify a claim (verified / rejected with a note) | excluded | – | – | Only humans verify: agents never set a review state (no tool; the route refuses tokens). |
 | Validation | Validation groups, their progress and sign-off log | tool | projects:read | `list_validation_groups` | Counts as in the Claims area; the sign-off status (none, signed, changed) is derived for every reader. |
 | Validation | Create, rename, describe, reorder and delete groups | tool | projects:write | `create_validation_group`, `update_validation_group`, `delete_validation_group` | Agents organise; people verify. |
@@ -196,5 +198,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-99 → tool: 73, REST only: 6, git: 1, excluded: 19, in progress: 0
+101 → tool: 75, REST only: 6, git: 1, excluded: 19, in progress: 0
 <!-- parity:end -->

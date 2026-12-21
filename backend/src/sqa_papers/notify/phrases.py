@@ -19,6 +19,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "group.revoked": "{actor} withdrew the sign-off of “{name}”",
         "project.auto_archive_soon": "The project will be archived automatically on {date} unless there "
                                      "is activity",
+        "quotes.found": "The search for passages in “{name}” ran",
         "verified": "verified", "disputed": "disputed", "rejected": "rejected",
         "in": "in {path}", "someone": "Someone", "via_agent": "{name} (via agent)",
         "open": "Open", "more_text": "… (continued in the app)",
@@ -50,6 +51,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "group.revoked": "{actor} hat die Abzeichnung von „{name}“ zurückgezogen",
         "project.auto_archive_soon": "Das Projekt wird am {date} automatisch archiviert, wenn bis dahin "
                                      "nichts passiert",
+        "quotes.found": "Die Suche nach Stellen in „{name}“ ist gelaufen",
         "verified": "als geprüft", "disputed": "als strittig", "rejected": "als abgelehnt",
         "in": "in {path}", "someone": "Jemand", "via_agent": "{name} (über Agent)",
         "open": "Öffnen", "more_text": "… (weiter in der Anwendung)",

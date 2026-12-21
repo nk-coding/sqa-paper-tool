@@ -122,6 +122,11 @@ export default {
         noEvidence: "Noch keine Belege verknüpft.",
         evidenceSummary: "1 Beleg · {first} | {n} Belege · {first} …",
         candidates: "Vorgeschlagene Belege ({n})",
+        proposals: {
+            title: "Im zitierten Werk gefunden ({n})",
+            from: "Zitiert in {address}",
+            dismiss: "Verwerfen",
+        },
         pickPaper: "Paper wählen",
         createClaim: "Aussage anlegen",
         citeKeys: "Zitierschlüssel (mit Komma getrennt)",
@@ -178,6 +183,11 @@ export default {
         keepHint: "Der Satz ist wie geprüft; bestätige deine Prüfung für die neuen Belege.",
         numbersCapped: "Nur wegen der Zahlenprüfung teilweise; den Rest sieht der Prüfer als belegt.",
         proposal: { title: "Der Prüfer schlägt diesen Beleg vor", page: "S. {n}", add: "Als Beleg hinzufügen", dismiss: "Verwerfen" },
+        cites: {
+            lead: "Dieser Beleg zitiert",
+            hint: "Er gibt vielleicht nur wieder, was das zitierte Werk fand; in das Urteil geht das nicht ein.",
+            inProject: "im Projekt",
+        },
         by: "{name}, {when}",
         originalVerified: "Im Original verifiziert von {name} am {when}; in dieser Kopie nicht aktuell",
         originalRejected: "Im Original abgelehnt von {name} am {when}; in dieser Kopie nicht aktuell",

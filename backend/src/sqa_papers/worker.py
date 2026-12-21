@@ -27,6 +27,7 @@ HANDLER_MODULES = (
     "sqa_papers.ingest.backfill",
     "sqa_papers.ingest.citations",
     "sqa_papers.projects.archive.service",
+    "sqa_papers.writing.cited_quotes",
 )
 IDLE_SECONDS = 2.0
 MAX_STREAK = 20  # jobs of one model in a row before a job of another model may go first again

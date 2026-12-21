@@ -2,7 +2,8 @@
 /**
  * The paper selected in the side-panel list, in the main area: PDF (citation focus,
  * search, selection popover) beside the extracted structure. `?item=<key>` opens the item (agent
- * deep links, search hits). Editors flip the confidential flag and give a
+ * deep links, search hits); `&also=<key>,…` marks more items (the other passages a quote search in a
+ * cited work found, ADR 12 §6). Editors flip the confidential flag and give a
  * missing-PDF paper its PDF by drop; "Cite" copies `\cite{key}` to the clipboard (never types into
  * the editor: its cursor may be anywhere). Editors drag a PDF text selection or a
  * structure row into the manuscript to cite it with the item as evidence (`useEvidenceDrag`).
@@ -29,6 +30,7 @@ import ShowListButton from "@/components/related/ShowListButton.vue";
 import { useEvidenceDrag } from "@/components/related/useEvidenceDrag";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
 import type { SelectedPassage } from "@/components/pdf/selectionDrag";
+import type { ItemMark } from "@/components/pdf/mark";
 import { errorText } from "@/lib/api";
 import { authorShort, copyText, paperTitle } from "@/lib/paper";
 import { PAPER_COLUMNS_SAVE_ID } from "@/lib/storageKeys";
@@ -50,10 +52,13 @@ const paper = computed(() => store.byId(paperId.value));
 const structure = ref<Structure | null>(null);
 const structureError = ref<string | null>(null);
 const error = ref<string | null>(null);
+/** The items `?item=` and `?also=` name, marked in the PDF. */
+const marks = ref<ItemMark[]>([]);
 
 async function loadStructure() {
     const api = ctx.api.value;
     structure.value = null;
+    marks.value = [];
     if (!api || !paper.value?.current_file_id || ctx.guest) return;
     try {
         structure.value = await api.structure(paperId.value);
@@ -69,13 +74,28 @@ watch(() => [paperId.value, paper.value?.current_file_id, paper.value?.state, ct
 async function focusFromQuery() {
     const key = typeof route.query.item === "string" ? route.query.item : null;
     const api = ctx.api.value;
-    if (!key || !api || pdf.focus?.kind === paperId.value) return;
+    if (!key || !api) return;
+    void markFromQuery(key);
+    if (pdf.focus?.kind === paperId.value) return;
     try {
         const item = await api.item(paperId.value, key);
         if (item.locator) pdf.openAt(paperId.value, item.locator.page, { rects: item.locator.rects, quote: item.text ?? undefined });
     } catch {
         /* unknown key: the reader just opens */
     }
+}
+
+/** `&also=s:4,s:9` (with `item`): all of them marked, as the passages of one quote search. */
+async function markFromQuery(key: string) {
+    const also = typeof route.query.also === "string" ? route.query.also.split(",").filter(Boolean) : [];
+    const api = ctx.api.value;
+    if (!also.length || !api) return;
+    const id = paperId.value;
+    const items = await Promise.all([key, ...also.slice(0, 12)].map((k) => api.item(id, k).catch(() => null)));
+    if (id !== paperId.value) return;
+    marks.value = items.flatMap((it) => (it?.locator ? [{
+        key: it.key, pages: [{ page: it.locator.page, rects: it.locator.rects }], segments: [], tone: "claim" as const, exact: true,
+    }] : []));
 }
 
 const pdfUrl = computed(() => {
@@ -203,7 +223,7 @@ async function cite() {
         <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="PAPER_COLUMNS_SAVE_ID" class="min-h-0 flex-1 gap-0">
             <ResizablePanel :default-size="62" :min-size="30" class="sheet flex min-h-0 flex-col overflow-hidden">
                 <FileDrop :label="t('library.row.dropPdf')" :disabled="!ctx.canEdit.value" class="flex min-h-0 flex-1 flex-col" @files="upload">
-                    <PaperPdf v-if="pdfUrl" :paper-id="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" @drag-passage="dragPassage" />
+                    <PaperPdf v-if="pdfUrl" :paper-id="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" :items="marks" @drag-passage="dragPassage" />
                     <div v-else class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
                         {{ uploading ? t("shell.common.loading") : ctx.canEdit.value ? t("library.paper.noPdf") : t("library.paper.noPdfReadOnly") }}
                     </div>

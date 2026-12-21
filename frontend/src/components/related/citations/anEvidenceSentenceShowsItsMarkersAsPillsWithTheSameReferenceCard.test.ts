@@ -10,7 +10,7 @@ import { forgetCitations } from "./useReferenceCard";
  * ADR 12 §4 (docs/guide/verifying-claims.md, "Citations in evidence"): an evidence sentence draws its
  * markers as pills; hovering one shows the reference card after the hover delay, a click pins it. A
  * reference that is a project paper offers Open; one that is not offers Add to Literature (editors),
- * which adds it by its DOI and then offers Open. Without a card host the sentence is plain text.
+ * which adds it (and searches it for the sentence) and then offers Open. Without a card host the sentence is plain text.
  */
 const state = vi.hoisted(() => ({ ctx: null as unknown, push: vi.fn() }));
 vi.mock("../context", () => ({ useRelated: () => state.ctx }));
@@ -25,7 +25,7 @@ const card = () => document.body.querySelector<HTMLElement>("[data-reference-car
 
 function sentence(api: ReturnType<typeof citationApi>, canEdit = true) {
     state.ctx = projectContext(api, canEdit);
-    return mountInPage(() => h(ReferenceCardHost, null, () => h(CitedText, { text: TEXT, citations: CITES, paperId: "citing", claimId: "c1" })));
+    return mountInPage(() => h(ReferenceCardHost, null, () => h(CitedText, { text: TEXT, citations: CITES, paperId: "citing", sentence: "s:4", claimId: "c1" })));
 }
 
 describe("an evidence sentence shows its markers as pills with the same reference card", () => {
@@ -57,7 +57,7 @@ describe("an evidence sentence shows its markers as pills with the same referenc
         expect(state.push).toHaveBeenCalledWith({ target: "paper", params: { paperId: "attention" }, query: {} });
     });
 
-    it("pins the card on click; a work outside the project is added by its DOI and then opens", async () => {
+    it("pins the card on click; a work outside the project is added for this sentence and claim and then opens", async () => {
         const api = citationApi();
         const w = sentence(api);
         await w.findAll("[data-cite-marker]")[1].trigger("click");
@@ -65,7 +65,7 @@ describe("an evidence sentence shows its markers as pills with the same referenc
         expect(card()?.textContent).toContain("Learning phrase representations");
         card()!.querySelector<HTMLElement>("[data-reference-add]")!.click();
         await flushPromises();
-        expect(api.add).toHaveBeenCalledWith({ identifier: "10.3115/v1/D14-1179" });
+        expect(api.findQuotes).toHaveBeenCalledWith("citing", "ref:2", "s:4", "c1");
         expect(card()!.querySelector("[data-reference-open]")).not.toBeNull();
         expect(api.citations).toHaveBeenCalledTimes(1);
     });

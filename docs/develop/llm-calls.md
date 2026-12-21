@@ -18,6 +18,7 @@ and what keeps the switches down.
 | chat (`LLM_FAST_MODEL`) | `chat/verify.py` | the verification pass after a cited answer |
 | chat (`LLM_MODEL`) | `access/verify.py` `verify` | `verify_claim` (chat tool, MCP/REST tool, queued `verify_claim` job, manual claim check), after a search |
 | chat (`LLM_MODEL`) | `writing/link_check.py` `judge` | the background link checker (`claim_check` job) |
+| chat (`LLM_MODEL`) | `writing/cited_quotes.py` `judge` | a quote search in a cited work (`cited_quotes` job, ADR 12 §6), after a search |
 | embed (`EMBED_MODEL`) | `access/search.py` dense arm → `llm.embed_query` | every `search_file`: chat `search` with a `paper`, `verify_claim`, MCP/REST `search_paper`, the reader's search box and evidence picker, claim suggestions |
 | embed (`EMBED_MODEL`) | `ingest/embed.py` | `ingest_file` (chunks, batches of 32) and `sqa-papers embed-missing` |
 | rerank (`RERANK_MODEL`) | `access/search.py` `search_file` | every `search_file` (top 30 candidates of one file) |

@@ -44,7 +44,7 @@ watch(() => [props.focus, props.blocks] as const, async ([key]) => {
                         :data-text-key="s.key"
                         :class="[marks.has(s.key) && 'rounded-sm bg-accent-blue/15', focus === s.key && 'rounded-sm ring-2 ring-accent-blue/50']"
                         :data-evidence="marks.has(s.key) || undefined"
-                    ><CitedText :text="s.text" :citations="s.citations" :paper-id="paperId" /></span>
+                    ><CitedText :text="s.text" :citations="s.citations" :paper-id="paperId" :sentence="s.key" /></span>
                     <button
                         v-if="marks.get(s.key)"
                         type="button"

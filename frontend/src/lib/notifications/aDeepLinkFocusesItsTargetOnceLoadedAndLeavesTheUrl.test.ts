@@ -53,5 +53,7 @@ describe("deep links of notifications", () => {
         expect(targetLink(n("claim"))).toMatchObject({ query: { claim: "x" } });
         expect(targetLink(n("group"))).toEqual({ name: "project-verify", params: { projectId: "p1" }, query: { group: "x" } });
         expect(targetLink(n("project"))).toMatchObject({ name: "project", query: { projectSettings: "danger" } });
+        const found = { ...n("paper"), detail: { item: "s:4", also: ["s:9", "fig:2"] } } as AppNotification;
+        expect(targetLink(found)).toEqual({ name: "project-paper", params: { projectId: "p1", paperId: "x" }, query: { item: "s:4", also: "s:9,fig:2" } });
     });
 });

@@ -93,7 +93,11 @@ a web address opens in a new tab. Ctrl+wheel or a pinch zooms around the pointer
 card says which work it means: title, authors, venue, year, DOI or arXiv link. Click the marker to
 keep the card open (a link the PDF has there still jumps on click; the card is the hover). On a phone,
 tap the marker. *Open* opens the work in the reader when it is a paper of the project (matched by DOI,
-arXiv id, or title and year); otherwise editors *Add to Literature* it from the card. *Show in the
+arXiv id, or title and year); otherwise editors *Add to Literature* it from the card. Adding also searches the work for
+what backs the citing sentence: the reader then opens at the best passage with the others marked
+(from a claim's evidence, they are proposed to the claim instead:
+[Verifying claims](./verifying-claims#the-claims-area)). A work without a PDF yet is added and
+searched once you or someone gives it its PDF; you are notified then. *Show in the
 reference list* scrolls to the entry. Papers analysed without GROBID have no markers.
 
 **BibTeX** (in the reader's header, or the braces icon when you hover a row of the list) shows the

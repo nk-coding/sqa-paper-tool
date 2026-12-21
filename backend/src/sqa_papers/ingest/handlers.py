@@ -78,6 +78,15 @@ def _refresh_bibliographies(conn, paper_id) -> None:
         refs.regenerate(conn, str(row["project_id"]))
 
 
+def _analysed(conn, paper_id) -> None:
+    """The paper has its analysis: bibliographies list its metadata, waiting quote searches run
+    (ADR 12 §6)."""
+    from ..writing import cited_quotes  # lazy, as above
+
+    _refresh_bibliographies(conn, paper_id)
+    cited_quotes.wake(conn, str(paper_id))
+
+
 def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
     """Fill only what the paper row does not know yet (resolved metadata wins)."""
     h = analysis.header
@@ -190,7 +199,7 @@ def reuse_analysis(file_id: str, row: dict) -> dict | None:
             "WHERE id = %s AND (current_file_id IS NULL OR current_file_id = %s)",
             (file_id, Jsonb({"ingest": {**(twin["ingest"] or {}), "reused": True}}), row["paper_id"],
              file_id))
-        _refresh_bibliographies(conn, row["paper_id"])
+        _analysed(conn, row["paper_id"])
         if setting("LLM_VISION_MODEL"):
             enqueue("describe_figures", {"file_id": file_id}, conn=conn)
     return {"reused_from": str(twin["id"]), "items": items, "evidence": _summary(followed)}
@@ -233,7 +242,7 @@ def ingest_file(payload: dict) -> dict:
             ),
         )
         _fill_metadata(conn, row["paper_id"], analysis)
-        _refresh_bibliographies(conn, row["paper_id"])
+        _analysed(conn, row["paper_id"])
         if setting("LLM_VISION_MODEL"):
             enqueue("describe_figures", {"file_id": file_id}, conn=conn)
     counts: dict[str, int] = {}

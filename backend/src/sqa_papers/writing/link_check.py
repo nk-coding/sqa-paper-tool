@@ -15,6 +15,11 @@ people and agents add it with one click or call, or dismiss it (:func:`dismiss_p
 goes to ``check_result.dismissed`` and is never proposed or attached again). The checker never adds a
 proposal itself.
 
+An evidence sentence that itself cites other work ("[34] showed X") is shown to the judge with a CITES
+line naming those works, and the result lists them as ``check_result.cites``
+(``references.cited_works``: marker, "Smith et al., 2020", title, the project paper it is, if any). It is
+a hint for the reviewer (ADR 12 §8): the verdict rules do not change.
+
 Source evidence (ADR 2) is judged over the snapshot it cites: code with its line numbers, data rows as a
 small table with row numbers, JSON values pretty-printed (each item at most ``MAX_ITEM_CHARS``), HTML
 artefacts by the static text of the cited element (an element only the page's scripts fill is
@@ -45,7 +50,7 @@ from urllib.parse import urlsplit
 from psycopg.types.json import Jsonb
 
 from .. import db, jobs, llm, llm_priority, papers
-from ..access import verify
+from ..access import references, verify
 from ..access.common import AccessError
 from ..config import settings
 from ..sources import number_check
@@ -98,7 +103,10 @@ Example: "To show that NOTE can be used to evaluate architectural methods, we ap
 [cite: k10]: it injects production faults into a running system and checks an invariant, here
 convergence." The citation supports "chaos engineering [cite: k10]: it injects production faults into
 a running system and checks an invariant"; that the authors use it to evaluate NOTE and that their
-invariant is convergence is their own and not judged."""
+invariant is convergence is their own and not judged.
+A candidate may be followed by a CITES line: the works its own sentence cites ("[34] = Smith et al.,
+2020, <title>"). It may only report what that work found. That is for the reader to know; judge the
+candidate's words as usual, the CITES line does not change the label."""
 
 
 def _candidate(i: dict) -> str:
@@ -108,7 +116,10 @@ def _candidate(i: dict) -> str:
             where = (f"{urlsplit(i['url']).hostname}, fetched {str(i.get('fetched_at') or '?')[:10]}, "
                      f"{i.get('selector') or 'whole page'}")
         return f"[{i['key']}] ({i['kind']}, {where})\n{i['judge_text']}"
-    return f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['judge_text']}"
+    line = f"[{i['key']}] (p. {(i.get('locator') or {}).get('page', '?')}) {i['judge_text']}"
+    cites = "; ".join(f"{c['marker']} = {c['name']}" + (f", {c['title']}" if c.get("title") else "")
+                      for c in i.get("cites") or [])
+    return f"{line}\nCITES: {cites}" if cites else line
 
 
 MAX_CONTEXT_CHARS = 600  # context before the claim the judge reads (its end, nearest the claim)
@@ -388,7 +399,10 @@ def _inputs(project_id: str, claim_id: str) -> dict | None:
         items = evidence.for_claims(conn, [str(row["id"])]).get(str(row["id"]), [])
         quote = anchor.get("quote") or ""
         around = review.surroundings(conn, [anchor]).get(str(anchor.get("id"))) or {"sentence": quote}
-        return {"row": row, "quote": quote, "items": items, "sentence": around["sentence"], "context": around,
+        cites = references.cited_works(conn, project_id, items)  # ADR 12 §8: named, never judged on
+        items = [{**e, "cites": [c for c in cites if c["address"] == e.get("address")]} for e in items]
+        return {"row": row, "quote": quote, "items": items, "cites": cites, "sentence": around["sentence"],
+                "context": around,
                 "keys": review.evidence_keys(conn, [str(row["id"])]).get(str(row["id"]), []),
                 "cited": _cited_papers(conn, project_id, row)}
 
@@ -426,6 +440,8 @@ def judge_claim(project_id: str, claim_id: str, *, background: bool = False) -> 
         log.warning("link check of claim %s failed", claim_id, exc_info=True)
         result = {"verdict": "cannot_judge", "rationale": "", "decisive": None, "items": [],
                   "error": f"{type(exc).__name__}: {exc}"}
+    if data["cites"]:
+        result["cites"] = data["cites"]  # the works the evidence itself cites: a hint, not a verdict
     # A person's "verified" stands: the checker records its doubt but does not change that link.
     fixable = data["row"].get("review_state") != "verified"
     wants_fix = (result["verdict"] != "supports" and bool(data["cited"]) and fixable

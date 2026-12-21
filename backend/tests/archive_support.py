@@ -97,7 +97,8 @@ def _writing(client, pid: str, cited: str) -> dict:
 
 def _side_rows(pid: str, user_id: str, papers: dict, writing: dict) -> None:
     """Rows without a handy route here: a chat with a turn, messages and sources, a report shared with the
-    owner, a build with its PDF, a build target, a git push, a needs-evidence mark, a mention, an editor."""
+    owner, a build with its PDF, a build target, a git push, a needs-evidence mark, a mention, an editor,
+    a passage a quote search proposed for a claim (ADR 12 §6)."""
     paper = str(papers["open"]["id"])
     with db.connection() as conn:
         chat = conn.execute("INSERT INTO chats (owner_id, project_id, title, paper_ids) VALUES (%s, %s,"
@@ -128,6 +129,9 @@ def _side_rows(pid: str, user_id: str, papers: dict, writing: dict) -> None:
         conn.execute("INSERT INTO comment_mentions (comment_id, user_id) VALUES (%s, %s)", (comment, user_id))
         conn.execute("INSERT INTO file_editors (file_id, user_id, last_at) VALUES (%s, %s, now())"
                      " ON CONFLICT DO NOTHING", (writing["main"], user_id))
+        conn.execute("INSERT INTO evidence_proposals (claim_id, paper_id, item_key, score, reason,"
+                     " cited_from) VALUES (%s, %s, 's:3', 0.5, 'States it.', 'x#s:1')",
+                     (writing["claims"][CLAIMED], paper))
         version = conn.execute("SELECT v.id FROM source_versions v JOIN sources s ON s.id = v.source_id"
                                " WHERE s.project_id = %s LIMIT 1", (pid,)).fetchone()["id"]
         conn.execute("INSERT INTO source_vision (version_id, model, description)"

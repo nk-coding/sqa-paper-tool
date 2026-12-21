@@ -99,6 +99,9 @@ def attach(conn, claim_id: str, paper_ident: str, item_key: str | None, *, note:
         (str(claim_id), paper["id"], item["key"], item["file_id"], (note or "")[:2000], user_id,
          via if via in VIA else "user", item.get("text"),
          Jsonb(item["locator"]) if item.get("locator") else None))
+    # A proposal of this passage (found in a cited work, ADR 12 §6) is taken: it goes.
+    conn.execute("DELETE FROM evidence_proposals WHERE claim_id = %s AND paper_id = %s AND item_key = %s",
+                 (str(claim_id), paper["id"], item["key"]))
     conn.execute("UPDATE claims SET updated_at = now() WHERE id = %s", (str(claim_id),))
     return _attached(paper, item["key"])
 

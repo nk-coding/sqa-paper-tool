@@ -2,7 +2,8 @@
  * How an inbox row reads and where it leads (ADR 6 §4): the line ("Anna (via agent) replied"), the
  * i18n key per kind (a mention reads as one whatever the kind) and the deep link into the project
  * (`?thread=`, `?suggestion=`, `?claim=` on the manuscript, `?group=` on Verify; the archiving notice
- * opens the project settings).
+ * opens the project settings; a cited work's quote search opens its reader at the best passage, the
+ * others marked, ADR 12 §6).
  */
 import type { RouteLocationRaw } from "vue-router";
 import type { AppNotification } from "./types";
@@ -27,7 +28,8 @@ export function lineKey(n: AppNotification): string {
 export function line(n: AppNotification, t: T, formatDate: (iso: string) => string): string {
     const due = typeof n.detail.due_at === "string" ? formatDate(n.detail.due_at) : "";
     const state = n.detail.state === "rejected" ? t("notifications.rejected") : t("notifications.verified");
-    return t(lineKey(n), { actor: actorName(n, t), name: String(n.detail.name ?? ""), state, date: due });
+    const found = Number(n.detail.found ?? 0);
+    return t(lineKey(n), { actor: actorName(n, t), name: String(n.detail.name ?? ""), state, date: due, found });
 }
 
 /** Where the row leads: the project with the target focused. */
@@ -36,7 +38,15 @@ export function targetLink(n: AppNotification): RouteLocationRaw {
     const { type, id } = n.target;
     if (type === "project") return { name: "project", params, query: { projectSettings: "danger" } };
     if (type === "group") return { name: "project-verify", params, query: { group: id } };
+    if (type === "paper") return { name: "project-paper", params: { ...params, paperId: id }, query: passagesQuery(n.detail) };
     return { name: "project-files", params, query: { [type]: id } };
+}
+
+/** `?item=<best>&also=<k1,k2>` of a quote search's result (nothing found: the reader just opens). */
+function passagesQuery(detail: Record<string, unknown>): Record<string, string> {
+    const item = typeof detail.item === "string" ? detail.item : null;
+    const also = Array.isArray(detail.also) ? detail.also.filter((k): k is string => typeof k === "string") : [];
+    return item ? { item, ...(also.length ? { also: also.join(",") } : {}) } : {};
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86_400], ["hour", 3_600], ["minute", 60]];

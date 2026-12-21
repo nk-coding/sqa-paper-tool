@@ -11,9 +11,18 @@ import { useI18n } from "vue-i18n";
 import { Sheet } from "@/components/ui/sheet";
 import type { PaperReference } from "@/lib/paperCitations";
 import type { ReferenceCardShown } from "./useReferenceCard";
+import type { CardNotice } from "./useAddCitedWork";
 import ReferenceEntry from "./ReferenceEntry.vue";
 
-const props = defineProps<{ card: ReferenceCardShown | null; phone: boolean; canAdd: boolean; adding?: string | null; error?: string | null }>();
+const props = defineProps<{
+    card: ReferenceCardShown | null;
+    phone: boolean;
+    canAdd: boolean;
+    adding?: string | null;
+    error?: string | null;
+    /** The search of a reference added from this card. */
+    notice?: CardNotice | null;
+}>();
 const emit = defineEmits<{
     open: [paperId: string];
     add: [ref: PaperReference];
@@ -35,6 +44,10 @@ const place = computed(() => {
         ? { side: "bottom", style: { left: `${left}px`, top: `${b.bottom + GAP}px` } }
         : { side: "top", style: { left: `${left}px`, bottom: `${window.innerHeight - b.top + GAP}px` } };
 });
+const shownNotice = computed(() => {
+    const n = props.notice;
+    return n && props.card?.paperId === n.paperId && props.card.references.some((r) => r.key === n.refKey) ? n : null;
+});
 const sheetOpen = computed({ get: () => props.phone && !!props.card, set: (v) => !v && emit("close") });
 </script>
 
@@ -51,6 +64,7 @@ const sheetOpen = computed({ get: () => props.phone && !!props.card, set: (v) =>
                 @add="emit('add', r)"
                 @show="emit('show', r)"
             />
+            <p v-if="shownNotice" class="text-xs" :class="shownNotice.tone === 'error' ? 'text-destructive' : 'text-muted-foreground'" role="status" data-reference-notice>{{ shownNotice.text }}</p>
             <p v-if="error" class="text-xs text-destructive" role="alert">{{ error }}</p>
         </div>
     </Sheet>
@@ -76,6 +90,7 @@ const sheetOpen = computed({ get: () => props.phone && !!props.card, set: (v) =>
                     @add="emit('add', r)"
                     @show="emit('show', r)"
                 />
+                <p v-if="shownNotice" :class="shownNotice.tone === 'error' ? 'text-destructive' : 'text-muted-foreground'" role="status" data-reference-notice>{{ shownNotice.text }}</p>
                 <p v-if="error" class="text-destructive" role="alert">{{ error }}</p>
             </div>
         </Transition>

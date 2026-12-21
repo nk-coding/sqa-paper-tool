@@ -1,7 +1,9 @@
 # ADR 12: Citation markers in analysed papers say which work they mean
 
-Status: accepted (2026-12-21); phases 1 and 2 built (docs/develop/ingest.md, "Citations";
-docs/develop/architecture.md, "Reference cards"; §5's match is computed on request, not stored). Proposed
+Status: accepted (2026-12-21); built (docs/develop/ingest.md, "Citations" and "What a citation
+backs"; docs/develop/architecture.md, "Reference cards"; docs/develop/claim-verification.md, "The
+checker", secondary citations). §5's match is computed on request, not stored; the quote search's
+proposals are their own table (`evidence_proposals`), apart from the checker's single proposal. Proposed
 2026-12-20. The choices under "Decided by the user" were made that day, in answer
 to "the paper often uses some short thing (e.g. [34]) for a citation; it is very hard to tell which
 of the references this is". Where the code lives once built: docs/develop/ingest.md ("Citations")

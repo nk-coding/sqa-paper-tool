@@ -9,7 +9,9 @@ import { personName } from "@/lib/annotations/display";
 import { formatShortDate } from "@/lib/format";
 import type { Claim, ReviewState } from "@/lib/annotations/types";
 import CheckerProposal from "./CheckerProposal.vue";
+import CheckCites from "./CheckCites.vue";
 import CheckPill from "./CheckPill.vue";
+import ProposalList from "./ProposalList.vue";
 import ReviewPill from "./ReviewPill.vue";
 
 /**
@@ -106,7 +108,9 @@ defineExpose({ startReject, confirmReject, rejecting });
             <span v-if="numbers.missing.length" class="text-destructive">{{ t("annotations.verification.numbersMissing", { numbers: numbers.missing.join(", ") }) }}</span>
             <span v-if="numbers.matched.length" class="text-muted-foreground">{{ t("annotations.verification.numbersMatched", { numbers: numbers.matched.join(", ") }) }}</span>
         </p>
+        <CheckCites v-if="showRationale && claim.check?.cites?.length && !claim.check.stale" :claim="claim" />
         <CheckerProposal v-if="showRationale && claim.check?.proposal" :claim="claim" />
+        <ProposalList v-if="showRationale && claim.proposals?.length" :claim="claim" />
         <form v-if="rejecting" class="space-y-1.5" @submit.prevent="confirmReject">
             <label class="block text-[11px] text-muted-foreground">{{ t("annotations.verification.note") }}</label>
             <Textarea ref="noteEl" v-model="note" rows="2" class="min-h-0 text-xs" :placeholder="t('annotations.verification.notePlaceholder')" data-review-note-input

@@ -8,9 +8,10 @@ export type NotifyLevel = (typeof NOTIFY_LEVELS)[number];
 export type NotificationKind =
     | "comment.thread" | "comment.reply" | "comment.mention" | "comment.resolved" | "comment.reopened"
     | "suggestion.created" | "suggestion.accepted" | "suggestion.rejected"
-    | "claim.created" | "claim.reviewed" | "group.signed_off" | "group.revoked" | "project.auto_archive_soon";
+    | "claim.created" | "claim.reviewed" | "group.signed_off" | "group.revoked" | "project.auto_archive_soon"
+    | "quotes.found";
 
-export type TargetType = "thread" | "suggestion" | "claim" | "group" | "project";
+export type TargetType = "thread" | "suggestion" | "claim" | "group" | "project" | "paper";
 
 export interface AppNotification {
     id: string;

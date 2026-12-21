@@ -54,6 +54,13 @@ export default {
         showInList: "Show in the reference list",
         inProject: "In this project's Literature.",
         addFailed: "Could not add it: {detail}",
+        quotes: {
+            searching: "Searching the work for what backs this sentence …",
+            waiting: "The work has no PDF yet. It is searched once its PDF is analysed; you will be notified.",
+            proposed: "No passage proposed | One passage proposed as evidence of the claim | {n} passages proposed as evidence of the claim",
+            none: "Nothing in the work clearly backs this sentence.",
+            failed: "The search failed: {detail}",
+        },
     },
     search: {
         placeholder: "Search inside the project's papers …",

@@ -40,6 +40,7 @@ kind of the schema has a producer, no unlisted module of `writing/` records any)
 | `claim.reviewed` | `review.set_review` (verified or rejected; not a reset) | the claim's creator |
 | `group.signed_off`, `group.revoked` | `groups.sign_off`, `groups.revoke` | the group's creator and earlier signers |
 | `project.auto_archive_soon` | `notify/archive_notice.py` (hourly) | the owner (reason `owner`), any level |
+| `quotes.found` | `cited_quotes._notify` (a quote search that waited for its PDF ran) | the requester (reason `owner`), any level; no watchers |
 
 **Tracked changes record nothing**: typing with track changes on is editing (file changes are not an
 event, ADR 6 decision 1), and bulk decisions over hundreds of them would flood the inbox. Statements the

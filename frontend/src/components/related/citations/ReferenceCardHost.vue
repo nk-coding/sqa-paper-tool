@@ -4,7 +4,8 @@
  * (PaperPdf, CitedText) show their card here (provide/inject). A host inside another reuses the outer
  * one's card. Actions: *Open* the project paper in the Literature reader; *Show in the reference list*
  * scrolls the citing paper's PDF to the entry when that PDF is on screen, else opens the reader there;
- * *Add to Literature* (useAddCitedWork).
+ * *Add to Literature* (useAddCitedWork), which searches the work for the citing sentence: found without
+ * a claim, the reader opens at the best passage with the others marked.
  */
 import { inject, provide, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -40,11 +41,17 @@ function show(r: PaperReference) {
     if (shown.inPdf && r.locator) pdf.openAt(shown.paperId, r.locator.page, { rects: r.locator.rects });
     else void router.push(ctx.to("paper", { paperId: shown.paperId }, { item: r.key }));
 }
-/** Adds the work; the card stays and now offers *Open*. */
+/** Adds the work and searches it; the card stays, now offers *Open* and follows the search. */
 async function add(r: PaperReference) {
     const shown = card.card.value;
-    const next = shown && (await adder.add(shown, r));
-    if (next && card.card.value === shown) card.card.value = next;
+    const started = shown && (await adder.add(shown, r));
+    if (!started) return;
+    if (card.card.value === shown) card.card.value = started.card;
+    const found = await adder.follow({ paperId: shown.paperId, refKey: r.key }, started.search);
+    if (!found || card.card.value !== started.card) return; // closed meanwhile: no jump
+    card.dismiss();
+    const query = { item: found.best, ...(found.also.length ? { also: found.also.join(",") } : {}) };
+    void router.push(ctx.to("paper", { paperId: found.paperId }, query));
 }
 </script>
 
@@ -57,6 +64,7 @@ async function add(r: PaperReference) {
         :can-add="ctx.canEdit.value"
         :adding="adder.adding.value"
         :error="adder.error.value"
+        :notice="adder.notice.value"
         @open="open"
         @show="show"
         @add="add"

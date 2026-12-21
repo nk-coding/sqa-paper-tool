@@ -188,12 +188,22 @@ def _compact(item: dict) -> dict:
     brief = {"verdict": check.get("verdict"), "stale": check.get("stale"),
              "rationale": check.get("rationale"),
              "decisive": (check.get("decisive") or {}).get("address"), "added": check.get("added"),
-             **({"proposal": check["proposal"]} if check.get("proposal") else {})}
+             **({"proposal": check["proposal"]} if check.get("proposal") else {}),
+             **({"cites": [{"evidence": c["address"], "marker": c["marker"], "name": c["name"],
+                            "in_project": (c.get("in_project") or {}).get("ref")} for c in check["cites"]]}
+                if check.get("cites") else {})}
     out = {**base, "evidence": [e["address"] for e in item.get("evidence") or []], "review": item["review"],
            "check": brief if check else None, "created_via": item.get("created_via"),
            "group_id": item.get("group_id")}
+    if item.get("proposals"):  # found in a cited work (find_cited_quotes): addresses only
+        out["proposals"] = [{"id": p["id"], "address": p["address"], "score": p["score"]}
+                            for p in item["proposals"]]
     if item["review"]["status"] == "orphaned":
         out["hint"] = "its sentence was deleted: reattach_claim to where the text is now, or delete_claim"
+    elif out.get("proposals"):
+        out["hint"] = ("passages of a cited work are proposed (proposals): read them with get_passage, "
+                       "then add_claim_evidence with the address of each that holds, else "
+                       "dismiss_evidence_proposal")
     elif check.get("proposal"):
         out["hint"] = ("the checker proposes check.proposal to close the gap: add_claim_evidence with its "
                        "address if it holds, else dismiss_checker_proposal")

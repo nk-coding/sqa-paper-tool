@@ -1,6 +1,7 @@
 import type { MentionPerson } from "@/lib/notifications/mentions";
 import type { CitationMarker } from "@/types";
 import type { SourceLocator } from "@/lib/sources/types";
+import type { EvidenceProposal } from "@/lib/citedQuotes";
 
 /**
  * Shapes of the writing-annotation routes (F, docs/CONTRACTS-WRITING.md): references,
@@ -218,6 +219,9 @@ export interface LinkCheck {
         quote?: string | null;
         rationale?: string;
     } | null;
+    /** The works the evidence sentences themselves cite (ADR 12 §8): a hint, the verdict ignores them.
+     *  Agent tokens get them only without confidential evidence, guests never. */
+    cites?: CheckCite[];
     /** Proposals dismissed for this claim (never proposed or attached again). */
     dismissed?: string[];
     error?: string;
@@ -245,6 +249,25 @@ export interface Claim {
     created_via?: LinkVia;
     /** The validation group the claim belongs to (null: ungrouped). */
     group_id?: string | null;
+    /** Passages the search in a cited work proposed as evidence (ADR 12 §6; none for guests). */
+    proposals?: EvidenceProposal[];
+}
+
+/** A work an evidence sentence cites ("[34]" in it), as the checker names it. */
+export interface CheckCite {
+    /** The evidence item and its paper (the citing paper) and sentence. */
+    address: string;
+    paper_id: string;
+    item_key: string;
+    /** The marker as it reads alone ("[34]") and the reference it names. */
+    marker: string;
+    ref_key: string;
+    /** "Smith et al., 2020". */
+    name: string;
+    title: string | null;
+    year: number | null;
+    /** The project paper it is, if any. */
+    in_project: { paper_id: string; ref: string } | null;
 }
 
 /** A passage a member or an agent marked as needing evidence, not yet covered by claims with evidence

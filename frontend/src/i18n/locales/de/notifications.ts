@@ -26,6 +26,7 @@ export default {
         claim_reviewed: "{actor} hat eine Aussage {state} markiert",
         group_signed_off: "{actor} hat die Gruppe „{name}“ abgezeichnet",
         group_revoked: "{actor} hat die Abzeichnung von „{name}“ zurückgezogen",
+        quotes_found: "Die Suche in „{name}“ ist gelaufen: {found} Stellen gefunden",
         project_auto_archive_soon: "Das Projekt wird am {date} automatisch archiviert, wenn bis dahin nichts passiert",
     },
     project: {

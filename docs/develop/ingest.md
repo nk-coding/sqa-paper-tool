@@ -225,6 +225,26 @@ markers (`writing/evidence.for_claims`: `citations` beside `text`), so the evide
 without another call. The screens: docs/develop/architecture.md, "Reference cards". Guard:
 `test_a_reference_matches_a_project_paper_by_doi_arxiv_or_title_and_nothing_is_sent_outside.py`.
 
+**What a citation backs** (ADR 12 §6, `writing/cited_quotes.py`). `POST …/papers/{paper}/references/
+{ref}/quotes` (editors; agent tool `find_cited_quotes`) takes the citing sentence's key and optionally a
+claim. The cited work is the project paper the reference matches, else it is added (DOI, arXiv id or
+title, like the add flow; only identifiers and titles leave the house). A row in `cited_quote_searches`
+records the search: `running` as a `cited_quotes` worker job when the work is analysed, else `waiting`
+(`waited`), and the ingest's end (`handlers._analysed`, which also refreshes the bibliographies) wakes
+the searches waiting for that paper. The job strips the markers from the sentence, searches the work
+with the claim's text plus the sentence (`verify.search_candidates`, 12 candidates) and asks the
+verify judge which candidates back it; supported or partly supported passages are the result (best
+first). For a claim they become `evidence_proposals` (one row per claim and item; not one already
+linked; dismissed ones are kept and never proposed again); linking the item as evidence deletes its
+proposal. A search that waited notifies its requester (`quotes.found`, docs/develop/notifications.md),
+leading to the claim or to the reader at the best passage. `GET …/quote-searches/{id}` (members,
+`get_cited_quotes`) reads a search; agent tokens get passages as addresses, the text through the paper
+tools (capped when confidential). Guests can do none of it. Searches are not in a project archive
+(they are transient; proposals are, without their search). Guards:
+`test_adding_a_cited_work_from_a_claims_evidence_proposes_passages_from_it_for_that_claim.py`,
+`test_a_quote_search_for_a_work_without_a_pdf_waits_for_it_and_notifies_the_requester.py`,
+`test_agents_can_find_cited_quotes_and_read_a_confidential_target_only_in_capped_excerpts.py`.
+
 ## Re-analysing a file
 
 An operator re-analyses a paper's current file to repair a thin analysis — a run while GROBID was

@@ -9,6 +9,7 @@ import { createPinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import en from "@/i18n/locales/en/library";
 import type { PaperCitations } from "@/lib/paperCitations";
+import type { QuoteSearch } from "@/lib/citedQuotes";
 
 export const CITATIONS: PaperCitations = {
     paper_id: "citing",
@@ -27,10 +28,27 @@ export const CITATIONS: PaperCitations = {
     ],
 };
 
-export function citationApi() {
+const CHO = { id: "cho", ref: "doi:10.3115/v1/d14-1179", title: "Learning phrase representations", year: 2014 };
+
+/** A quote search for ref:2 of the citing paper; `status` and `result` as given. */
+export function quoteSearch(over: Partial<QuoteSearch> = {}): QuoteSearch {
+    return {
+        id: 7, status: "running", waited: false, citing_paper_id: "citing", sentence: "s:4", reference: "ref:2",
+        paper_id: "cho", claim_id: null, result: null, error: null, ...over,
+    };
+}
+
+/** The API of the card: `found` is what a running search ends in. */
+export function citationApi(started: Partial<QuoteSearch> = {}, found: Partial<QuoteSearch> = {}) {
+    let claim: string | null = null;
     return {
         citations: vi.fn(async () => CITATIONS),
-        add: vi.fn(async () => ({ paper: { id: "cho", ref: "doi:10.3115/v1/d14-1179", title: "Learning phrase representations", year: 2014 }, reused: false })),
+        findQuotes: vi.fn(async (_p: string, _r: string, _s: string, claimId: string | null) => {
+            claim = claimId;
+            return { search: quoteSearch({ claim_id: claimId, ...started }), paper: CHO, added: true };
+        }),
+        quoteSearch: vi.fn(async () =>
+            quoteSearch({ status: "done", claim_id: claim, result: { label: "supported", rationale: "", passages: [] }, ...found })),
     };
 }
 

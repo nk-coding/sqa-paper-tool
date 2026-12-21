@@ -6,6 +6,7 @@ means, and whether that work is a paper of the project.
   is computed on request from the project's own papers (cheap: one query), not stored.
 - ``markers_of``: every marker of a paper with its boxes, for the hover card in a paper PDF.
 - ``marker_label``: the marker as a reader writes it alone ("[43," of a list → "[43]").
+- ``cited_works``: the works claim evidence sentences cite, for the checker's hint (§8).
 """
 
 from __future__ import annotations
@@ -89,3 +90,43 @@ def markers_of(conn, file_id: str) -> list[dict]:
     return [{"sentence": r["sentence"], "ref_key": r["ref_key"], "marker": r["marker"],
              "label": marker_label(r["marker"]), "page": (r["locator"] or {}).get("page"),
              "rects": (r["locator"] or {}).get("rects") or []} for r in rows]
+
+
+def short_name(ref: dict) -> str:
+    """"Vaswani et al., 2017" for a parsed reference (surname of the first author; "and" for two)."""
+    surnames = [str(a).split()[-1] for a in ref.get("authors") or [] if str(a).split()]
+    who = (surnames[0] if len(surnames) == 1 else f"{surnames[0]} and {surnames[1]}" if len(surnames) == 2
+           else f"{surnames[0]} et al." if surnames else "")
+    year = ref.get("year")
+    return ", ".join(str(x) for x in (who, year) if x) or (ref.get("title") or "")[:60]
+
+
+def cited_works(conn, project_id: str, evidence: list[dict]) -> list[dict]:
+    """The works the claim's paper evidence cites in its own sentence ("[34] showed X", ADR 12 §8): one
+    entry per evidence item and reference, ``{address, paper_id, item_key, marker, ref_key, name, title,
+    year, in_project}`` (``in_project``: the project paper it is, ``{paper_id, ref}``, or None)."""
+    cited = [e for e in evidence
+             if e.get("type", "paper") == "paper" and e.get("citations") and e.get("file_id")]
+    if not cited:
+        return []
+    papers = ProjectPapers(conn, project_id)
+    lists: dict[str, dict[str, dict]] = {}
+    out = []
+    for e in cited:
+        fid = str(e["file_id"])
+        if fid not in lists:
+            lists[fid] = {r["key"]: r for r in items.list_items(conn, fid, "reference")}
+        seen = set()
+        for c in e["citations"]:
+            entry = lists[fid].get(c["ref_key"])
+            if not entry or c["ref_key"] in seen:
+                continue
+            seen.add(c["ref_key"])
+            ref = entry.get("reference") or {}
+            hit = papers.match(ref)
+            hit = hit if hit and hit["paper_id"] != str(e["paper_id"]) else None
+            out.append({"address": e["address"], "paper_id": str(e["paper_id"]), "item_key": e["item_key"],
+                        "marker": marker_label(c["marker"]), "ref_key": c["ref_key"], "name": short_name(ref),
+                        "title": ref.get("title"), "year": ref.get("year"),
+                        "in_project": {"paper_id": hit["paper_id"], "ref": hit["ref"]} if hit else None})
+    return out

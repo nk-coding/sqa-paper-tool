@@ -26,6 +26,7 @@ export default {
         claim_reviewed: "{actor} marked a claim {state}",
         group_signed_off: "{actor} signed off the group “{name}”",
         group_revoked: "{actor} withdrew the sign-off of “{name}”",
+        quotes_found: "The search in “{name}” ran: {found} passages found",
         project_auto_archive_soon: "The project will be archived automatically on {date} unless there is activity",
     },
     project: {

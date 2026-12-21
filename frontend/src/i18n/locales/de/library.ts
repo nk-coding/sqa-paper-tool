@@ -54,6 +54,13 @@ export default {
         showInList: "Im Literaturverzeichnis zeigen",
         inProject: "In der Literatur dieses Projekts.",
         addFailed: "Hinzufügen fehlgeschlagen: {detail}",
+        quotes: {
+            searching: "Das Werk wird nach Belegen für diesen Satz durchsucht …",
+            waiting: "Das Werk hat noch kein PDF. Es wird durchsucht, sobald sein PDF analysiert ist; Sie werden benachrichtigt.",
+            proposed: "Keine Stelle vorgeschlagen | Eine Stelle als Beleg der Aussage vorgeschlagen | {n} Stellen als Beleg der Aussage vorgeschlagen",
+            none: "Nichts im Werk belegt diesen Satz eindeutig.",
+            failed: "Die Suche ist fehlgeschlagen: {detail}",
+        },
     },
     search: {
         placeholder: "In den Papern des Projekts suchen …",

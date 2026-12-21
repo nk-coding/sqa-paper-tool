@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from sqa_papers.notify import archive_notice
-from sqa_papers.writing import claims, comments, groups, review, suggestions
+from sqa_papers.writing import cited_quotes, claims, comments, groups, review, suggestions
 
 PRODUCERS = {
     (comments, "create_thread"): {"comment.thread"},
@@ -22,12 +22,14 @@ PRODUCERS = {
     (groups, "sign_off"): {"group.signed_off"},
     (groups, "revoke"): {"group.revoked"},
     (archive_notice, "notify_due"): {"project.auto_archive_soon"},
+    (cited_quotes, "_notify"): {"quotes.found"},
 }
-MIGRATION = Path(__file__).resolve().parents[1] / "src/sqa_papers/migrations/033_notifications.sql"
+MIGRATIONS = Path(__file__).resolve().parents[1] / "src/sqa_papers/migrations"
+_KIND_CHECK = "CHECK (kind IN ("
 
 
 def _kinds_in(source: str) -> set[str]:
-    found = set(re.findall(r"\"((?:comment|suggestion|claim|group|project)\.[a-z_]+)\"", source))
+    found = set(re.findall(r"\"((?:comment|suggestion|claim|group|project|quotes)\.[a-z_]+)\"", source))
     found |= {f"suggestion.{s}" for s in ("accepted", "rejected") if 'f"suggestion.{status}"' in source}
     return found
 
@@ -40,7 +42,9 @@ def test_every_producer_records_its_kinds():
 
 
 def test_every_kind_of_the_schema_has_a_producer():
-    checked = MIGRATION.read_text().split("kind", 1)[1].split(")),", 1)[0]
+    # The latest migration that (re)states the allowed kinds.
+    latest = [p for p in sorted(MIGRATIONS.glob("*.sql")) if _KIND_CHECK in p.read_text()][-1]
+    checked = latest.read_text().rsplit(_KIND_CHECK, 1)[1].split("))", 1)[0]
     schema = set(re.findall(r"'([a-z]+\.[a-z_]+)'", checked))
     produced = set().union(*PRODUCERS.values())
     assert schema == produced, f"kinds without a producer: {schema - produced}; unknown: {produced - schema}"

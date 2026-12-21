@@ -672,3 +672,16 @@ Guards: `aCitationMarkerReadsAloneAndSplitsItsSentenceIntoPills.test.ts`,
 `hoveringAMarkerInAPaperPdfShowsItsReferenceAndALinkThereStillFollowsOnClick.test.ts`,
 `anEvidenceSentenceShowsItsMarkersAsPillsWithTheSameReferenceCard.test.ts`.
 
+*Add to Literature* on a card starts the quote search for the marker's sentence (`useAddCitedWork`,
+`relatedApi.findQuotes`; docs/develop/ingest.md, "What a citation backs"): the card knows the sentence
+(`ReferenceCardShown.sentence`: the PDF marker's, or `CitedText`'s `sentence` prop) and the claim when
+it was opened from evidence. It polls the search (`followSearch`, `lib/citedQuotes.ts`) and says what
+happened under the entry: searching, waiting for the PDF (the requester gets a notification), the
+number of passages proposed to the claim, nothing found, failed. Found without a claim, it closes and
+the reader opens at the best passage with `?also=` the others (`RelatedPaperView` marks them all as
+item marks). A claim's proposals (`Claim.proposals`) are listed by `ProposalList` beside the checker's
+own proposal in `ReviewControls` (claim cards, the Claims area, the phone): add as evidence (the
+ordinary route, which drops the proposal), dismiss, open in the reader. Guards:
+`addingACitedWorkFromACardSearchesItForTheCitingSentence.test.ts`,
+`passagesFoundInACitedWorkAreProposedToTheClaimToAddOrDismiss.test.ts`.
+

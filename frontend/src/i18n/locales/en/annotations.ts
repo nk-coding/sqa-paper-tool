@@ -122,6 +122,11 @@ export default {
         noEvidence: "No evidence linked yet.",
         evidenceSummary: "1 evidence · {first} | {n} evidence · {first} …",
         candidates: "Suggested evidence ({n})",
+        proposals: {
+            title: "Found in the cited work ({n})",
+            from: "Cited in {address}",
+            dismiss: "Dismiss",
+        },
         pickPaper: "Pick a paper",
         createClaim: "Create claim",
         citeKeys: "Cite keys (comma-separated)",
@@ -178,6 +183,11 @@ export default {
         keepHint: "The sentence is as you reviewed it; confirm your review for the new evidence.",
         numbersCapped: "Partly only because of the number check; the checker found the rest supported.",
         proposal: { title: "The checker proposes this evidence", page: "p. {n}", add: "Add as evidence", dismiss: "Dismiss" },
+        cites: {
+            lead: "This evidence cites",
+            hint: "It may only report what the cited work found; the verdict does not count this.",
+            inProject: "in the project",
+        },
         by: "{name}, {when}",
         originalVerified: "Verified in the original by {name} on {when}; not current in this copy",
         originalRejected: "Rejected in the original by {name} on {when}; not current in this copy",

@@ -43,7 +43,7 @@ const cropUrl = () => store.api().papers.imageUrl(props.paperId!, props.itemKey)
                 <template v-if="score != null"> · {{ score.toFixed(2) }}</template>
             </p>
             <img v-if="crop()" :src="cropUrl()" alt="" loading="lazy" class="my-1 max-h-24 rounded border bg-white object-contain" />
-            <p v-if="text" class="line-clamp-3 leading-snug" data-evidence-text><CitedText :text="text" :citations="citations" :paper-id="paperId ?? null" :claim-id="claimId" /></p>
+            <p v-if="text" class="line-clamp-3 leading-snug" data-evidence-text><CitedText :text="text" :citations="citations" :paper-id="paperId ?? null" :sentence="itemKey" :claim-id="claimId" /></p>
         </div>
         <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.openInReader')" @click="emit('open')"><BookOpen /></TooltipButton>
         <TooltipButton v-if="canEdit && mode === 'evidence'" variant="ghost" size="icon-xs" class="opacity-0 group-hover:opacity-100 phone:opacity-100" :tooltip="t('annotations.claims.removeEvidence')" @click="emit('remove')"><Trash2 /></TooltipButton>

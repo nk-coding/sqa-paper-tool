@@ -4,7 +4,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { BookOpen, ListOrdered, Plus } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
-import type { PaperReference } from "@/lib/paperCitations";
+import { identifiable, type PaperReference } from "@/lib/paperCitations";
 
 const props = defineProps<{ entry: PaperReference; canAdd: boolean; adding: boolean }>();
 const emit = defineEmits<{ open: [paperId: string]; add: []; show: [] }>();
@@ -18,7 +18,7 @@ const authors = computed(() => {
 const meta = computed(() => [authors.value, parsed.value.venue, parsed.value.year].filter(Boolean).join(" · "));
 /** Thin parsing (no title): the entry as printed. */
 const raw = computed(() => (!parsed.value.title ? parsed.value.raw : null));
-const identifiable = computed(() => !!(parsed.value.doi || parsed.value.arxiv || parsed.value.title));
+const lookable = computed(() => identifiable(parsed.value));
 </script>
 
 <template>
@@ -34,7 +34,7 @@ const identifiable = computed(() => !!(parsed.value.doi || parsed.value.arxiv ||
             <Button v-if="entry.match" size="xs" variant="outline" data-reference-open @click="emit('open', entry.match.paper_id)">
                 <BookOpen />{{ t("library.citations.open") }}
             </Button>
-            <Button v-else-if="canAdd && identifiable" size="xs" variant="outline" :disabled="adding" data-reference-add @click="emit('add')">
+            <Button v-else-if="canAdd && lookable" size="xs" variant="outline" :disabled="adding" data-reference-add @click="emit('add')">
                 <Plus />{{ adding ? t("library.citations.adding") : t("library.citations.add") }}
             </Button>
             <Button v-if="entry.locator?.page" size="xs" variant="ghost" data-reference-show @click="emit('show')">
