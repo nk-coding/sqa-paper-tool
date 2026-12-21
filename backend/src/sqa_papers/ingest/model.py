@@ -41,6 +41,25 @@ class Link:
 
 
 @dataclass
+class Citation:
+    """A citation marker in a sentence ("[34]", "(Smith et al., 2020)") naming one reference (ADR 12 §1).
+    ``start``/``end`` are character offsets in the sentence's text; ``rects`` the marker's boxes."""
+
+    sentence_key: str
+    ref_key: str
+    marker: str
+    start: int
+    end: int
+    page: int | None = None
+    rects: list[Rect] = field(default_factory=list)
+
+    def locator(self) -> dict | None:
+        if self.page is None:
+            return None
+        return {"page": self.page, "rects": [[round(v, 2) for v in r] for r in self.rects]}
+
+
+@dataclass
 class Chunk:
     text: str
     section_key: str | None
@@ -71,6 +90,8 @@ class Analysis:
     warnings: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)  # which extractors contributed
     embedding: dict | None = None  # {embedded, total, failed, ...} when embeddings are on
+    citations: list[Citation] = field(default_factory=list)  # markers in sentences (GROBID only)
+    unresolved_markers: int = 0  # bibliographic markers GROBID linked to no reference
 
 
 def iou(a: Rect, b: Rect) -> float:

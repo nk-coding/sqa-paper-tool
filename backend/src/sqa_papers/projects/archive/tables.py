@@ -45,6 +45,7 @@ TABLES: tuple[Table, ...] = (
     Table("paper_files", f"t.paper_id IN ({_PAPERS})"),
     Table("items", f"t.paper_id IN ({_PAPERS})", "t.id", deferred=("parent_id",)),
     Table("item_links", f"t.src_id IN ({_ITEMS})"),
+    Table("item_citations", f"t.file_id IN ({_PAPER_FILES})", "t.id"),
     Table("chunks", f"t.file_id IN ({_PAPER_FILES})", "t.id", refs=(("item_ids", "items"),)),
     Table("project_files", _OWN),
     Table("ydoc_updates", f"t.file_id IN ({_FILES})", "t.id", refs=(("share_link_id", NEVER),)),

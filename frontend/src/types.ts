@@ -1,5 +1,13 @@
 /** Shapes of the REST API (docs/CONTRACTS.md). */
 
+/** A citation marker in a sentence (ADR 12 §1): where it stands in the text and the reference it names. */
+export interface CitationMarker {
+    start: number;
+    end: number;
+    marker: string;
+    ref_key: string;
+}
+
 export type Role = "admin" | "member";
 export type PaperState = "registered" | "pdf_uploaded" | "processing" | "ready" | "failed";
 export type TokenScope = "read" | "register" | "verify" | "projects:read" | "projects:write" | "git";
@@ -65,7 +73,7 @@ export interface Item {
 /** One block of a paper read as text (`GET …/papers/{id}/text`, the phone reader's Text view, ADR 7 §3). */
 export type TextBlock =
     | { kind: "section"; key: string; label: string | null; text: string; level: number; page: number | null }
-    | { kind: "paragraph"; key: string | null; page: number | null; sentences: { key: string; text: string }[] }
+    | { kind: "paragraph"; key: string | null; page: number | null; sentences: { key: string; text: string; citations?: CitationMarker[] }[] }
     | { kind: "figure" | "table"; key: string; label: string | null; caption: string; page: number | null }
     | { kind: "equation"; key: string; label: string | null; text: string; page: number | null };
 

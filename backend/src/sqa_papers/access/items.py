@@ -82,6 +82,22 @@ def list_items(conn, file_id: str, kind: str) -> list[dict]:
     return out
 
 
+def citations_of(conn, sentence_ids: list[int]) -> dict[int, list[dict]]:
+    """The citation markers of sentences (ADR 12 §1), by sentence id: ``{start, end, marker, ref_key}``
+    in reading order; a marker naming several references gives one entry per reference."""
+    if not sentence_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT c.sentence_id, c.start_offset, c.end_offset, c.marker, r.key AS ref_key "
+        "FROM item_citations c JOIN items r ON r.id = c.ref_id WHERE c.sentence_id = ANY(%s) "
+        "ORDER BY c.sentence_id, c.start_offset, r.ordinal", (sentence_ids,)).fetchall()
+    out: dict[int, list[dict]] = {}
+    for r in rows:
+        out.setdefault(r["sentence_id"], []).append({"start": r["start_offset"], "end": r["end_offset"],
+                                                     "marker": r["marker"], "ref_key": r["ref_key"]})
+    return out
+
+
 _READING_KINDS = ["section", "paragraph", "sentence", "figure", "table", "equation"]
 
 
@@ -96,12 +112,14 @@ def reading_text(conn, file_id: str) -> list[dict]:
         (file_id, _READING_KINDS),
     ).fetchall()
     caps = _captions(conn, file_id, [r["id"] for r in rows if r["kind"] in ("figure", "table")])
+    cites = citations_of(conn, [r["id"] for r in rows if r["kind"] == "sentence"])
     blocks: list[dict] = []
     for r in rows:
         if r["kind"] == "sentence":
             if not blocks or blocks[-1]["kind"] != "paragraph":
                 blocks.append({"kind": "paragraph", "key": None, "page": r["page"], "sentences": []})
-            blocks[-1]["sentences"].append({"key": r["key"], "text": r["text"] or ""})
+            blocks[-1]["sentences"].append({"key": r["key"], "text": r["text"] or "",
+                                            "citations": cites.get(r["id"], [])})
             continue
         block = {"kind": r["kind"], "key": r["key"], "label": r["label"], "page": r["page"]}
         if r["kind"] == "section":
@@ -124,6 +142,8 @@ def get_item(conn, file_id: str, key: str) -> dict:
         raise not_found(f"Item {key!r}")
     if row["kind"] in ("figure", "table"):
         row["caption"] = _captions(conn, file_id, [row["id"]]).get(row["id"]) or ""
+    if row["kind"] == "sentence":
+        row["citations"] = citations_of(conn, [row["id"]]).get(row["id"], [])
     return row
 
 

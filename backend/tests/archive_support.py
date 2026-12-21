@@ -54,6 +54,9 @@ def _papers(pid: str, user_id: str) -> dict:
         conn.execute("INSERT INTO item_links (src_id, dst_id, kind) VALUES (%s, %s, 'in_section')",
                      (items[1]["id"], items[0]["id"]))
         conn.execute("UPDATE items SET parent_id = %s WHERE id = %s", (items[0]["id"], items[2]["id"]))
+        conn.execute("INSERT INTO item_citations (file_id, sentence_id, ref_id, marker, start_offset, "
+                     "end_offset, locator) VALUES (%s, %s, %s, '[1]', 0, 3, '{\"page\": 1, \"rects\": []}')",
+                     (open_paper["current_file_id"], items[1]["id"], items[2]["id"]))
         conn.execute("UPDATE chunks SET embedding = '[0.25, 0.5, 0.75]' WHERE paper_id = %s",
                      (open_paper["id"],))
     return {"open": open_paper, "secret": secret}

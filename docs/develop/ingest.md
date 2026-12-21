@@ -176,6 +176,43 @@ derives the gap from the sources the analysis recorded (`papers.metadata.ingest.
 ([Re-analysing a file](#re-analysing-a-file)); `PARTIAL_SQL` is the SQL twin of `missing_layers`. Guard:
 `test_a_paper_whose_grobid_run_failed_is_not_presented_as_complete.py`.
 
+## Citations
+
+A marker like "[34]" or "(Smith et al., 2020)" in a paper's text names an entry of its reference list
+(ADR 12). GROBID links each bibliographic `<ref>` of a sentence to a `<biblStruct>`; two things come of
+it:
+
+- the sentence-level `cites` link in `item_links` (sentence `s:N` → reference `ref:M`), as before;
+- one `item_citations` row per marker and reference it names (migration 039): the printed `marker`,
+  `start_offset`/`end_offset` in the sentence's text (so a text view can wrap it), and its boxes as a
+  `locator` (the TEI asks for `ref` coordinates). A range "[3–5]" GROBID links to several entries gives
+  one row per entry. `_Builder._markers` finds each marker in the sentence's normalised text near the
+  raw text before it, so "2" as a marker is not taken from "in 2 studies" earlier on.
+
+A `<ref>` without a target, or whose text is not in the sentence, is only counted:
+`papers.metadata.ingest.citations = {markers, unresolved}` says how often GROBID linked nothing (mostly
+author-year styles). Docling-only (`partial`) papers have neither. `ref:<n>` stays the list position;
+the marker keeps the paper's own printed number.
+
+The rows belong to the file version's analysis: they go with its items (`ON DELETE CASCADE`, so a
+re-analysis replaces them through `save_analysis`), `sqa_copy_file_analysis` copies them to a
+byte-identical file of another project, and the project archive carries them (`item_citations` in
+`projects/archive/tables.py`). Item responses carry them: `GET /papers/{id}/items/{key}` for a sentence
+and every sentence of the reading text (`/text`) have `citations: [{start, end, marker, ref_key}]`
+(`access/items.citations_of`).
+
+**Papers analysed before** get their markers once from the worker job `citations`
+(`ingest/citations.py`), queued by migration 039 for the current file of every analysed paper with a
+reference list, ten minutes after the upgrade. It runs GROBID's full text again on the stored PDF and
+writes only the markers: each marker's sentence by key when its text is the stored one, else by
+identical text within its section, its reference by key and text, else by text; what finds neither is
+skipped and counted (`metadata.ingest.citations.skipped`). Items, keys, chunks and evidence do not
+change. An unreachable GROBID fails the attempt (the worker retries); a paper GROBID cannot read keeps
+only its `cites` links.
+
+Guards: `test_a_sentences_citation_markers_keep_their_text_offsets_and_boxes_and_name_their_references.py`,
+`test_the_backfill_gives_an_analysed_paper_its_markers_without_changing_its_items_or_evidence.py`.
+
 ## Re-analysing a file
 
 An operator re-analyses a paper's current file to repair a thin analysis — a run while GROBID was

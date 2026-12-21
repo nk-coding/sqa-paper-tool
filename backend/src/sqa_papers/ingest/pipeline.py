@@ -71,7 +71,8 @@ def analyse(pdf_path: Path, use_docling: bool = True, embed: bool = True, *, gro
     sources = ["pdfium"] + (["grobid"] if tei else []) + (["docling"] if docling else [])
     return Analysis(items=items, links=links, header=tei.header if tei else Header(),
                     page_count=len(infos), chunks=chunks, warnings=warnings, sources=sources,
-                    embedding=embedding)
+                    embedding=embedding, citations=tei.citations if tei else [],
+                    unresolved_markers=tei.unresolved_markers if tei else 0)
 
 
 def embed_chunks(chunks: list[Chunk], warnings: list[str]) -> dict | None:

@@ -42,9 +42,10 @@ def test_members_read_headings_paragraphs_and_figures_in_order(app):
         ("paragraph", None),
     ]
     assert blocks[0]["level"] == 1 and blocks[3]["level"] == 2 and blocks[3]["label"] == "2.1 Details"
-    assert blocks[1]["sentences"] == [{"key": "s:1", "text": "Attention is all."},
-                                      {"key": "s:2", "text": "It helps."}]
-    assert blocks[4]["sentences"] == [{"key": "s:3", "text": "Loose sentence."}]
+    # Each sentence carries its citation markers (ADR 12 §1; none in this paper).
+    assert blocks[1]["sentences"] == [{"key": "s:1", "text": "Attention is all.", "citations": []},
+                                      {"key": "s:2", "text": "It helps.", "citations": []}]
+    assert blocks[4]["sentences"] == [{"key": "s:3", "text": "Loose sentence.", "citations": []}]
     assert blocks[2]["label"] == "Figure 1" and blocks[2]["page"] == 2
 
 

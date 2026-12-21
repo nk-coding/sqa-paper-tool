@@ -9,6 +9,7 @@ separated by `;`.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import time
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from pathlib import Path
 import httpx
 from lxml import etree
 
-from .model import Header, Item, Link, Rect
+from .model import Citation, Header, Item, Link, Rect
 
 TEI = "{http://www.tei-c.org/ns/1.0}"
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
@@ -91,6 +92,8 @@ class TeiResult:
     links: list[Link]
     # TEI xml:id → item key, for figures/tables/formulas/references
     id_map: dict[str, str] = field(default_factory=dict)
+    citations: list[Citation] = field(default_factory=list)
+    unresolved_markers: int = 0  # bibliographic <ref>s GROBID linked to no reference entry
 
 
 def parse_coords(value: str | None) -> tuple[int | None, list[Rect]]:
@@ -226,6 +229,9 @@ class _Builder:
         self.links: list[Link] = []
         self.id_map: dict[str, str] = {}
         self.pending_refs: list[tuple[str, str, str]] = []  # (src key, target xml id, ref type)
+        self.pending_markers: list[tuple[Citation, list[str]]] = []  # (marker, its target xml ids)
+        self.citations: list[Citation] = []
+        self.unresolved_markers = 0
         self.used: set[str] = set()
         self.n_sent = 0
         self.n_par = 0
@@ -286,7 +292,29 @@ class _Builder:
                 tid = tid.lstrip("#")
                 if tid:
                     self.pending_refs.append((item.key, tid, ref.get("type") or ""))
+        self._markers(s_el, item)
         return item
+
+    def _markers(self, s_el, item: Item) -> None:
+        """Keep each bibliographic ``<ref>`` of a sentence: its printed text, where it stands in the
+        sentence's text and its boxes (resolved to references in ``resolve_refs``)."""
+        cursor = 0
+        for ref, before in _ref_prefixes(s_el):
+            if ref.get("type") != "bibr":
+                continue
+            marker = _text(ref)
+            guess = len(re.sub(r"\s+", " ", before).lstrip())
+            at = item.text.find(marker, max(cursor, guess - 2)) if marker else -1
+            if at < 0:
+                at = item.text.find(marker, cursor) if marker else -1
+            targets = [t.lstrip("#") for t in (ref.get("target") or "").split() if t.lstrip("#")]
+            if at < 0 or not targets:
+                self.unresolved_markers += 1
+                continue
+            cursor = at + len(marker)
+            page, rects = parse_coords(ref.get("coords"))
+            self.pending_markers.append(
+                (Citation(item.key, "", marker, at, cursor, page, rects), targets))
 
     def formula(self, f_el, section_key: str | None) -> None:
         label = _text(f_el.find("t:label", NS))
@@ -355,6 +383,32 @@ class _Builder:
             if (src, dst, kind) not in seen:
                 seen.add((src, dst, kind))
                 self.links.append(Link(src, dst, kind))
+        for marker, targets in self.pending_markers:
+            refs = [d for d in (self.id_map.get(t) for t in targets) if d and d.startswith("ref:")]
+            if not refs:
+                self.unresolved_markers += 1
+            for ref_key in dict.fromkeys(refs):  # a range "[3–5]" names each reference it covers
+                self.citations.append(dataclasses.replace(marker, ref_key=ref_key))
+
+
+def _ref_prefixes(s_el):
+    """Each ``<ref>`` inside a sentence with the raw text before it (document order)."""
+    parts: list[str] = []
+    out: list[tuple] = []
+
+    def walk(el) -> None:
+        if el is not s_el and el.tag == f"{TEI}ref":
+            out.append((el, "".join(parts)))
+        if el.text:
+            parts.append(el.text)
+        for child in el:
+            if isinstance(child.tag, str):
+                walk(child)
+            if child.tail:
+                parts.append(child.tail)
+
+    walk(s_el)
+    return out
 
 
 def _desc_coords(desc_el) -> tuple[int | None, list[Rect]]:
@@ -444,4 +498,5 @@ def parse_tei(xml: str | bytes) -> TeiResult:
     for item in b.items:
         if item.section_key is None and item.kind not in ("section",):
             item.section_key = item.parent_key if (item.parent_key or "").startswith("sec:") else None
-    return TeiResult(header=header, items=b.items, links=b.links, id_map=b.id_map)
+    return TeiResult(header=header, items=b.items, links=b.links, id_map=b.id_map, citations=b.citations,
+                     unresolved_markers=b.unresolved_markers)

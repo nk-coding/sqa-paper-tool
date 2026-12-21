@@ -148,6 +148,8 @@ def _mark_failed(file_id: str, paper_id, error: str, reanalysis: bool = False) -
 
 def _ingest_meta(analysis: Analysis) -> dict:
     meta: dict = {"sources": analysis.sources, "warnings": analysis.warnings}
+    if "grobid" in analysis.sources:  # how many markers name a reference, how many GROBID left unlinked
+        meta["citations"] = {"markers": len(analysis.citations), "unresolved": analysis.unresolved_markers}
     if analysis.embedding is not None:
         meta["embedding"] = analysis.embedding
     return meta

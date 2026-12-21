@@ -11,7 +11,7 @@ import re
 from psycopg.types.json import Jsonb
 
 from .embed import to_pgvector
-from .model import Analysis
+from .model import Analysis, Citation
 
 _ITEM_SQL = """
 INSERT INTO items (file_id, paper_id, kind, key, parent_id, ordinal, label, text, locator, data, section_key)
@@ -47,8 +47,24 @@ def pg_safe(value):
     return value
 
 
+def save_citations(conn, file_id, citations: list[Citation], ids: dict[str, int]) -> int:
+    """Replace the file's citation markers (ADR 12 §1); markers whose sentence or reference is not
+    among ``ids`` (key → item id) are left out. Returns how many were written."""
+    rows = [
+        (file_id, ids[c.sentence_key], ids[c.ref_key], pg_safe(c.marker), c.start, c.end,
+         Jsonb(c.locator()) if c.locator() else None)
+        for c in citations if c.sentence_key in ids and c.ref_key in ids
+    ]
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM item_citations WHERE file_id = %s", (file_id,))
+        cur.executemany(
+            "INSERT INTO item_citations (file_id, sentence_id, ref_id, marker, start_offset, end_offset, "
+            "locator) VALUES (%s, %s, %s, %s, %s, %s, %s)", rows)
+    return len(rows)
+
+
 def save_analysis(conn, paper_id, file_id, analysis: Analysis) -> dict[str, int]:
-    """Insert items, links and chunks; returns key → item id."""
+    """Insert items, links, citation markers and chunks; returns key → item id."""
     with conn.cursor() as cur:
         cur.execute("DELETE FROM chunks WHERE file_id = %s", (file_id,))
         cur.execute("DELETE FROM items WHERE file_id = %s", (file_id,))
@@ -99,6 +115,7 @@ def save_analysis(conn, paper_id, file_id, analysis: Analysis) -> dict[str, int]
                 for c in analysis.chunks
             ],
         )
+    save_citations(conn, file_id, analysis.citations, ids)
     return ids
 
 

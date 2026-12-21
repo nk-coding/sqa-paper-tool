@@ -25,6 +25,7 @@ HANDLER_MODULES = (
     "sqa_papers.writing.check_worker",
     "sqa_papers.sources.web",
     "sqa_papers.ingest.backfill",
+    "sqa_papers.ingest.citations",
     "sqa_papers.projects.archive.service",
 )
 IDLE_SECONDS = 2.0
