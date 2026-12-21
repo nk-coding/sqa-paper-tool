@@ -10,7 +10,7 @@ export default {
         action: "Add",
         pdf: "Upload PDFs",
         bibtex: "Import BibTeX",
-        drop: "Drop PDFs to add them to the project",
+        drop: "Drop PDFs or a .bib file to add them to the project",
         checking: "Checking whether the paper is already here …",
         adding: "Adding …",
         uploading: "Uploading {file} …",

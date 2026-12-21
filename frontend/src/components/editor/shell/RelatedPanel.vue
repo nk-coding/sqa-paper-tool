@@ -15,6 +15,7 @@ import RelatedSidebar from "@/components/related/RelatedSidebar.vue";
 import ReusePrompt from "@/components/related/ReusePrompt.vue";
 import { useAddPaper } from "@/components/related/useAddPaper";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
+import { sortDropped } from "@/components/related/droppedFiles";
 import { importedEntries, type BibtexImportCounts } from "@/lib/relatedApi";
 import { BarItem } from "@/components/layout/bar";
 import { useViewport } from "@/lib/viewport";
@@ -24,6 +25,20 @@ const { t } = useI18n();
 const { ctx, store } = useRelatedPapers();
 const adder = useAddPaper({ api: () => ctx.api.value, papers: () => store.papers, added: (r) => store.upsert(r.paper) });
 const bibtexOpen = ref(false);
+/** The text of a .bib dropped on the panel: the import opens with it previewed. */
+const bibtexDropped = ref<string | null>(null);
+async function dropped(files: File[]) {
+    const { pdfs, bib } = sortDropped(files);
+    if (bib) {
+        bibtexDropped.value = await bib.text();
+        bibtexOpen.value = true;
+    }
+    if (pdfs.length) await adder.addFiles(pdfs);
+}
+function openBibtex() {
+    bibtexDropped.value = null;
+    bibtexOpen.value = true;
+}
 /** The count; a phone shows it in the screen's top bar instead (MobileScreen). */
 const { phone } = useViewport();
 const count = computed(() => t("library.count", { n: store.papers.length }, store.papers.length));
@@ -38,17 +53,17 @@ function imported(counts: BibtexImportCounts) {
 </script>
 
 <template>
-    <FileDrop :label="t('library.add.drop')" :disabled="!ctx.canEdit.value" class="flex h-full min-h-0 flex-col" data-related-panel @files="adder.addFiles">
+    <FileDrop :label="t('library.add.drop')" :disabled="!ctx.canEdit.value" any-file class="flex h-full min-h-0 flex-col" data-related-panel @files="dropped">
         <PanelHeader :title="t('shell.project.related')">
             <BarItem v-if="!phone" :priority="10" hideable><span class="mr-1 text-[11px] text-muted-foreground tabular-nums">{{ count }}</span></BarItem>
         </PanelHeader>
         <div v-if="ctx.canEdit.value" class="shrink-0 space-y-1 px-2 pt-2" data-related-panel-add>
-            <AddPaperBar :busy="adder.busy.value" @add="addText" @files="adder.addFiles" @bibtex="bibtexOpen = true" />
+            <AddPaperBar :busy="adder.busy.value" @add="addText" @files="adder.addFiles" @bibtex="openBibtex" />
             <p v-if="adder.error.value" class="text-[11px] text-destructive">{{ adder.error.value }}</p>
             <p v-else-if="adder.notice.value" class="text-[11px] text-muted-foreground" data-add-notice>{{ adder.notice.value }}</p>
         </div>
         <RelatedSidebar class="min-h-0 flex-1" />
         <ReusePrompt :prompt="adder.prompt.value" @choose="adder.choose" />
-        <BibtexImportDialog v-if="ctx.api.value && ctx.canEdit.value" v-model:open="bibtexOpen" :api="ctx.api.value" @imported="imported" />
+        <BibtexImportDialog v-if="ctx.api.value && ctx.canEdit.value" v-model:open="bibtexOpen" :api="ctx.api.value" :initial="bibtexDropped" @imported="imported" />
     </FileDrop>
 </template>

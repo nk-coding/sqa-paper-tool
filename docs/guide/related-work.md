@@ -48,7 +48,8 @@ Editors add papers in three ways:
   metadata services (Crossref, arXiv, OpenAlex); only the title leaves the house.
 - **PDFs**: drop them anywhere on the side panel or use the upload button. A paper without a
   PDF gets one from the upload button on its row or by dropping it on the reader.
-- **Import BibTeX**: paste or choose a `.bib`. The preview shows for each entry whether
+- **Import BibTeX**: paste, choose or drop a `.bib` (on the side panel, PDFs and a `.bib` in one
+  drop: the PDFs are added, the import opens with the `.bib`'s entries). The preview shows for each entry whether
   an existing paper is reused, a new one is registered, or the match is ambiguous, and
   whether a PDF is there. Entries without a PDF appear as *missing PDF*.
 

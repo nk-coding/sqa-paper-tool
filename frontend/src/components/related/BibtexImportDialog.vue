@@ -1,21 +1,24 @@
 <script setup lang="ts">
 /**
- * BibTeX import into the project's related work: paste or choose a .bib,
+ * BibTeX import into the project's related work: paste, choose or drop a .bib (`initial`: the text of
+ * one dropped on the Literature panel, previewed at once),
  * preview how each entry matches the papers in the house (existing = its PDF
  * and analysis are reused, new, ambiguous; PDF or not), then import the
  * selected entries. Entries without a PDF land as "missing PDF".
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import FileDrop from "@/components/common/FileDrop.vue";
+import { isBibFile } from "./droppedFiles";
 import { errorText } from "@/lib/api";
 import type { BibtexImportCounts, RelatedApi } from "@/lib/relatedApi";
 import type { BibtexPreviewRow } from "@/types";
 
-const props = defineProps<{ api: RelatedApi }>();
+const props = defineProps<{ api: RelatedApi; initial?: string | null }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ imported: [counts: BibtexImportCounts] }>();
 const { t } = useI18n();
@@ -31,6 +34,19 @@ async function pick(e: Event) {
     const f = (e.target as HTMLInputElement).files?.[0];
     if (f) text.value = await f.text();
 }
+/** A .bib dropped on the dialog fills the field and is previewed. */
+async function dropped(files: File[]) {
+    const f = files.find(isBibFile);
+    if (!f) return;
+    text.value = await f.text();
+    await preview();
+}
+watch(() => [open.value, props.initial] as const, ([on, initial]) => {
+    if (!on || !initial) return;
+    rows.value = [];
+    text.value = initial;
+    void preview();
+}, { immediate: true });
 async function preview() {
     busy.value = true;
     error.value = null;
@@ -78,11 +94,11 @@ const count = computed(() => selected.value.size);
                 <DialogTitle>{{ t("collections.bibtex.title") }}</DialogTitle>
                 <DialogDescription>{{ t("collections.bibtex.hint") }}</DialogDescription>
             </DialogHeader>
-            <div v-if="!rows.length" class="space-y-2">
+            <FileDrop v-if="!rows.length" any-file :label="t('collections.bibtex.drop')" class="space-y-2" data-bibtex-drop @files="dropped">
                 <Textarea v-model="text" rows="10" class="font-mono text-xs" placeholder="@article{…}" />
                 <Button variant="outline" size="sm" @click="file?.click()">{{ t("collections.bibtex.choose") }}</Button>
                 <input ref="file" type="file" accept=".bib,text/plain" class="hidden" @change="pick" />
-            </div>
+            </FileDrop>
             <div v-else class="max-h-96 overflow-auto rounded-md border">
                 <table class="w-full text-xs">
                     <tbody class="divide-y">

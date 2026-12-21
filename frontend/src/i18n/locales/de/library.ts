@@ -10,7 +10,7 @@ export default {
         action: "Hinzufügen",
         pdf: "PDFs hochladen",
         bibtex: "BibTeX importieren",
-        drop: "PDFs ablegen, um sie dem Projekt hinzuzufügen",
+        drop: "PDFs oder eine .bib-Datei ablegen, um sie dem Projekt hinzuzufügen",
         checking: "Prüfe, ob das Paper schon vorhanden ist …",
         adding: "Wird hinzugefügt …",
         uploading: "{file} wird hochgeladen …",
