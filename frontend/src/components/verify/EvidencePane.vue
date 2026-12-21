@@ -4,7 +4,9 @@ import { useI18n } from "vue-i18n";
 import { BookOpen, Paperclip, Star, Trash2 } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { EDITOR_CTX } from "@/components/editor/context";
-import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import CitedText from "@/components/related/citations/CitedText.vue";
+import PaperPdf from "@/components/related/citations/PaperPdf.vue";
+import ReferenceCardHost from "@/components/related/citations/ReferenceCardHost.vue";
 import { versionedUrl } from "@/components/pdf/upload";
 import { relatedApi } from "@/lib/relatedApi";
 import { isSourceEvidence, type Evidence, type VerifyItem } from "@/lib/annotations/types";
@@ -50,6 +52,7 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
 </script>
 
 <template>
+    <ReferenceCardHost>
     <section class="flex min-h-0 flex-1 flex-col" data-verify-evidence>
         <p class="shrink-0 px-3 pt-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{{ t("annotations.verify.evidence") }}</p>
         <ul v-if="evidence.length" class="max-h-[40%] shrink-0 divide-y divide-border overflow-auto px-1">
@@ -75,7 +78,8 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
                         <span class="block font-mono text-[11px] text-muted-foreground">
                             {{ evidenceSpan(e, t("sources.evidence.whole")) }}<template v-if="isSourceEvidence(e)"> · v{{ e.version_seq }}</template><template v-else-if="e.locator?.page"> · p. {{ e.locator.page }}</template><template v-if="e.added_via && e.added_via !== 'user'"> · {{ t(`annotations.verification.via.${e.added_via}`) }}</template>
                         </span>
-                        <span v-if="e.text" class="mt-0.5 line-clamp-3 block text-xs" :class="isSourceEvidence(e) && 'font-mono text-[11px] whitespace-pre-wrap'">{{ e.text }}</span>
+                        <span v-if="e.text && isSourceEvidence(e)" class="mt-0.5 line-clamp-3 block font-mono text-[11px] whitespace-pre-wrap">{{ e.text }}</span>
+                        <span v-else-if="e.text && !isSourceEvidence(e)" class="mt-0.5 line-clamp-3 block text-xs" data-evidence-text><CitedText :text="e.text" :citations="e.citations" :paper-id="e.paper_id" :claim-id="item.id" /></span>
                     </span>
                     <TooltipButton v-if="isSourceEvidence(e)" variant="ghost" size="icon-xs" :tooltip="t('sources.evidence.open')" @click.stop="emit('open', e)"><Paperclip /></TooltipButton>
                     <TooltipButton v-else variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.openInReader')" @click.stop="emit('open', e)"><BookOpen /></TooltipButton>
@@ -88,8 +92,9 @@ watch(() => [props.item.id, evidence.value.length] as const, () => {
             <SourceEvidenceView :key="chosenSource.address" :evidence="chosenSource" />
         </div>
         <div v-else class="mt-1 flex min-h-0 flex-1 flex-col" data-verify-pdf>
-            <PdfViewer v-if="chosenPaper && url" :key="chosenPaper.paper_id" :kind="chosenPaper.paper_id" :label="chosenPaper.paper_ref" :url="url" :active="true" />
+            <PaperPdf v-if="chosenPaper && url" :key="chosenPaper.paper_id" :paper-id="chosenPaper.paper_id" :label="chosenPaper.paper_ref" :url="url" :active="true" />
             <p v-else-if="chosenPaper" class="p-4 text-xs text-muted-foreground">{{ t("annotations.verify.noPdf") }}</p>
         </div>
     </section>
+    </ReferenceCardHost>
 </template>

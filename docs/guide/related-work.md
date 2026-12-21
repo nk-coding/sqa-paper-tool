@@ -88,6 +88,13 @@ Ctrl+F (⌘F) in the PDF searches the document, in the structure panel the rows 
 Links in the paper's PDF work: one into the paper (a citation, a figure, a section) scrolls there,
 a web address opens in a new tab. Ctrl+wheel or a pinch zooms around the pointer.
 
+**Citations in a paper.** Point at a citation marker in the PDF ("[34]", "(Smith et al., 2020)") and a
+card says which work it means: title, authors, venue, year, DOI or arXiv link. Click the marker to
+keep the card open (a link the PDF has there still jumps on click; the card is the hover). On a phone,
+tap the marker. *Open* opens the work in the reader when it is a paper of the project (matched by DOI,
+arXiv id, or title and year); otherwise editors *Add to Literature* it from the card. *Show in the
+reference list* scrolls to the entry. Papers analysed without GROBID have no markers.
+
 **BibTeX** (in the reader's header, or the braces icon when you hover a row of the list) shows the
 paper's BibTeX entry as `sqa-refs.bib` holds it, to copy; editors change it there, the key
 included, for this project only ([References](./writing-references)).

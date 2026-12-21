@@ -19,7 +19,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ... import bibtex, blobs, db, llm_usage, papers, project_papers
-from ...access import items, search
+from ...access import items, references, search
 from ...access.common import AccessError, jsonable
 from ...projects.access import ProjectViewer, project_viewer
 from ...writing import refs
@@ -299,6 +299,19 @@ def reading_text(paper_id: UUID, viewer: ProjectViewer = Depends(MEMBER)) -> dic
             raise api_error(409, "paper has no analysed file", "not_ready")
         blocks = items.reading_text(conn, file_id)
     return jsonable({"paper_id": paper["id"], "file_id": file_id, "blocks": blocks})
+
+
+@router.get("/papers/{paper_id}/citations")
+def citations(paper_id: UUID, viewer: ProjectViewer = Depends(MEMBER)) -> dict:
+    """The paper's citation markers with their boxes and its references, each with the project paper
+    it is (ADR 12 §3–§5): what the reference card over a marker shows. Members only, like the reader."""
+    with db.connection() as conn:
+        paper, file_id = _open(conn, viewer, paper_id)
+        if not file_id or paper["state"] != "ready":
+            return {"paper_id": str(paper["id"]), "markers": [], "references": []}
+        body = {"paper_id": paper["id"], "markers": references.markers_of(conn, file_id),
+                "references": references.references_of(conn, viewer.project_id, file_id, str(paper["id"]))}
+    return jsonable(body)
 
 
 @router.get("/papers/{paper_id}/items/{key}")

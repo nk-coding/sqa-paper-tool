@@ -200,14 +200,15 @@ ROWS: tuple[Row, ...] = (
        "DELETE /papers/{paper_id}/bibtex"]),
     _r("lit.read", "Literature", TOOL, "Read a paper in the reader (outline, figures, tables, passages)",
        "Open papers whole (full text in reading order); confidential ones only in capped, budgeted "
-       "excerpts. The reader routes are for members.",
+       "excerpts. The reader routes are for members; a reference's project paper is in "
+       "list_references / get_reference.",
        tools=["get_paper_text", "paper_overview", "list_figures", "list_tables", "list_equations",
               "list_references", "get_figure", "get_table", "get_reference", "get_passage", "search_paper",
               "find_statement"],
        routes=["GET /papers/{paper_id}/structure", "GET /papers/{paper_id}/text",
                "GET /papers/{paper_id}/items/{key}",
                "GET /papers/{paper_id}/items/{key}/image", "GET /papers/{paper_id}/crop/{key}",
-               "GET /papers/{paper_id}/search"]),
+               "GET /papers/{paper_id}/search", "GET /papers/{paper_id}/citations"]),
     _r("lit.pdf", "Literature", TOOL, "Open a paper's PDF",
        "Non-confidential papers only (decision 2026-12-11); a confidential paper never leaves whole.",
        tools=["get_paper_pdf"], routes=["GET /papers/{paper_id}/pdf"]),

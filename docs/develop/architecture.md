@@ -652,3 +652,23 @@ comes from hyperref's links only and has no *Open in Literature* (the window has
 Guards: `aCitationInThePdfShowsItsPaperLikeTheEditorsHover.test.ts`,
 `theClaimsPdfShowsACitationsCardLikeTheEditorsPdf.test.ts`; e2e as above.
 
+**Reference cards** (ADR 12; `components/related/citations/`). The same idea for an *analysed* paper:
+a marker like "[34]" in its PDF, or in one of its sentences shown as text, names entries of its
+reference list (docs/develop/ingest.md, "Citations"). `PaperPdf` wraps `PdfViewer` wherever a paper's
+PDF is shown (Literature reader, `ReaderColumn` of chat and reports, the Claims area's evidence pane,
+the phone reader) and hit-tests the markers' boxes (`markersAt`, `lib/paperCitations.ts`) under the
+pointer; `CitedText` draws a sentence with its markers as pills (`splitAtMarkers`: the number is the
+pill, brackets and list commas stay text) in the Claims area's evidence list, the claim cards'
+`EvidenceRow` and the phone reader's text. Both show one `ReferenceCard` per surface
+(`ReferenceCardHost`, provide/inject: an inner host reuses the outer one's card), with the hover timing
+of `pdf/hoverCard.ts`; a click pins it, Escape closes it, scrolling closes an unpinned one. A PDF link
+on the marker (hyperref) still follows on click on the desktop; on a phone there is no hover, so a tap
+on a marker opens the card as a bottom sheet instead. The card lists each reference (title, authors ·
+venue · year, DOI / arXiv links out, the raw entry when parsing was thin) with *Open* (a project paper)
+or *Add to Literature* (editors: by DOI, else arXiv id, else title, the add flow's lookups) and *Show
+in the reference list*. A paper's markers and references are loaded once (`GET …/papers/{id}/citations`,
+cached per project and paper; adding a paper drops the cache so matches update). Guests get no cards.
+Guards: `aCitationMarkerReadsAloneAndSplitsItsSentenceIntoPills.test.ts`,
+`hoveringAMarkerInAPaperPdfShowsItsReferenceAndALinkThereStillFollowsOnClick.test.ts`,
+`anEvidenceSentenceShowsItsMarkersAsPillsWithTheSameReferenceCard.test.ts`.
+

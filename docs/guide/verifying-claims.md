@@ -131,6 +131,13 @@ claims. It opens the queue: every claim and every passage marked as needing evid
   linked again to the sentence as it is now. Evidence whose sentence was found again moves along by
   itself and keeps its verification.
 
+**Citations in evidence.** An evidence sentence that itself cites other work ("as [34] showed") shows
+its markers as small blue pills, in the evidence list and on the claim's card in the Review panel;
+the evidence's PDF shows them too. Point at a pill (tap on a phone) for the reference card: which work
+it means, *Open* it when it is in the project, or *Add to Literature*
+([Literature](./related-work#reader)). Worth a look: the sentence may only be reporting what the
+cited work found.
+
 Keys (not while typing in a field):
 
 | Key | Action |

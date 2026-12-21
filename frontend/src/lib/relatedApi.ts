@@ -7,6 +7,7 @@
 import { ApiError, apiUrl, normaliseStructure, type RawStructure } from "@/lib/api";
 import { shareQuery, writingRequest, type ShareAuth } from "@/lib/writing/http";
 import type { PaperBibtex } from "@/components/related/bibtexEntry";
+import type { PaperCitations } from "@/lib/paperCitations";
 import type {
     AddedPaper, BibtexPreviewRow, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState, TextBlock,
 } from "@/types";
@@ -130,6 +131,8 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
         bibtexImport: (text: string, keys: string[]) =>
             req<BibtexImportCounts>(`${papers}/bibtex/import`, { body: { text, keys } }),
         /** The paper's entry as in sqa-refs.bib (or its user .bib entry); save / reset are for editors. */
+        /** A paper's citation markers with their boxes and its references with their project match (ADR 12). */
+        citations: (paperId: string) => req<PaperCitations>(`${papers}/${enc(paperId)}/citations`),
         paperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`),
         savePaperBibtex: (paperId: string, text: string, renameCitations = false) =>
             req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`, { method: "PUT", body: { text, rename_citations: renameCitations } }),

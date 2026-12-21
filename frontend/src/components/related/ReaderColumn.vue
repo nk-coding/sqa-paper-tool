@@ -9,7 +9,7 @@ import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 import { X } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
-import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import PaperPdf from "@/components/related/citations/PaperPdf.vue";
 import { versionedUrl } from "@/components/pdf/upload";
 import { paperTitle } from "@/lib/paper";
 import type { ProjectPaper } from "@/types";
@@ -35,6 +35,6 @@ const url = computed(() => {
             <X class="size-3.5" />
         </TooltipButton>
     </div>
-    <PdfViewer v-if="url" :kind="paper.id" :label="paper.ref" :url="url" :active="true" />
+    <PaperPdf v-if="url" :paper-id="paper.id" :label="paper.ref" :url="url" :active="true" />
     <p v-else class="p-4 text-xs text-muted-foreground">{{ t("chat.noPdf") }}</p>
 </template>

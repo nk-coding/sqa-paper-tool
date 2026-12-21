@@ -29,7 +29,7 @@ from .. import agent_guide, db, llm_usage, papers
 from ..auth.models import holds
 from ..config import settings
 from ..ingest import gaps
-from . import audit, budget, items, search, verify, visibility
+from . import audit, budget, items, references, search, verify, visibility
 from .common import AccessError, Viewer, address, deep_link, jsonable, origin_of
 from .resolve import find_papers, get_paper, require_ready, state_hint
 
@@ -189,13 +189,6 @@ def can_see(conn, viewer: Viewer, paper: dict | None) -> bool:
     return bool(paper) and visibility.can_see_paper(conn, viewer, str(paper["id"]))
 
 
-def _seen_or_none(conn, viewer: Viewer, identifier: str) -> dict | None:
-    try:
-        return get_paper(conn, viewer, identifier)
-    except AccessError:
-        return None
-
-
 def _paper(conn, viewer: Viewer, ident: str) -> tuple[dict, str]:
     paper = get_paper(conn, viewer, ident)
     return paper, require_ready(paper)
@@ -344,14 +337,22 @@ def list_equations(conn, viewer: Viewer, paper: str) -> Result:
     return _list(conn, viewer, paper, "equation")
 
 
+def _in_project(conn, viewer: Viewer) -> Callable[[dict | None], str | None]:
+    """The project paper (its ref) a parsed reference is: DOI, arXiv id, or title and year (ADR 12 §5)."""
+    if not viewer.project_id:
+        return lambda _ref: None
+    known = references.ProjectPapers(conn, viewer.project_id)
+    return lambda ref: (known.match(ref) or {}).get("ref")
+
+
 @tool("list_references", "read",
-      "Parsed bibliography of a paper; `in_project` marks references that are papers of the project.")
+      "Parsed bibliography of a paper; `in_project` names the project paper a reference is (by DOI, "
+      "arXiv id, or title and year).")
 def list_references(conn, viewer: Viewer, paper: str) -> Result:
     result = _list(conn, viewer, paper, "reference")
+    in_project = _in_project(conn, viewer)
     for ref in result.data["references"]:
-        doi = (ref.get("reference") or {}).get("doi")
-        hit = _seen_or_none(conn, viewer, doi) if doi else None
-        ref["in_project"] = hit["ref"] if hit else None
+        ref["in_project"] = in_project(ref.get("reference"))
     return result
 
 
@@ -395,7 +396,8 @@ def get_table(conn, viewer: Viewer, paper: str, table: str, include_image: bool 
 def get_reference(conn, viewer: Viewer, paper: str, ref: str) -> Result:
     row, _file_id, item = _item(conn, viewer, paper, "reference", ref)
     data = {"paper": row["ref"], "paper_id": row["id"], "key": item["key"], "raw": item.get("text"),
-            "reference": item.get("data"), "address": address(row["ref"], item["key"])}
+            "reference": item.get("data"), "in_project": _in_project(conn, viewer)(item.get("data")),
+            "address": address(row["ref"], item["key"])}
     return Result(jsonable(data), item_key=item["key"])
 
 

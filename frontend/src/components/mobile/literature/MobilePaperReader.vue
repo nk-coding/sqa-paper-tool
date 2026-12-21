@@ -17,7 +17,7 @@ import { ListTree, Upload } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useAnnotations } from "@/components/editor/annotations/useAnnotations";
-import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import PaperPdf from "@/components/related/citations/PaperPdf.vue";
 import { versionedUrl } from "@/components/pdf/upload";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
 import { errorText } from "@/lib/api";
@@ -157,10 +157,10 @@ function ask() {
                     </p>
                     <p v-else-if="textError" class="p-6 text-sm text-destructive">{{ textError }}</p>
                     <p v-else-if="!blocks" class="p-6 text-sm text-muted-foreground">{{ t("shell.common.loading") }}</p>
-                    <PaperText v-else :blocks="blocks" :marks="marks" :image-url="imageUrl" :focus="focus" @figure="(b) => (figure = b)" @evidence="openEvidence" />
+                    <PaperText v-else :paper-id="paperId" :blocks="blocks" :marks="marks" :image-url="imageUrl" :focus="focus" @figure="(b) => (figure = b)" @evidence="openEvidence" />
                 </div>
                 <div v-else class="flex min-h-0 flex-1 flex-col">
-                    <PdfViewer v-if="pdfUrl" :kind="paperId" :label="paper.ref" :url="pdfUrl" :active="true" touch keep-view />
+                    <PaperPdf v-if="pdfUrl" :paper-id="paperId" :label="paper.ref" :url="pdfUrl" :active="true" touch keep-view />
                 </div>
             </template>
         </div>

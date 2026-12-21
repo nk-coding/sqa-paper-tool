@@ -3,14 +3,17 @@
  * A paper read as text on a phone (ADR 7 §3): headings, paragraphs, figures and tables (tap to enlarge),
  * display equations, reflowed to the screen. Sentences and items the project cites as evidence are
  * marked, with a small E1, E2 … pill that opens the citing claim; `focus` (an item key, from `?item=` or
- * the outline) is scrolled to and stays marked.
+ * the outline) is scrolled to and stays marked. Citation markers are pills with the reference card (ADR 12 §4).
  */
 import { nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { TextBlock } from "@/types";
+import CitedText from "@/components/related/citations/CitedText.vue";
+import ReferenceCardHost from "@/components/related/citations/ReferenceCardHost.vue";
 import type { EvidenceMark, FloatBlock } from "./readerText";
 
 const props = defineProps<{
+    paperId: string;
     blocks: TextBlock[];
     marks: ReadonlyMap<string, EvidenceMark>;
     imageUrl: (key: string) => string;
@@ -31,6 +34,7 @@ watch(() => [props.focus, props.blocks] as const, async ([key]) => {
 </script>
 
 <template>
+    <ReferenceCardHost>
     <article ref="root" class="space-y-3 px-4 py-4 text-[15px] leading-relaxed" data-paper-text>
         <template v-for="(b, i) in blocks" :key="b.key ?? `b${i}`">
             <h2 v-if="b.kind === 'section'" class="pt-2" :class="heading(b.level)" :data-text-key="b.key">{{ b.label || b.text }}</h2>
@@ -40,7 +44,7 @@ watch(() => [props.focus, props.blocks] as const, async ([key]) => {
                         :data-text-key="s.key"
                         :class="[marks.has(s.key) && 'rounded-sm bg-accent-blue/15', focus === s.key && 'rounded-sm ring-2 ring-accent-blue/50']"
                         :data-evidence="marks.has(s.key) || undefined"
-                    >{{ s.text }}</span>
+                    ><CitedText :text="s.text" :citations="s.citations" :paper-id="paperId" /></span>
                     <button
                         v-if="marks.get(s.key)"
                         type="button"
@@ -71,4 +75,5 @@ watch(() => [props.focus, props.blocks] as const, async ([key]) => {
             <div v-else-if="b.kind === 'equation'" class="overflow-x-auto rounded-md bg-muted/50 px-3 py-2 font-mono text-[13px]" :data-text-key="b.key">{{ b.text }}</div>
         </template>
     </article>
+    </ReferenceCardHost>
 </template>

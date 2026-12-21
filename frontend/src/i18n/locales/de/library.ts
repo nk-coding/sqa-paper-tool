@@ -45,6 +45,16 @@ export default {
         partialHint: "Ohne GROBID analysiert: keine Abschnitte, erkannten Literaturangaben oder Zitate. Ein Admin kann die Analyse wiederholen.",
         confirmRemove: "„{title}“ aus diesem Projekt entfernen? Notiz, Schlüssel und Aussagen hier gehen mit.",
     },
+    citations: {
+        title: "Referenz {marker}",
+        etAl: "u. a.",
+        open: "Öffnen",
+        add: "Zur Literatur hinzufügen",
+        adding: "Wird hinzugefügt …",
+        showInList: "Im Literaturverzeichnis zeigen",
+        inProject: "In der Literatur dieses Projekts.",
+        addFailed: "Hinzufügen fehlgeschlagen: {detail}",
+    },
     search: {
         placeholder: "In den Papern des Projekts suchen …",
         empty: "In den Papern nichts gefunden.",

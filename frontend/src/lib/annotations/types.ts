@@ -1,4 +1,5 @@
 import type { MentionPerson } from "@/lib/notifications/mentions";
+import type { CitationMarker } from "@/types";
 import type { SourceLocator } from "@/lib/sources/types";
 
 /**
@@ -89,6 +90,8 @@ export interface PaperEvidence {
     added_via?: LinkVia;
     /** The project holds the paper confidentially (agent tokens get its text only as budgeted excerpts, ADR 10). */
     confidential?: boolean;
+    /** The sentence's citation markers (ADR 12 §4), offsets in `text`; drawn as pills with the reference card. */
+    citations?: CitationMarker[];
     /**
      * `lost`: a re-analysis of the paper's file no longer has the cited sentence; the key is `lost:<old key>`
      * (it names no item) and `text`/`locator` are what was cited.

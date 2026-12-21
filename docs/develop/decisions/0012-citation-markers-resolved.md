@@ -1,6 +1,7 @@
 # ADR 12: Citation markers in analysed papers say which work they mean
 
-Status: accepted (2026-12-21); phase 1 built (docs/develop/ingest.md, "Citations"). Proposed
+Status: accepted (2026-12-21); phases 1 and 2 built (docs/develop/ingest.md, "Citations";
+docs/develop/architecture.md, "Reference cards"; §5's match is computed on request, not stored). Proposed
 2026-12-20. The choices under "Decided by the user" were made that day, in answer
 to "the paper often uses some short thing (e.g. [34]) for a citation; it is very hard to tell which
 of the references this is". Where the code lives once built: docs/develop/ingest.md ("Citations")

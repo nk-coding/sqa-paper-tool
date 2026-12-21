@@ -186,7 +186,7 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, with_notes
         return {}
     rows = conn.execute(
         "SELECT e.claim_id, e.paper_id, e.item_key, e.file_id, e.note, e.added_via, e.state, p.ref, "
-        "p.title, coalesce(pp.confidential, true) AS confidential, i.kind, "
+        "p.title, coalesce(pp.confidential, true) AS confidential, i.kind, i.id AS item_id, "
         "coalesce(i.text, e.quote) AS text, coalesce(i.locator, e.locator) AS locator, "
         "f.version AS file_version, e.added_at FROM claim_evidence e "
         "JOIN claims c ON c.id = e.claim_id JOIN papers p ON p.id = e.paper_id "
@@ -195,6 +195,8 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, with_notes
         "LEFT JOIN items i ON i.file_id = e.file_id AND i.key = e.item_key "
         "WHERE e.claim_id = ANY(%s::uuid[]) ORDER BY e.added_at, e.item_key", (list(claim_ids),)).fetchall()
     out: dict[str, list[dict]] = {}
+    sentences = [r["item_id"] for r in rows if r["kind"] == "sentence"]
+    markers = items.citations_of(conn, sentences) if with_text else {}
     for r in rows:
         withheld = open_text_only and r["confidential"]
         ev = {"type": "paper", "paper_id": r["paper_id"], "paper_ref": r["ref"], "title": r["title"],
@@ -205,6 +207,8 @@ def for_claims(conn, claim_ids: list[str], *, with_text: bool = True, with_notes
               "locator": r["locator"], "state": r["state"], "added_at": r["added_at"]}
         if with_text:
             source_evidence.with_item_text(ev, r["text"], withheld, reveal)
+            if ev.get("text") and r["item_id"] in markers:
+                ev["citations"] = markers[r["item_id"]]  # ADR 12 §4: the sentence's markers, on its own text
         out.setdefault(str(r["claim_id"]), []).append(jsonable(ev))
     sources = source_evidence.for_claims(conn, claim_ids, with_text=with_text, with_notes=with_notes,
                                          open_text_only=open_text_only, reveal=reveal)

@@ -213,6 +213,18 @@ only its `cites` links.
 Guards: `test_a_sentences_citation_markers_keep_their_text_offsets_and_boxes_and_name_their_references.py`,
 `test_the_backfill_gives_an_analysed_paper_its_markers_without_changing_its_items_or_evidence.py`.
 
+**Which work a marker means** (`access/references.py`). `GET /api/projects/{id}/papers/{paper}/citations`
+(members) gives a paper's markers with their boxes (`markers_of`: sentence, `ref_key`, printed
+`marker`, `label` as it reads alone — "[43," of a list is "[43]") and its reference list, each entry
+with `match`: the project paper it is, found by DOI, then arXiv id, then normalised title (at least 12
+characters) with the year within one or missing (`ProjectPapers`). The match is computed on request
+from the project's own papers (one query), not stored as ADR 12 §5 first planned: it cannot go stale
+when papers are added or removed, and nothing is looked up outside. The same match is in the agent
+tools (`list_references`, `get_reference` → `in_project`). Claim evidence carries the sentence's
+markers (`writing/evidence.for_claims`: `citations` beside `text`), so the evidence lists draw pills
+without another call. The screens: docs/develop/architecture.md, "Reference cards". Guard:
+`test_a_reference_matches_a_project_paper_by_doi_arxiv_or_title_and_nothing_is_sent_outside.py`.
+
 ## Re-analysing a file
 
 An operator re-analyses a paper's current file to repair a thin analysis — a run while GROBID was

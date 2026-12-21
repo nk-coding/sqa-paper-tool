@@ -45,6 +45,16 @@ export default {
         partialHint: "Analysed without GROBID: no sections, parsed references or citations. An admin can re-analyse it.",
         confirmRemove: "Remove “{title}” from this project? Its note, key and claims here go with it.",
     },
+    citations: {
+        title: "Reference {marker}",
+        etAl: "et al.",
+        open: "Open",
+        add: "Add to Literature",
+        adding: "Adding …",
+        showInList: "Show in the reference list",
+        inProject: "In this project's Literature.",
+        addFailed: "Could not add it: {detail}",
+    },
     search: {
         placeholder: "Search inside the project's papers …",
         empty: "Nothing found in the papers.",

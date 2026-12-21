@@ -20,7 +20,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Switch } from "@/components/ui/switch";
 import { TooltipHint } from "@/components/ui/tooltip";
 import FileDrop from "@/components/common/FileDrop.vue";
-import PdfViewer from "@/components/pdf/PdfViewer.vue";
+import PaperPdf from "@/components/related/citations/PaperPdf.vue";
 import { versionedUrl } from "@/components/pdf/upload";
 import StructurePanel from "@/components/paper/StructurePanel.vue";
 import MetaParts from "@/components/related/MetaParts.vue";
@@ -203,7 +203,7 @@ async function cite() {
         <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="PAPER_COLUMNS_SAVE_ID" class="min-h-0 flex-1 gap-0">
             <ResizablePanel :default-size="62" :min-size="30" class="sheet flex min-h-0 flex-col overflow-hidden">
                 <FileDrop :label="t('library.row.dropPdf')" :disabled="!ctx.canEdit.value" class="flex min-h-0 flex-1 flex-col" @files="upload">
-                    <PdfViewer v-if="pdfUrl" :kind="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" @drag-passage="dragPassage" />
+                    <PaperPdf v-if="pdfUrl" :paper-id="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" @drag-passage="dragPassage" />
                     <div v-else class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
                         {{ uploading ? t("shell.common.loading") : ctx.canEdit.value ? t("library.paper.noPdf") : t("library.paper.noPdfReadOnly") }}
                     </div>

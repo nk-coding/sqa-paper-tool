@@ -17,6 +17,7 @@ import EvidencePicker from "./EvidencePicker.vue";
 import ReviewControls from "./ReviewControls.vue";
 import ReviewPill from "./ReviewPill.vue";
 import EvidenceRow from "./EvidenceRow.vue";
+import ReferenceCardHost from "@/components/related/citations/ReferenceCardHost.vue";
 import AnchorOriginNote from "./AnchorOriginNote.vue";
 import AnchorState from "./AnchorState.vue";
 import CandidateList from "./CandidateList.vue";
@@ -140,7 +141,8 @@ function attached(address: string) {
             <AnchorState :anchor="claim.anchor" :can-fix="canEdit" :busy="busy" @reattach="emit('reattach')" @confirm="emit('confirm')" />
             <ReviewControls v-if="claim.review" :claim="claim" :can-review="canReview" :busy="busy" show-rationale @review="(s, n) => emit('review', s, n)" />
             <p v-if="verdictText(claim.verdict)" class="text-xs"><span class="font-medium">{{ t("annotations.claims.verdict") }}:</span> {{ verdictText(claim.verdict) }}</p>
-            <ul v-if="claim.evidence.length" class="divide-y divide-border">
+            <ReferenceCardHost v-if="claim.evidence.length">
+            <ul class="divide-y divide-border">
                 <template v-for="ev in claim.evidence" :key="evidenceAddressOf(ev)">
                     <SourceEvidenceRow v-if="isSourceEvidence(ev)" :evidence="ev" :can-edit="canEdit" @open="emit('openSource', ev)" @remove="emit('removeEvidence', ev)" />
                     <EvidenceRow
@@ -151,6 +153,8 @@ function attached(address: string) {
                         :item-key="ev.item_key"
                         :kind="ev.kind"
                         :text="ev.text"
+                        :citations="ev.citations"
+                        :claim-id="claim.id"
                         :title="ev.title"
                         :can-edit="canEdit"
                         @open="emit('open', ev.paper_id, ev.paper_ref, ev.item_key)"
@@ -158,6 +162,7 @@ function attached(address: string) {
                     />
                 </template>
             </ul>
+            </ReferenceCardHost>
             <p v-else class="text-xs text-muted-foreground">{{ t("annotations.claims.noEvidence") }}</p>
             <CandidateList v-if="candidates" :candidates="candidates" :can-edit="canEdit" @open="(id, r, k) => emit('open', id, r, k)" @add="(r, k) => emit('addEvidence', r, k)" />
             <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
