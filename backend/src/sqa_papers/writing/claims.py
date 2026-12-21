@@ -109,9 +109,28 @@ def _clean_keys(keys) -> list[str]:
     return list(dict.fromkeys(str(k).strip() for k in keys if str(k).strip()))
 
 
+def _quoted_keys(text: str) -> list[str]:
+    return _clean_keys(k for c in latex.find_cites(text) for k in c["keys"])
+
+
+def _sentence_keys(conn, anchor: dict) -> list[str]:
+    """Cite keys of the sentence around a passage that has none of its own: a claim on "… are
+    shallow" before the sentence's ``~\\cite{k}.`` cites ``k``, as the claim form proposes
+    (``latex.claim_context``, source ``sentence``)."""
+    start, end = anchor.get("start"), anchor.get("end")
+    if not anchor.get("file_id") or start is None or anchor.get("state") == "orphaned":
+        return []
+    text = P.read_text(conn, str(anchor["file_id"]))
+    start, end = int(start), int(end if end is not None else start)
+    if not 0 <= start <= end <= len(text):
+        return []
+    found = latex.claim_context(text, start, end)
+    return list(found["cite_keys"]) if found["source"] == "sentence" else []
+
+
 def _kind_and_keys(text: str, kind: str | None, given: list[str] | None = None) -> tuple[str, list[str]]:
     """Kind and cite keys of a claim on ``text``; ``given`` keys (the form's) win over the scanned ones."""
-    keys = _clean_keys(given) if given else _clean_keys(k for c in latex.find_cites(text) for k in c["keys"])
+    keys = _clean_keys(given) if given else _quoted_keys(text)
     if kind is None:
         kind = "citation" if keys else "free"
     if kind not in KINDS:
@@ -123,11 +142,14 @@ def create(conn, who: Who, *, file_id: str, start: int | None = None, end: int |
            rel_start: str | None = None, rel_end: str | None = None, kind: str | None = None,
            evidence_refs: list[dict] | None = None, note: str = "", claim_id: str | None = None,
            cite_keys: list[str] | None = None) -> dict:
-    """A claim on a range; cite keys come from the anchored text (or the caller's ``cite_keys``),
-    evidence is validated."""
+    """A claim on a range; cite keys come from the anchored text, else from its sentence (a trailing
+    ``~\\cite``), or the caller's ``cite_keys``; evidence is validated."""
     who.require("commenter")
     anchor_id = anchored.create(conn, who.project_id, file_id, start, end, rel_start, rel_end)
-    quote = anchored.resolve(conn, anchor_id).get("quote") or ""
+    anchor = anchored.resolve(conn, anchor_id)
+    quote = anchor.get("quote") or ""
+    if not cite_keys and kind != "free" and not _quoted_keys(quote):
+        cite_keys = _sentence_keys(conn, anchor)
     kind, keys = _kind_and_keys(quote, kind, cite_keys)
     row = conn.execute(
         "INSERT INTO claims (id, project_id, anchor_id, kind, cite_keys, note, created_by, created_via) "
@@ -186,7 +208,8 @@ def reattach(conn, who: Who, claim_id: str, *, file_id: str, start: int | None =
              end: int | None = None, rel_start: str | None = None, rel_end: str | None = None) -> dict:
     """Re-attach the claim to a passage a person picked (or confirm its fuzzy position): state ``ok``.
 
-    A citation claim takes the cite keys of the new passage (if it has any). When the anchored text
+    A citation claim takes the cite keys of the new passage, else of its sentence (if it has any). When
+    the anchored text
     changed, the last verdict was about other words: the status returns to ``unchecked``."""
     who.require("editor")
     row = claim_row(conn, who.project_id, claim_id)
@@ -194,7 +217,7 @@ def reattach(conn, who: Who, claim_id: str, *, file_id: str, start: int | None =
     res = anchored.reattach(conn, who.project_id, str(row["anchor_id"]), file_id, start, end,
                             rel_start, rel_end)
     quote = res.get("quote") or ""
-    _, keys = _kind_and_keys(quote, "citation")
+    keys = _quoted_keys(quote) or _sentence_keys(conn, anchored.resolve(conn, str(row["anchor_id"])))
     if row["kind"] == "citation" and keys:
         conn.execute("UPDATE claims SET cite_keys = %s WHERE id = %s", (keys, row["id"]))
     if before is None or before["quote"] != quote:

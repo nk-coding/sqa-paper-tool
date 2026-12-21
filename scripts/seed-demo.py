@@ -1151,6 +1151,7 @@ RICH_TEXT = [
     (INTRO, "Generators based on \\acp{LLM} promise", "agent:admin", [
         "Earlier studies found that developers rarely keep generated tests without editing them first."]),
     (RELATED, "The generated tests reached a median statement coverage", "agent:admin", [
+        "An industrial study at Meta quotes the same coverage for TestPilot and notes that its packages were small~\\cite{@@testgen@@}.",
         "When a generated test fails, TestPilot re-prompts the model with the failing test and its error message.",
         "Its passing tests reach a median branch coverage of 52.8\\% across the 25 packages~\\cite{@@testpilot@@}."]),
     (RELATED, "TestGen-LLM only recommends a test after", "agent:admin", [
@@ -1231,6 +1232,14 @@ RICH_CLAIMS = [
      "review": ("verified", "bob", "Matches our report (confidential: agents see only the address).")},
     {"path": EVAL, "by": "admin", "kind": "free", "evidence": ["internal#tab:1", "testgen#s:46"], "review": None,
      "quote": "The share of flaky tests ranged from 4.4\\% for commons-lang to 14.6\\% for httpie"},
+    # Secondary citations (ADR 12): evidence sentences that themselves cite the work the claim means. The
+    # TestGen sentence cites TestPilot ([43], a ready paper of the project: the card offers Open, the
+    # checker names it); the Pynguin one cites EvoSuite ([5], in the project without a PDF). Both quotes
+    # stop before their sentence's ~\cite, which the claims still take as their cite keys.
+    {"path": RELATED, "by": "agent:admin", "evidence": ["testgen#s:321"], "review": None,
+     "quote": "An industrial study at Meta quotes the same coverage for TestPilot and notes that its packages were small"},
+    {"path": RELATED, "by": "alice", "evidence": ["pynguin#s:10"], "review": None,
+     "quote": "Whole-suite generation remains the strongest search-based baseline for Java"},
 ]
 
 
@@ -1274,6 +1283,23 @@ def rich_text(ctx: Ctx) -> None:
                and not any(line[:40] in q for q in remembered)]
         if new:
             rich_insert(ctx, path, substitute(ctx, after), writer, new)
+
+
+def cite_keys_of_sentences(ctx: Ctx) -> None:
+    """Demos seeded before claims took their sentence's cite keys: a claim made without a kind on a
+    passage before its sentence's ``~\\cite`` was free; it becomes the citation claim it is now made as."""
+    probes = [substitute(ctx, (spec.get("find") or spec["quote"]))[:60] for spec in CLAIMS + RICH_CLAIMS
+              if not spec.get("kind") and not spec["by"].startswith("cite:")]
+    for claim in ctx.admin.get(ctx.p("/claims")):
+        a = claim.get("anchor") or {}
+        if claim["kind"] != "free" or claim["cite_keys"] or a.get("state") == "orphaned" or a.get("start") is None \
+                or not any(p in (a.get("quote") or "") for p in probes):
+            continue
+        q = urllib.parse.urlencode({"file_id": a["file_id"], "start": a["start"], "end": a["end"]})
+        found = ctx.admin.get(ctx.p(f"/claims/context?{q}"))
+        if found.get("source") == "sentence":
+            ctx.admin.patch(ctx.p(f"/claims/{claim['id']}"), {"kind": "citation", "cite_keys": found["cite_keys"]})
+            log(f"  claim on {(a.get('quote') or '')[:40]!r} cites {', '.join(found['cite_keys'])}")
 
 
 def rich_find(ctx: Ctx, spec: dict) -> dict | None:
@@ -1370,6 +1396,7 @@ def seed_claims_rich(ctx: Ctx) -> None:
         ctx.note(f"claims_rich skipped: evidence items not found: {', '.join(missing)}")
         return
     rich_text(ctx)
+    cite_keys_of_sentences(ctx)
     made = []
     for spec in RICH_CLAIMS:
         claim = rich_find(ctx, spec)

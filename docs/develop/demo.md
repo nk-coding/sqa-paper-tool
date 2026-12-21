@@ -82,8 +82,10 @@ spell check English with a project dictionary, auto-compile on.
   selection menu, so the Claims queue lists them under *Unsupported*. Cites without a
   claim appear under the filter *Citations without claim*. The checker runs on the mock model, so its verdicts are
   word-overlap placeholders.
-- **More claims** (section `claims_rich`, after `claims`): 15 more, so the Claims queue holds 23
-  claims in introduction, related work, approach and evaluation (10 citation, 13 free).
+- **More claims** (section `claims_rich`, after `claims`): 17 more, so the Claims queue holds 25
+  claims in introduction, related work, approach and evaluation. A claim whose quote stops before its
+  sentence's `~\cite` is a citation claim of that cite; a demo seeded before that rule gets its keys
+  here (`cite_keys_of_sentences`).
   - *Evidence*: most have two or three items across sentences, figures (TestPilot's refiner
     example, TestGen-LLM's Sankey diagram, LIBRO's overview), tables (ChatTester's correctness
     table, LIBRO's Table IV) and an equation (LIBRO's Equation 1); in some one item supports the
@@ -98,12 +100,19 @@ spell check English with a project dictionary, auto-compile on.
     irrelevant figure among the evidence; a wrong number, 215 instead of 251), unverified; two
     more *changed since review* (alice reworded one, the agent added evidence to the other) and
     one **orphaned** (alice deleted its verified sentence: listed last, without location).
+  - *Secondary citations* (ADR 12): two unverified claims link evidence that itself cites the work
+    the claim means: TestGen-LLM's sentence on TestPilot's coverage ("Schafer et al. [43] …", TestPilot
+    is a ready project paper) and Pynguin's "Randoop [15] and EvoSuite [5]" for *Whole-suite generation
+    remains…* (EvoSuite is in the project without a PDF). Their markers are pills with the reference
+    card, and the check says "This evidence cites …". The older claims on TestGen-LLM's Sankey sentence
+    ("[39]") and its flakiness sentence ("[28]") cite works outside the project: the card offers *Add
+    to Literature*.
   - *Needs evidence*: the agent token marked three uncited sentences about prior work
     (introduction, approach, evaluation) with notes; alice removed the mark in the approach.
   - Not covered: claims made by the project chat (the mock model never proposes edits) and by
     share-link guests (the seed keeps no share-link secret).
 - **Validation groups** (section `groups`, after `claims_rich`): five groups in order, every claim
-  but two in one, each with a description. *RQ1 Coverage numbers* (admin) and *Bug reproduction*
+  but four in one, each with a description. *RQ1 Coverage numbers* (admin) and *Bug reproduction*
   (alice) are made by people, *RQ2 Correctness and readability* (admin's token) and *Related work:
   tool facts* (alice's token) by agents with `create_validation_group` / `assign_claims_to_group`.
   - *Related work: tool facts* is **signed off** by alice with a note, after bob verified its two
@@ -113,7 +122,8 @@ spell check English with a project dictionary, auto-compile on.
     share…*: the sign-off shows **changed since sign-off** and the claim *changed since review*.
   - *RQ2 Correctness and readability*: alice's sign-off attempt is refused (409, five claims are not
     verified); nothing is stored. *RQ1* and *Bug reproduction* are in mixed progress.
-  - Left **ungrouped**: *The share of flaky tests ranged…* and the orphaned *The repair edge…*.
+  - Left **ungrouped**: *The share of flaky tests ranged…*, the orphaned *The repair edge…* and the two
+    secondary-citation claims.
 - **Sources** (section `sources`, after `groups`; ADR 2, [Claim verification → Sources](./claim-verification#sources)):
   ten sources of every kind and 14 claims on a new paragraph *Pilot artefacts* that alice typed after
   the coverage figure of `sections/evaluation.tex`.

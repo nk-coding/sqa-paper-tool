@@ -20,6 +20,11 @@ This page is about claims in the manuscript. For the citations of the chat's own
 - **People** link claims in the editor (*Link claim…*) or by dragging an item from the reader into
   the text.
 
+A claim cites what its passage cites. When the passage has no `\cite` of its own but its sentence
+does, typically one that ends in `~\cite{key}.` and was selected without it, the claim takes the
+sentence's keys and is a citation claim, as the claim form proposes. Only a claim made as *free* stays
+free.
+
 ## The checker
 
 A few seconds after a link is made or changed, an internal model (the **checker**) reads the
