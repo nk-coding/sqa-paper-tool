@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, toRef } from "vue";
+import { computed, ref, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
 import { useProjectShell } from "@/components/layout/projectShell";
 import type { PdfSelection } from "@/components/pdf/selection";
 import PdfDraftActions from "@/components/editor/pdf/PdfDraftActions.vue";
+import PdfCiteCard from "@/components/editor/pdf/PdfCiteCard.vue";
+import { useProjectCiteHover } from "@/components/editor/pdf/projectCiteHover";
+import { loadSyncTex } from "@/lib/synctex";
 import { highlightLines } from "@/lib/annotations/review";
 import type { DraftKind } from "@/lib/annotations/store";
 import type { VerifyItem } from "@/lib/annotations/types";
@@ -31,6 +34,12 @@ const emit = defineEmits<{ notice: [key: string]; drafted: []; itemHover: [id: s
 const { t } = useI18n();
 const lines = computed(() => (props.item.context ? highlightLines(props.item.context, props.item.anchor.quote) : []));
 const { pdfUrl, synctexUrl, positionsUrl, session, mark, state } = useSentenceMark(toRef(props, "item"), toRef(props, "view"));
+const viewer = ref<InstanceType<typeof PdfViewer> | null>(null);
+const cite = useProjectCiteHover({
+    session: () => session.value,
+    syncTex: () => (synctexUrl.value ? loadSyncTex(synctexUrl.value) : Promise.reject(new Error("no synctex"))),
+    scale: () => viewer.value?.scale ?? 0,
+});
 const drafts = useVerifyPdfDrafts({ session, synctexUrl, positionsUrl, flash: (key) => emit("notice", key) });
 const markAll = useMarkAllClaims();
 /** Every listed claim is marked: the desktop queue's PDF view with "Mark all claims" on. */
@@ -63,8 +72,15 @@ defineExpose({ draft: drafts.draft, showPdf });
             <span class="min-w-0 truncate font-mono">{{ item.anchor.path }}<template v-if="item.context">:{{ item.context.line }}</template></span>
         </p>
         <DocumentLegend v-if="showPdf && listed" v-model:mark-all="markAll" :counts="doc.counts.value" />
-        <div v-if="showPdf" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md" data-verify-sentence-pdf>
+        <div
+            v-if="showPdf"
+            class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md"
+            data-verify-sentence-pdf
+            @pointermove="cite.onPointerMove"
+            @pointerleave="cite.onPointerLeave"
+        >
             <PdfViewer
+                ref="viewer"
                 :kind="`project:${projectId}:verify`"
                 :url="pdfUrl"
                 :active="true"
@@ -74,11 +90,13 @@ defineExpose({ draft: drafts.draft, showPdf });
                 framed
                 @item-hover="(id) => emit('itemHover', id)"
                 @item-click="(id) => emit('itemClick', id)"
+                @link-hover="cite.onLinkHover"
             >
                 <template #selection-actions="{ selection, close }">
                     <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => pick(k, selection, close)" />
                 </template>
             </PdfViewer>
+            <PdfCiteCard :card="cite.card.value" :can-open="true" @open="cite.open" @enter="cite.cardEnter" @leave="cite.cardLeave" />
         </div>
         <template v-else>
             <p v-if="fallback" class="text-[11px] text-muted-foreground" data-verify-pdf-fallback>{{ t(`annotations.verify.view.${fallback}`, { path: item.anchor.path }) }}</p>

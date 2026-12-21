@@ -52,10 +52,7 @@ import PdfDraftActions from "./PdfDraftActions.vue";
 import { rectDraftAnchor } from "../annotations/editor/draftAnchor";
 import { TooltipButton } from "@/components/ui/button";
 import type { PagePoint } from "@/components/pdf/selection";
-import { findByPath } from "@/lib/writing/tree";
-import { latexProject } from "../latex/project";
-import { citeCardOf } from "../latex/citeCard";
-import { citeKeysOnLine, useCiteHover } from "./citeHover";
+import { useProjectCiteHover } from "./projectCiteHover";
 import PdfCiteCard from "./PdfCiteCard.vue";
 
 const { t } = useI18n();
@@ -168,26 +165,8 @@ async function inverseAt(point: PagePoint, around: { before: string; after: stri
     }
 }
 
-/** Hovering a citation shows the cited paper (citeHover.ts); without hyperref's links SyncTeX finds the \cite. */
-const latex = latexProject(session.ctx);
-const cite = useCiteHover({
-    async entries(keys) {
-        await latex.loadBib();
-        return keys.map((k) => citeCardOf(k, latex.bibEntry(k)));
-    },
-    async keysAt(point) {
-        const src = inverseSearch(await syncTex(), point.page, point.x, point.y);
-        const file = src && findByPath(session.files.value, src.input);
-        const entry = file && latex.entries.value.get(file.id);
-        return entry && src ? citeKeysOnLine(entry.structure.cites, src.line) : null;
-    },
-    scale: () => viewer.value?.scale ?? 0,
-});
-
-function openCited(paperRef: string) {
-    cite.dismiss();
-    session.ctx.openPaperItem(paperRef);
-}
+/** Hovering a citation shows the cited paper (projectCiteHover.ts); without hyperref's links SyncTeX finds the \cite. */
+const cite = useProjectCiteHover({ session: () => session, syncTex, scale: () => viewer.value?.scale ?? 0 });
 
 bridgePdfWindow({
     link: pdfWindow, mark, shown, kinds: drafts.kinds, inverse: inverseAt,
@@ -217,7 +196,7 @@ bridgePdfWindow({
                 <div v-else-if="!detached" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
                     {{ session.builds.running.value ? t("editor.build.compiling") : t("editor.pdf.compileFirst") }}
                 </div>
-                <PdfCiteCard :card="cite.card.value" :can-open="true" @open="openCited" @enter="cite.cardEnter" @leave="cite.cardLeave" />
+                <PdfCiteCard :card="cite.card.value" :can-open="true" @open="cite.open" @enter="cite.cardEnter" @leave="cite.cardLeave" />
                 <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">
                     <span v-if="notice" class="rounded-full bg-popover px-2.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border">{{ notice }}</span>
                 </div>
