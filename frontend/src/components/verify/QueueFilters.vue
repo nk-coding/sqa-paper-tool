@@ -26,7 +26,9 @@ const props = withDefaults(defineProps<{
     /** The group switch's choice by name, for its chip (null: every group). */
     groupName?: string | null;
     statuses?: boolean;
-}>(), { counts: null, groupName: null, statuses: true });
+    /** The review state is shown here (false: a wide column shows it in the group bar's row). */
+    reviewState?: boolean;
+}>(), { counts: null, groupName: null, statuses: true, reviewState: true });
 const refine = defineModel<ClaimRefine>({ required: true });
 const filter = defineModel<QueueFilter>("filter", { default: "open" });
 const scope = defineModel<string>("scope", { default: ALL_GROUPS });
@@ -62,7 +64,7 @@ const TRIGGER = "h-7 min-w-0 flex-1 basis-0 text-xs";
 
 <template>
     <div class="flex shrink-0 flex-col gap-1.5 border-b border-border px-2 py-1.5" data-claims-refine>
-        <ReviewStateSelect v-if="statuses" v-model="filter" :counts="counts" trigger-class="w-full" />
+        <ReviewStateSelect v-if="statuses && reviewState" v-model="filter" :counts="counts" trigger-class="w-full" />
         <div class="flex items-center gap-1">
             <Select v-if="statuses" v-model="status">
                 <SelectTrigger size="xs" :class="TRIGGER" :aria-label="t('annotations.claims.filterStatus')" data-claims-status-filter>

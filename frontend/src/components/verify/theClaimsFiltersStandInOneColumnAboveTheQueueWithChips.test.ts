@@ -2,7 +2,8 @@
 // bar, the review state with its counts, the checker, the file); the top bar keeps only the title,
 // "Citations without claim" and the progress. "Checker disagrees" is a checker choice, "Without
 // evidence" a review state; what narrows beyond the review state shows as chips that remove
-// themselves, with Reset (docs/guide/verifying-claims.md).
+// themselves, with Reset. A wide column puts the review state beside the group switch, in its row
+// (docs/guide/verifying-claims.md).
 import { beforeEach, describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { i18n } from "@/i18n";
@@ -37,6 +38,19 @@ describe("the Claims filters stand in one column above the queue, with chips", (
         expect(bar).toMatch(/data-verify-filter="citations"/);
         expect(bar).toMatch(/data-verify-progress/);
         expect(view.indexOf("<GroupScopeBar")).toBeLessThan(view.indexOf("<QueueFilters\n"));
+    });
+
+    it("puts the review state beside the group switch once the column is wide, never twice", async () => {
+        const bar = view.slice(view.indexOf("<GroupScopeBar"), view.indexOf("</GroupScopeBar>"));
+        expect(bar).toMatch(/<ReviewStateSelect v-if="wideQueue"/);
+        expect(view).toMatch(/<QueueFilters[^>]*:review-state="!wideQueue"/);
+        expect(view).toMatch(/const wideQueue = computed\(\(\) => queueWidth\.value >= WIDE_QUEUE\)/);
+        const w = mount(QueueFilters, {
+            props: { modelValue: { status: null, file: null }, items: [], files: [], reviewState: false },
+            global: { plugins: [i18n] },
+        });
+        expect(w.find("[data-verify-filter-select]").exists()).toBe(false);
+        expect(w.find("[data-claims-status-filter]").exists()).toBe(true);
     });
 
     it("makes \"Checker disagrees\" a checker choice and keeps old links to it working", () => {

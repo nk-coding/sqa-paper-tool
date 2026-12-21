@@ -808,7 +808,9 @@ over the static text (what the checker judges).
   is gone, `related?tab=claims` redirects): the checker-status and file filters (`lib/annotations/claimFilters.ts`, applied in
   `useVerifyQueue.refine`; counts then counted over the loaded items). Since 2026-12-21 every filter
   stands in one column above the queue (`QueueFilters`: the review state as `ReviewStateSelect`, the
-  checker, the file, chips for the group, checker and file with *Reset*): the review tabs in the top
+  checker, the file, chips for the group, checker and file with *Reset*; from `WIDE_QUEUE` = 480 px of
+  column width, measured with `useElementSize`, the one review-state select moves into the group bar's
+  slot beside the switch, never shown twice): the review tabs in the top
   bar beside selects in the column read as two filters fighting each other. *Checker disagrees* is a
   checker choice there (`CheckerFilter`; the server's `disagrees` queue filter stays for agents and the
   phone, which has no checker select; `?filter=disagrees` opens *All* + that choice), so

@@ -20,7 +20,7 @@
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { useEventListener } from "@vueuse/core";
+import { useElementSize, useEventListener } from "@vueuse/core";
 import { Bot, Check, ChevronLeft, ChevronRight, Ellipsis, FilePen, Layers, Link2, LoaderCircle, Plus, Quote, RotateCcw, SkipForward, Sparkles, Trash2, X } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -38,6 +38,7 @@ import EvidencePane from "@/components/verify/EvidencePane.vue";
 import MarkDetails from "@/components/verify/MarkDetails.vue";
 import QueueList from "@/components/verify/QueueList.vue";
 import QueueFilters from "@/components/verify/QueueFilters.vue";
+import ReviewStateSelect from "@/components/verify/ReviewStateSelect.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
@@ -89,6 +90,11 @@ const sites = computed(() => cites.unlinked.value.filter((s) => !q.refine.file |
 const counts = computed(() => ({ ...(q.counts.value ?? {}), citations: sites.value.length }));
 const files = computed(() => itemFiles(q.queue.value?.items ?? [], cites.unlinked.value, a.pathOf));
 /** The group switch's items: what the checker-status counts are over. */
+/** From this width (px) the queue column puts the review state beside the group switch, in one row. */
+const WIDE_QUEUE = 480;
+const queueTop = ref<HTMLElement | null>(null);
+const { width: queueWidth } = useElementSize(queueTop);
+const wideQueue = computed(() => queueWidth.value >= WIDE_QUEUE);
 /** The group switch's choice by name, for its chip under the filters. */
 const groupName = computed(() => (q.scope.value === ALL_GROUPS ? null : scopeLabel(q.scope.value, vg.store.groups, t)));
 const inGroup = computed(() => (q.queue.value?.items ?? []).filter((i) => inScope(i, q.scope.value)));
@@ -241,17 +247,22 @@ async function createFromSite(site: ScanSite) {
             </div>
             <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="splitterSaveId(a.ctx.projectId, 'verify')" class="min-h-0 flex-1">
                 <ResizablePanel :default-size="22" :min-size="14" :max-size="40" class="flex min-h-0 flex-col">
-                    <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))" />
-                    <QueueFilters
-                        v-model:filter="q.filter.value"
-                        v-model:scope="q.scope.value"
-                        :model-value="q.refine"
-                        :items="inGroup"
-                        :files="files"
-                        :counts="counts"
-                        :group-name="groupName"
-                        @update:model-value="(v) => Object.assign(q.refine, v)"
-                    />
+                    <div ref="queueTop" class="flex shrink-0 flex-col" data-verify-queue-filters :data-wide="wideQueue || undefined">
+                        <GroupScopeBar v-model:scope="q.scope.value" v-model:by-group="g.byGroup.value" :vg="vg" @manage="g.managing.value = true" @export="(f) => vg.exportReport(f, vg.store.byId(q.scope.value))">
+                            <ReviewStateSelect v-if="wideQueue" v-model="q.filter.value" :counts="counts" trigger-class="min-w-0 flex-1 basis-0" />
+                        </GroupScopeBar>
+                        <QueueFilters
+                            v-model:filter="q.filter.value"
+                            :review-state="!wideQueue"
+                            v-model:scope="q.scope.value"
+                            :model-value="q.refine"
+                            :items="inGroup"
+                            :files="files"
+                            :counts="counts"
+                            :group-name="groupName"
+                            @update:model-value="(v) => Object.assign(q.refine, v)"
+                        />
+                    </div>
                     <div v-if="g.selected.value.size > 1" class="flex h-7 shrink-0 items-center gap-1 border-b border-border px-3 text-[11px]" data-verify-selection>
                         <span class="tabular-nums">{{ t("annotations.groups.selected", { n: g.selected.value.size }) }}</span>
                         <Button v-if="vg.canManage.value" size="xs" variant="ghost" class="ml-auto" @click="g.assigning.value = true"><Layers />{{ t("annotations.groups.assignKey") }}<kbd class="ml-1 opacity-70">G</kbd></Button>
