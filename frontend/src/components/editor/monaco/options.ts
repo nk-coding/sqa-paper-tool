@@ -1,7 +1,8 @@
 /**
  * How every project editor looks and behaves (VS Code-light): line numbers, folding, word wrap,
- * no minimap, no bracket-pair colours, smooth scrolling, the app's mono font, a thin glyph margin
- * for the forward-search button and annotation markers, scrollbars like the app's bar.
+ * indentation guides (the active block's highlighted), no minimap, no bracket-pair colours or guides,
+ * smooth scrolling, the app's mono font, a thin glyph margin for the forward-search button and
+ * annotation markers, scrollbars like the app's bar.
  */
 import type * as Monaco from "monaco-editor";
 import { LANGUAGE_IDS } from "./types";
@@ -26,7 +27,7 @@ export function editorOptions(fontFamily: string, readOnly: boolean, readOnlyMes
         showFoldingControls: "mouseover",
         minimap: { enabled: false },
         bracketPairColorization: { enabled: false },
-        guides: { indentation: false, bracketPairs: false },
+        guides: { indentation: true, highlightActiveIndentation: true, bracketPairs: false },
         matchBrackets: "near",
         smoothScrolling: true,
         cursorSmoothCaretAnimation: "off",
@@ -46,6 +47,7 @@ export function editorOptions(fontFamily: string, readOnly: boolean, readOnlyMes
         contextmenu: true,
         // The context menu in the page, not a shadow root: monaco.css can then draw it like the app's menus.
         useShadowDOM: false,
+        // The default only: CodeEditor detects each file's own indentation once its text has synced.
         tabSize: 2,
         insertSpaces: true,
         detectIndentation: false,

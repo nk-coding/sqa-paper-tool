@@ -123,6 +123,9 @@ onMounted(async () => {
     createEditor(kit, h);
     void h.synced.then(() => {
         loading.value = false;
+        // The file's own indentation (as in VS Code), so the guides and Tab follow it; 2 spaces when it
+        // has none. Monaco detects only at model creation, and the model starts empty.
+        model?.detectIndentation(true, 2);
         pushDiagnostics();
     }, () => undefined);
 });

@@ -102,11 +102,17 @@
     align-items: center;
     justify-content: center;
     color: var(--accent-blue);
-    opacity: 0.55;
+    opacity: 0.6;
 }
+/* Lucide ScanSearch, the icon of the same action in the editor's tab bar, as a mask in currentColor
+ * (a font glyph like "›" sits on the text baseline, not the line's centre). */
 .monaco-editor .sqa-pdf-glyph::before {
-    content: "›";
-    font: 600 14px/1 var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    content: "";
+    width: 15px;
+    height: 15px;
+    flex: none;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7V5a2 2 0 0 1 2-2h2'/%3E%3Cpath d='M17 3h2a2 2 0 0 1 2 2v2'/%3E%3Cpath d='M21 17v2a2 2 0 0 1-2 2h-2'/%3E%3Cpath d='M7 21H5a2 2 0 0 1-2-2v-2'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='m16 16-1.9-1.9'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .monaco-editor .sqa-pdf-glyph:hover {
     opacity: 1;
