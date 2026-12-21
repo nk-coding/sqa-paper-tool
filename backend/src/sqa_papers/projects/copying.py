@@ -15,7 +15,9 @@ What is copied (``POST /api/projects/{id}/copy``, owners of the source only, ADR
   (``sources.copying``: blobs are shared by content hash, project-file sources point at the copied
   files, web sources keep their fetch facts but no queued fetch);
 - the claims with their evidence (paper and source evidence, the latter on the copied sources) and the
-  checker's last result. Each claim's anchor is re-created by its quote in the copied file
+  checker's last result. Paper evidence keeps its key, quote, locator and state: what a re-analysis
+  lost in the original (``lost:<old key>``) is lost in the copy too, pinned to what it cited.
+  Each claim's anchor is re-created by its quote in the copied file
   (prefix/suffix, then nearest position); claims whose passage is orphaned in the source are left out.
   A claim's fingerprint names source ids, which differ in the copy, so a check that matched the
   original's current fingerprint is carried over to the copy's. A review is **not** carried as
@@ -29,6 +31,7 @@ suggestions, builds, git history and named versions, project chats, review, chec
 logs. The copy starts unarchived.
 Guards: tests/test_projects_a_copy_has_the_files_but_not_the_people.py,
 tests/test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py,
+tests/test_a_copy_keeps_lost_evidence_lost_with_the_quote_it_cited.py,
 tests/test_a_project_copy_keeps_its_validation_groups_and_shows_sign_offs_as_from_the_original.py,
 tests/test_un_flagging_confidential_is_confirmed_audited_and_locked_in_copies.py.
 """
@@ -125,7 +128,8 @@ def _anchor_in_copy(conn, dst: str, claim: dict, texts: dict[str, tuple[str, str
 def _insert_claim(conn, dst: str, src: str, claim: dict, anchor_id: str, user_id: str,
                   paper_map: dict[str, str]) -> str:
     """The copy starts unverified; the original's review is kept as ``review_original`` (ADR 3 §7).
-    Paper evidence points at the copy's clones (``paper_map``), file versions matched by number."""
+    Paper evidence points at the copy's clones (``paper_map``), file versions matched by number, and
+    keeps its quote, locator and state (the clone has the same analysis, so what was lost stays lost)."""
     check = [_jsonb(claim[c]) if c == "check_result" else claim[c] for c in _CHECK]
     new = conn.execute(
         "INSERT INTO claims (project_id, anchor_id, kind, cite_keys, status, verdict, note, created_by,"
@@ -135,8 +139,10 @@ def _insert_claim(conn, dst: str, src: str, claim: dict, anchor_id: str, user_id
          claim["note"], user_id, claim["verified_at"], _jsonb(_original_review(conn, src, claim)), *check),
     ).fetchone()
     conn.execute(
-        "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by)"
-        " SELECT %s, m.new, e.item_key, nf.id, e.note, %s FROM claim_evidence e"
+        "INSERT INTO claim_evidence (claim_id, paper_id, item_key, file_id, note, added_by, quote,"
+        " locator, state)"
+        " SELECT %s, m.new, e.item_key, nf.id, e.note, %s, e.quote, e.locator, e.state"
+        " FROM claim_evidence e"
         " JOIN unnest(%s::uuid[], %s::uuid[]) AS m(old, new) ON m.old = e.paper_id"
         " LEFT JOIN paper_files of_ ON of_.id = e.file_id"
         " LEFT JOIN paper_files nf ON nf.paper_id = m.new AND nf.version = of_.version"

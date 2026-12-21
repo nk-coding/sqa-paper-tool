@@ -688,6 +688,10 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   copy's claim starts `unverified` and keeps the original's review (state, note, who, when) as
   `review.original`, shown as "verified in the original by X on D" until someone reviews it in the
   copy. Guard `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`.
+  Paper evidence points at the copy's own paper rows and keeps its item key, quote, locator and state:
+  the copied paper has the same analysis, so evidence a re-analysis lost (`lost:<old key>`) is lost in
+  the copy too, pinned to the quote and locator it cited. Guard
+  `test_a_copy_keeps_lost_evidence_lost_with_the_quote_it_cited.py`.
   Validation groups come along (`writing/group_copying.py`): name, description and order, each copied
   claim in the copy of its group; a sign-off is kept as `signoff.original` and the copy's group starts
   unsigned; the review and sign-off logs stay behind. Only owners copy a project, and what was
@@ -991,6 +995,7 @@ over the static text (what the checker judges).
 `test_search_sources_finds_every_kind_with_text_by_its_citable_address.py`,
 `test_confidential_sources_reach_token_search_only_as_capped_budgeted_snippets.py`,
 `test_a_project_copy_keeps_its_sources_and_the_source_evidence_of_its_claims.py`,
+`test_a_copy_keeps_lost_evidence_lost_with_the_quote_it_cited.py`,
 `test_link_fetch_refuses_private_loopback_metadata_and_rebinding_addresses.py`,
 `test_link_fetch_sends_only_the_url.py`, `test_link_fetch_limits_size_type_and_time.py`,
 `test_a_fetched_page_becomes_a_text_layer_without_markup.py`,
