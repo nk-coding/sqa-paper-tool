@@ -109,7 +109,12 @@ confidential. Template DOIs (`10.1145/nnnnnnn.nnnnnnn`, the acmart sample DOI) a
 for an analysed file version with the same sha256 (any project) and copies its items, links, chunks and
 embeddings to the new version (`sqa_copy_file_analysis`, migration 020; `ingest.handlers.reuse_analysis`).
 That reveals nothing: the uploader holds the same bytes. The paper row's metadata is never taken from
-the other file's paper. Guard: `test_an_upload_lands_on_the_projects_own_row_and_reuses_only_identical_analysis.py`.
+the other file's paper: GROBID reads the header off the new file itself (`pipeline.read_header`,
+`processHeaderDocument`, about a second) and fills the row's empty fields as after a full run; it is not
+asked when none is empty. Unreachable, it is retried [as below](#when-grobid-is-unreachable); on the last
+attempt the paper gets its analysis without those fields. Guards:
+`test_an_upload_lands_on_the_projects_own_row_and_reuses_only_identical_analysis.py`,
+`test_a_paper_with_a_reused_analysis_gets_its_title_from_its_own_pdf.py`.
 
 ## The confidential flag at the start
 

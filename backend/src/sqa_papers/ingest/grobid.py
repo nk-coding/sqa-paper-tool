@@ -45,11 +45,20 @@ def process_fulltext(pdf_path: Path, base_url: str, timeout: float = 300.0) -> s
         "includeRawCitations": "1",
         "teiCoordinates": TEI_COORDINATES.split(","),
     }
-    url = base_url.rstrip("/") + "/api/processFulltextDocument"
+    return _post(pdf_path, base_url, "processFulltextDocument", data, timeout)
+
+
+def process_header(pdf_path: Path, base_url: str, timeout: float = 60.0) -> str:
+    """Only the header (title, authors, …) as TEI, in about a second; raises like ``process_fulltext``."""
+    return _post(pdf_path, base_url, "processHeaderDocument", {"consolidateHeader": "0"}, timeout)
+
+
+def _post(pdf_path: Path, base_url: str, service: str, data: dict, timeout: float) -> str:
+    url = f"{base_url.rstrip('/')}/api/{service}"
     try:
         with pdf_path.open("rb") as fh:
             resp = httpx.post(url, data=data, files={"input": (pdf_path.name, fh, "application/pdf")},
-                              timeout=timeout)
+                              headers={"Accept": "application/xml"}, timeout=timeout)
     except httpx.ConnectTimeout as exc:
         raise GrobidUnavailable(f"GROBID not reachable at {base_url}: {exc}") from exc
     except httpx.TimeoutException as exc:  # it is there, but this PDF takes too long
@@ -457,9 +466,18 @@ def _walk_div(b: _Builder, div, parent_section: str | None) -> None:
             _walk_div(b, child, section_key)
 
 
-def parse_tei(xml: str | bytes) -> TeiResult:
+def _root(xml: str | bytes):
     raw = xml.encode() if isinstance(xml, str) else xml
-    root = etree.fromstring(raw, parser=etree.XMLParser(huge_tree=True, recover=True))
+    return etree.fromstring(raw, parser=etree.XMLParser(huge_tree=True, recover=True))
+
+
+def parse_header_tei(xml: str | bytes) -> Header:
+    """The header of ``process_header``'s TEI."""
+    return parse_header(_root(xml))
+
+
+def parse_tei(xml: str | bytes) -> TeiResult:
+    root = _root(xml)
     header = parse_header(root)
     b = _Builder()
     abstract = root.find("t:teiHeader/t:profileDesc/t:abstract", NS)

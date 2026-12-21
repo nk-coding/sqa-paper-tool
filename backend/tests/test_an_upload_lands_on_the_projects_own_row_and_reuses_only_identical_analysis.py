@@ -13,6 +13,7 @@ from reorg_core_support import member_with_project
 
 from sqa_papers import db
 from sqa_papers.ingest import handlers
+from sqa_papers.ingest.model import Header
 
 
 def _ingest_jobs(paper_id: str) -> int:
@@ -84,7 +85,8 @@ def _analysis(file_id: str) -> dict:
     }
 
 
-def test_the_same_pdf_in_another_project_is_its_own_row_with_a_copy_of_the_analysis(app):
+def test_the_same_pdf_in_another_project_is_its_own_row_with_a_copy_of_the_analysis(app, monkeypatch):
+    monkeypatch.setattr(handlers.pipeline, "read_header", lambda _path, **_kw: Header())
     alice, _, a = member_with_project(app)
     bob, _, b = member_with_project(app)
     pdf = tiny_pdf(f"Shared paper arXiv:2503.{uuid.uuid4().int % 100000:05d}v1 [cs.CL]")

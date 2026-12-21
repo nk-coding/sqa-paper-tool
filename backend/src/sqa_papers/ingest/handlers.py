@@ -7,8 +7,9 @@ transaction; results and status land in one transaction.
 Byte-identical files share their analysis (ADR 3 §2): when a file with the same sha256 was analysed
 before (in any project), its items, links, chunks and embeddings are copied to the new file version
 instead of running the pipeline again. That reveals nothing: the uploader holds the same bytes. The
-paper row's metadata is never taken from the other file's paper; the header GROBID found is not
-copied either, so the new row keeps what its own project entered.
+paper row's metadata is never taken from the other file's paper: GROBID reads the header (title,
+authors, …) off the new file itself (``pipeline.read_header``, about a second), and it fills only what the
+row's own project has not entered, as after a full run.
 
 A **re-analysis** (payload ``reanalysis: true``, ``ingest.reanalysis``) runs the pipeline on a file that
 is analysed already: no reuse of a twin (whose analysis may be the thin one being repaired), the paper
@@ -36,7 +37,7 @@ from sqa_papers.jobs import enqueue, handler, last_attempt
 from . import describe, pipeline
 from ._cfg import setting
 from .grobid import GrobidUnavailable
-from .model import Analysis
+from .model import Analysis, Header
 from .store import pg_safe, save_analysis
 
 # Docling on CPU and a model call per figure take long on a big paper: past this the worker gives up
@@ -87,9 +88,8 @@ def _analysed(conn, paper_id) -> None:
     cited_quotes.wake(conn, str(paper_id))
 
 
-def _fill_metadata(conn, paper_id, analysis: Analysis) -> None:
+def _fill_metadata(conn, paper_id, h: Header) -> None:
     """Fill only what the paper row does not know yet (resolved metadata wins)."""
-    h = analysis.header
     conn.execute(
         """UPDATE papers SET
              title = coalesce(nullif(title, ''), %s, title),
@@ -181,11 +181,29 @@ def _follow():
     return evidence_follow
 
 
+def _own_header(row: dict) -> Header:
+    """What GROBID reads off this file's first page; not asked when the paper row lacks nothing."""
+    with db.connection() as conn:
+        lacks = conn.execute(
+            "SELECT coalesce(title, '') = '' OR coalesce(authors, '[]'::jsonb) = '[]'::jsonb OR year IS NULL "
+            "OR coalesce(venue, '') = '' OR coalesce(abstract, '') = '' AS lacks FROM papers WHERE id = %s",
+            (row["paper_id"],)).fetchone()["lacks"]
+    if not lacks:
+        return Header()
+    return pipeline.read_header(Path(blobs.path_for(row["sha256"])), retry=not last_attempt(),
+                                wait=GROBID_WAIT)
+
+
 def reuse_analysis(file_id: str, row: dict) -> dict | None:
-    """Copy the analysis of a byte-identical file to ``file_id``; None when there is none."""
+    """Copy the analysis of a byte-identical file to ``file_id``; None when there is none. An unreachable
+    GROBID (for the header) raises before anything is written, and the worker retries the job."""
+    with db.connection() as conn:
+        if _analysed_twin(conn, file_id, row["sha256"]) is None:
+            return None
+    header = _own_header(row)
     with db.connection() as conn:
         twin = _analysed_twin(conn, file_id, row["sha256"])
-        if twin is None:
+        if twin is None:  # deleted meanwhile
             return None
         prior = _follow().cited(conn, file_id)
         items = conn.execute("SELECT sqa_copy_file_analysis(%s, %s, %s) AS n",
@@ -199,6 +217,7 @@ def reuse_analysis(file_id: str, row: dict) -> dict | None:
             "WHERE id = %s AND (current_file_id IS NULL OR current_file_id = %s)",
             (file_id, Jsonb({"ingest": {**(twin["ingest"] or {}), "reused": True}}), row["paper_id"],
              file_id))
+        _fill_metadata(conn, row["paper_id"], header)
         _analysed(conn, row["paper_id"])
         if setting("LLM_VISION_MODEL"):
             enqueue("describe_figures", {"file_id": file_id}, conn=conn)
@@ -241,7 +260,7 @@ def ingest_file(payload: dict) -> dict:
                 file_id,
             ),
         )
-        _fill_metadata(conn, row["paper_id"], analysis)
+        _fill_metadata(conn, row["paper_id"], analysis.header)
         _analysed(conn, row["paper_id"])
         if setting("LLM_VISION_MODEL"):
             enqueue("describe_figures", {"file_id": file_id}, conn=conn)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from . import docling_extract, grobid
@@ -23,9 +24,20 @@ def run_grobid(pdf_path: Path, warnings: list[str], *, retry: bool = False,
     (``grobid: unreachable: …`` or ``grobid: failed: …``; the paper is then partial, ``ingest.gaps``).
     An unreachable GROBID is usually back soon: with ``retry`` that raises ``GrobidUnavailable`` (the job
     runs again later, ``ingest.handlers``); else it waits up to ``wait`` seconds for it and asks once more."""
+    return _ask(_tei, pdf_path, warnings, retry, wait)
+
+
+def read_header(pdf_path: Path, *, retry: bool = False, wait: float = 0.0) -> Header:
+    """Only what GROBID reads off the first page (title, authors, …), for a file whose analysis is copied
+    from a byte-identical one; empty when GROBID cannot say. Unreachable: as in ``run_grobid``."""
+    return _ask(_header, pdf_path, [], retry, wait) or Header()
+
+
+def _ask[T](read: Callable[[Path, str], T], pdf_path: Path, warnings: list[str], retry: bool,
+            wait: float) -> T | None:
     url = setting("GROBID_URL", "http://localhost:8070")
     try:
-        return _tei(pdf_path, url)
+        return read(pdf_path, url)
     except grobid.GrobidUnavailable as exc:
         if retry:
             raise
@@ -34,13 +46,17 @@ def run_grobid(pdf_path: Path, warnings: list[str], *, retry: bool = False,
     except Exception as exc:  # noqa: BLE001 - degrade to the text layer
         return _without_grobid(pdf_path, warnings, exc)
     try:
-        return _tei(pdf_path, url)
+        return read(pdf_path, url)
     except Exception as exc:  # noqa: BLE001 - degrade to the text layer
         return _without_grobid(pdf_path, warnings, exc)
 
 
 def _tei(pdf_path: Path, url: str) -> grobid.TeiResult:
     return grobid.parse_tei(grobid.process_fulltext(pdf_path, url))
+
+
+def _header(pdf_path: Path, url: str) -> Header:
+    return grobid.parse_header_tei(grobid.process_header(pdf_path, url))
 
 
 def _without_grobid(pdf_path: Path, warnings: list[str], exc: Exception) -> None:
