@@ -21,10 +21,14 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   `test_writing_an_edited_paper_entry_lands_in_sqa_refs_bib.py`,
   `test_writing_a_paper_key_changes_only_to_a_free_key.py`,
   `test_writing_paper_bibtex_follows_roles_for_every_paper.py`).
-  `GET|PUT|DELETE /projects/{id}/papers/{paper_id}/bibtex` and the tools `get_paper_bibtex`,
-  `set_paper_bibtex`, `reset_paper_bibtex` (one implementation). The entry in `sqa-refs.bib` is
+  `GET|PUT /projects/{id}/papers/{paper_id}/bibtex` and the tools `get_paper_bibtex`,
+  `set_paper_bibtex` (one implementation). The entry in `sqa-refs.bib` is
   `project_papers.entry` (`{type, fields, order}`; jsonb loses key order, so `order` keeps the
-  typed field order) or, without one, generated from `papers` metadata. Generated values are
+  typed field order), the source of truth: metadata never changes a stored entry, and there is no way
+  back to a generated one. A paper added without an entry gets its first one from `papers` metadata
+  (with the Crossref type, volume, pages …) as soon as title, authors and year are known and no
+  metadata lookup is pending (`refs._store_first_entries`); until then the file shows a generated,
+  not yet stored one. Generated values are
   escaped for LaTeX (`bibtex.latex_text`, guard
   `test_generated_bibtex_escapes_latex_special_characters.py`): metadata is plain text, so a title
   "Q&A" must not break pdflatex; `& % $ # _ ~ ^ \` are escaped outside inline math (`& % #` inside
@@ -35,8 +39,7 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
   spelling, protected capitals) must neither leak into nor be overwritten by another's. `PUT` takes
   exactly one entry (`bibtex.parse_one`: values as written minus the outer delimiter, whitespace
   collapsed; `422 invalid_bibtex` with `Line N:` for parser aborts, duplicate or unbalanced fields,
-  stray text, `@string`/`@preamble`); an entry equal to the generated one is stored as NULL so it
-  keeps following the metadata. `DELETE` sets NULL (this also drops an imported entry). Saving pins
+  stray text, `@string`/`@preamble`). Saving pins
   the key (a placeholder `anonpaper…` an editor kept is no longer re-derived). A new key must be
   free of every `project_bib_keys` row (reserved ones included) and every .bib entry
   (`409 key_taken`); a key some `\cite` uses (`latex.cite_key_spans`, comments masked) needs

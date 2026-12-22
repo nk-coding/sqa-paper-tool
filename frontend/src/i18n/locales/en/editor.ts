@@ -216,6 +216,7 @@ export default {
         copyPath: "Copy path",
         download: "Download",
         setMain: "Set as main file",
+        moveBib: "Move to Literature",
         rename: "Rename",
         fileName: "File name, e.g. chapter.tex",
         folderName: "Folder name",

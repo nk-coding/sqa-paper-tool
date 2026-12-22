@@ -168,8 +168,45 @@ export interface BibtexPreviewRow {
     title: string | null;
     identifier: string | null;
     match: BibtexMatch;
+    /** Not a paper (a website, software, whole proceedings): left out unless ticked. */
+    other?: boolean;
     paper_id?: string | null;
     has_pdf: boolean;
+}
+
+/** What a .bib's reader could not take as written: the entry is missing or lost a value. */
+export interface BibtexProblem {
+    code: "duplicate_field" | "duplicate_key" | "unreadable";
+    key: string | null;
+    line: number;
+    detail: string;
+}
+
+export interface BibtexPreview {
+    rows: BibtexPreviewRow[];
+    problems: BibtexProblem[];
+}
+
+/** *Move to Literature* of a .bib file; `asks`: sqa-refs has to be added where the file is loaded. */
+export interface BibMovePlan extends BibtexPreview {
+    path: string;
+    loads: { path: string; line: number; command: string; managed: boolean }[];
+    asks: boolean;
+}
+
+export interface BibMoveResult {
+    added: number;
+    created: number;
+    /** Keys taken out of the .bib. */
+    moved: string[];
+    /** Entries that stayed, and why (`collections.move.kept.*`). */
+    kept: { key: string; reason: string }[];
+    /** The .bib was left as it is. */
+    copied_only: boolean;
+    /** Files that were edited. */
+    changed: string[];
+    emptied: boolean;
+    problems: BibtexProblem[];
 }
 
 export interface ApiToken {

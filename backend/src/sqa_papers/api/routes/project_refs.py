@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ... import db
-from ...writing import paper_bib, refs
+from ...writing import bib_move, paper_bib, refs
 from ...writing.deps import EDITOR, VIEWER, access_errors
 from ...writing.project import Who
 
@@ -26,6 +26,25 @@ class BibAdd(BaseModel):
 class PaperBibtex(BaseModel):
     text: str = Field(max_length=64 * 1024)
     rename_citations: bool = False  # a cited key changes only together with its \cite keys
+
+
+class BibMove(BaseModel):
+    keys: list[str] | None = Field(default=None, max_length=20_000)  # default: every paper of the file
+    decisions: dict[str, str] = Field(default_factory=dict)  # key -> paper id | new | auto
+    add_to_bibliography: bool = False  # load sqa-refs where the .bib is loaded; else papers are copied
+
+
+@router.get("/bib/move/{file_id}")
+def bib_move_plan(file_id: UUID, who: Who = Depends(EDITOR)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return bib_move.plan(conn, who, str(file_id))
+
+
+@router.post("/bib/move/{file_id}")
+def bib_move_run(file_id: UUID, body: BibMove, who: Who = Depends(EDITOR)) -> dict:
+    with access_errors(), db.connection() as conn:
+        return bib_move.move(conn, who, str(file_id), keys=body.keys, decisions=body.decisions,
+                             add_to_bibliography=body.add_to_bibliography)
 
 
 @router.get("/bib")
@@ -58,9 +77,3 @@ def paper_bibtex(paper_id: UUID, who: Who = Depends(VIEWER)) -> dict:
 def save_paper_bibtex(paper_id: UUID, body: PaperBibtex, who: Who = Depends(EDITOR)) -> dict:
     with access_errors(), db.connection() as conn:
         return paper_bib.save(conn, who, str(paper_id), body.text, rename_citations=body.rename_citations)
-
-
-@router.delete("/papers/{paper_id}/bibtex")
-def reset_paper_bibtex(paper_id: UUID, who: Who = Depends(EDITOR)) -> dict:
-    with access_errors(), db.connection() as conn:
-        return paper_bib.reset(conn, who, str(paper_id))

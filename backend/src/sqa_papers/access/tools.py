@@ -792,7 +792,7 @@ def _paper_bib(conn, viewer: Viewer, paper: str, min_role: str = "viewer"):
 
 @tool("get_paper_bibtex", "projects:read",
       "BibTeX entry of a project paper exactly as in sqa-refs.bib (mode managed: editable; mode user: "
-      "defined in the user .bib `bib_path` at `line`), its key, whether it is overridden and cited.")
+      "defined in the user .bib `bib_path` at `line`), its key and whether it is cited.")
 def get_paper_bibtex(conn, viewer: Viewer, paper: str) -> Result:
     from ..writing import paper_bib
 
@@ -810,15 +810,6 @@ def set_paper_bibtex(conn, viewer: Viewer, paper: str, bibtex: str, rename_citat
     who, paper_id = _paper_bib(conn, viewer, paper, "editor")
     return _project_result(who, paper_bib.save(conn, who, paper_id, bibtex,
                                                rename_citations=bool(rename_citations)))
-
-
-@tool("reset_paper_bibtex", "projects:write",
-      "Drop a project paper's own BibTeX entry: it is generated from the paper's metadata again (same key).")
-def reset_paper_bibtex(conn, viewer: Viewer, paper: str) -> Result:
-    from ..writing import paper_bib
-
-    who, paper_id = _paper_bib(conn, viewer, paper, "editor")
-    return _project_result(who, paper_bib.reset(conn, who, paper_id))
 
 
 # The remaining project tools (files, literature, review, history, SyncTeX, settings) live in

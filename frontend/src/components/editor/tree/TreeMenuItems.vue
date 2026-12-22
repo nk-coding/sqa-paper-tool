@@ -6,7 +6,7 @@
  */
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
-import { Copy, Download, FilePlus, FolderPlus, Pencil, Shapes, Star, Trash2, Upload, Workflow } from "@lucide/vue";
+import { BookUp, Copy, Download, FilePlus, FolderPlus, Pencil, Shapes, Star, Trash2, Upload, Workflow } from "@lucide/vue";
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut } from "@/components/ui/context-menu";
 import { downloadFile } from "@/lib/download";
 import { copyText } from "@/lib/paper";
@@ -45,6 +45,7 @@ function download(): void {
         <ContextMenuItem @select="copyText(node.path)"><Copy />{{ t("editor.tree.copyPath") }}</ContextMenuItem>
         <ContextMenuItem v-if="isFile" @select="download"><Download />{{ t("editor.tree.download") }}</ContextMenuItem>
         <ContextMenuItem v-if="canSetMain" @select="session.updateProject({ main_path: file!.path })"><Star />{{ t("editor.tree.setMain") }}</ContextMenuItem>
+        <ContextMenuItem v-if="tree.movableBib(node)" data-tree-move-bib @select="tree.act('moveBib', node)"><BookUp />{{ t("editor.tree.moveBib") }}</ContextMenuItem>
         <template v-if="mutable">
             <ContextMenuSeparator />
             <ContextMenuItem @select="tree.act('rename', node)">

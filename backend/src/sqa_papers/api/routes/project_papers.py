@@ -221,10 +221,10 @@ async def bibtex_preview(request: Request, viewer: ProjectViewer = Depends(EDITO
     text = _text_of(await _bibtex_body(request))
     try:
         with db.connection() as conn:
-            rows = bibtex.preview(conn, viewer.project_id, text)
+            found = bibtex.preview(conn, viewer.project_id, text)
     except bibtex.BibtexError as exc:
         raise api_error(422, str(exc)) from exc
-    return {"rows": rows, "text": text}
+    return {**found, "text": text}
 
 
 def _import(project_id: str, body: dict, user_id: str | None, by_agent: bool) -> dict:

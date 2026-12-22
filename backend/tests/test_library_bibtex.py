@@ -78,3 +78,49 @@ def test_exported_bibtex_parses_back_to_the_same_fields():
     again = bibtex.parse_entries(bibtex.serialize([entry]))
     assert again[0].key == "k1" and again[0].fields["year"] == "2020"
     assert again[0].fields["title"] == "A {B} c"
+
+
+MESSY = r"""
+@article{who, author = {{World Health Organization}}, title = {{BERT} and {GPT}}, year = 2020, month = jan}
+@article{dup, title = {First}, author = {A B}, year = 2001}
+@article{dup, title = {Second}, author = {A B}, year = 2002}
+@article{twice, title = {T one}, author = {A B}, year = 2001, year = 2002}
+@article{broken, title = {No closing, author = {X}
+@inproceedings{child, title = {Kid}, author = {C D}, crossref = {conf}}
+@proceedings{conf, title = {Proc. of X}, year = 2021, publisher = {P}}
+@online{site, title = {A site}, url = {https://example.org}, date = {2024-02-01}}
+"""
+
+
+def test_protecting_braces_and_month_macros_survive_the_import():
+    who = bibtex.parse_entries(MESSY)[0]
+    assert who.fields["title"] == "{BERT} and {GPT}"
+    assert who.fields["author"] == "{World Health Organization}"
+    text = bibtex.serialize([who])
+    assert "author = {{World Health Organization}}" in text and "month = jan," in text
+    assert bibtex.entry_meta(who)["authors"] == [{"name": "World Health Organization"}]
+    assert bibtex.split_authors("{Food and Agriculture Org} and Doe, Jane") == [
+        {"name": "Food and Agriculture Org"}, {"name": "Jane Doe"}]
+
+
+def test_no_entry_disappears_without_a_named_problem():
+    entries, problems = bibtex.parse_file(MESSY)
+    assert [e.key for e in entries] == ["who", "dup", "twice", "child", "conf", "site"]
+    assert [(p["code"], p["key"]) for p in problems] == [
+        ("duplicate_key", "dup"), ("duplicate_field", "twice"), ("unreadable", "broken")]
+    by_key = {e.key: e.fields for e in entries}
+    assert by_key["dup"]["title"] == "First" and by_key["twice"]["year"] == "2001"  # as BibTeX does
+    assert by_key["twice"]["title"] == "T one"
+
+
+def test_an_entry_takes_what_its_crossref_parent_gives_it():
+    child = {e.key: e for e in bibtex.with_parents(bibtex.parse_entries(MESSY))}["child"]
+    assert child.fields == {"title": "Kid", "author": "C D", "booktitle": "Proc. of X", "year": "2021",
+                            "publisher": "P"}
+
+
+def test_websites_and_whole_proceedings_are_no_papers():
+    other = {e.key for e in bibtex.parse_entries(MESSY) if bibtex.is_other(e)}
+    assert other == {"conf", "site"}
+    with_doi = bibtex.BibEntry("d", "dataset", {"doi": "10.5281/zenodo.1", "title": "D"})
+    assert not bibtex.is_other(with_doi)

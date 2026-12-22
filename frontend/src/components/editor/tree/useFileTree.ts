@@ -125,6 +125,8 @@ export function useFileTree(session: EditorSession, actions: TreeActions, root: 
     const byPath = computed(() => treeIndex(nodes.value));
     const collapsed = ref<ReadonlySet<string>>(new Set());
     const deleting = ref<EditorFile | null>(null);
+    /** The .bib whose *Move to Literature* dialog is open. */
+    const movingBib = ref<EditorFile | null>(null);
 
     function setOpenPaths(paths: string[], open: boolean): void {
         const next = new Set(collapsed.value);
@@ -148,8 +150,8 @@ export function useFileTree(session: EditorSession, actions: TreeActions, root: 
     watchFocus(order, activePath, focus.focusPath);
     watchActive(activePath, reveal, focus);
 
-    const context = treeContext({ session, byPath, nodes, collapsed, setOpenPaths, activePath, focus, naming, drag, deleting, requestUpload });
-    return { context, nodes, rows, order, byPath, deleting, focus, naming, drag };
+    const context = treeContext({ session, byPath, nodes, collapsed, setOpenPaths, activePath, focus, naming, drag, deleting, movingBib, requestUpload });
+    return { context, nodes, rows, order, byPath, deleting, movingBib, focus, naming, drag };
 }
 
 /** The tab stop stays on a drawn row: a row that went away (deleted, or folded into its folder)
@@ -186,6 +188,7 @@ interface ContextParts {
     naming: ReturnType<typeof useTreeNaming>;
     drag: ReturnType<typeof useTreeDrop>;
     deleting: Ref<EditorFile | null>;
+    movingBib: Ref<EditorFile | null>;
     requestUpload(dir: string): void;
 }
 
@@ -194,6 +197,7 @@ interface ContextParts {
 function treeContext(p: ContextParts): FileTreeContext {
     const { session, focus, naming, drag } = p;
     const mutable = (node: TreeNode) => session.ctx.canEdit.value && !!node.file && !node.file.generated;
+    const movableBib = (node: TreeNode) => mutable(node) && !session.ctx.shareToken && !node.isFolder && node.path.toLowerCase().endsWith(".bib");
     const isOpen = (node: TreeNode) => node.isFolder && !p.collapsed.value.has(node.path);
     const setOpen = (node: TreeNode, open: boolean) => p.setOpenPaths([node.path], open);
     const openMenu = ref<string | null>(null);
@@ -207,6 +211,7 @@ function treeContext(p: ContextParts): FileTreeContext {
         newDrawio: (node) => naming.startCreate(node ? dropDirOf(node) : "", "drawio"),
         newFolder: (node) => naming.startCreate(node ? dropDirOf(node) : "", "folder"),
         upload: (node) => p.requestUpload(node ? dropDirOf(node) : ""),
+        moveBib: (node) => node && movableBib(node) && (p.movingBib.value = node.file),
         rename: (node) => node && mutable(node) && naming.startRename(node),
         delete: (node) => node && mutable(node) && (p.deleting.value = node.file),
     };
@@ -214,7 +219,7 @@ function treeContext(p: ContextParts): FileTreeContext {
         activePath: p.activePath, canEdit: session.ctx.canEdit, mainPath: session.ctx.mainPath,
         focusPath: focus.focusPath, renamingPath: naming.renamingPath, creating: naming.creating,
         dragging: drag.dragging, dropDir: drag.dropDir,
-        openMenu, setMenu, isOpen, setOpen, mutable,
+        openMenu, setMenu, isOpen, setOpen, mutable, movableBib,
         taken: (node) => {
             const parent = dirName(node.path);
             const group = parent ? p.byPath.value.get(parent)?.children ?? [] : p.nodes.value;

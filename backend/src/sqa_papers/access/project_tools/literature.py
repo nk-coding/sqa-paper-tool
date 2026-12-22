@@ -75,7 +75,8 @@ def upload_paper_pdf(conn, viewer: Viewer, content_base64: str, paper: str | Non
 @tool("import_bibtex", "register",
       "Import BibTeX entries into the project's literature: matched papers are linked (keeping the "
       "entry's key), new ones registered without PDF and confidential until you upload their PDF; "
-      "ambiguous entries are skipped. Counts.")
+      "ambiguous entries and those that are no paper (websites, software) are skipped. Counts, "
+      "`skipped_keys` and `problems` (entries that could not be read, duplicates).")
 def import_bibtex(conn, viewer: Viewer, text: str) -> Result:
     _row_, who = project(conn, viewer, "editor", manuscript=False)
     if len(str(text or "").encode("utf-8", "ignore")) > bibtex.MAX_BIBTEX_BYTES:
@@ -87,6 +88,25 @@ def import_bibtex(conn, viewer: Viewer, text: str) -> Result:
         raise AccessError(str(exc), "invalid", 422) from exc
     _regenerate(conn, who.project_id)
     return result(who, counts)
+
+
+@tool("move_bib_to_literature", "projects:write",
+      "Move the papers of a user .bib file into the literature (sqa-refs.bib) under the keys the text cites. "
+      "Without `confirm` nothing changes: you get the entries, problems and `asks` (whether sqa-refs must be "
+      "added to the documents in `loads`). With confirm=true the papers are imported; they leave the .bib "
+      "only if the documents load sqa-refs already or add_to_bibliography=true lets the tool add it. Ask "
+      "your user before that. `keys` limits the entries (default: every paper; websites etc. stay).")
+def move_bib_to_literature(conn, viewer: Viewer, path: str, confirm: bool = False,
+                           add_to_bibliography: bool = False, keys: list[str] | None = None) -> Result:
+    from ...writing import bib_move
+    from ...writing import project as wp
+
+    _row_, who = project(conn, viewer, "editor")
+    file_id = str(wp.text_file(conn, who.project_id, path=path)["id"])
+    if not confirm:
+        return result(who, bib_move.plan(conn, who, file_id))
+    return result(who, bib_move.move(conn, who, file_id, keys=keys,
+                                     add_to_bibliography=bool(add_to_bibliography)))
 
 
 @tool("set_paper_note", "register", "Set the project's note on one of its papers (replaces it; '' clears).")

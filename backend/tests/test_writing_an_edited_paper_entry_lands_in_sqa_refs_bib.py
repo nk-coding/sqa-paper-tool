@@ -1,15 +1,17 @@
 """Guard: a project paper's BibTeX entry can be edited. The edited entry is what sqa-refs.bib holds
 (and keeps holding when the file is regenerated after metadata changes), it belongs to this project
-only, reset brings back the generated entry, and broken input is refused with its line number."""
+only, a paper's first entry is written from its metadata once and then kept, and broken input is refused
+with its line number."""
 # ruff: noqa: F811  (fixtures are imported and used as arguments)
 
 import uuid
 
 import pytest
 from db_fixtures import clone_paper, ready_paper, temp_db  # noqa: F401
+from psycopg.types.json import Jsonb
 from writing_fakes import fakes, make_project  # noqa: F401
 
-from sqa_papers import bibtex, db
+from sqa_papers import bibtex, db, jobs
 from sqa_papers.access.common import AccessError
 from sqa_papers.auth import users
 from sqa_papers.writing import paper_bib, refs
@@ -35,6 +37,15 @@ def _project_with(paper: dict, *, clone: bool = False) -> tuple[str, Who]:
     return pid, Who(project_id=pid, role="owner", user_id=str(owner["id"]))
 
 
+def _known_paper() -> dict:
+    """A ready paper whose authors and year are known."""
+    paper = ready_paper(sentences=2)
+    with db.connection() as conn:
+        conn.execute("UPDATE papers SET authors = %s, year = 2020 WHERE id = %s",
+                     (Jsonb([{"name": "Ann Smith"}]), paper["id"]))
+    return paper
+
+
 def _bib(fakes, pid: str) -> str:
     with db.connection() as conn:
         return fakes.docs.read_text(conn, refs.P.file_by_path(conn, pid, refs.BIB_PATH)["id"])
@@ -45,10 +56,10 @@ def test_an_edited_entry_is_in_sqa_refs_bib_and_survives_regeneration(temp_db, f
     pid, who = _project_with(paper)
     with db.connection() as conn:
         before = paper_bib.get(conn, who, str(paper["id"]))
-        assert before["mode"] == "managed" and not before["overridden"]
+        assert before["mode"] == "managed"
         assert before["text"] in _bib(fakes, pid)  # exactly the block of the file
         saved = paper_bib.save(conn, who, str(paper["id"]), EDITED.format(key=before["key"]))
-    assert saved["overridden"] and saved["key"] == before["key"]
+    assert saved["key"] == before["key"]
     assert "title = {{Attention} Is All You Need}" in saved["text"]  # inner braces kept
     assert saved["text"] in _bib(fakes, pid) and "@inproceedings{" in _bib(fakes, pid)
     with db.connection() as conn:
@@ -57,23 +68,34 @@ def test_an_edited_entry_is_in_sqa_refs_bib_and_survives_regeneration(temp_db, f
     assert saved["text"] in _bib(fakes, pid) and "Something else" not in _bib(fakes, pid)
 
 
-def test_reset_brings_back_the_generated_entry(temp_db, fakes):
-    paper = ready_paper(sentences=2)
+def test_the_first_entry_is_stored_once_and_later_metadata_leaves_it_alone(temp_db, fakes):
+    paper = _known_paper()
     pid, who = _project_with(paper)
     with db.connection() as conn:
-        generated = paper_bib.get(conn, who, str(paper["id"]))
-        paper_bib.save(conn, who, str(paper["id"]), EDITED.format(key=generated["key"]))
-        reset = paper_bib.reset(conn, who, str(paper["id"]))
-    assert reset["text"] == generated["text"] and not reset["overridden"]
-    assert generated["text"] in _bib(fakes, pid) and "@inproceedings" not in _bib(fakes, pid)
+        first = paper_bib.get(conn, who, str(paper["id"]))["text"]
+        conn.execute("UPDATE papers SET title = 'Something else entirely' WHERE id = %s", (paper["id"],))
+        refs.regenerate(conn, pid)
+        assert paper_bib.get(conn, who, str(paper["id"]))["text"] == first
+    assert first in _bib(fakes, pid)
 
 
-def test_saving_the_generated_entry_unchanged_stores_nothing(temp_db, fakes):
-    paper = ready_paper(sentences=2)
+def test_the_first_entry_waits_for_the_lookup_and_has_its_details(temp_db, fakes):
+    paper = _known_paper()
     pid, who = _project_with(paper)
+    details = {"bib": {"type": "proceedings-article", "pages": "1-9", "publisher": "ACM"}}
     with db.connection() as conn:
-        generated = paper_bib.get(conn, who, str(paper["id"]))
-        assert not paper_bib.save(conn, who, str(paper["id"]), generated["text"])["overridden"]
+        conn.execute("UPDATE project_papers SET entry = NULL WHERE project_id = %s", (pid,))
+        job = jobs.enqueue("resolve_metadata", {"paper_id": str(paper["id"])}, conn=conn)
+        refs.regenerate(conn, pid)
+        stored = "SELECT entry FROM project_papers WHERE project_id = %s"
+        assert conn.execute(stored, (pid,)).fetchone()["entry"] is None  # provisional only
+        conn.execute("UPDATE papers SET venue = 'ICSE', metadata = %s WHERE id = %s",
+                     (Jsonb({"crossref": details}), paper["id"]))
+        conn.execute("UPDATE jobs SET status = 'done' WHERE id = %s", (job,))
+        refs.regenerate(conn, pid)
+        text = paper_bib.get(conn, who, str(paper["id"]))["text"]
+    assert text.startswith("@inproceedings{") and "booktitle = {ICSE}" in text
+    assert "pages = {1--9}" in text and "publisher = {ACM}" in text
 
 
 def test_another_project_holding_the_same_paper_keeps_its_entry(temp_db, fakes):

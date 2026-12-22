@@ -55,7 +55,10 @@ Editors add papers in three ways:
 - **Import BibTeX**: paste, choose or drop a `.bib` (on the side panel, PDFs and a `.bib` in one
   drop: the PDFs are added, the import opens with the `.bib`'s entries). The preview shows for each entry whether
   an existing paper is reused, a new one is registered, or the match is ambiguous, and
-  whether a PDF is there. Entries without a PDF appear as *missing PDF*.
+  whether a PDF is there. Entries that are no paper (websites, software, whole proceedings) are listed
+  but not ticked, and what could not be read as written (a key defined twice, a broken entry) is named
+  with its line. Entries without a PDF appear as *missing PDF*. The papers of a `.bib` that already is a
+  project file come over with [*Move to Literature*](./writing-references#move-a-bib-to-literature).
 
 **"This paper was already uploaded — use it?"** Papers are stored once for the whole
 house. Before a paper is added the tool checks (by DOI, arXiv id, title or the PDF's

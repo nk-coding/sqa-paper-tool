@@ -19,10 +19,10 @@ paper in the Literature list) shows the paper's entry exactly as `sqa-refs.bib` 
 copy button. Editors change it right there: type, fields, braces (`{{BERT}}` stays as written)
 and the key; *Save* checks that the text is exactly one entry and marks the line of a mistake
 ("Line 3: …"). The edited entry belongs to **this project only**: other projects holding the same
-paper keep theirs, and it stays when the paper's metadata changes later. *Reset to generated*
-drops it, so the entry is made from the metadata again (the key stays; an imported entry counts as
-edited and is dropped too). Viewers and guests only read the entry (of every paper, confidential ones
-included: an entry is metadata, not the paper).
+paper keep theirs. An imported entry is stored as you wrote it; a paper added by DOI, arXiv id or
+PDF gets a first entry from its metadata once title, authors and year are known. From then on the
+stored entry is what counts: later metadata changes never touch it. Viewers and guests only read the
+entry (of every paper, confidential ones included: an entry is metadata, not the paper).
 
 - **A new key** must be free: no other paper's key (including keys still reserved for papers that
   left the project) and no entry of any `.bib` file.
@@ -33,13 +33,34 @@ included: an entry is metadata, not the paper).
   it in place.
 
 Agents with a project token read the entry with `get_paper_bibtex` and, with `projects:write`,
-change it with `set_paper_bibtex` (`rename_citations` for a cited key) and `reset_paper_bibtex`
-([MCP](../agents/mcp)).
+change it with `set_paper_bibtex` (`rename_citations` for a cited key); `move_bib_to_literature`
+moves a file as below ([MCP](../agents/mcp)).
 
 **Your own .bib files** keep working: BibTeX sees every `.bib` file you cite. Their entries are
 matched to the project's papers by DOI, then arXiv id, then title (and year). Matched entries count for
 claims and verification like managed ones. If a key exists both in `sqa-refs.bib` and in your
-file, the managed one wins in the tool.
+file, the managed one wins in the tool. If you delete such a file, papers of the project that the text
+cites through it keep their key: their entries move to `sqa-refs.bib`.
+
+## Move a .bib to Literature
+
+Right-click your own `.bib` file in the file tree and choose *Move to Literature* (editors, not
+guests). The dialog lists the entries like the BibTeX import does: papers are ticked, websites,
+software and other entries that are no paper are not, and neither are entries that may be a paper you
+already have. Places the file's reader could not take as written (a key defined twice, a broken entry)
+are listed below with their line.
+
+The papers join Literature **under the keys your text already cites**, so no `\cite` changes. To take
+them out of your file, the document has to load `sqa-refs.bib`. If it does not yet, the dialog asks:
+
+- *Yes*: `sqa-refs` is added to the `\bibliography` command (or an `\addbibresource` line is added) and
+  the moved entries leave your file. A file that ends up empty is no longer loaded; it stays in the
+  project until you delete it.
+- *No*: the papers are only copied to Literature. Your file and the document stay as they are.
+
+An entry stays in your file, with the reason shown, when moving it would break a citation: its key is
+defined more than once or taken by another paper, another entry refers to it with `crossref`, or the same
+paper is already cited under a different key.
 
 ## Unresolved citations
 

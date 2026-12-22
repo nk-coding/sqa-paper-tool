@@ -1,8 +1,9 @@
 /**
- * A project paper's BibTeX entry (GET/PUT/DELETE `/projects/:id/papers/:paperId/bibtex`) and the
+ * A project paper's BibTeX entry (GET/PUT `/projects/:id/papers/:paperId/bibtex`) and the
  * pure helpers of its dialog: the key typed in the editor (a changed key that is cited needs
  * "rename citations too") and the line of a parse error ("Line 3: …" from the server).
  */
+import type { BibtexPreviewRow } from "@/types";
 
 export interface PaperBibtex {
     paper_id: string;
@@ -10,8 +11,6 @@ export interface PaperBibtex {
     mode: "managed" | "user";
     key: string;
     text: string;
-    /** This project stores its own entry (else generated from the paper's metadata). */
-    overridden: boolean;
     /** Some `\cite` of the manuscript uses the key. */
     cited: boolean;
     bib_path: string;
@@ -36,4 +35,9 @@ export function errorLine(detail: string): number | null {
 export function renamesCitedKey(entry: Pick<PaperBibtex, "key" | "cited"> | null, text: string): boolean {
     const key = entryKey(text);
     return !!entry?.cited && !!key && key !== entry.key;
+}
+
+/** The entries an import ticks at first: every paper, not what is ambiguous or no paper. */
+export function preselected(rows: BibtexPreviewRow[]): Set<string> {
+    return new Set(rows.filter((r) => !r.other && r.match !== "ambiguous").map((r) => r.key));
 }

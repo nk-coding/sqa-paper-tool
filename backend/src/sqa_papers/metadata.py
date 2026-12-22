@@ -93,7 +93,15 @@ def parse_crossref(message: dict[str, Any]) -> dict[str, Any]:
         "year": year,
         "venue": _clean(venues[0]) if venues else "",
         "doi": identifiers.normalize_doi(message.get("DOI") or "") or None,
+        "bib": _crossref_bib(message),
     }
+
+
+def _crossref_bib(message: dict[str, Any]) -> dict[str, str]:
+    """What only the paper's BibTeX entry needs (``bibtex._generated``)."""
+    bib = {"type": message.get("type"), "volume": message.get("volume"), "number": message.get("issue"),
+           "pages": message.get("page"), "publisher": message.get("publisher")}
+    return {k: _clean(str(v)) for k, v in bib.items() if v}
 
 
 # ── fetchers ────────────────────────────────────────────────────────────────────────

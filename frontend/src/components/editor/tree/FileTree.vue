@@ -7,13 +7,15 @@
  *
  * Create, rename (in place), upload (also a .zip, and desktop files dropped on a folder or the
  * empty area), move by drag, delete (confirmed); right-click on a row or the empty area opens
- * the context menu (TreeMenuItems).
+ * the context menu (TreeMenuItems). A .bib's papers move to Literature from there (MoveBibDialog).
  */
 import { computed, provide, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { FilePlus, FolderPlus, Shapes, Upload, Workflow } from "@lucide/vue";
 import { BarAction } from "@/components/layout/bar";
+import MoveBibDialog from "@/components/related/MoveBibDialog.vue";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { relatedApi } from "@/lib/relatedApi";
 import { useSession } from "../shell/inject";
 import PanelHeader from "../shell/PanelHeader.vue";
 import FileTreeNode from "./FileTreeNode.vue";
@@ -37,11 +39,13 @@ function requestUpload(dir: string): void {
     picker.value?.click();
 }
 
-const { context: tree, rows, order, byPath, deleting, focus } = useFileTree(session, actions, root, requestUpload);
+const { context: tree, rows, order, byPath, deleting, movingBib, focus } = useFileTree(session, actions, root, requestUpload);
 provide(fileTreeKey, tree);
 const { onKeydown } = useTreeKeys({ tree, rows, order, byPath, currentPath: focus.currentPath, focusRow: focus.focusRow });
 
 const canEdit = computed(() => session.ctx.canEdit.value);
+/** Members only (`movableBib`), so no share link goes along. */
+const literature = relatedApi(session.ctx.projectId, null);
 
 function onPicked(e: Event): void {
     const input = e.target as HTMLInputElement;
@@ -114,5 +118,6 @@ function onDragLeave(e: DragEvent): void {
         </ContextMenu>
         <input ref="picker" type="file" multiple class="hidden" @change="onPicked" />
         <TreeDeleteDialog v-model="deleting" @confirm="(f) => void actions.remove(f)" />
+        <MoveBibDialog :open="!!movingBib" :api="literature" :file-id="movingBib?.id ?? null" @update:open="(o) => !o && (movingBib = null)" />
     </div>
 </template>

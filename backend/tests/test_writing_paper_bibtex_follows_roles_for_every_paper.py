@@ -42,7 +42,6 @@ def test_guests_and_tokens_read_a_confidential_papers_entry(app, fakes):
         assert who.get(f"/api/projects/{pid}/papers/{public['id']}/bibtex").status_code == 200
     assert token.get(f"/api/projects/{pid}/papers/{secret['id']}/bibtex").status_code == 200
     assert _tool(token, "get_paper_bibtex", paper=secret["ref"]).status_code == 200
-    assert _tool(token, "reset_paper_bibtex", paper=secret["ref"]).status_code == 200
     assert guest.put(f"/api/projects/{pid}/papers/{public['id']}/bibtex",
                      json={"text": "@misc{x, title={A}}"}).status_code == 403
 
@@ -64,9 +63,7 @@ def test_tokens_edit_entries_with_the_write_scope_only(app, fakes):
     done = _tool(writer, "set_paper_bibtex", paper=public["ref"], bibtex=renamed, rename_citations=True)
     assert done.status_code == 200, done.text
     assert done.json()["key"] == "agentkey2024" and done.json()["renamed_in"] == ["main.tex"]
-    assert done.json()["overridden"] and done.json()["text"].startswith("@book{agentkey2024,")
-    back = _tool(writer, "reset_paper_bibtex", paper=public["ref"])
-    assert back.status_code == 200 and not back.json()["overridden"] and back.json()["key"] == "agentkey2024"
+    assert done.json()["text"].startswith("@book{agentkey2024,")
     bad = _tool(writer, "set_paper_bibtex", paper=public["ref"], bibtex="@book{k,\n title = {A}")
     assert bad.status_code == 422 and bad.json()["code"] == "invalid_bibtex"
     assert bad.json()["detail"].startswith("Line ")

@@ -36,8 +36,7 @@ test("a paper's BibTeX entry is edited in its dialog, a cited key renamed togeth
     await page.locator("[data-paper-bibtex-open]").click({ timeout: 60_000 });
     const dialog = page.locator("[data-paper-bibtex]");
     await expect(dialog.locator(".view-lines")).toContainText(key);
-    await expect(dialog.locator("[data-bibtex-state]")).toHaveText(/Generated/);
-    await shot(page, "1-dialog-generated");
+    await shot(page, "1-dialog");
 
     await setEntry(page, `@inproceedings{${key}\n  title = {A},\n}`);
     await dialog.locator("[data-bibtex-save]").click();
@@ -51,14 +50,10 @@ test("a paper's BibTeX entry is edited in its dialog, a cited key renamed togeth
     await dialog.locator("[data-bibtex-rename] button[role='checkbox']").click();
     await dialog.locator("[data-bibtex-save]").click();
     await expect(dialog.getByText("Citations renamed in intro.tex")).toBeVisible();
-    await expect(dialog.locator("[data-bibtex-state]")).toHaveText(/Edited in this project/);
     expect(await projectFileText(api, id, "intro.tex")).toBe("Attention \\cite{transformer2017} works.\n");
     expect(await projectFileText(api, id, "sqa-refs.bib")).toContain("title = {{Attention} Is All You Need}");
     await shot(page, "4-saved-edited");
 
-    await dialog.locator("[data-bibtex-reset]").click();
-    await expect(dialog.locator("[data-bibtex-state]")).toHaveText(/Generated/);
-    await expect(dialog.locator(".view-lines")).toContainText("transformer2017");
     await page.keyboard.press("Escape");
 
     // The row's "…" menu (no hover actions) offers the entry; choosing it opens the dialog.

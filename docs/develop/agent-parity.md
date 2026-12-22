@@ -133,11 +133,12 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Add by DOI, arXiv id or title | tool | register | `register_paper` | The project's own row from the public metadata lookup (ADR 3 §2); only identifiers leave the house. Starts confidential unless the agent uploads its PDF itself ([Ingest](./ingest#the-confidential-flag-at-the-start)). |
 | Literature | Upload a paper's PDF | tool | register | `upload_paper_pdf` | Rate-limited per user; a PDF starts confidential unless the project entered its DOI/arXiv id. |
 | Literature | Import BibTeX | tool | register | `import_bibtex` | Ambiguous entries are skipped (a person resolves them in the dialog). Newly held papers start confidential, as with `register_paper`. |
+| Literature | Move a .bib file's papers to Literature | tool | projects:write | `move_bib_to_literature` | Adding sqa-refs to the document needs add_to_bibliography, as the dialog asks a person. |
 | Literature | Add a cited work from its reference card and find the passages that back the citing sentence | tool | projects:read, projects:write | `find_cited_quotes`, `get_cited_quotes` | Adds the work by DOI, arXiv id or title when the project lacks it; passages come back as addresses (text through get_passage, so a confidential work only as capped excerpts); waits for a missing PDF. |
 | Literature | Note on a paper | tool | register | `set_paper_note` | Project text, not paper text. |
 | Literature | Mark a paper confidential | excluded | – | – | Decides whether agents get the PDF and full text, so only members set it. |
 | Literature | Remove a paper | tool | register | `remove_project_paper` | Its key stays reserved. |
-| Literature | Edit a paper's BibTeX entry | tool | projects:read, projects:write | `get_paper_bibtex`, `set_paper_bibtex`, `reset_paper_bibtex` | Same rules as the dialog (free keys, cited keys only with renaming). |
+| Literature | Edit a paper's BibTeX entry | tool | projects:read, projects:write | `get_paper_bibtex`, `set_paper_bibtex` | Same rules as the dialog (free keys, cited keys only with renaming). |
 | Literature | Read a paper in the reader (outline, figures, tables, passages) | tool | read | `get_paper_text`, `paper_overview`, `list_figures`, `list_tables`, `list_equations`, `list_references`, `get_figure`, `get_table`, `get_reference`, `get_passage`, `search_paper`, `find_statement` | Open papers whole (full text in reading order); confidential ones only in capped, budgeted excerpts. The reader routes are for members; a reference's project paper is in list_references / get_reference. |
 | Literature | Open a paper's PDF | tool | read | `get_paper_pdf` | Non-confidential papers only (decision 2026-12-11); a confidential paper never leaves whole. |
 | Literature | Search the literature / find evidence for a sentence | tool | read | `search_papers` | Hybrid search over the project's papers; excerpts of confidential ones are capped and budgeted. |
@@ -199,5 +200,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-102 → tool: 76, REST only: 6, git: 1, excluded: 19, in progress: 0
+103 → tool: 77, REST only: 6, git: 1, excluded: 19, in progress: 0
 <!-- parity:end -->

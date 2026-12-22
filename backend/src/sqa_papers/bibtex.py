@@ -35,6 +35,7 @@ class BibtexError(ValueError):
     def __init__(self, message: str, line: int | None = None) -> None:
         super().__init__(f"Line {line}: {message}" if line else message)
         self.line = line
+        self.reason = message
 
 
 KEY_RE = re.compile(r"^[A-Za-z0-9_:./+\-]{1,100}$")  # a citation key BibTeX and \cite accept
@@ -45,24 +46,133 @@ MAX_ENTRY_BYTES = 64 * 1024
 # ── parsing (pure) ──────────────────────────────────────────────────────────────────
 
 
-def _strip_value(value: Any) -> str:
+def _one_group(s: str) -> bool:
+    """Whether the braces around ``s`` belong to each other (``{BERT} and {GPT}`` is not one group)."""
+    if len(s) < 2 or s[0] != "{" or s[-1] != "}":
+        return False
+    depth = 0
+    for i, ch in enumerate(s):
+        depth += (ch == "{") - (ch == "}")
+        if depth == 0:
+            return i == len(s) - 1
+    return False
+
+
+def _value(value: Any, *, enclosed: bool = False) -> str:
+    """A field's value as written, whitespace collapsed; ``enclosed``: its own delimiters are still there."""
     s = str(value or "").strip()
-    while len(s) >= 2 and ((s[0] == "{" and s[-1] == "}") or (s[0] == '"' and s[-1] == '"')):
-        s = s[1:-1].strip()
+    if enclosed and (_one_group(s) or (len(s) >= 2 and s[0] == s[-1] == '"')):
+        s = s[1:-1]
     return " ".join(s.split())
 
 
-def parse_entries(text: str) -> list[BibEntry]:
-    """Entries of a BibTeX string (bibtexparser v2); field names lower-cased, values unwrapped."""
+def _plain(value: str | None) -> str:
+    """An identifier-like value (doi, url, eprint) without protecting braces."""
+    s = (value or "").strip()
+    while _one_group(s):
+        s = s[1:-1].strip()
+    return s
+
+
+def _entry(entry, *, enclosed: bool = False) -> BibEntry:
+    fields: dict[str, str] = {}
+    for f in entry.fields:  # of a field given twice BibTeX uses the first
+        fields.setdefault(f.key.lower(), _value(f.value, enclosed=enclosed))
+    return BibEntry(key=entry.key, type=entry.entry_type.lower(), fields=fields)
+
+
+def parse_file(text: str) -> tuple[list[BibEntry], list[dict[str, Any]]]:
+    """``(entries, problems)`` of a BibTeX file. Values stay as written minus their delimiters, so
+    protecting braces survive. Nothing is dropped silently: ``problems`` holds ``{code, key, line,
+    detail}`` for a ``duplicate_field`` (the entry is kept with the first value, as BibTeX does), a
+    ``duplicate_key`` (the first entry counts) and an entry that cannot be read (``unreadable``)."""
     import bibtexparser
+    from bibtexparser import model
 
     if len(text.encode("utf-8", "ignore")) > MAX_BIBTEX_BYTES:
         raise BibtexError("BibTeX file too large")
     library = bibtexparser.parse_string(text)
+    found = [(e.start_line, _entry(e)) for e in library.entries]
+    keys = {e.key for _, e in found}
+    problems = []
+    for block in sorted(library.failed_blocks, key=lambda b: b.start_line or 0):
+        inner = getattr(block, "ignore_error_block", None)
+        problem = {"code": "unreadable", "key": getattr(inner, "key", None),
+                   "line": (block.start_line or 0) + 1, "detail": ""}
+        if isinstance(block, model.DuplicateFieldKeyBlock):
+            problem.update(code="duplicate_field", detail=", ".join(sorted(block.duplicate_keys)))
+            if inner.key in keys:
+                problem.update(code="duplicate_key", detail="")
+            else:
+                keys.add(inner.key)
+                found.append((block.start_line or 0, _entry(inner, enclosed=True)))
+        elif isinstance(block, model.DuplicateBlockKeyBlock):
+            problem.update(code="duplicate_key", key=block.key)
+        else:
+            head = re.match(r"\s*@\s*\w+\s*[{(]\s*([^,\s{}()]+)", str(block.raw or ""))
+            failure = _failure(text, block)
+            problem.update(key=head.group(1) if head else None, line=failure.line, detail=failure.reason)
+        problems.append(problem)
+    return [e for _, e in sorted(found, key=lambda item: item[0])], problems
+
+
+def parse_entries(text: str) -> list[BibEntry]:
+    """The readable entries of a BibTeX string (:func:`parse_file` also names the problems)."""
+    return parse_file(text)[0]
+
+
+# Entry types that name no paper: they stay in the user's .bib unless someone picks them.
+_OTHER_TYPES = frozenset(("online", "www", "electronic", "webpage", "software", "dataset", "proceedings",
+                          "mvproceedings", "manual"))
+
+
+def is_other(entry: BibEntry) -> bool:
+    """Whether the entry is no paper: a website, software, whole proceedings, or a ``@misc`` that only
+    names a link. A DOI or arXiv id makes everything but proceedings a paper."""
+    if entry.type in ("proceedings", "mvproceedings"):
+        return True
+    if identifier_for(entry.fields):
+        return False
+    linked = entry.type == "misc" and any(entry.fields.get(n) for n in ("url", "howpublished"))
+    return entry.type in _OTHER_TYPES or linked
+
+
+def with_parents(entries: list[BibEntry]) -> list[BibEntry]:
+    """``entries`` with what they inherit through ``crossref`` written into them (a proceedings' title is
+    the ``booktitle``), so each one stands alone in ``sqa-refs.bib``, whatever file its parent is in."""
+    by_key = {e.key.lower(): e for e in entries}
     out = []
-    for entry in library.entries:
-        fields = {f.key.lower(): _strip_value(f.value) for f in entry.fields}
-        out.append(BibEntry(key=entry.key, type=entry.entry_type.lower(), fields=fields))
+    for e in entries:
+        parent = by_key.get(e.fields.get("crossref", "").lower())
+        if parent is None or parent is e:
+            out.append(e)
+            continue
+        inherited = {("booktitle" if k == "title" else k): v for k, v in parent.fields.items()
+                     if k not in ("crossref", "key") and not (k == "title" and "booktitle" in parent.fields)}
+        own = {k: v for k, v in e.fields.items() if k != "crossref"}
+        out.append(BibEntry(e.key, e.type, {**own, **{k: v for k, v in inherited.items() if k not in own}}))
+    return out
+
+
+def entry_spans(text: str) -> dict[str, tuple[int, int]]:
+    """Key → ``(start, end)`` of each readable entry in ``text``, the blank lines after it included."""
+    import bibtexparser
+    from bibtexparser import model
+
+    library = bibtexparser.parse_string(text)
+    starts = [0, *(m.end() for m in re.finditer("\n", text))]
+    out: dict[str, tuple[int, int]] = {}
+    twice = [b.ignore_error_block for b in library.failed_blocks
+             if isinstance(b, model.DuplicateFieldKeyBlock)]
+    for entry in [*library.entries, *twice]:
+        raw = str(entry.raw).strip()
+        start = text.find(raw, starts[min(entry.start_line or 0, len(starts) - 1)])
+        if start < 0:
+            continue
+        end = start + len(raw)
+        while end < len(text) and text[end] in " \t\r\n":
+            end += 1
+        out.setdefault(entry.key, (start, end))
     return out
 
 
@@ -164,6 +274,7 @@ def clean_latex(text: str) -> str:
 
 def identifier_for(fields: dict[str, str]) -> Identifier | None:
     """DOI or arXiv id named by an entry (doi, eprint, journal "arXiv:…"/"CoRR abs/…", url)."""
+    fields = {k: _plain(v) for k, v in fields.items()}
     if fields.get("doi"):
         ident = identifiers.parse(fields["doi"]) or identifiers.parse("doi:" + fields["doi"])
         if ident:
@@ -182,14 +293,29 @@ def identifier_for(fields: dict[str, str]) -> Identifier | None:
     return None
 
 
+def _name_parts(value: str) -> list[str]:
+    """The names of an author field: split at ``and`` outside braces, so ``{Food and Agriculture}`` is one."""
+    parts, depth, start = [], 0, 0
+    for m in re.finditer(r"[{}]|\s(?:and)(?=\s)", value, re.IGNORECASE):
+        if m.group(0) == "{":
+            depth += 1
+        elif m.group(0) == "}":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            parts.append(value[start:m.start()])
+            start = m.end()
+    return [*parts, value[start:]]
+
+
 def split_authors(value: str) -> list[dict[str, str]]:
-    """``Last, First and First Last`` → ``[{"name": "First Last"}, …]``."""
+    """``Last, First and First Last`` → ``[{"name": "First Last"}, …]``; a braced name stays whole."""
     out = []
-    for part in re.split(r"\s+and\s+", clean_latex(value or "")):
-        part = part.strip()
+    for raw in _name_parts(" ".join((value or "").split())):
+        whole = _one_group(raw.strip())
+        part = clean_latex(raw)
         if not part or part.lower() == "others":
             continue
-        if "," in part:
+        if "," in part and not whole:
             last, first = part.split(",", 1)
             part = f"{first.strip()} {last.strip()}".strip()
         out.append({"name": part})
@@ -199,12 +325,13 @@ def split_authors(value: str) -> list[dict[str, str]]:
 def entry_meta(entry: BibEntry) -> dict[str, Any]:
     """Paper fields (title, authors, year, venue) from an entry."""
     f = entry.fields
-    year = re.search(r"\d{4}", f.get("year", ""))
+    year = re.search(r"\d{4}", f.get("year") or f.get("date") or "")  # biblatex writes ``date``
     return {
         "title": clean_latex(f.get("title", "")),
         "authors": split_authors(f.get("author", "")),
         "year": int(year.group(0)) if year else None,
-        "venue": clean_latex(f.get("journal") or f.get("booktitle") or f.get("publisher") or ""),
+        "venue": clean_latex(f.get("journal") or f.get("journaltitle") or f.get("booktitle")
+                             or f.get("publisher") or ""),
     }
 
 
@@ -228,6 +355,14 @@ def _ascii(text: str) -> str:
 
 _KEY_JUNK = re.compile(r"[\s{}(),=\"#%\\]+")
 _NAME_JUNK = re.compile(r"[^A-Za-z0-9_\-]+")
+
+
+def safe_key(key: str) -> bool:
+    """Whether ``serialize`` writes ``key`` unchanged."""
+    return bool(key) and not _KEY_JUNK.search(key)
+
+
+_MONTHS = frozenset("jan feb mar apr may jun jul aug sep oct nov dec".split())
 
 
 def balanced(value: str) -> str:
@@ -254,32 +389,55 @@ def serialize(entries: list[BibEntry]) -> str:
         lines = [f"@{_NAME_JUNK.sub('', e.type) or 'misc'}{{{_KEY_JUNK.sub('', e.key)},"]
         for name, value in e.fields.items():
             name = _NAME_JUNK.sub("", str(name))
-            if value and name:
+            if name == "month" and str(value).lower() in _MONTHS:
+                lines.append(f"  month = {str(value).lower()},")  # the style's macro, not the word "jan"
+            elif value and name:
                 lines.append(f"  {name} = {{{balanced(value)}}},")
         lines.append("}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
+def stored_form(entry: BibEntry) -> dict[str, Any]:
+    """An entry as ``project_papers.entry`` holds it (jsonb loses key order, ``order`` keeps it)."""
+    return {"type": entry.type, "fields": entry.fields, "order": list(entry.fields)}
+
+
 # ── preview / import into a project (database) ─────────────────────────────────────
 
 
-def _reusable_alias(conn, project_id: str, alias: str | None) -> dict | None:
-    """The project's own paper behind ``alias``; never another project's row (ADR 3 §2)."""
-    if not alias:
+def _own_paper(conn, project_id: str, ident: Identifier | None, meta: dict[str, Any]) -> dict | None:
+    """The project's own paper with the entry's identifier, else one with its title that may be the same
+    work; never another project's row (ADR 3 §2)."""
+    ids = papers.candidate_ids(conn, ident.ref, project_id) if ident else []
+    if ids:
+        return papers.get(conn, ids[0])
+    if not identifiers.title_alias(meta["title"]):
         return None
-    ids = papers.candidate_ids(conn, alias, project_id)
-    return papers.get(conn, ids[0]) if ids else None
+    for paper_id in papers.candidate_ids(conn, meta["title"], project_id):
+        paper = papers.get(conn, paper_id)
+        if paper and not _another_work(ident, meta["year"], paper):
+            return paper
+    return None
 
 
-def _match(conn, project_id: str, entry: BibEntry) -> dict[str, Any]:
+def _another_work(ident: Identifier | None, year: int | None, paper: dict) -> bool:
+    """Whether a paper with the entry's title is another work: another year, or another DOI or arXiv id."""
+    if year and paper["year"] and int(paper["year"]) != year:
+        return True
+    column = {"doi": "doi", "arxiv": "arxiv_id"}.get(ident.kind) if ident else None
+    known = identifiers.parse(paper[column]) if column and paper[column] else None
+    return bool(known and known.kind == ident.kind and known.value.lower() != ident.value.lower())
+
+
+def match(conn, project_id: str, entry: BibEntry) -> dict[str, Any]:
     ident = identifier_for(entry.fields)
     meta = entry_meta(entry)
     row: dict[str, Any] = {"key": entry.key, "type": entry.type, "title": meta["title"],
                            "year": meta["year"], "identifier": ident.ref if ident else None,
-                           "paper_id": None, "has_pdf": False, "in_project": False, "candidates": []}
-    paper = _reusable_alias(conn, project_id, ident.ref if ident else None) or _reusable_alias(
-        conn, project_id, identifiers.title_alias(meta["title"]) if meta["title"] else None)
+                           "paper_id": None, "has_pdf": False, "in_project": False, "candidates": [],
+                           "other": is_other(entry)}
+    paper = _own_paper(conn, project_id, ident, meta)
     if paper:
         row.update(match="existing", paper_id=str(paper["id"]), has_pdf=bool(paper["current_file_id"]),
                    state=paper["state"],
@@ -305,40 +463,62 @@ def _title_candidates(conn, project_id: str, title: str) -> list[dict]:
     ).fetchall()
 
 
-def preview(conn, project_id: str, text: str) -> list[dict[str, Any]]:
-    """One row per entry: ``match`` is ``existing`` | ``new`` | ``ambiguous``."""
-    return [_match(conn, project_id, e) for e in parse_entries(text)]
+def preview(conn, project_id: str, text: str) -> dict[str, list[dict[str, Any]]]:
+    """``{rows, problems}``: one row per readable entry (``match``: ``existing`` | ``new`` |
+    ``ambiguous``; ``other``: not a paper, see :func:`is_other`) and :func:`parse_file`'s problems."""
+    entries, problems = parse_file(text)
+    return {"rows": [match(conn, project_id, e) for e in entries], "problems": problems}
+
+
+def _choice(conn, project_id: str, row: dict, decision: str | None) -> str | None:
+    """The paper id or ``new`` to import an entry as; None leaves it out."""
+    if decision is None and row["other"]:
+        return None
+    if decision in (None, "auto"):
+        auto = {"existing": row["paper_id"], "new": "new"}
+        return auto.get(row["match"], "new" if decision == "auto" else None)
+    if decision == "skip" or decision != "new" and not _linkable(conn, project_id, decision):
+        return None
+    return decision
+
+
+def import_entry(conn, project_id: str, entry: BibEntry, decision: str | None, *, user_id: str | None,
+                 by_agent: bool = False) -> tuple[str, bool] | None:
+    """Hold the entry's paper in the project with its key and entry: ``(paper id, newly registered)``,
+    or None when it is left out (``decision`` as in :func:`commit`)."""
+    row = match(conn, project_id, entry)
+    choice, created = _choice(conn, project_id, row, decision), False
+    if not choice:
+        return None
+    if choice == "new":
+        choice, created = _paper_for_entry(conn, project_id, entry, row, user_id)
+    project_papers.link(conn, project_id, choice, user_id=user_id, source="bibtex", by_agent=by_agent,
+                        bibtex_key=entry.key, entry=stored_form(entry))
+    return str(choice), created
 
 
 def commit(conn, project_id: str, text: str, *, user_id: str | None,
-           decisions: dict[str, str] | None = None, by_agent: bool = False) -> dict[str, int]:
+           decisions: dict[str, str] | None = None, by_agent: bool = False) -> dict[str, Any]:
     """Import entries into a project (``project_papers`` source ``bibtex`` with key and entry).
 
     ``decisions`` maps an entry key to a paper id, ``"new"``, ``"skip"`` or ``"auto"`` (existing
-    paper if matched, else new); ambiguous entries without a decision are skipped. New papers
-    are registered and show as missing PDF in the project; newly held ones an agent token imports
-    (``by_agent``) start confidential (``project_papers.link``).
+    paper if matched, else new); without a decision ambiguous entries and those that are no paper are
+    skipped. New papers are registered and show as missing PDF in the project; newly held ones an agent
+    token imports (``by_agent``) start confidential (``project_papers.link``). Counts, the
+    ``skipped_keys`` and the file's ``problems``.
     """
-    decisions = decisions or {}
-    counts = {"added": 0, "created": 0, "skipped": 0}
-    for entry in parse_entries(text):
-        row = _match(conn, project_id, entry)
-        choice = decisions.get(entry.key)
-        if choice is None or choice == "auto":
-            auto = {"existing": row["paper_id"], "new": "new"}
-            choice = auto.get(row["match"], "new" if choice == "auto" else None)
-        if choice not in (None, "skip", "new") and not _linkable(conn, project_id, choice):
-            choice = None
-        if not choice or choice == "skip":
-            counts["skipped"] += 1
+    entries, problems = parse_file(text)
+    out: dict[str, Any] = {"added": 0, "created": 0, "skipped": 0, "skipped_keys": [], "problems": problems}
+    for entry in with_parents(entries):
+        done = import_entry(conn, project_id, entry, (decisions or {}).get(entry.key), user_id=user_id,
+                            by_agent=by_agent)
+        if done is None:
+            out["skipped"] += 1
+            out["skipped_keys"].append(entry.key)
             continue
-        if choice == "new":
-            choice, created = _paper_for_entry(conn, project_id, entry, row, user_id)
-            counts["created"] += int(created)
-        project_papers.link(conn, project_id, choice, user_id=user_id, source="bibtex", by_agent=by_agent,
-                            bibtex_key=entry.key, entry={"type": entry.type, "fields": entry.fields})
-        counts["added"] += 1
-    return counts
+        out["added"] += 1
+        out["created"] += int(done[1])
+    return out
 
 
 def _linkable(conn, project_id: str, paper_id: str) -> bool:
@@ -352,17 +532,15 @@ def _linkable(conn, project_id: str, paper_id: str) -> bool:
 
 def _paper_for_entry(conn, project_id: str, entry: BibEntry, row: dict,
                      user_id: str | None) -> tuple[str, bool]:
-    meta = entry_meta(entry)
-    if row["identifier"]:
-        paper, created = project_papers.store_paper(conn, project_id, row["identifier"], user_id=user_id,
-                                                    title=meta["title"])
-    else:
-        paper = papers.create(conn, project_id=project_id, ident=None, title=meta["title"], user_id=user_id)
-        created = True
+    """The paper :func:`match` found by the entry's identifier or, as it found none, a new one."""
+    meta, ident = entry_meta(entry), identifier_for(entry.fields)
+    if ident and row["paper_id"]:
+        return row["paper_id"], False
+    paper = papers.create(conn, project_id=project_id, ident=ident, title=meta["title"], user_id=user_id)
     fill = {k: v for k, v in meta.items() if v and not paper.get(k)}
-    if fill and created:
+    if fill:
         papers.update(conn, paper["id"], fill)
-    return str(paper["id"]), created
+    return str(paper["id"]), True
 
 
 # Generated values: metadata (Crossref, arXiv, GROBID, typed titles) is plain text that may carry LaTeX
@@ -403,17 +581,28 @@ def latex_text(value: str) -> str:
     return "".join(out)
 
 
+_CROSSREF_TYPES = {"journal-article": "article", "proceedings-article": "inproceedings",
+                   "book-chapter": "incollection", "book": "book", "monograph": "book"}
+
+
 def _generated(m: dict, taken: set[str]) -> BibEntry:
     """The entry made from metadata; text fields escaped for LaTeX, ``doi``/``eprint`` as they are
     (styles hand them to ``\\url``/``\\doi``, which take them verbatim)."""
     key = m["bibtex_key"] or make_key(m["authors"] or [], m["year"], m["title"] or "", taken)
+    bib = m.get("bib") or {}  # the lookup's type, volume, number, pages, publisher
+    kind = _CROSSREF_TYPES.get(bib.get("type", ""), "article" if m["venue"] else "misc")
+    inside = kind in ("inproceedings", "incollection")
     fields = {
         "author": " and ".join(latex_text(a.get("name", "")) for a in m["authors"] or []),
         "title": latex_text(m["title"] or ""),
-        "journal": latex_text(m["venue"] or ""),
+        ("booktitle" if inside else "journal"): latex_text(m["venue"] or ""),
+        "volume": latex_text(bib.get("volume", "")),
+        "number": latex_text(bib.get("number", "")),
+        "pages": re.sub(r"(?<=\w)-(?=\w)", "--", latex_text(bib.get("pages", ""))),
+        "publisher": latex_text(bib.get("publisher", "")) if kind != "article" else "",
         "year": str(m["year"] or ""),
         "doi": m["doi"] or "",
     }
     if m["arxiv_id"]:
         fields.update(eprint=m["arxiv_id"], archiveprefix="arXiv")
-    return BibEntry(key, "article" if m["venue"] else "misc", {k: v for k, v in fields.items() if v})
+    return BibEntry(key, kind, {k: v for k, v in fields.items() if v})

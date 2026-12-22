@@ -216,6 +216,7 @@ export default {
         copyPath: "Pfad kopieren",
         download: "Herunterladen",
         setMain: "Als Hauptdatei festlegen",
+        moveBib: "In die Literatur verschieben",
         rename: "Umbenennen",
         fileName: "Dateiname, z. B. kapitel.tex",
         folderName: "Ordnername",

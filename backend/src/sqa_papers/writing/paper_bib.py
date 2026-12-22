@@ -1,10 +1,10 @@
 """One project paper's BibTeX entry (the paper's "BibTeX" dialog, REST and the agent tools).
 
 - The entry shown is exactly the paper's block in ``sqa-refs.bib``: the project's stored entry
-  (``project_papers.entry``: imported or edited here) or, without one, generated from the paper's
-  metadata. Saving stores type + fields on ``project_papers`` (this project only; other projects
-  holding the same paper keep theirs); an entry equal to the generated one is not stored, so it
-  keeps following the metadata. Reset drops the stored entry.
+  (``project_papers.entry``: imported, edited here, or written once from the metadata,
+  :func:`.refs._store_first_entries`), the only truth about it. Saving stores type + fields on
+  ``project_papers`` (this project only; other projects holding the same paper keep theirs). There is
+  no way back to a generated entry: later metadata never changes what the project holds.
 - The entry's key is the paper's managed key. Changing it is allowed only to a free key (no other
   ``project_bib_keys`` row, no entry of any .bib file); a key some ``\\cite`` uses changes only with
   ``rename_citations``, which rewrites those keys in every .tex file (one checked edit per file
@@ -17,8 +17,6 @@
 """
 
 from __future__ import annotations
-
-from psycopg.types.json import Jsonb
 
 from .. import bibtex
 from ..access.common import AccessError, jsonable
@@ -47,9 +45,8 @@ def _row_and_key(conn, project_id: str, paper_id: str) -> tuple[dict, str]:
 
 def _managed_view(conn, project_id: str, paper_id: str) -> dict:
     row, key = _row_and_key(conn, project_id, paper_id)
-    stored = bool((row.get("entry") or {}).get("fields"))
     return {"paper_id": str(paper_id), "mode": "managed", "key": key,
-            "text": bibtex.serialize([refs.entry_of(row, key)]), "overridden": stored,
+            "text": bibtex.serialize([refs.entry_of(row, key)]),
             "cited": key in refs.cited_keys(conn, project_id), "bib_path": refs.BIB_PATH, "line": None}
 
 
@@ -57,13 +54,13 @@ def _user_view(conn, project_id: str, paper_id: str, user: dict) -> dict:
     row = P.file_by_path(conn, project_id, user["bib_path"]) if user["bib_path"] else None
     found = bibtex.locate(P.read_text(conn, row["id"]), user["key"]) if row else None
     return {"paper_id": str(paper_id), "mode": "user", "key": user["key"],
-            "text": (found[0] + "\n") if found else "", "overridden": False,
+            "text": (found[0] + "\n") if found else "",
             "cited": user["key"] in refs.cited_keys(conn, project_id), "bib_path": user["bib_path"],
             "line": found[1] if found else None}
 
 
 def get(conn, who: Who, paper_id: str) -> dict:
-    """The paper's entry as ``{mode: managed|user, key, text, overridden, cited, bib_path, line}``."""
+    """The paper's entry as ``{mode: managed|user, key, text, cited, bib_path, line}``."""
     _require_visible(conn, who, paper_id)
     refs._lock(conn, who.project_id)
     refs.sync_user_bibs(conn, who.project_id)
@@ -103,38 +100,21 @@ def _parse(text: str) -> bibtex.BibEntry:
         raise AccessError(str(exc), "invalid_bibtex", 422) from exc
 
 
-def _store(conn, project_id: str, paper_id: str, entry: bibtex.BibEntry | None) -> None:
-    stored = {"type": entry.type, "fields": entry.fields, "order": list(entry.fields)} if entry else None
-    value = Jsonb(stored) if stored else None
-    conn.execute("UPDATE project_papers SET entry = %s WHERE project_id = %s AND paper_id = %s",
-                 (value, str(project_id), str(paper_id)))
-
-
 def save(conn, who: Who, paper_id: str, text: str, *, rename_citations: bool = False) -> dict:
     """Store the edited entry (exactly one, see :func:`bibtex.parse_one`); a new key per the module rules.
     Returns the new view plus ``renamed_in`` (paths whose ``\\cite`` keys were rewritten)."""
     _writable(conn, who, paper_id)
     entry = _parse(text)
-    row, key = _row_and_key(conn, who.project_id, paper_id)
+    _row, key = _row_and_key(conn, who.project_id, paper_id)
     renamed: list[str] = []
     if entry.key != key:
         renamed = change_key(conn, who, key, entry.key, rename_citations=rename_citations)
     else:  # an editor saw and kept it: no longer re-derived like a placeholder
         conn.execute("UPDATE project_bib_keys SET pinned = true WHERE project_id = %s AND key = %s",
                      (str(who.project_id), key))
-    generated = refs.generated_entry(row, entry.key)
-    same = (generated.type, generated.fields) == (entry.type, entry.fields)
-    _store(conn, who.project_id, paper_id, None if same else entry)
+    refs.store_entry(conn, who.project_id, paper_id, entry)
     refs.regenerate(conn, who.project_id)
     return jsonable({**_managed_view(conn, who.project_id, paper_id), "renamed_in": renamed})
-
-
-def reset(conn, who: Who, paper_id: str) -> dict:
-    """Drop the project's stored entry: the paper's entry is generated from its metadata again (same key)."""
-    _writable(conn, who, paper_id)
-    _store(conn, who.project_id, paper_id, None)
-    refs.regenerate(conn, who.project_id)
-    return jsonable(_managed_view(conn, who.project_id, paper_id))
 
 
 def _key_taken(conn, project_id: str, key: str) -> bool:

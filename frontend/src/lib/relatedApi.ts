@@ -10,7 +10,7 @@ import type { PaperBibtex } from "@/components/related/bibtexEntry";
 import type { PaperCitations } from "@/lib/paperCitations";
 import type { QuoteSearch, StartedSearch } from "@/lib/citedQuotes";
 import type {
-    AddedPaper, BibtexPreviewRow, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState, TextBlock,
+    AddedPaper, BibMovePlan, BibMoveResult, BibtexPreview, BibtexProblem, Item, PaperLookup, PaperState, ProjectPaper, RelatedHit, RelatedState, TextBlock,
 } from "@/types";
 
 const enc = encodeURIComponent;
@@ -26,9 +26,9 @@ export function relatedState(state: PaperState): RelatedState {
 /**
  * What POST …/papers/bibtex/import answers (`bibtex.commit`): `added` = entries linked to the
  * project, `created` = those of them that needed a new store paper (a subset, not more entries),
- * `skipped` = entries left out.
+ * `skipped` = entries left out, `problems` = what the file's reader could not take as written.
  */
-export type BibtexImportCounts = { added: number; created: number; skipped: number };
+export type BibtexImportCounts = { added: number; created: number; skipped: number; problems?: BibtexProblem[] };
 
 /** The number of imported entries a BibTeX import reports to the user: every linked entry, once. */
 export function importedEntries(counts: BibtexImportCounts): number {
@@ -126,11 +126,13 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
         update: (paperId: string, patch: { confidential?: boolean; confirm?: boolean; note?: string }) =>
             req<Record<string, unknown>>(`${papers}/${enc(paperId)}`, { method: "PATCH", body: patch }).then(normaliseProjectPaper),
         remove: (paperId: string) => req<void>(`${papers}/${enc(paperId)}`, { method: "DELETE" }),
-        bibtexPreview: (text: string) =>
-            req<{ rows: BibtexPreviewRow[] } | BibtexPreviewRow[]>(`${papers}/bibtex/preview`, { body: { text } })
-                .then((r) => (Array.isArray(r) ? r : r.rows)),
+        bibtexPreview: (text: string) => req<BibtexPreview>(`${papers}/bibtex/preview`, { body: { text } }),
         bibtexImport: (text: string, keys: string[]) =>
             req<BibtexImportCounts>(`${papers}/bibtex/import`, { body: { text, keys } }),
+        /** *Move to Literature* of a project .bib file: what it would do, then the move of `keys`. */
+        bibMovePlan: (fileId: string) => req<BibMovePlan>(`${base}/bib/move/${enc(fileId)}`),
+        bibMove: (fileId: string, keys: string[], addToBibliography: boolean) =>
+            req<BibMoveResult>(`${base}/bib/move/${enc(fileId)}`, { body: { keys, add_to_bibliography: addToBibliography } }),
         /** A paper's citation markers with their boxes and its references with their project match (ADR 12). */
         citations: (paperId: string) => req<PaperCitations>(`${papers}/${enc(paperId)}/citations`),
         /**
@@ -142,11 +144,10 @@ export function relatedApi(projectId: string, auth: ShareAuth | null = null) {
                 body: { sentence, claim_id: claimId ?? undefined },
             }).then((r) => ({ ...r, paper: normaliseProjectPaper(r.paper) })),
         quoteSearch: (id: number) => req<QuoteSearch>(`${base}/quote-searches/${id}`),
-        /** The paper's entry as in sqa-refs.bib (or its user .bib entry); save / reset are for editors. */
+        /** The paper's entry as in sqa-refs.bib (or its user .bib entry); saving is for editors. */
         paperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`),
         savePaperBibtex: (paperId: string, text: string, renameCitations = false) =>
             req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`, { method: "PUT", body: { text, rename_citations: renameCitations } }),
-        resetPaperBibtex: (paperId: string) => req<PaperBibtex>(`${papers}/${enc(paperId)}/bibtex`, { method: "DELETE" }),
 
         structure: (paperId: string) =>
             req<RawStructure>(`${papers}/${enc(paperId)}/structure`).then(normaliseStructure),

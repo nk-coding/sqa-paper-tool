@@ -184,6 +184,9 @@ ROWS: tuple[Row, ...] = (
        "Ambiguous entries are skipped (a person resolves them in the dialog). Newly held papers start "
        "confidential, as with `register_paper`.",
        tools=["import_bibtex"], routes=["POST /papers/bibtex/preview", "POST /papers/bibtex/import"]),
+    _r("lit.move_bib", "Literature", TOOL, "Move a .bib file's papers to Literature",
+       "Adding sqa-refs to the document needs add_to_bibliography, as the dialog asks a person.",
+       tools=["move_bib_to_literature"], routes=["GET /bib/move/{file_id}", "POST /bib/move/{file_id}"]),
     _r("lit.cited_quotes", "Literature", TOOL,
        "Add a cited work from its reference card and find the passages that back the citing sentence",
        "Adds the work by DOI, arXiv id or title when the project lacks it; passages come back as addresses "
@@ -201,9 +204,8 @@ ROWS: tuple[Row, ...] = (
        routes=["DELETE /papers/{paper_id}"]),
     _r("lit.paper_bibtex", "Literature", TOOL, "Edit a paper's BibTeX entry",
        "Same rules as the dialog (free keys, cited keys only with renaming).",
-       tools=["get_paper_bibtex", "set_paper_bibtex", "reset_paper_bibtex"],
-       routes=["GET /papers/{paper_id}/bibtex", "PUT /papers/{paper_id}/bibtex",
-       "DELETE /papers/{paper_id}/bibtex"]),
+       tools=["get_paper_bibtex", "set_paper_bibtex"],
+       routes=["GET /papers/{paper_id}/bibtex", "PUT /papers/{paper_id}/bibtex"]),
     _r("lit.read", "Literature", TOOL, "Read a paper in the reader (outline, figures, tables, passages)",
        "Open papers whole (full text in reading order); confidential ones only in capped, budgeted "
        "excerpts. The reader routes are for members; a reference's project paper is in "

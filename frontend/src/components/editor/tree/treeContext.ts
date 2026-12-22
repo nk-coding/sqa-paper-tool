@@ -147,7 +147,7 @@ export function inDropTarget(path: string, dropDir: string | null): boolean {
 // --- what a row sees -----------------------------------------------------------------------
 
 /** What a row (or the empty area, `node` null = the project root) can ask the tree for. */
-export type NodeAction = "newFile" | "newHylimo" | "newDrawio" | "newFolder" | "upload" | "rename" | "delete";
+export type NodeAction = "newFile" | "newHylimo" | "newDrawio" | "newFolder" | "upload" | "moveBib" | "rename" | "delete";
 
 export interface FileTreeContext {
     /** Path of the file in the active editor tab: the row that is highlighted. */
@@ -177,6 +177,8 @@ export interface FileTreeContext {
     setOpen(node: TreeNode, open: boolean): void;
     /** Whether the row may be renamed, moved and deleted (editors; not generated files). */
     mutable(node: TreeNode): boolean;
+    /** Whether the row is a .bib of the user's whose papers can move to Literature (editors, not guests). */
+    movableBib(node: TreeNode): boolean;
     /** The names a row may not be renamed to: its siblings'. */
     taken(node: TreeNode): string[];
     /** A click, or Enter: a folder opens or closes, a file opens in the editor. */

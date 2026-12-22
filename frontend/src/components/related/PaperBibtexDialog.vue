@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The paper's BibTeX entry, exactly as sqa-refs.bib holds it for this project. Editors change it in a
- * small Monaco editor (Save / Reset to generated / Cancel); parse errors come back with their line and
+ * small Monaco editor (Save / Cancel); parse errors come back with their line and
  * are marked there. A changed key that the manuscript cites needs "rename the citations too" (the
  * server rewrites every `\cite` of it live). A paper cited through a user .bib shows that entry
  * read-only with a link to the file. Viewers and guests only read and copy.
@@ -12,7 +12,6 @@ import { Check, Copy, FileText } from "@lucide/vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TooltipHint } from "@/components/ui/tooltip";
 import { ApiError, errorText } from "@/lib/api";
 import { copyText } from "@/lib/paper";
 import BibtexCodeField from "./BibtexCodeField.vue";
@@ -78,7 +77,6 @@ async function run(action: () => Promise<PaperBibtex>) {
     }
 }
 const save = () => run(() => ctx.api.value!.savePaperBibtex(props.paperId!, text.value, needsRename.value && rename.value));
-const reset = () => run(() => ctx.api.value!.resetPaperBibtex(props.paperId!));
 
 async function copy() {
     copied.value = await copyText(text.value);
@@ -101,9 +99,6 @@ async function openUserFile() {
             <p v-if="!entry" class="text-xs" :class="error ? 'text-destructive' : 'text-muted-foreground'">{{ error ?? t("shell.common.loading") }}</p>
             <template v-else>
                 <div class="flex min-w-0 items-center gap-2 text-xs">
-                    <span v-if="entry.mode === 'managed'" class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground" data-bibtex-state>
-                        {{ entry.overridden ? t("library.bibtex.overridden") : t("library.bibtex.generated") }}
-                    </span>
                     <span class="truncate font-mono text-muted-foreground">{{ entry.mode === "user" ? entry.bib_path : "sqa-refs.bib" }}</span>
                     <TooltipButton variant="ghost" size="icon-xs" class="ml-auto" :tooltip="copied ? t('shell.common.copied') : t('shell.common.copy')" data-bibtex-copy @click="copy">
                         <Check v-if="copied" class="size-3.5" /><Copy v-else class="size-3.5" />
@@ -124,9 +119,6 @@ async function openUserFile() {
                 <p v-else-if="notice" class="text-xs text-muted-foreground">{{ notice }}</p>
             </template>
             <DialogFooter>
-                <TooltipHint v-if="editable && entry?.overridden" :text="t('library.bibtex.resetHint')">
-                    <Button variant="ghost" class="sm:mr-auto" :disabled="busy" data-bibtex-reset @click="reset">{{ t("library.bibtex.reset") }}</Button>
-                </TooltipHint>
                 <Button variant="outline" @click="open = false">{{ editable ? t("shell.common.cancel") : t("shell.common.close") }}</Button>
                 <Button v-if="editable" :disabled="busy || !dirty || (needsRename && !rename)" data-bibtex-save @click="save">{{ t("shell.common.save") }}</Button>
             </DialogFooter>
