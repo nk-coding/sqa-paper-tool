@@ -135,8 +135,8 @@ def list_groups(conn, project_id: str, *, external: bool = False, guest: bool | 
     """``{groups: [...], ungrouped: <progress>}``; claims are counted in the caller's claim view
     (``claims.views``), the sign-off status covers every member whatever the view."""
     rows = _rows(conn, project_id)
-    by_group = members_by_group(claims.list_claims(conn, project_id, with_text=False, external=external,
-                                                   guest=guest))
+    # The list the claims page asks for at the same time (texts included), so it is built once for both.
+    by_group = members_by_group(claims.list_claims(conn, project_id, external=external, guest=guest))
     people = review._people(conn, {r["signed_by"] for r in rows})
     return {"groups": [view(r, by_group.get(str(r["id"]), []), people) for r in rows],
             "ungrouped": progress(by_group.get(None, []))}

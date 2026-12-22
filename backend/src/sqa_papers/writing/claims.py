@@ -10,6 +10,7 @@ people and agents change kind, cite keys and note.
 
 from __future__ import annotations
 
+from .. import shared_reads
 from ..access.common import AccessError, jsonable
 from ..notify import record as notify
 from . import _ext, anchored, evidence, four_eyes, latex, review
@@ -55,6 +56,15 @@ def list_claims(conn, project_id: str, *, file_id: str | None = None, with_text:
     guest = external if guest is None else (external and guest)
     if guest:
         with_text = False
+    if file_id is None and ids is None and reveal is None:  # the whole list
+        key = ("claims", str(project_id), with_text, external, guest)
+        return shared_reads.read(
+            conn, key, lambda: _list(conn, project_id, None, with_text, external, guest, None, None))
+    return _list(conn, project_id, file_id, with_text, external, guest, ids, reveal)
+
+
+def _list(conn, project_id: str, file_id: str | None, with_text: bool, external: bool, guest: bool,
+          ids: list[str] | None, reveal) -> list[dict]:
     rows = _rows(conn, project_id, ids=ids)
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
     ev = evidence.for_claims(conn, [str(r["id"]) for r in rows], with_text=with_text, with_notes=not external,
@@ -279,6 +289,10 @@ def changed(conn, project_id: str, claim_id, who: Who | None = None) -> None:
 
 def scan(conn, project_id: str) -> list[dict]:
     """Every ``\\cite`` site of the .tex files with its sentence and the covering claim (if any)."""
+    return shared_reads.read(conn, ("scan", str(project_id)), lambda: _scan(conn, project_id))
+
+
+def _scan(conn, project_id: str) -> list[dict]:
     rows = _rows(conn, project_id)  # where the claims sit is all this needs: no evidence, no review state
     anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
     claims = [{"id": str(r["id"]), "anchor": a} for r in rows if (a := anchors.get(str(r["anchor_id"])))]

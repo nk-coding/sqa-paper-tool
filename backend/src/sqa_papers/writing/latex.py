@@ -128,10 +128,11 @@ def sentence_around(text: str, start: int, end: int, bounds: list[tuple[int, int
     return _trim_sentence(text, s, e)
 
 
-def sentence_finder(text: str) -> Callable[[int, int], tuple[int, int]]:
+def sentence_finder(text: str, cites: list[dict] | None = None) -> Callable[[int, int], tuple[int, int]]:
     """:func:`sentence_around` for many ranges of one text: boundaries computed and sorted once, each
-    lookup a bisection (claim fingerprints cover the enclosing sentence of every claim)."""
-    bounds = boundaries(text, find_cites(text))
+    lookup a bisection (claim fingerprints cover the enclosing sentence of every claim). ``cites``: the
+    text's, if already found."""
+    bounds = boundaries(text, find_cites(text) if cites is None else cites)
     starts = sorted(nxt for _prev, nxt in bounds)
     ends = sorted(prev for prev, _nxt in bounds)
 
@@ -195,12 +196,12 @@ def cite_sites(text: str) -> list[dict]:
 
     ``\\nocite`` has no sentence and is left out (it still counts for unresolved keys)."""
     cites = find_cites(text)
-    bounds = boundaries(text, cites)
+    around = sentence_finder(text, cites)
     out = []
     for c in cites:
         if c["cmd"] == "nocite" or not c["keys"]:
             continue
-        s, e = sentence_around(text, c["start"], c["end"], bounds)
+        s, e = around(c["start"], c["end"])
         out.append({"start": s, "end": e, "line": line_of(text, c["start"]), "sentence": text[s:e],
                     "keys": c["keys"], "cmd": c["cmd"], "cite_start": c["start"], "cite_end": c["end"]})
     return out

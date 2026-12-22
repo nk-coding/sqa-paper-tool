@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import logging
 
-from .. import bibtex, identifiers, papers
+from .. import bibtex, identifiers, papers, shared_reads
 from ..access.common import AccessError, jsonable
 from . import _ext, latex, related
 from . import project as P
@@ -343,6 +343,10 @@ def known_keys(conn, project_id: str) -> set[str]:
 
 def unresolved(conn, project_id: str) -> list[dict]:
     """``\\cite`` keys of the .tex files that no .bib file defines, with their sites."""
+    return shared_reads.read(conn, ("unresolved", str(project_id)), lambda: _unresolved(conn, project_id))
+
+
+def _unresolved(conn, project_id: str) -> list[dict]:
     regenerate(conn, project_id)
     known = known_keys(conn, project_id)
     missing: dict[str, list[dict]] = {}

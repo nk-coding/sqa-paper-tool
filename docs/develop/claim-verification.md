@@ -377,6 +377,13 @@ with "confidential" meaning a source a member marked confidential (sources start
 
 ## Verify queue
 
+**One claims list per database state** (`sqa_papers/shared_reads.py`). The page asks for the claims, this
+queue and the validation groups at once, and each needs the whole list. The first request builds it, the
+others get a copy, for as long as PostgreSQL's snapshot (`pg_current_snapshot()`) stays the same: any
+committed write ends that, so there is nothing to invalidate. A transaction that has written never
+shares. Cite sites and unresolved keys are read the same way
+(`test_requests_at_one_database_state_share_an_expensive_read.py`).
+
 `verify_queue.queue` merges claims and the uncovered needs-evidence marks, sorts them in reading order
 (`doc_order`: the main file from the top, `\input`/`\include`/`\subfile` targets at their place,
 recursively; files never reached after it by path; orphans last) and adds a few source lines around
