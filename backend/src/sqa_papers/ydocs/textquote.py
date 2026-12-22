@@ -3,11 +3,15 @@
 A match is scored from the quote's similarity (weight 50), its prefix (20) and suffix (20)
 context and its distance to the position hint (2). Candidates are exact occurrences of the
 quote, else approximate ones found with diff-match-patch's bitap matcher on the quote's head
-and tail (bitap patterns are limited to 32 characters).
+and tail (bitap patterns are limited to 32 characters). That matcher is a Python loop over the text
+(seconds for a thesis), so it only reads the places that share fragments with the quote (``_places``).
 """
 
 from __future__ import annotations
 
+import hashlib
+import threading
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 
 from diff_match_patch import diff_match_patch
@@ -18,6 +22,14 @@ MIN_QUOTE_SCORE = 0.6
 SHORT_QUOTE = 8
 _MAX_EXACT = 50
 _BITAP = 32
+_FRAGMENT = 5
+_MAX_PLACES = 3
+_MIN_SHARED = 0.12  # of the quote's fragments: a passage below that is not the quote (MIN_QUOTE_SCORE)
+_MAX_HITS = 400  # of one fragment: "the " and the like say nothing about the place
+
+_KEEP = 4096
+_found: OrderedDict[tuple, list[tuple[int, int]]] = OrderedDict()  # (text digest, quote, hint) → spans
+_found_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -102,13 +114,57 @@ def _approximate(text: str, quote: str, hint: int) -> set[tuple[int, int]]:
     return spans
 
 
+def _places(text: str, quote: str) -> list[tuple[int, int]]:
+    """Stretches of ``text`` that may hold an edited ``quote``: where most of its fragments (overlapping
+    runs of ``_FRAGMENT`` characters) occur about as far apart as in the quote. ``str.find`` does the
+    reading. Best first; each is wide enough for the quote with text inserted before or into it."""
+    width = max(len(quote), _BITAP)
+    votes: Counter[int] = Counter()
+    fragments = {quote[i:i + _FRAGMENT] for i in range(len(quote) - _FRAGMENT + 1)}
+    for fragment in fragments:
+        offset, hits, at = quote.find(fragment), [], text.find(fragment)
+        while at != -1 and len(hits) <= _MAX_HITS:
+            hits.append(at)
+            at = text.find(fragment, at + 1)
+        if len(hits) <= _MAX_HITS:
+            votes.update({(at - offset) // width for at in hits})
+    # An edited quote drifts over the edge of a bucket: count each with its neighbour.
+    pairs = Counter({b: n + votes[b + 1] for b, n in votes.items()})
+    return [(max(0, (b - 1) * width), min(len(text), (b + 4) * width))
+            for b, n in pairs.most_common(_MAX_PLACES) if n >= _MIN_SHARED * len(fragments)]
+
+
+def _candidates(text: str, quote: str, hint: int) -> list[tuple[int, int]]:
+    """Where an edited ``quote`` may be. Kept per text: a claim whose sentence was rewritten beyond
+    recognition is looked for in every file each time the claims are read."""
+    key = (hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest(), quote, hint)
+    with _found_lock:
+        if key in _found:
+            _found.move_to_end(key)
+            return _found[key]
+    spans = _search_places(text, quote, hint)
+    with _found_lock:
+        _found[key] = spans
+        while len(_found) > _KEEP:
+            _found.popitem(last=False)
+    return spans
+
+
+def _search_places(text: str, quote: str, hint: int) -> list[tuple[int, int]]:
+    spans: set[tuple[int, int]] = set()
+    for lo, hi in _places(text, quote):
+        near = _approximate(text[lo:hi], quote, min(max(hint - lo, 0), hi - lo))
+        spans.update((lo + s, lo + e) for s, e in near)
+    return sorted(spans)
+
+
 def search(text: str, quote: str, prefix: str, suffix: str, hint: int | None) -> Match | None:
     """Best acceptable match of the quote in ``text`` (None if there is none)."""
     if not quote or not text:
         return None
     spans = _exact(text, quote)
     if not spans and len(quote) >= SHORT_QUOTE:
-        spans = sorted(_approximate(text, quote, hint or 0))
+        spans = _candidates(text, quote, hint or 0)
     matches = [score(text, s, e, quote, prefix, suffix, hint) for s, e in spans]
     matches = [m for m in matches if _acceptable(m, quote)]
     return max(matches, key=lambda m: m.score, default=None)

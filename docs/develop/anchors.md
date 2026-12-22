@@ -105,6 +105,12 @@ requests at once (claims, Verify queue, cite sites, validation groups). An offse
 state and the position alone, so `positions.decode` keeps the offsets of the newest states and one request
 decodes for all (`test_anchors_of_one_document_state_are_decoded_once_for_every_request.py`).
 
+The approximate search (steps 2 and 3) is a Python loop over the text, so it only reads the places that share
+fragments with the quote (`textquote._places`), and an unchanged text is not searched twice for the same
+quote. A claim whose sentence was rewritten beyond recognition stays on the weak position and is
+looked for again whenever the claims are read
+(`test_a_rewritten_passage_is_searched_only_where_its_words_occur.py`).
+
 After a good resolve the stored quote, context, position hint and (for moved anchors) the
 relative positions are refreshed, so the next external edit is matched against the current
 wording. An anchor found by fuzzy search stays `fuzzy` (shown as such) until it is re-created.
