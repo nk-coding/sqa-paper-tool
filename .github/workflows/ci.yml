@@ -333,4 +333,13 @@ jobs:
           echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           scripts/stamp-version.sh "$GITHUB_REF_NAME"
           helm package infra/helm/sqa-paper-tool --destination /tmp/chart
-          helm push "/tmp/chart/sqa-paper-tool-${GITHUB_REF_NAME#v}.tgz" "oci://$PREFIX/charts"
+          # helm uploads the manifest, then tags it in a second request. GHCR sometimes answers that one
+          # with "not found" because the manifest is not visible yet; pushing the same package again is safe.
+          attempt=1
+          until helm push "/tmp/chart/sqa-paper-tool-${GITHUB_REF_NAME#v}.tgz" "oci://$PREFIX/charts"; do
+            if [ "$attempt" -ge 5 ]; then
+              echo "helm push failed $attempt times" >&2; exit 1
+            fi
+            sleep $((attempt * 5))
+            attempt=$((attempt + 1))
+          done
