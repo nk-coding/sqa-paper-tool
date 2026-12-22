@@ -13,7 +13,7 @@ export interface ChatScope {
     paper_ids?: string[];
 }
 
-/** The project's chats: `/api/projects/{id}/chats…` (docs/REORG.md §4). */
+/** The project's chats: `/api/projects/{id}/chats…`. */
 export function chatApi(projectId: string) {
     const base = `/projects/${enc(projectId)}/chats`;
     return {

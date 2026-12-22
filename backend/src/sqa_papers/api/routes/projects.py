@@ -1,7 +1,7 @@
 """Writing projects: CRUD, members, share links and the project event stream (SSE).
 
 Project routes are gated by ``projects.access.project_viewer(min_role)`` (members, share links,
-agent tokens); listing and creating projects need a session. See docs/CONTRACTS-WRITING.md.
+agent tokens); listing and creating projects need a session.
 """
 
 from __future__ import annotations

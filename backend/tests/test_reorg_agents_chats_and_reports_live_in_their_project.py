@@ -1,4 +1,4 @@
-"""Guard (REORG §1/§4): chats and reports belong to a project. They live under
+"""Guard: chats and reports belong to a project. They live under
 ``/api/projects/{id}/chats|reports`` (the global routes are gone), only members reach them (no agent
 tokens, no guests), a chat or report of one project is unknown under another, the chat's scope is
 the project's papers (confidential ones included: the chat is internal), and the project tools join

@@ -1,4 +1,4 @@
-"""Exposure caps for external agents (CLAUDE.md invariants, decision 2026-12-11 in docs/PLAN.md §10).
+"""Exposure caps for external agents (CLAUDE.md invariants, ADR 10).
 
 Agent tokens get a paper their project holds **non-confidentially** whole: no caps, no budget (the
 calls are still audited with their characters). **Confidential** project papers (and everything a

@@ -19,7 +19,7 @@ def _agent(app, user, scopes=("read", "register", "verify")):
 
 
 def test_a_token_reaches_a_confidential_paper_only_in_excerpts(app):
-    """Decision 2026-12-11 (docs/PLAN.md §10): confidential papers are reachable, never whole."""
+    """Decision 2026-12-11 (ADR 10): confidential papers are reachable, never whole."""
     user, _ = signed_in(app)
     agent, _, pid = _agent(app, user)
     secret = held_paper(pid, confidential=True)

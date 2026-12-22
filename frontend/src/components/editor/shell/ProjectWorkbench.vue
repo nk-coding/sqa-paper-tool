@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One open project (docs/REORG.md §5): the project rail (activity bar), the side panel of the
+ * One open project: the project rail (activity bar), the side panel of the
  * current section (Files + outline, Search, Review, Related-work list, Git & history, Share & members;
  * resizable, collapsed by clicking the active rail item) and the main area — the manuscript
  * (editor + PDF), or the section's own view (related work, paper reader, chat,

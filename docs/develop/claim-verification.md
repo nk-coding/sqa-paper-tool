@@ -292,8 +292,7 @@ every model call it calls `llm_priority.yield_to_turns()`, so a streaming chat t
 claim and its new `check`, or 409 `orphaned` when the sentence is gone) and `request_claim_check` (agents,
 queued). In the browser it is *Check again now* on every claim card and row (`claimActions.check`: the
 card shows *Checking…*, then the reloaded verdict, or the error inline, from the request or the stored
-`check.error`) and *Check now* in the Verify view. The card's button used to call the legacy `…/verify`
-(*Verify against the evidence*), whose verdict no view shows, so it only greyed the card out; guards
+`check.error`) and *Check now* in the Verify view. Guards:
 `test_checking_a_claim_by_hand_returns_the_checkers_new_verdict.py`,
 `checkAgainNowShowsCheckingThenTheVerdictOrWhyItFailed.test.ts`. The
 synchronous model calls (`…/check`, `…/verify`, `…/suggest-evidence`) share a per-user allowance, and
@@ -324,12 +323,9 @@ text. Marks are no verification, so this is no exception to "only people verify"
 `test_people_and_agents_can_remove_a_needs_evidence_mark.py`,
 `test_a_needs_evidence_mark_is_covered_by_the_claims_together.py`.
 
-Why manual: until 2026-12-20 the server recorded every sentence an agent token or the project chat
-wrote, a classifier (a `\cite` alone, else the model) picked the ones about other work, and those
-without a covering claim were listed as *unsupported statements* that only people could dismiss. That
-flagged sentences merely for citing and the agent's own contributions, and agents could not answer it.
-Migration `038` deleted every recorded statement and its anchor; an archive exported before it brings
-none along (import hook in `projects/archive/hooks.py`).
+Marks are set by hand only: a classifier over every written sentence would flag sentences merely for
+citing and the authors' own contributions. An archive that still carries automatically recorded
+statements brings none along (import hook in `projects/archive/hooks.py`).
 
 ## The project chat links its own evidence
 
@@ -822,9 +818,8 @@ over the static text (what the checker judges).
 - `views/project/VerifyView.vue`, the **Claims area** (rail section `verify`, route `/claims`, the old
   `/verify` redirecting with its query; `components/verify/*`): queue, sentence in context, evidence
   with `PdfViewer` (focus via the pdf store's `openAt` with the evidence locator), keyboard
-  (`keyAction`). It holds what the Literature overview's Claims tab offered until 2026-12-20 (that tab
-  is gone, `related?tab=claims` redirects): the checker-status and file filters (`lib/annotations/claimFilters.ts`, applied in
-  `useVerifyQueue.refine`; counts then counted over the loaded items). Since 2026-12-21 every filter
+  (`keyAction`; `related?tab=claims` redirects here): the checker-status and file filters (`lib/annotations/claimFilters.ts`, applied in
+  `useVerifyQueue.refine`; counts then counted over the loaded items). Every filter
   stands in one column above the queue (`QueueFilters`: the review state as `ReviewStateSelect`, the
   checker, the file, chips for the group, checker and file with *Reset*; from `WIDE_QUEUE` = 480 px of
   column width, measured with `useElementSize`, the one review-state select moves into the group bar's

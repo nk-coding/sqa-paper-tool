@@ -49,7 +49,7 @@ the bootstrap password is then the only way in at all, the chart refuses to rend
   `app.routes` holds no `APIRoute`s — walk them with `sqa_papers.api.app.api_routes(app)`.
 - The caller is also available as a context variable (`auth.models.current_user_var`,
   `current_principal_var`) for audit columns such as `created_by`.
-- **Visibility** (`access.visibility`, docs/REORG.md §3): the project
+- **Visibility** (`access.visibility`): the project
   owns everything. A user sees a paper iff they are a member of a project that holds it (any
   role); share-link guests and tokens all papers of their project (guests never open a paper's
   reader or PDF; tokens read confidential ones only as capped excerpts, decision 2026-12-11, ADR 10). Members

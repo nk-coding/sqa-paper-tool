@@ -3,7 +3,7 @@
  * Agent tokens of one project (project settings). The existing tokens come first; "New token" in the
  * header opens the form (name, permissions as presets or one by one, expiry) at the top, and the new
  * secret is shown there exactly once, above the list. Per token: revoke and the call log (audit
- * rows). A token sees only this project (docs/REORG.md §1). Right after creation and on every active
+ * rows). A token sees only this project. Right after creation and on every active
  * token: "Copy setup for agent" (CopyAgentSetupButton: addresses, project, permissions, config
  * snippets, git clone; never the secret, so the text can be kept in a file). Ends with "Connect an
  * agent" (AgentConnect: one snippet per client).

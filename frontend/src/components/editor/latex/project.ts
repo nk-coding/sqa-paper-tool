@@ -14,7 +14,7 @@ import { parseLatex } from "./parseClient";
 import { katexMacros, macrosKey, type KatexMacros } from "./macros";
 import type { LabelInfo, LatexStructure, MacroDef } from "./structure";
 
-/** Entry of `GET /api/projects/{id}/bib` (stream F). */
+/** Entry of `GET /api/projects/{id}/bib`. */
 export interface BibEntry {
     key: string;
     paper_id: string | null;

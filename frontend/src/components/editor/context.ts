@@ -58,7 +58,7 @@ export interface OpenOptions {
     keepFocus?: boolean;
 }
 
-/** Project event from GET /api/projects/{id}/events (SSE), see CONTRACTS-WRITING.md. */
+/** Project event from GET /api/projects/{id}/events (SSE). */
 export interface ProjectEvent {
     type: string; // "files" | "build" | "comments" | "claims" | "suggestions" | "refs" | "git" | ...
     data: Record<string, unknown>;

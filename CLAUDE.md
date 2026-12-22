@@ -6,10 +6,9 @@ equations, references). External agents use them through MCP/REST with project t
 (non-confidential papers whole, confidential ones only as capped excerpts); the built-in agentic chat works over a project's papers and
 cites every claim so it can be checked in the reader. The **project** owns everything (related
 work, optional manuscript, chats, reports, claims, comments, tokens); outside projects there are
-only the project list, settings and admin (`docs/REORG.md`, wins over older docs).
+only the project list, settings and admin.
 
-- Plan and decisions: `docs/PLAN.md` (§10 = decisions, do not re-ask them).
-- Parallel-build contracts (ownership, schema, API shapes): `docs/CONTRACTS.md`.
+- Developer docs: `docs/develop/` (start at `architecture.md`, `data-model.md`); decisions: `docs/develop/decisions/` (ADRs).
 - Design reference: mpa-corpus. Code reuse source: `../sqa-thesis-platform`.
 
 ## Layout
@@ -38,7 +37,7 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
   table that reaches `projects` is in its table list or excluded with a reason
   (`test_every_project_table_is_exported_or_excluded_with_a_reason.py`).
 - **Agent tokens and share-link guests never get a confidential paper's PDF or full text**
-  (decision 2026-12-11, docs/PLAN.md §10; ADR 10, 2026-12-20; `access.visibility.whole_paper_allowed`).
+  (ADR 10; `access.visibility.whole_paper_allowed`).
   A paper the token's project holds non-confidentially: full text, PDF and figures, no caps or budget.
   A confidential project paper: only capped excerpts (`EXTERNAL_MAX_SENTENCES`, `EXTERNAL_MAX_CHARS`,
   per-user per-paper 24 h and lifetime budget; claim evidence text in `list_project_claims` is charged
@@ -111,15 +110,15 @@ only the project list, settings and admin (`docs/REORG.md`, wins over older docs
 
 - mpa-corpus tokens (oklch, light/dark binary): `--desk` ground, content on `.sheet`
   surfaces, `--seam` between shell surfaces, `--panel-header` bands; depth, not drawn borders.
-- **Rails** (docs/REORG.md §1, §5), on the desk, no border; icons only, always: names appear as
+- **Rails**, on the desk, no border; icons only, always: names appear as
   tooltips on hover/focus, never as text in a rail; the active item is marked by its background
   only (no indicator bar). 48 px wide, every item (account too) a 40 px square with a
   centred icon (`RAIL_*` in `nav.ts`); the logo cell is 40 × 36, the height of the **top bar**
   (`TOP_BAR`, layout/topBar.ts) every shell page starts with, so logo, title and bar share a
   centre line and the sheets start with the first rail item (docs/develop/architecture.md). Outside a project the **app rail** (`AppRail`): logo,
   Projects, Admin; bottom: settings gear, account. Inside a project the **project activity bar**
-  (`ProjectRail`): Files (+ outline), Search & replace, Review, Literature, Sources, Claims, Chat,
-  Git & history, Share & members; bottom: project settings gear, settings gear, account (logo = back to projects).
+  (`ProjectRail`): Files (+ outline), Search & replace, Review, Literature, Claims, Chat,
+  Git & history, Share & members, Sources; bottom: project settings gear, settings gear, account (logo = back to projects).
 - **Settings are dialogs, not pages** (2026-12-11; `components/settings/`, `dialogQuery.ts`):
   global settings (Account, Appearance = theme + language, Agent tokens) at `?settings=<section>`
   over any page, project settings at `?projectSettings=<section>`; language and theme live only

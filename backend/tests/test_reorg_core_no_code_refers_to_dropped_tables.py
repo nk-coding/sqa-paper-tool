@@ -1,4 +1,4 @@
-"""Guard (REORG §2, migration 010): the pre-project structures are gone — no code in the package
+"""Guard (migration 010): the pre-project structures are gone — no code in the package
 names collections, collection editors/papers, paper requests, project collections, the
 ``collection_id`` columns of chats/reports or ``papers.confidential`` (confidential lives on
 ``project_papers``), and the migrated schema no longer has them."""

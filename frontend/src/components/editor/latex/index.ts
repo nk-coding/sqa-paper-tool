@@ -1,5 +1,5 @@
 /**
- * LaTeX and BibTeX on Monaco (stream M2). M1's loader calls {@link registerLatexLanguages} once
+ * LaTeX and BibTeX on Monaco. The loader calls {@link registerLatexLanguages} once
  * per page (languages, Monarch grammars, configurations, global providers and commands); its
  * CodeEditor applies {@link latexContributions} to every editor (per-editor parse state, typing
  * helpers, math preview, spell markers, image paste/drop, outline cursor).

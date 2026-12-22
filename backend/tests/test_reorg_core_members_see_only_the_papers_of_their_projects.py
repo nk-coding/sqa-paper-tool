@@ -1,4 +1,4 @@
-"""Guard (Postgres, REORG §3): a user sees a paper (metadata, structure, PDF, crops) only as a member
+"""Guard (Postgres): a user sees a paper (metadata, structure, PDF, crops) only as a member
 of a project that holds it; other projects' papers answer 404 like papers that do not exist."""
 # ruff: noqa: F811
 

@@ -62,7 +62,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 - **Binary uploads.** `upload_project_file` / `upload_paper_pdf` take base64 (≤ 25 MB); larger files
   go through the multipart routes with the same token. Both count against one allowance of 120
   uploads per user and hour (all tokens), from `audit_log`.
-- **Whole open papers, capped confidential ones** (decision 2026-12-11, docs/PLAN.md §10). A paper
+- **Whole open papers, capped confidential ones** (ADR 10). A paper
   the project holds non-confidentially can be read whole (`get_paper_text`, `get_paper_pdf`,
   uncapped excerpts); a confidential one only as capped, budgeted excerpts and single figures/tables.
   The member reader routes stay closed to tokens; only members flip the flag. Everything else about a

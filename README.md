@@ -7,8 +7,8 @@ reports, tokens). External agents use a project's papers via MCP/REST with proje
 tokens and never receive a whole paper; the built-in agentic chat works over a project's
 papers and cites every claim so it can be verified in the reader.
 
-See [docs/PLAN.md](docs/PLAN.md) (architecture, milestones, decisions) and
-[docs/REORG.md](docs/REORG.md) (the project-centred structure).
+See [docs/develop/architecture.md](docs/develop/architecture.md) (architecture) and
+[docs/develop/decisions](docs/develop/decisions) (decisions).
 
 ## Licence
 

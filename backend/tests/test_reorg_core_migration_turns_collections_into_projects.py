@@ -1,4 +1,4 @@
-"""Guard (Postgres, REORG §1/§2): migration 009 converts a pre-reorg database — collections become
+"""Guard (Postgres): migration 009 converts a pre-reorg database — collections become
 related-work-only projects with their owner and editors, writing projects get their linked
 collections' papers, chats and reports move into projects, papers held by nobody land in the
 uploader's (requester's, first admin's) "Library (migrated)", confidential flags move to the project

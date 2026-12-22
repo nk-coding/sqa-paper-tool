@@ -1,5 +1,5 @@
 /**
- * Typed fetch wrappers for the REST routes of docs/CONTRACTS.md.
+ * Typed fetch wrappers for the REST routes.
  *
  * Auth is a session cookie (same origin; `credentials: "include"`). A 401 sends
  * the user to the login page via {@link onUnauthorized}. Every non-2xx response

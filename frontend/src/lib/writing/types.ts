@@ -1,6 +1,6 @@
 /**
  * Shapes of the writing-project routes of streams A (projects, files, share links),
- * C (builds) and D (git history), see docs/CONTRACTS-WRITING.md. The editor-wide
+ * C (builds) and D (git history). The editor-wide
  * shapes (EditorFile, Build, Diagnostic) live in components/editor/context.ts.
  */
 import type { EditorFile, ProjectRole } from "@/components/editor/context";

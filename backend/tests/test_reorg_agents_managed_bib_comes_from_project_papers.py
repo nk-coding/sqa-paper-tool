@@ -1,4 +1,4 @@
-"""Guard (REORG §4): the managed ``sqa-refs.bib`` lists exactly the project's papers (confidential
+"""Guard: the managed ``sqa-refs.bib`` lists exactly the project's papers (confidential
 ones too, in every copy: ADR 10), keys never change when a paper leaves and comes back, an imported
 BibTeX key is kept, ``bib/add`` by identifier makes the paper a project paper, user .bib entries
 only match the project's own papers, and a project without manuscript gets no file."""

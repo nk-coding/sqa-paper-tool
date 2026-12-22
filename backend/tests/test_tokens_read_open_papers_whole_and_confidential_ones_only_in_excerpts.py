@@ -1,4 +1,4 @@
-"""Guard for the decision of 2026-12-11 (docs/PLAN.md §10, CLAUDE.md invariants): a project token
+"""Guard for the decision of 2026-12-11 (ADR 10, CLAUDE.md invariants): a project token
 gets a paper its project holds non-confidentially whole (full text, PDF, no caps or budget, still
 audited); a confidential project paper only in capped, budgeted excerpts — no full text, no PDF, and
 paging through it runs into the budget; share-link guests list confidential papers (ADR 10) but open

@@ -1,5 +1,5 @@
 /**
- * The related work of one project (docs/REORG.md §4): its papers, adding them
+ * The related work of one project: its papers, adding them
  * (identifier, title, PDF, BibTeX) with the reuse lookup, the reader routes
  * (structure, items, crops, PDF, in-paper search) and the hybrid search over
  * all of the project's papers. Guests of a share link pass their {@link ShareAuth}.

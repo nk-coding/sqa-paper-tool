@@ -1,4 +1,4 @@
-"""Guard (REORG §1): tokens are created inside a project. Legacy user-wide tokens (no project) are
+"""Guard: tokens are created inside a project. Legacy user-wide tokens (no project) are
 rejected everywhere (REST agent API, MCP, project routes, git), a token stops working when its user
 leaves the project, tokens are managed per project by members (editors create) and only listed
 read-only across projects."""

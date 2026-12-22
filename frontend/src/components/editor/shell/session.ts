@@ -153,7 +153,7 @@ function useProjectState(api: ProjectApi, initialRole: ProjectRole | undefined) 
     return {
         project, title, role, mainPath, error, missing, loadProject, updateProject, autoCompile,
         canEdit: computed(() => RANK[role.value] >= RANK.editor),
-        /** Related-work-only projects have none: no files, compile or PDF (docs/REORG.md §1). */
+        /** Related-work-only projects have none: no files, compile or PDF. */
         manuscript: computed(() => project.value?.manuscript !== false),
         canComment: computed(() => RANK[role.value] >= RANK.commenter),
     };

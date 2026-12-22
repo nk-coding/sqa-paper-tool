@@ -1,4 +1,4 @@
-"""Guard (REORG §1/§3, decision 2026-12-11): an agent token belongs to one project and sees only that
+"""Guard (decision 2026-12-11): an agent token belongs to one project and sees only that
 project's papers — not the papers of the user's other projects; a paper its project holds
 confidentially it reaches only in capped excerpts, even when another project holds the same paper
 openly (and that project's token may read it whole). Project tools take no

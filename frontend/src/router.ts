@@ -31,7 +31,7 @@ const sources = () => import("@/views/project/SourcesView.vue");
 const source = () => import("@/views/project/SourceView.vue");
 const claims = () => import("@/views/project/VerifyView.vue");
 
-/** Child routes of the project shell (docs/REORG.md §5); guests of a share link get a subset. */
+/** Child routes of the project shell; guests of a share link get a subset. */
 function projectChildren(prefix: "project" | "shared"): RouteRecordRaw[] {
     const guest = prefix === "shared";
     const rows: RouteRecordRaw[] = [

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The rail's Git & history panel (git, stream D): clone URL, named versions (editors name the
+ * The rail's Git & history panel (git): clone URL, named versions (editors name the
  * live state), commits with per-file diffs and restore. Follows `git` events.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";

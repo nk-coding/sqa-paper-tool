@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * `/`: the projects the user is a member of — the unit of everything (docs/REORG.md): rows, create
+ * `/`: the projects the user is a member of — the unit of everything: rows, create
  * (from a template or "related work only"), copy, archive, delete; pending invitations above them
  * (ADR 3 §11); import a project archive as a new project (ADR 8: the header's import action, and in
  * the create dialog, which is how a phone reaches it). The user's personal tags (docs/develop/data-model.md) filter the rows (every selected

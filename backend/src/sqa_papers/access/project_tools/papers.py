@@ -1,4 +1,4 @@
-"""Whole papers for agent tokens (decision 2026-12-11, docs/PLAN.md §10): a paper the token's project
+"""Whole papers for agent tokens (ADR 10): a paper the token's project
 holds **non-confidentially** may be read whole — full text in reading order (paginated) and the PDF —
 without caps or budget, still audited. A **confidential** project paper is refused here; it is
 reachable only through the capped, budgeted excerpt tools and single figures/tables

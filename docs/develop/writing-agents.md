@@ -1,10 +1,9 @@
 # Writing projects: references, annotations and agents
 
-Backend package `sqa_papers.writing` (stream F of the writing build, see `docs/WRITING.md`; the
-project-centred structure of `docs/REORG.md` wins over it). It ties a project's optional LaTeX
+Backend package `sqa_papers.writing`. It ties a project's optional LaTeX
 manuscript to the project's own papers (its literature, `project_papers`): references come from
 the project papers, claims in the text point at evidence items of those papers, and agents read,
-propose or edit. Other streams are reached only
+propose or edit. Other packages are reached only
 through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `builds`).
 
 ## References
@@ -74,7 +73,7 @@ through `writing/_ext.py` (lazy imports of `projects`, `ydocs`, `anchors`, `buil
 
 ## Anchors, comments, claims, suggestions
 
-Every annotation hangs on an anchor of stream B (sticky Yjs positions + TextQuote fallback).
+Every annotation hangs on an anchor (`sqa_papers.anchors`: sticky Yjs positions + TextQuote fallback).
 Routes accept offsets (`start`, `end`) or the browser's `rel_start`/`rel_end` (base64 Yjs
 RelativePositions); when the server cannot place the latter yet (the client update is not
 persisted), the offsets are used, without offsets the answer is `409 positions_unknown`.

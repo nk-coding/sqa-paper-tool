@@ -200,7 +200,7 @@ def has_public_identifier(paper: dict) -> bool:
 
 
 def starts_confidential(paper: dict) -> bool:
-    """The upload rule. Decision 2026-12-11 (docs/PLAN.md §10): an uploaded PDF without a confirmed public
+    """The upload rule. Decision 2026-12-11 (ADR 10): an uploaded PDF without a confirmed public
     identifier (:func:`has_public_identifier`) starts confidential, so an unpublished manuscript is
     never handed whole to agent tokens by default. A member's paper added by identifier starts open, an
     agent token's confidential (2026-12-18, :func:`link`). Members toggle it."""

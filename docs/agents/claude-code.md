@@ -97,7 +97,7 @@ after changes and fix every error get_project_diagnostics reports. Never mark cl
 
 ## 5. Limits, and why
 
-- **Open papers whole, confidential ones in excerpts** (decision 2026-12-11). Papers the project
+- **Open papers whole, confidential ones in excerpts**. Papers the project
   holds openly (e.g. public arXiv papers) the agent may read whole: `get_paper_text`,
   `get_paper_pdf`, uncapped excerpts. Papers marked **confidential** (unpublished or under review;
   a PDF uploaded without DOI/arXiv id starts that way, and so does a paper the agent registers or

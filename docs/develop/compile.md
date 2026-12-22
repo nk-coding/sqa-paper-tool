@@ -63,7 +63,8 @@ read from what LaTeX wrote, never guessed (`builds/cite_labels.py`), and kept on
   `CiteLabel.vue` draws the pill: on evidence rows and claim cards, suggested evidence, a claim's cite
   keys, the PDF's citation card, the Literature list and the paper reader's header. Evidence of a paper
   the PDF does not cite says *not cited* rather than nothing. The blue pills *inside* an evidence
-  sentence are another thing: the cited paper's own numbering (ADR 12).
+  sentence are another thing: the cited paper's own numbering (ADR 12). The Literature list stands in the
+  order of these labels (numbers as numbers), papers the PDF does not cite after them.
 
 Guards: `test_papers_carry_the_citation_label_the_compiled_pdf_prints.py`,
 `test_builds_compile_end_to_end_in_the_tex_image.py` (real TeX),

@@ -1,6 +1,6 @@
 """The token's literature (``project_papers``) beyond ``register_paper``: list with state, keys and the
 confidential flag, upload a paper's PDF, import BibTeX, notes, removal. Changes need the ``register``
-scope and the editor role (REORG §3). Tokens see confidential project papers (decision 2026-12-11) but
+scope and the editor role. Tokens see confidential project papers (decision 2026-12-11) but
 never flip that flag; an uploaded PDF without a public identifier starts confidential
 (``project_papers.starts_confidential``), and so does a paper a token adds without uploading its PDF
 (2026-12-18, ``project_papers.settle_awaited_pdf``)."""

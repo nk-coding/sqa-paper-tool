@@ -1,8 +1,7 @@
 """Test support for the git bridge guards (``test_git_*.py``).
 
-Streams A (projects) and B (ydocs) are built in parallel, so the modules the git bridge
-calls lazily are replaced by small Postgres-backed stand-ins that honour the contracts in
-``docs/CONTRACTS-WRITING.md``: a text file's content is the newest ``ydoc_updates`` row
+The modules the git bridge calls lazily (projects, ydocs) are replaced by small Postgres-backed
+stand-ins with the same interface: a text file's content is the newest ``ydoc_updates`` row
 (UTF-8 text instead of a Yjs update). ``git_server`` serves the history API and the
 smart-HTTP routes with uvicorn on a free port so the real ``git`` CLI can talk to it.
 """

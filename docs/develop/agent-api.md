@@ -59,7 +59,7 @@ keeps the token out of `.git/config`). Guard: `agentSetupTextCarriesEverythingAn
 
 ## Exposure limits
 
-Decision 2026-12-11 (docs/PLAN.md §10): a token may get a paper its project holds
+A token may (ADR 10) get a paper its project holds
 **non-confidentially** whole; it must never be able to reassemble a **confidential** one.
 `access.visibility.whole_paper_allowed(conn, viewer, paper_id)` decides (internal viewers: always;
 tokens: non-confidential project papers; share-link guests: never), `access.budget.caps_for` and

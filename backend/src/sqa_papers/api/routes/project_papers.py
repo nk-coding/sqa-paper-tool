@@ -1,4 +1,4 @@
-"""Related work of a project (docs/REORG.md §4): its papers, adding them (identifier, title, PDF,
+"""Related work of a project: its papers, adding them (identifier, title, PDF,
 BibTeX, reuse), and the paper reader (structure, items, crops, PDF, search) under the project.
 
 Reads: members, plus agent tokens and share-link guests (confidential papers included, ADR 10) for

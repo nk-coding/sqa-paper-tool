@@ -6,7 +6,7 @@
  * open in a window of its own, a notice with "Show here" takes the layout switch's place — the main area's part
  * of the workbench's top bar (WorkbenchBar adds the project name and the chat toggle). The word count
  * is in the Compile menu. Members, share links, history and project settings
- * live in the project rail (docs/REORG.md §6).
+ * live in the project rail.
  * Narrow (a fitting bar, priorities below): presence and the role pill go first, downloads, track
  * changes and the first-error jump move into "…", compile, the build status and the layout switch
  * lose their words; compile and the layout switch stay.

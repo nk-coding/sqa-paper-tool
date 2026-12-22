@@ -1,4 +1,4 @@
-"""Guard (REORG §1): a project is created with a manuscript (template files) or "related work only"
+"""Guard: a project is created with a manuscript (template files) or "related work only"
 (no files, template ignored); the API shows ``manuscript`` and ``description``. An editor adds a
 manuscript later (template files plus ``sqa-refs.bib`` filled from the project's papers); turning it
 off is refused once files exist (409 ``has_files``) — files are never deleted implicitly."""

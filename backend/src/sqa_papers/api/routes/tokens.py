@@ -1,4 +1,4 @@
-"""Agent tokens: created inside a project, they see only that project (REORG §1).
+"""Agent tokens: created inside a project, they see only that project.
 
 - ``/projects/{id}/tokens``: the caller's tokens of the project; create (role ≥ editor, secret shown
   once), revoke (the token's user or the project owner), call log.

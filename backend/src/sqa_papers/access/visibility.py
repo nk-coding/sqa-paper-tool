@@ -1,9 +1,9 @@
-"""Who may see which paper (docs/REORG.md §3): papers are seen through the projects that hold them.
+"""Who may see which paper (docs/develop/auth.md): papers are seen through the projects that hold them.
 
 - A member (session user, internal) sees the papers of the projects they are a member of (any
   role, confidential ones included); with ``project_id`` set, only that project's papers.
 - Agent tokens see the papers of *their* project, confidential ones included (decision 2026-12-11,
-  docs/PLAN.md §10), as long as their user is still a member there. How much of a paper they get is
+  ADR 10), as long as their user is still a member there. How much of a paper they get is
   :func:`whole_paper_allowed`: a non-confidential paper whole (full text, PDF), a confidential one
   only as capped, budgeted excerpts (:mod:`.budget`).
 - Share-link guests see every paper of their link's project, confidential ones included (ADR 10: the

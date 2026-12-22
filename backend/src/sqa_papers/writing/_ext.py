@@ -1,4 +1,4 @@
-"""Lazy access to the services of other streams (contracts in docs/CONTRACTS-WRITING.md).
+"""Lazy access to the services the writing side builds on.
 
 ``importlib.import_module`` reads ``sys.modules`` first, so tests can swap a module in with
 ``monkeypatch.setitem(sys.modules, "sqa_papers.ydocs.service", fake)``.

@@ -1,4 +1,4 @@
-"""The project's papers (``project_papers``, REORG §2) as the writing side and the agents need them.
+"""The project's papers (``project_papers``) as the writing side and the agents need them.
 
 - ``paper_ids``: the related work of a project, confidential papers included for every caller (ADR 10:
   the flag protects a paper's PDF and full text, not that it exists).

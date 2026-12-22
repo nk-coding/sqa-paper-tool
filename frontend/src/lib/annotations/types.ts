@@ -4,7 +4,7 @@ import type { SourceLocator } from "@/lib/sources/types";
 import type { EvidenceProposal } from "@/lib/citedQuotes";
 
 /**
- * Shapes of the writing-annotation routes (F, docs/CONTRACTS-WRITING.md): references,
+ * Shapes of the writing-annotation routes: references,
  * comment threads, claims and suggestions. Owner: R5 (annotations UI).
  */
 

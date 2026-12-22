@@ -22,6 +22,7 @@ Inside a project the rail becomes the project's **activity bar**, like in VS Cod
 | **Chat** | the project chat and its reports |
 | **Git & history** | clone URL, named versions, commits with diffs and restore |
 | **Share & members** | members and their roles, share links, git clone for members |
+| **Sources** | code, notes, data and web links as evidence for claims; mostly filled by agents |
 
 Files, Search, Review, Git & history and Share & members open a **side panel** next to the editor;
 clicking the highlighted icon again hides or shows the panel. Literature and Chat fill the

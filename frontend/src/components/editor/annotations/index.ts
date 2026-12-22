@@ -1,5 +1,5 @@
 /**
- * Annotation layer of one open file (contract: docs/CONTRACTS-WRITING.md): comment and
+ * Annotation layer of one open file : comment and
  * claim highlights (fuzzy positions dashed), suggestions as tracked changes, a selection menu,
  * gutter markers, Ctrl/Cmd+click-to-focus into the rail's Review panel (ADR 11) and — while an
  * annotation is being re-attached — the selection reported as its new passage. Owner: M3.

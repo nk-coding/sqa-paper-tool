@@ -61,13 +61,9 @@ time; the history brings you back to where you were, down to the file and line.
 ## Revealing a place
 
 `openFile(id, reveal, { pdf })` (`components/editor/shell/navigation.ts`) works from anywhere in the
-project and at any moment, including a cold start (the editor never mounted on this page). A reveal
-used to be lost or misplaced on the way: asked before the file list had arrived it was dropped;
-asked from a view that covers the editor (the Claims area, the Literature overview) it never brought the
-editor forward; and once the editor existed it was applied as soon as the text had synced, while the
-editor was still hidden or growing (the workspace appearing, panels opening around it), so Monaco
-centred the passage in a box a few pixels high and the editor showed the top of the file. Now the
-reveal waits, in order, for the file list (up to 15 s), the editor area (a section with a view of its
+project and at any moment, including a cold start (the editor never mounted on this page). Applied
+too early, while the editor is hidden or still growing, Monaco would centre the passage in a box a few
+pixels high. So the reveal waits, in order, for the file list (up to 15 s), the editor area (a section with a view of its
 own gives way to *Files*, `showEditorArea` in session.ts), the file's editor to be created and its
 text synced, and the editor to be on screen with a size that holds for three frames (up to 5 s,
 `whenLaidOut` in reveal.ts), then selects and centres the passage and focuses the editor.

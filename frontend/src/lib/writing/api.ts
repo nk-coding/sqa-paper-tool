@@ -1,7 +1,6 @@
 /**
- * Typed client for the writing-project routes of streams A (projects, files, share
- * links, events), C (compile, builds, word count) and D (git info, history, versions),
- * see docs/CONTRACTS-WRITING.md. Guests of a shared project pass their {@link ShareAuth}:
+ * Typed client for the writing-project routes: projects, files, share links, events; compile,
+ * builds, word count; git info, history, versions. Guests of a shared project pass their {@link ShareAuth}:
  * requests carry X-Share-Token, direct URLs (PDF, downloads, EventSource) `?share=`.
  */
 import type { CiteLabels } from "@/lib/citeLabels";
@@ -74,7 +73,7 @@ export const tagsApi = {
         writingRequest<ProjectTag[]>(`/me/projects/${enc(projectId)}/tags`, { method: "PUT", body: { tag_ids: tagIds } }),
 };
 
-/** Project, members, files, share links and events (stream A). */
+/** Project, members, files, share links and events. */
 function projectRoutes(base: string, auth: ShareAuth | null) {
     const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
     return {
@@ -114,7 +113,7 @@ function projectRoutes(base: string, auth: ShareAuth | null) {
     };
 }
 
-/** Agent tokens of the project: they see only this project (docs/REORG.md §1). */
+/** Agent tokens of the project: they see only this project. */
 function tokenRoutes(base: string, auth: ShareAuth | null) {
     const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
     return {
@@ -130,7 +129,7 @@ function tokenRoutes(base: string, auth: ShareAuth | null) {
     };
 }
 
-/** Compile, builds, artifacts and word count (stream C). */
+/** Compile, builds, artifacts and word count. */
 function buildRoutes(base: string, auth: ShareAuth | null) {
     const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
     const artifact = (n: number | "latest", name: string) => directUrl(`${base}/builds/${n}/${name}`, auth);
@@ -156,7 +155,7 @@ function buildRoutes(base: string, auth: ShareAuth | null) {
     };
 }
 
-/** Git info, history, diffs, restore and named versions (stream D). */
+/** Git info, history, diffs, restore and named versions. */
 function historyRoutes(base: string, auth: ShareAuth | null) {
     const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
     return {

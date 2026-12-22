@@ -1,4 +1,4 @@
-"""The external-agent tools (PLAN §4), one plain function each, shared by REST and MCP.
+"""The external-agent tools, one plain function each, shared by REST and MCP.
 
 ``call(name, viewer, **args)`` is the only entry point: it opens a transaction, checks the tool's
 scope and its arguments (against the signature, as MCP does), runs the tool, charges the budget and
@@ -8,7 +8,7 @@ other field that carries paper text (captions, tables, equations, figure descrip
 verdict rationale) is charged through a :class:`~.budget.Meter`; figure pixels, outlines and verdict
 labels are not.
 
-Every token belongs to one project (``viewer.project_id``, REORG §1): paper tools see only that
+Every token belongs to one project (``viewer.project_id``): paper tools see only that
 project's non-confidential papers (:func:`sqa_papers.access.visibility.can_see_paper`), project
 tools work on that project and take no project argument.
 """
@@ -273,7 +273,7 @@ def register_paper(conn, viewer: Viewer, identifier: str) -> Result:
 
     if not viewer.project_id:
         raise AccessError("This token has no project.", "forbidden", 403)
-    _project(conn, viewer, "editor", manuscript=False)  # adding papers needs the editor role (REORG §3)
+    _project(conn, viewer, "editor", manuscript=False)  # adding papers needs the editor role
     paper, added = related.add_by_identifier(conn, viewer.project_id, identifier, user_id=viewer.user_id,
                                              source="agent", by_agent=visibility.is_token(viewer))
     data = {**_brief(viewer, paper), "created": added, "hint": state_hint(paper["state"])}

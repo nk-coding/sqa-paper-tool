@@ -1,6 +1,6 @@
 """Persistence of chats, turns, LLM history, the citation registry and reports (004_chats.sql).
 
-Chats and reports belong to a project (``project_id`` NOT NULL since 009, REORG §1)."""
+Chats and reports belong to a project (``project_id`` NOT NULL since 009)."""
 
 from __future__ import annotations
 

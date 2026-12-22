@@ -109,8 +109,7 @@ export default defineConfig({
   description: 'Related-work analysis with citable papers, for people and agents.',
   cleanUrls: true,
   lastUpdated: false,
-  // Planning notes are kept in the repo but are not part of the site.
-  srcExclude: ['**/README.md', 'PLAN.md', 'CONTRACTS.md', 'WRITING.md', 'CONTRACTS-WRITING.md'],
+  srcExclude: ['**/README.md'],
   themeConfig: {
     search: { provider: 'local' },
     nav: nav(),

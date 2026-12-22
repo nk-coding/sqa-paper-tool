@@ -8,7 +8,7 @@ open questions the same day (end of this record).
 ## Context
 
 A paper (or a project source) a project holds as *confidential* is restricted today in two
-directions (decision 2026-12-11, docs/PLAN.md §10; ADR 3):
+directions (ADR 3):
 
 - **Agent tokens** see it exists and read it only in capped, budgeted excerpts (`access.budget`: per
   call `EXTERNAL_MAX_SENTENCES` / `EXTERNAL_MAX_CHARS`, a 24 h budget per user and paper, at most
@@ -100,7 +100,7 @@ CLAUDE.md's invariant becomes: *Agent tokens and share-link guests never get a c
 PDF or full text (decision 2026-12-20, ADR 10; `access.visibility.whole_paper_allowed`): tokens read
 it only in capped, budgeted excerpts and single figures/tables; everything else about it (existence,
 metadata, BibTeX entry, notes, claims and evidence addresses, checker results) is visible to them.*
-docs/PLAN.md §10 gets an amendment pointing here; ADR 3 §1/§3 and ADR 2's tables get a
+ADR 3 §1/§3 and ADR 2's tables get a
 "since ADR 10" note.
 
 ### 4. Guards

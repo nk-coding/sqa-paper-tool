@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Related work overview: the main area while no paper is selected (docs/REORG.md §1, §6).
+ * Related work overview: the main area while no paper is selected.
  * The papers themselves live in ONE list, the side panel (RelatedPanel); selecting one opens
  * it here (`related/:paperId`, RelatedPaperView). The overview is Search in papers (hybrid search
  * over all of the project's analysed papers, every hit opens the reader at its place). Its former

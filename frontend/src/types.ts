@@ -1,4 +1,4 @@
-/** Shapes of the REST API (docs/CONTRACTS.md). */
+/** Shapes of the REST API. */
 
 /** A citation marker in a sentence (ADR 12 §1): where it stands in the text and the reference it names. */
 export interface CitationMarker {

@@ -1,4 +1,4 @@
-"""Guard (Postgres, REORG §1/§3, decision 2026-12-11 in docs/PLAN.md §10): agent tokens see the papers
+"""Guard (Postgres, ADR 10): agent tokens see the papers
 of *their* project, confidential ones included but never whole (``whole_paper_allowed``); share-link
 guests list them all too (ADR 10: the flag protects the PDF and full text, not existence); the paper
 reader and related-work search are for members only."""

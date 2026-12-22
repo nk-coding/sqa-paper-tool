@@ -1,4 +1,4 @@
-"""Environment configuration (see docs/CONTRACTS.md, "Backend basics").
+"""Environment configuration.
 
 Values come from the process environment; a ``.env`` file in ``backend/`` or the repo root
 is loaded first without overriding variables already set in the shell. ``settings`` is
