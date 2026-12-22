@@ -16,6 +16,9 @@ export interface CiteLabels {
     papers: Record<string, string[]>;
 }
 
+/** "[2]" before "[10]", "[Ada20]" before "[Knu84]". */
+const LABEL_ORDER = new Intl.Collator("en", { numeric: true });
+
 const NONE: CiteLabels = { build: null, labels: {}, papers: {} };
 
 export const useCiteLabelsStore = defineStore("citeLabels", () => {
@@ -48,8 +51,15 @@ export const useCiteLabelsStore = defineStore("citeLabels", () => {
         }
         return null;
     }
+    /** `papers` in the order of their labels; those the PDF does not cite follow, in the order they came. */
+    function inOrder<P extends { id: string }>(papers: readonly P[]): P[] {
+        const labelled = papers.map((paper) => ({ paper, label: ofPaper(paper.id) }));
+        const cited = labelled.flatMap(({ paper, label }) => (label ? [{ paper, label }] : []));
+        cited.sort((a, b) => LABEL_ORDER.compare(a.label, b.label));
+        return [...cited, ...labelled.filter((x) => !x.label)].map((x) => x.paper);
+    }
     /** The PDF's labels are known, so a paper without one is not cited in it. */
     const known = () => data.value.build !== null && Object.keys(data.value.labels).length > 0;
 
-    return { data, load, reset, ofKey, ofPaper, known };
+    return { data, load, reset, ofKey, ofPaper, inOrder, known };
 });

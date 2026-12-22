@@ -22,9 +22,13 @@ the paper, your note and a state pill (ready papers need none):
 |---|---|
 | ready | Analysed: sentences, figures, tables, equations and references are citable |
 | processing | The PDF is queued or being analysed |
-| missing PDF | Known by identifier, no PDF yet (formerly the *Wanted PDFs* inbox) |
+| missing PDF | Known by identifier, no PDF yet |
 | failed | The analysis failed; the reader's *Processing* tab shows why |
 | partial | Analysed, but without GROBID (it was unreachable or could not read the PDF): sentences, figures and tables are citable, sections, parsed references and citations are missing. The reader's structure panel says so; an admin can re-analyse it |
+
+The list follows the citation labels of the compiled PDF ("[1]", "[2]", …) shown in front of the
+titles; papers the PDF does not cite come last. In the reader, the identifier under the title (DOI or
+arXiv id) opens the paper's page in a new tab, for instance to get a missing PDF.
 
 Filter the list by text (title, author, key, DOI, note) and by state (the pills with their
 counts). The list follows changes by itself: a paper added by identifier shows its title as

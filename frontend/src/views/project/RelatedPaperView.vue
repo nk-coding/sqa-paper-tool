@@ -33,7 +33,7 @@ import type { SelectedPassage } from "@/components/pdf/selectionDrag";
 import type { ItemMark } from "@/components/pdf/mark";
 import { errorText } from "@/lib/api";
 import CiteLabel from "@/components/common/CiteLabel.vue";
-import { authorShort, copyText, paperTitle } from "@/lib/paper";
+import { authorShort, copyText, paperTitle, paperUrl } from "@/lib/paper";
 import { PAPER_COLUMNS_SAVE_ID } from "@/lib/storageKeys";
 import { usePdfStore } from "@/stores/pdf";
 import type { Structure } from "@/types";
@@ -169,7 +169,7 @@ async function cite() {
                     <div class="min-w-0">
                         <p class="truncate text-sm leading-tight font-medium"><CiteLabel :paper-id="paper.id" class="mr-1.5" />{{ paperTitle(paper) }}</p>
                         <p class="truncate text-[11px] leading-tight text-muted-foreground">
-                            <MetaParts :parts="[{ text: authorShort(paper.authors) }, { text: paper.year }, { text: paper.ref, mono: true }, { text: paper.key, mono: true }]" />
+                            <MetaParts :parts="[{ text: authorShort(paper.authors) }, { text: paper.year }, { text: paper.ref, mono: true, href: paperUrl(paper), hint: t('library.paper.openOnline') }, { text: paper.key, mono: true }]" />
                         </p>
                     </div>
                 </BarItem>

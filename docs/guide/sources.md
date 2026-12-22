@@ -12,7 +12,7 @@ see [Images](#images)), **web links** (a page fetched once, shown as its text) a
 
 ## The Sources panel
 
-**Sources** in the project rail (the paperclip, between Literature and Claims) opens the side
+**Sources** in the project rail (the paperclip, last in the rail) opens the side
 panel with the project's sources, one row each:
 
 - the kind icon and the name, the key (`eval-py`), the project path of a project file and how many

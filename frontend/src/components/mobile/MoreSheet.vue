@@ -23,7 +23,7 @@ const { t } = useI18n();
 const settings = useQueryDialog(SETTINGS_QUERY, () => SETTINGS_SECTIONS);
 const projectSettings = useQueryDialog(PROJECT_SETTINGS_QUERY, () => PROJECT_SETTINGS_SECTIONS);
 
-const PLACES: SectionId[] = ["sources", "verify", "files", "history", "share"];
+const PLACES: SectionId[] = ["verify", "files", "history", "share", "sources"];
 const rows = computed<SheetRow[]>(() => {
     const shown = new Set(visibleSections(props.viewer).map((s) => s.id));
     const places = PLACES.filter((id) => shown.has(id)).map((id) => {

@@ -176,14 +176,15 @@ count such as "All statuses (23)", loaded after the first render) renders the tr
 `<SelectValue>{{ label }}</SelectValue>` (`selectTriggersRenderLabelsThatChangeThemselves.test.ts`).
 
 **Bars that fit** (`components/layout/bar/`, `lib/barFit.ts`). The top bars (`WorkbenchBar` and every
-view's bar in it, `AppHeader`) and the side panels' headers (`PanelHeader`) are *fitting bars*: one
+view's bar in it, `AppHeader`), the side panels' headers (`PanelHeader`) and Verify's middle column
+(`SentenceBar`) are *fitting bars*: one
 line at any width, nothing wraps, spills or overlaps. A bar calls `useFittingBar(el)`; its content
 declares itself as `BarItem`s with a priority (higher stays longer), optionally a compact form (the
 default slot gets `{ compact }`, so the content stays mounted: Compile without its word, the build
 status as its counts, the layout switch as icons with tooltips, Verify's filter tabs as one select,
 BibTeX/Cite as icons), optionally a menu form (`#menu`, shown in the bar's "…", `BarMore`) and `flex`
 (a title that truncates down to that many px). `BarAction` is the common case: an icon button in the
-bar, a menu item in "…". Room is made lowest priority first, each item compact before it leaves
+bar, a menu item in "…". Entries that always live in "…" go in `BarMore`'s slot. Room is made lowest priority first, each item compact before it leaves
 (`barSteps`); an item without a menu form leaves only when it is `hideable` (information such as who
 else is here, a state pill). The bar measures its content's natural width (direct children; a
 `data-bar-group` row counted by its children; `data-bar-min` items at their minimum or whole text)
@@ -232,9 +233,8 @@ floats over what comes from one ordered list, used as `z-(--z-<layer>)`:
 | `toast` | 80 | notices that outlive the page under them |
 
 Dialogs sit under popovers and tooltips because a dialog opens selects, menus and tooltips of its
-own. The `ScrollThumbLayer` used to be one fixed overlay at z 100, above everything, so a tooltip
-next to a scrolling list (the Literature panel's row actions) was drawn under the list's thumb. Now
-the layer has no box of its own (`display: contents`) and each bar is a fixed element with its own
+own. The `ScrollThumbLayer` has no box of its own (`display: contents`), so a tooltip next to a
+scrolling list is never drawn under the list's thumb: each bar is a fixed element with its own
 z-index, `thumbZ(surfaceZ(box))`: the z-index of the box's outermost positioned ancestor that sets
 one (the surface it sits on, e.g. reka's popper wrapper or a dialog); page boxes get
 `--z-scroll-thumb`, a box on a surface at or above that layer gets surface + 1 (a dialog's list
@@ -304,14 +304,13 @@ Review is a child route (`review`); on the desktop it is the rail's Review panel
   (`KEYBOARD_MIN_PX`) below the tallest the window has been at its width (browser bars coming and going
   take less; a turn starts over). A tap into a text field alone does not count: in a desktop browser's
   phone emulation, with a mouse in a narrow window or with a hardware keyboard no keyboard comes, and
-  until 2026-12-18 the bar vanished the moment the user tapped the chat's composer ("the bottom panel
-  still immediately disappears"). Focus set by code and checkboxes or buttons do not count either. The
+  the bar has to stay. Focus set by code and checkboxes or buttons do not count either. The
   bar comes back `KEYBOARD_SETTLE_MS` after the field lost the focus, so a tap on a send button under
   the field lands before the bar moves the layout. Guards: `theTabBarHidesOnlyWhileTheKeyboardIsUp.test.ts`,
   `mobile-the-tab-bar-is-slim-and-stays-while-the-chat-opens.spec.ts` (the spec raises the keyboard by
   taking the height off the window, `onScreenKeyboard` in `e2e/mobile.ts`).
-- **More** (`MoreSheet`, rows from `SheetRows`) holds Sources, Claims, Files, Git & history,
-  Share & members, project settings and settings.
+- **More** (`MoreSheet`, rows from `SheetRows`) holds Claims, Files, Git & history,
+  Share & members, Sources, project settings and settings.
 
 **Sheets** (`ui/sheet`). Threads, review items, citations, figures, menus, the page's review items,
 chats and the account open in one bottom sheet on reka Dialog. It has:
@@ -382,11 +381,8 @@ control and never smaller than 44 px either way (the control is `position: relat
 layer, so `absolute` and `sticky` utilities still win). A tap on it is a tap on the control, nothing
 around it moves, and the focus ring stays on the drawn box.
 
-Until 2026-12-18 the rule grew the box itself (`min-height`/`min-width: 44px`). Every switch became a
-56 px band of 44 px pills and every small button a slab; the owner found the claim's switch "too
-large" and the lone "open only" button "weird". The paper reader's bar then drew a small span inside
-a transparent 44 px button, which worked but needed a component of its own per control. The hit area
-was chosen over that pattern because it needs no markup: `Segmented`, `Button`, `SelectTrigger` and
+The box itself does not grow (`min-height`/`min-width: 44px` would make every switch a 56 px band and
+every small button a slab), and the hit area needs no markup: `Segmented`, `Button`, `SelectTrigger` and
 every hand-made button get it unchanged, and the desktop is untouched (the rule hangs on `.phone`).
 Its costs, and how they are kept in check:
 

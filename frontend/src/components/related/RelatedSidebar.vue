@@ -2,7 +2,8 @@
 /**
  * The project's ONE paper list (side panel of Related work): a filter, the states as
  * compact pills (all / ready / processing / missing PDF / failed, with counts), one row
- * per paper (PaperRow). Clicking a row opens the paper in the main area
+ * per paper (PaperRow), in the order of the citation labels in front of them ("[1]", "[2]", …;
+ * papers the PDF does not cite last). Clicking a row opens the paper in the main area
  * (`related/:paperId`; ↑/↓ walk the rows, Enter opens, lib/rowList.ts); editors upload a missing PDF inline, edit the note, flip the
  * confidential flag and remove a paper right in the row; everyone opens a paper's BibTeX entry there.
  */
@@ -11,6 +12,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { Input } from "@/components/ui/input";
 import { errorText } from "@/lib/api";
+import { useCiteLabelsStore } from "@/lib/citeLabels";
 import { paperTitle } from "@/lib/paper";
 import { relatedState } from "@/lib/relatedApi";
 import { useRowListKeys } from "@/lib/rowList";
@@ -24,6 +26,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { ctx, store } = useRelatedPapers();
+const cites = useCiteLabelsStore();
 const q = ref("");
 const state = ref<RelatedState | "">("");
 const STATES: RelatedState[] = ["ready", "processing", "missing", "failed"];
@@ -41,7 +44,7 @@ function matches(p: ProjectPaper, needle: string): boolean {
 }
 const rows = computed(() => {
     const needle = q.value.trim().toLowerCase();
-    return store.papers.filter((p) => (!state.value || relatedState(p.state) === state.value) && matches(p, needle));
+    return cites.inOrder(store.papers.filter((p) => (!state.value || relatedState(p.state) === state.value) && matches(p, needle)));
 });
 const activeId = computed(() => (typeof route.params.paperId === "string" ? route.params.paperId : null));
 const list = ref<HTMLElement | null>(null);

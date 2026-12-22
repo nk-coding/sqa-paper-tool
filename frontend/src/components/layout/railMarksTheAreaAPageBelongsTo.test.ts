@@ -22,17 +22,17 @@ describe("the project rail is the project's activity bar", () => {
     const ids = (guest: boolean, manuscript: boolean) => visibleSections({ guest, manuscript }).map((s) => s.id);
 
     it("lists every section for members of a project with a manuscript", () => {
-        expect(ids(false, true)).toEqual(["files", "search", "review", "related", "sources", "verify", "chat", "history", "share"]);
+        expect(ids(false, true)).toEqual(["files", "search", "review", "related", "verify", "chat", "history", "share", "sources"]);
     });
 
     it("drops files, search, review and history from a related-work-only project", () => {
-        expect(ids(false, false)).toEqual(["related", "sources", "chat", "share"]);
+        expect(ids(false, false)).toEqual(["related", "chat", "share", "sources"]);
         expect(defaultSection(false)).toBe("related");
         expect(defaultSection(true)).toBe("files");
     });
 
-    it("gives share-link guests files, search, review, related work, sources and the claims (read-only)", () => {
-        expect(ids(true, true)).toEqual(["files", "search", "review", "related", "sources", "verify"]);
+    it("gives share-link guests files, search, review, related work, the claims (read-only) and sources", () => {
+        expect(ids(true, true)).toEqual(["files", "search", "review", "related", "verify", "sources"]);
     });
 });
 

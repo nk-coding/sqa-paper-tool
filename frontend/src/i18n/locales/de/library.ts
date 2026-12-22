@@ -99,6 +99,7 @@ export default {
     },
     paper: {
         overview: "Übersicht",
+        openOnline: "Seite des Papers in einem neuen Tab öffnen",
         overviewHint: "Zurück zur Literaturübersicht (in Papern suchen, Literaturverzeichnis)",
         noPdf: "Noch kein PDF. Legen Sie eines hier ab, um das Paper zu analysieren.",
         noPdfReadOnly: "Zu diesem Paper gibt es noch kein PDF.",

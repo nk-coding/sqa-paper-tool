@@ -1,8 +1,8 @@
 /**
  * The mobile shell's navigation model (ADR 7 §1): inside a project a bottom tab bar PDF · Review ·
  * Literature · Chat · More instead of the rail, on the same routes as the desktop shell. Every project
- * route shows one screen; its tab is the one the bar marks. More holds the rest (Sources, Verify
- * claims, Files, Git & history, Share & members, the settings).
+ * route shows one screen; its tab is the one the bar marks. More holds the rest (Verify
+ * claims, Files, Git & history, Share & members, Sources, the settings).
  *
  * A project opens on the PDF tab (`/p/:id` itself; without a manuscript: Literature). Links made for
  * the desktop land on the same thing shown the mobile way: a notification's `files?thread=…` opens the

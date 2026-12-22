@@ -1,9 +1,9 @@
 /**
- * Navigation model of the two rails (docs/REORG.md §1, §5).
+ * Navigation model of the two rails.
  *
  * - Outside a project the app rail (AppRail) lists the global areas: Projects, Admin.
  * - Inside a project the project rail (ProjectRail) is the project's activity bar: Files (+ outline),
- *   Search & replace, Review, Related work, Sources, Claims, Chat, Git & history, Share & members. A section may have
+ *   Search & replace, Review, Related work, Claims, Chat, Git & history, Share & members, Sources. A section may have
  *   a side panel (`panel`) and either keeps the manuscript in the main area or brings its own main view
  *   (`view`): Related work and Sources have both, their list beside their view / reader.
  * - Settings are dialogs, not areas or sections (decision 2026-12-11): the gears at the foot of the
@@ -90,14 +90,15 @@ export const SECTIONS: Section[] = [
     // carries a count of what needs someone (ReviewBadge).
     { id: "review", icon: MessagesSquare, label: "shell.project.review", panel: true, view: false, manuscript: true, guest: true },
     { id: "related", icon: LibraryBig, label: "shell.project.related", panel: true, view: true, manuscript: false, guest: true },
-    // Project sources (ADR 2 §11): code, notes, … as claim evidence; guests see the open ones read-only.
-    { id: "sources", icon: Paperclip, label: "shell.project.sources", panel: true, view: true, manuscript: false, guest: true },
     // The Claims area (docs/guide/verifying-claims.md): every sentence ↔ evidence link, one by one;
     // guests read it (no review, edit or check actions).
     { id: "verify", icon: ListChecks, label: "shell.project.verify", panel: false, view: true, manuscript: true, guest: true },
     { id: "chat", icon: BotMessageSquare, label: "shell.project.chat", panel: false, view: true, manuscript: false, guest: false },
     { id: "history", icon: GitBranch, label: "shell.project.history", panel: true, view: false, manuscript: true, guest: false },
     { id: "share", icon: Share2, label: "shell.project.share", panel: true, view: false, manuscript: false, guest: false },
+    // Project sources (ADR 2 §11): code, notes, … as claim evidence; guests see the open ones read-only.
+    // Last: agents manage them, people meet them where a claim cites one.
+    { id: "sources", icon: Paperclip, label: "shell.project.sources", panel: true, view: true, manuscript: false, guest: true },
 ];
 export function sectionById(id: SectionId): Section {
     return SECTIONS.find((s) => s.id === id)!;

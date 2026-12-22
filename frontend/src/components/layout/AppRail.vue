@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The app rail: navigation outside a project (docs/REORG.md §1), on the left of every signed-in
+ * The app rail: navigation outside a project, on the left of every signed-in
  * route except /login, guests' /s/:token and the project shell (which draws its own activity bar,
  * ProjectRail). It lies on the --desk like the rest of the chrome — no band, no border.
  *

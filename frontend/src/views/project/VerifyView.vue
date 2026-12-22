@@ -21,13 +21,12 @@ import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useElementSize, useEventListener } from "@vueuse/core";
-import { Bot, Check, ChevronLeft, ChevronRight, Ellipsis, FilePen, Layers, Link2, LoaderCircle, Plus, Quote, RotateCcw, SkipForward, Sparkles, Trash2, X } from "@lucide/vue";
-import { Button, TooltipButton } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Check, Layers, Link2, Plus, Quote, RotateCcw, SkipForward, Sparkles, X } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { BarItem } from "@/components/layout/bar";
-import Segmented from "@/components/editor/shell/Segmented.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
 import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
@@ -39,6 +38,7 @@ import MarkDetails from "@/components/verify/MarkDetails.vue";
 import QueueList from "@/components/verify/QueueList.vue";
 import QueueFilters from "@/components/verify/QueueFilters.vue";
 import ReviewStateSelect from "@/components/verify/ReviewStateSelect.vue";
+import SentenceBar from "@/components/verify/SentenceBar.vue";
 import SentencePane from "@/components/verify/SentencePane.vue";
 import { useSentenceView } from "@/components/verify/useSentenceMark";
 import { useVerifyQueue } from "@/components/verify/useVerifyQueue";
@@ -122,10 +122,6 @@ async function drafted() {
     card?.scrollIntoView({ block: "nearest" });
     card?.querySelector<HTMLElement>("textarea, input")?.focus();
 }
-const VIEWS = computed(() => [
-    { value: "source" as const, label: t("annotations.verify.view.source") },
-    { value: "pdf" as const, label: t("annotations.verify.view.pdf") },
-]);
 /** The item whose mark is under the pointer in the PDF: its queue row is highlighted. */
 const hoveredId = ref<string | null>(null);
 
@@ -289,26 +285,19 @@ async function createFromSite(site: ScanSite) {
                 <ResizableHandle />
                 <ResizablePanel :default-size="38" :min-size="25" class="flex min-h-0 flex-col">
                     <div v-if="q.current.value" class="flex min-h-0 flex-1 flex-col" data-verify-current :data-verify-id="q.current.value.id">
-                        <div class="flex h-9 shrink-0 items-center gap-1 bg-panel-header px-2">
-                            <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.prev') + ' (←)'" @click="q.go(-1)"><ChevronLeft /></TooltipButton>
-                            <span class="text-xs tabular-nums" data-verify-position>{{ t("annotations.verify.position", { n: q.index.value + 1, total: q.items.value.length }) }}</span>
-                            <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.next') + ' (→)'" @click="q.go(1)"><ChevronRight /></TooltipButton>
-                            <span class="ml-auto flex items-center gap-0.5">
-                                <Segmented v-model="sentenceView" size="row" class="mr-1" :options="VIEWS" :label="t('annotations.verify.view.label')" data-verify-view-switch />
-                                <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.openEditor') + ' (E)'" @click="openEditor"><FilePen /></TooltipButton>
-                                <TooltipButton v-if="claim && canReview" variant="ghost" size="icon-xs" :disabled="checking" :tooltip="t('annotations.claims.checkNow')" data-verify-check @click="edits.check()">
-                                    <LoaderCircle v-if="checking" class="animate-spin" /><Bot v-else />
-                                </TooltipButton>
-                                <DropdownMenu v-if="claim && canEdit">
-                                    <DropdownMenuTrigger as-child>
-                                        <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('annotations.verify.more')" data-verify-more><Ellipsis /></TooltipButton>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem variant="destructive" :disabled="q.busy.value" data-verify-action="delete" @select="edits.remove()"><Trash2 />{{ t("annotations.claims.remove") }}</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </span>
-                        </div>
+                        <SentenceBar
+                            v-model:view="sentenceView"
+                            :position="q.index.value + 1"
+                            :total="q.items.value.length"
+                            :can-check="!!claim && canReview"
+                            :checking="checking"
+                            :can-remove="!!claim && canEdit"
+                            :busy="q.busy.value"
+                            @go="(step) => q.go(step)"
+                            @editor="openEditor"
+                            @check="edits.check()"
+                            @remove="edits.remove()"
+                        />
                         <div class="flex min-h-0 flex-1 flex-col gap-3 p-3" :class="pdfShown ? 'overflow-hidden' : 'overflow-auto'">
                             <!-- Nothing that comes and goes per item stands above the sentence: stepping through the
                                  queue never moves the PDF (the statement note is in the details below). -->

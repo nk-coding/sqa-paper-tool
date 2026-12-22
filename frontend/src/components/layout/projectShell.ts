@@ -1,6 +1,6 @@
 /**
  * The project shell's context (ProjectShellView provides it; contract for the views it hosts:
- * related work, paper reader, chat, reports, the project settings dialog — docs/REORG.md §5).
+ * related work, paper reader, chat, reports, the project settings dialog).
  *
  * Views inside the shell `inject(PROJECT_SHELL)` (or `useProjectShell()`) for the project id,
  * the guest's share auth, the project row and the role, and build links with `shell.to(...)` so
