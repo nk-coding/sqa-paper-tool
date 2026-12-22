@@ -7,7 +7,6 @@
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { languageOf } from "@/components/editor/monaco/options";
 import MonacoText from "@/components/sources/MonacoText.vue";
 import "@/components/sources/sources.css"; // the marks MonacoText draws; outside a source view no registry loads them
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -59,7 +58,7 @@ watch(open, (o) => o && void load(), { immediate: true });
                 :style="{ height: height ? `min(${height}px, 70vh)` : '12rem' }"
                 data-anchor-origin-text
             >
-                <MonacoText :text="view.text" :format="languageOf(origin.path)" :highlight="view.lines" :mark="view.mark" :label="origin.path" @height="height = $event" />
+                <MonacoText :text="view.text" :file="origin.path" :highlight="view.lines" :mark="view.mark" :label="origin.path" @height="height = $event" />
             </div>
         </DialogContent>
     </Dialog>

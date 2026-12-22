@@ -65,13 +65,15 @@ export interface LanguageEntry {
 
 /**
  * Monaco language of a project file: our own `latex`, `bibtex` and `hylimo` (registered by the loader) first, then any language
- * registered with Monaco (the basic languages from `setup.ts` and `json.ts`) by file name
- * (`Dockerfile`) or by the longest matching extension (`.d.ts` before `.ts`), else plain text.
+ * registered with Monaco (all from `setup.ts`) by file name (`Dockerfile`) or by the longest matching extension (`.d.ts` before `.ts`), else plain text.
  */
 export function languageOf(path: string, registered: readonly LanguageEntry[] = []): string {
     if (/\.bib$/i.test(path)) return LANGUAGE_IDS.bibtex;
     if (/\.hyl$/i.test(path)) return LANGUAGE_IDS.hylimo;
     if (/\.drawio$/i.test(path)) return "xml";
+    // Monaco takes these for Objective-C and F#, which are rarer beside a paper.
+    if (/\.m$/i.test(path)) return "matlab";
+    if (/\.mli?$/i.test(path)) return "ocaml";
     if (/\.(tex|ltx|sty|cls|bbx|cbx|dtx|ins|def|clo)$/i.test(path)) return LANGUAGE_IDS.latex;
     const name = (path.split("/").pop() ?? path).toLowerCase();
     let best: { id: string; length: number } | undefined;

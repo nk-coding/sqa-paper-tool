@@ -58,6 +58,15 @@ archive in the dated TeX Live snapshot the base image was installed from (`TL_RE
 Dockerfile; the build checks its revision against the image's) for TeX packages.
 Read it with `docker run --rm --entrypoint cat <image> /usr/share/doc/sqa-paper-tool/THIRD-PARTY-NOTICES.md`.
 
+## Syntax grammars
+
+`@shikijs/langs` is MIT as a package, but the TextMate grammars in it keep their authors' licences, which
+the npm check cannot see. `frontend/src/components/editor/monaco/textmateLanguages.ts` therefore loads
+only grammars that are MIT, Apache-2.0 or BSD-3-Clause, those they embed included, and
+`languagesMonacoLacksGetSyntaxHighlighting.test.ts` fails when one is loaded that is not on its checked
+list. Look a new one up in `tm-grammars` (`license` per grammar, texts in its `NOTICE`). Left out: Ada,
+nginx and Racket (GPL-3.0); TOML and MATLAB (their repositories name no licence; our own grammars instead).
+
 ## Diagram editor (EPL-2.0)
 
 The HyLiMo diagram editor ([HyLiMo diagrams](./hylimo)) bundles `@hylimo/diagram-ui` (EPL-2.0) and

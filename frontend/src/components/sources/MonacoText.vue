@@ -2,7 +2,7 @@
 /**
  * A source's text in Monaco: read-only for code, logs and the fallback, editable for a note on its
  * head (editors). `highlight` marks the cited lines and is revealed when it changes; a selection
- * emits the whole lines it covers; `mark` (character offsets) marks an exact passage inside them. Fills its
+ * emits the whole lines it covers; `file` (its name) decides the language, else `format`; `mark` (character offsets) marks an exact passage inside them. Fills its
  * pane edge to edge (CLAUDE.md: Monaco has no frame).
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -14,7 +14,7 @@ import type { LineSpan } from "@/lib/sources/address";
 import { citedDecorations, monacoLanguage, selectedLines, viewerOptions } from "./monacoText";
 
 const props = defineProps<{
-    text: string; format?: string | null; readOnly?: boolean; highlight?: LineSpan | null; mark?: { start: number; end: number } | null; label?: string;
+    text: string; format?: string | null; file?: string | null; readOnly?: boolean; highlight?: LineSpan | null; mark?: { start: number; end: number } | null; label?: string;
 }>();
 /** `height`: the content's height in pixels (wrapped lines included), for a host that sizes itself to it. */
 const emit = defineEmits<{ lines: [span: LineSpan]; change: [text: string]; height: [px: number] }>();
@@ -28,7 +28,7 @@ let unmounted = false;
 
 function create(api: MonacoApi): void {
     monaco = api;
-    model = api.editor.createModel(props.text, monacoLanguage(api, props.format));
+    model = api.editor.createModel(props.text, monacoLanguage(api, props.format, props.file));
     editor = api.editor.create(host.value!, { ...viewerOptions(props.readOnly !== false, t("sources.viewer.readOnly"), props.label ?? ""), model });
     marks = editor.createDecorationsCollection(decorations());
     reveal();
@@ -67,7 +67,7 @@ onBeforeUnmount(() => {
 watch(() => props.text, (text) => {
     if (model && model.getValue() !== text) model.setValue(text);
 });
-watch(() => props.format, (format) => monaco && model && monaco.editor.setModelLanguage(model, monacoLanguage(monaco, format)));
+watch(() => [props.format, props.file], () => monaco && model && monaco.editor.setModelLanguage(model, monacoLanguage(monaco, props.format, props.file)));
 watch(() => props.readOnly, (readOnly) => editor?.updateOptions({ readOnly: readOnly !== false }));
 watch(() => [props.highlight?.start, props.highlight?.end, props.mark?.start, props.mark?.end], () => {
     marks?.set(decorations());

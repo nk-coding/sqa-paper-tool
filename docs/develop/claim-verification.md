@@ -887,7 +887,7 @@ over the static text (what the checker judges).
   its own viewer opens in the read-only text viewer, and the text diff (Monaco `createDiffEditor`) is
   every kind's default diff. `SourceStage` is the one place that picks viewer or diff (source view,
   picker, Verify). Built viewers: `TextSourceViewer` (code and the fallback: read-only Monaco,
-  highlighting from the format's language only, a selection → whole lines `L<a>-L<b>`) and
+  highlighting only, by the file's name as in the project editor, else by the format; a selection → whole lines `L<a>-L<b>`) and
   `NoteSourceViewer` (Monaco markdown; editable on the head for editors; `noteSaver.ts` saves 2 s after
   the last change and at once before a selection is cited; lines or paragraphs `p:<n>`, counted as
   `sources/resolve/note.py` counts them, `lib/sources/address.ts`). Version texts are cached per

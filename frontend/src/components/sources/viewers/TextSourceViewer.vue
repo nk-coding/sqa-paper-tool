@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * Code, logs and the fallback for kinds without a viewer of their own: the version's lines in
- * read-only Monaco (highlighting by the format's language, nothing else), the cited lines marked;
+ * read-only Monaco (highlighting by the file's name or the format, nothing else), the cited lines marked;
  * selecting lines selects `L<a>-L<b>`.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { linesSelector, selectorLines, type LineSpan } from "@/lib/sources/address";
 import MonacoText from "../MonacoText.vue";
+import { languageFile } from "../monacoText";
 import type { SourceViewerProps } from "../registry";
 import { useSourceText } from "../useSourceText";
 
@@ -27,6 +28,6 @@ function lines(span: LineSpan) {
     <div class="flex h-full min-h-0 flex-col" data-source-viewer="text">
         <p v-if="error" class="p-3 text-xs text-destructive">{{ error }}</p>
         <p v-else-if="text === null" class="p-3 text-xs text-muted-foreground">{{ t("shell.common.loading") }}</p>
-        <MonacoText v-else :text="text" :format="format" read-only :highlight="highlight" :label="source.name" @lines="lines" />
+        <MonacoText v-else :text="text" :format="format" :file="languageFile(source)" read-only :highlight="highlight" :label="source.name" @lines="lines" />
     </div>
 </template>

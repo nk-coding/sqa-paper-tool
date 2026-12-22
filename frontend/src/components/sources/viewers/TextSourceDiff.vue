@@ -9,7 +9,7 @@ import type * as Monaco from "monaco-editor";
 import { loadMonaco } from "@/components/editor/monaco/loader";
 import { errorText } from "@/lib/api";
 import { selectorLines } from "@/lib/sources/address";
-import { citedDecorations, monacoLanguage, viewerOptions } from "../monacoText";
+import { citedDecorations, languageFile, monacoLanguage, viewerOptions } from "../monacoText";
 import type { SourceDiffProps } from "../registry";
 import { loadSourceText } from "../useSourceText";
 
@@ -39,7 +39,7 @@ async function show() {
         const [api, before, after] = await Promise.all([loadMonaco(), load(props.from), load(props.to)]);
         if (unmounted || !host.value) return;
         dispose();
-        const lang = monacoLanguage(api, format.value);
+        const lang = monacoLanguage(api, format.value, props.format ? null : languageFile(props.source));
         models = [api.editor.createModel(before, lang), api.editor.createModel(after, lang)];
         diff = api.editor.createDiffEditor(host.value, {
             ...viewerOptions(true, t("sources.viewer.readOnly"), props.source.name),

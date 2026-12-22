@@ -158,6 +158,9 @@ to the next heading of its level (`sec:2`). In Verify the cited passage is marke
 view. **Compare** shows two fetches block by block: removed paragraphs struck through, added ones
 marked; in a paragraph that was only edited, just the changed words are marked.
 
+**Colours.** Code is highlighted by its file name (`main.tf`, `Makefile`, `analysis.m`), as in the project's
+files; a name the tool does not know shows as plain text.
+
 **Code by URL.** A link to a code file (a code content type, or plain text at an address ending in a
 code file name such as `raw.githubusercontent.com/…/eval.py`) is shown like an uploaded code file: its
 lines, highlighted, and selecting lines cites them (`L10-L42`); a refetch moves the cited lines as for

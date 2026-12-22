@@ -405,7 +405,9 @@ def is_code_path(path: str) -> bool:
 
     base = path.rsplit("/", 1)[-1].lower()
     ext = base.rsplit(".", 1)[-1] if "." in base else ""
-    return code.language(base) != "plaintext" and ext not in _NOT_CODE or ext == "log"
+    if base in code.FILE_NAMES or ext == "log":
+        return True
+    return code.language(base) != "plaintext" and ext not in _NOT_CODE
 
 
 def _format(mime: str, body: bytes, path: str) -> str:

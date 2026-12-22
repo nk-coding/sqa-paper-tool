@@ -2,8 +2,8 @@
  * The Monaco build of the project editor, loaded lazily by `loader.ts` (its own chunk). The
  * editor core and the features the LaTeX editor uses, plus syntax highlighting for Monaco's basic
  * languages (Python, JS/TS, Java, C/C++, shell, YAML, Markdown, ...: registered here, each grammar
- * its own chunk loaded when a file of that language opens) and JSON (`json.ts`); no TypeScript/
- * JSON/CSS/HTML language services (they need their own workers). LaTeX and BibTeX are ours (M2).
+ * its own chunk loaded when a file of that language opens), JSON (`json.ts`) and the languages Monaco
+ * lacks (`ownGrammars.ts`, VS Code's grammars in `textmateLanguages.ts`); no TypeScript/JSON/CSS/HTML language services (they need their own workers). LaTeX and BibTeX are ours (M2).
  * One web worker: Monaco's generic editor worker (diffing, word-based suggestions, link detection).
  *
  * y-monaco imports `monaco-editor/esm/vs/editor/editor.api.js`; vite.config.ts aliases that
@@ -56,6 +56,8 @@ import { StandaloneServices } from "monaco-editor/editor/standalone/browser/stan
 import { ILayoutService } from "monaco-editor/platform/layout/browser/layoutService.js";
 import { liftHints, type LayoutLike } from "./hintLayer";
 import { registerJson } from "./json";
+import { registerOwnGrammars } from "./ownGrammars";
+import { registerTextmateLanguages } from "./textmate";
 import "./monaco.css";
 
 (self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
@@ -63,6 +65,8 @@ import "./monaco.css";
 };
 
 registerJson(monaco);
+registerOwnGrammars(monaco);
+registerTextmateLanguages(monaco);
 // Monaco's button hints into an unclipped layer (hintLayer.ts).
 liftHints(StandaloneServices.get(ILayoutService) as unknown as LayoutLike);
 

@@ -247,6 +247,15 @@ for a press outside and close the surface (guard: the browser test
 (the scale is complete and ordered, the overlay kit uses it, no raw z-index at or above the
 scroll-thumb layer).
 
+**Syntax highlighting** (`editor/monaco/setup.ts`). A file's name decides its language everywhere:
+project editor, source viewer, diff, the phone's file viewer (`languageOf`). Most languages use Monaco's
+own grammars. For those Monaco lacks (Haskell, Makefile, Nix, Vue, …) `textmateLanguages.ts` lists VS
+Code's grammars from `@shikijs/langs`, and `textmate.ts` runs them as Monaco tokenizers, translating
+their scopes to the token names of `theme.ts`; Shiki's own themes are not used. TOML, MATLAB and OCaml
+have small grammars of our own (`ownGrammars.ts`). A grammar loads with the first file of its language;
+Shiki's are in `assets/grammars/`, which the service worker does not precache. A new one needs a line in
+the table and a checked licence ([Licensing](./licensing#syntax-grammars)).
+
 **Monaco's own widgets** (`editor/monaco/monaco.css`, `theme.ts`, `hintLayer.ts`). The editor's
 themes are built from the app's tokens, and its widgets are drawn like the app's: find/replace and
 hovers as popovers, the context menu as a dropdown menu, and button hints (find widget, toggles) as

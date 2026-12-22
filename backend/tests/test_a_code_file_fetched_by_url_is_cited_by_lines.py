@@ -30,6 +30,7 @@ def web(app, fakes, monkeypatch):
 @pytest.mark.parametrize(("path", "ctype", "fmt"), [
     ("/org/repo/main/eval.py", "text/plain", "code"), ("/run", "text/x-python", "code"),
     ("/app.js", "application/javascript", "code"), ("/Makefile", "text/plain", "code"),
+    ("/infra/main.tf", "text/plain", "code"), ("/CMakeLists.txt", "text/plain", "code"),
     ("/notes.txt", "text/plain", "text"), ("/README.md", "text/plain", "markdown"),
     ("/data.json", "text/plain", "json"), ("/page", "text/html", "html"),
 ])

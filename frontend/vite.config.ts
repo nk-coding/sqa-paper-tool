@@ -40,9 +40,10 @@ const pwaOptions: Partial<VitePWAOptions> = {
         globPatterns: ["**/*.{js,mjs,css,html,woff2,ttf,svg,png,ico,webmanifest}"],
         // KaTeX also ships .woff/.ttf fallbacks every current browser skips (woff2 is enough).
         // HyLiMo (diagram editor ~2.5 MB, its language server worker ~4.8 MB) loads with the first
-        // `.hyl` opened; precaching it would cost every visitor that download (docs/develop/hylimo.md).
+        // `.hyl` opened, a grammar of `assets/grammars/` (Shiki's, 2 MB in all) with the first file of its
+        // language; precaching it would cost every visitor that download (docs/develop/hylimo.md).
         // drawio/: the self-hosted draw.io web app (public/drawio, docs/develop/drawio.md), ~70 MB.
-        globIgnores: ["**/KaTeX_*.{woff,ttf}", "**/HylimoEditor-*.{js,css}", "**/server.worker-*.js", "drawio/**"],
+        globIgnores: ["**/KaTeX_*.{woff,ttf}", "**/HylimoEditor-*.{js,css}", "**/server.worker-*.js", "drawio/**", "**/grammars/**"],
         maximumFileSizeToCacheInBytes: 10 * 1024 ** 2, // Monaco's chunk is several MB
     },
 };
@@ -73,13 +74,21 @@ export default defineConfig(({ mode }) => {
             port: 5173,
             proxy: { "/api": { ...proxy, ws: true }, "/mcp": proxy, "/git": proxy },
             // Tests read the docs pages they keep in step (`../docs/agents/*.md?raw`) and, under
-            // Vitest only, the nginx template whose frame policy they check (`../infra/nginx`):
-            // the dev server itself never serves infra files.
-            fs: { allow: [".", "../docs", ...(mode === "test" ? ["../infra/nginx"] : [])] },
+            // Vitest only, the nginx template whose frame policy they check (`../infra/nginx`) and the
+            // backend's language table: the dev server itself never serves infra or backend files.
+            fs: { allow: [".", "../docs", ...(mode === "test" ? ["../infra/nginx", "../backend/src/sqa_papers/sources/resolve"] : [])] },
         },
         // Monaco's editor worker is bundled as an ES module worker (`?worker` in monaco/setup.ts).
         worker: { format: "es" as const },
-        build: { chunkSizeWarningLimit: 2000 },
+        build: {
+            chunkSizeWarningLimit: 2000,
+            rolldownOptions: {
+                output: {
+                    // Shiki's grammars in a folder of their own, which the service worker leaves out.
+                    chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => id.includes("/@shikijs/langs/")) ? "assets/grammars/[name]-[hash].js" : "assets/[name]-[hash].js"),
+                },
+            },
+        },
         test: {
             environment: "jsdom",
             include: ["src/**/*.test.ts"],

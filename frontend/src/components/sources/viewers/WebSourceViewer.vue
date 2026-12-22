@@ -19,6 +19,7 @@ import type { SourceBrief } from "@/lib/sources/types";
 import { blockPieces, passageMarks, passageSelector, sectionOfHeading, selectionSelector, showsLines, type WebBlock } from "@/lib/sources/web";
 import { scrollIntoContainer } from "@/lib/utils";
 import MonacoText from "../MonacoText.vue";
+import { languageFile } from "../monacoText";
 import type { SourceViewerProps } from "../registry";
 import WebFetchBar from "./WebFetchBar.vue";
 import { loadWebLayer, type WebVersionText } from "./webLayer";
@@ -113,6 +114,7 @@ function updated(source: SourceBrief) {
             v-else-if="lineView"
             :text="data.layer.line_text ?? ''"
             :format="data.layer.language ?? 'plaintext'"
+            :file="languageFile(source)"
             read-only
             :highlight="parseLines(selector)"
             :label="source.name"
