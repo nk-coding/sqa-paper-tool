@@ -112,7 +112,7 @@ only the project list, settings and admin.
   surfaces, `--seam` between shell surfaces, `--panel-header` bands; depth, not drawn borders.
 - **Rails**, on the desk, no border; icons only, always: names appear as
   tooltips on hover/focus, never as text in a rail; the active item is marked by its background
-  only (no indicator bar). 48 px wide, every item (account too) a 40 px square with a
+  only (no indicator bar), focus by a ring inside the square (`RAIL_FOCUS`; the list clips an outer one). 48 px wide, every item (account too) a 40 px square with a
   centred icon (`RAIL_*` in `nav.ts`); the logo cell is 40 × 36, the height of the **top bar**
   (`TOP_BAR`, layout/topBar.ts) every shell page starts with, so logo, title and bar share a
   centre line and the sheets start with the first rail item (docs/develop/architecture.md). Outside a project the **app rail** (`AppRail`): logo,

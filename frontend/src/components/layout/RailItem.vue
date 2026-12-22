@@ -8,7 +8,7 @@
 import type { Component } from "vue";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import { TooltipHint } from "@/components/ui/tooltip";
-import { RAIL_BUTTON } from "./nav";
+import { RAIL_BUTTON, RAIL_FOCUS } from "./nav";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ icon: Component; label: string; to?: RouteLocationRaw; active?: boolean }>();
@@ -20,7 +20,7 @@ function onClick(e: MouseEvent, navigate?: (e: MouseEvent) => unknown) {
     else if (props.to) e.preventDefault();
 }
 
-const base = "relative flex items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const base = ["relative flex items-center justify-center rounded-md", RAIL_FOCUS];
 </script>
 
 <template>

@@ -9,7 +9,7 @@ import { useI18n } from "vue-i18n";
 import { Bell } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { RAIL_BUTTON } from "@/components/layout/nav";
+import { RAIL_BUTTON, RAIL_FOCUS } from "@/components/layout/nav";
 import { useNotificationsStore } from "@/stores/notifications";
 import NotificationInbox from "./NotificationInbox.vue";
 
@@ -33,7 +33,7 @@ const tooltip = computed(() =>
                 side="right"
                 :tooltip="tooltip"
                 data-rail="notifications"
-                :class="[RAIL_BUTTON, 'relative', open ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60']"
+                :class="[RAIL_BUTTON, RAIL_FOCUS, 'relative', open ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60']"
             >
                 <Bell class="size-5" :stroke-width="open ? 2 : 1.75" />
                 <span v-if="store.unread" class="absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-desk" data-testid="notifications-dot" />

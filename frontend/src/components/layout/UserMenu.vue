@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/stores/auth";
 import { initialsOf, useSignOut } from "./account";
+import { RAIL_BUTTON, RAIL_FOCUS } from "./nav";
 
 const { t } = useI18n();
 const auth = useAuthStore();
@@ -24,7 +25,7 @@ const logout = useSignOut();
 <template>
     <DropdownMenu v-if="auth.me">
         <DropdownMenuTrigger as-child>
-            <TooltipButton variant="ghost" size="icon" side="right" class="size-10" :tooltip="t('shell.menu.open')">
+            <TooltipButton variant="ghost" size="icon" side="right" :class="[RAIL_BUTTON, RAIL_FOCUS]" :tooltip="t('shell.menu.open')">
                 <span class="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold tracking-wide text-muted-foreground">
                     {{ initials }}
                 </span>

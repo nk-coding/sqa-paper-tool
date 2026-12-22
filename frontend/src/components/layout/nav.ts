@@ -17,10 +17,12 @@ import {
 /**
  * Rail geometry, shared by both rails (2026-12-11, VS Code's / mdeo-cloud's proportions): a 48 px
  * rail with 4 px padding, every item — top and bottom, the logo and the account included — a 40 px
- * square with its icon centred.
+ * square with its icon centred. The focus ring lies inside the square: the item list scrolls, so it
+ * cuts off whatever reaches past its edge.
  */
 export const RAIL_NAV = "flex h-full w-12 shrink-0 flex-col items-stretch gap-1 bg-desk px-1 pt-[var(--shell-top)] pb-1";
 export const RAIL_BUTTON = "mx-auto size-10 shrink-0";
+export const RAIL_FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset";
 export const RAIL_LIST = "scrollbar-none flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto";
 export const RAIL_FOOT = "flex flex-col items-center gap-1";
 

@@ -11,7 +11,7 @@ import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 import { TooltipHint } from "@/components/ui/tooltip";
 import AppLogo from "./AppLogo.vue";
-import { PROJECTS_AREA } from "./nav";
+import { PROJECTS_AREA, RAIL_FOCUS } from "./nav";
 import { useLogoShift } from "./windowControls";
 
 defineProps<{ link: boolean }>();
@@ -26,7 +26,7 @@ const shift = useLogoShift();
             <RouterLink
                 :to="{ name: PROJECTS_AREA.route }"
                 :aria-label="t(PROJECTS_AREA.label)"
-                :class="[box, 'relative z-10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50']"
+                :class="[box, 'relative z-10', RAIL_FOCUS]"
                 :style="shift"
                 data-testid="rail-logo"
             >
