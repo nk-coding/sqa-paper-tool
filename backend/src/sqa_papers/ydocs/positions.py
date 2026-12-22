@@ -21,6 +21,10 @@ Assoc follows Yjs: ``AFTER`` (0, default) sticks to the character right of the o
 
 from __future__ import annotations
 
+import bisect
+import hashlib
+import threading
+from collections import OrderedDict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import chain, islice
@@ -37,6 +41,10 @@ _PROBE_SPAN = 6400
 # Probe candidates, every Unicode scalar value once: private use (BMP, planes 15-16) first.
 _PROBE_RANGES = ((0xE000, 0xF900), (0xF0000, 0x110000), (0x0, 0xD800), (0xF900, 0xF0000))
 _CONTENT_STRING = 4
+# Decoded positions of the newest document states (``decode``): state digest → position bytes → offset.
+_KEEP_STATES = 32
+_decoded: OrderedDict[bytes, dict[bytes, int | None]] = OrderedDict()
+_decode_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -74,19 +82,21 @@ def state_vector(doc: Doc) -> dict[int, int]:
 
 
 def delete_set(doc: Doc) -> dict[int, list[tuple[int, int]]]:
-    """Deleted ranges per client: an update relative to the full state carries only the delete set."""
+    """Deleted ranges per client, sorted: an update relative to the full state carries only the delete set."""
     r = lib0.Reader(doc.get_update(doc.get_state()))
     if r.var_uint():  # struct section: empty relative to the full state
         raise ValueError("unexpected structs in a state-relative update")
     out: dict[int, list[tuple[int, int]]] = {}
     for _ in range(r.var_uint()):
         client = r.var_uint()
-        out[client] = [(r.var_uint(), r.var_uint()) for _ in range(r.var_uint())]
+        out[client] = sorted((r.var_uint(), r.var_uint()) for _ in range(r.var_uint()))
     return out
 
 
 def _is_deleted(ds: dict[int, list[tuple[int, int]]], client: int, clock: int) -> bool:
-    return any(start <= clock < start + length for start, length in ds.get(client, ()))
+    ranges = ds.get(client, [])  # sorted and disjoint; a much edited text has thousands
+    i = bisect.bisect_right(ranges, clock, key=lambda r: r[0]) - 1
+    return i >= 0 and clock < ranges[i][0] + ranges[i][1]
 
 
 def _probe_doc(state: bytes | None, own: bool):
@@ -134,7 +144,24 @@ def _probe_update(probe_client: int, clock: int, origin: tuple[int, int], char: 
 
 
 def decode(state: bytes | None, rels: list[bytes | None]) -> list[int | None]:
-    """Code point offsets for RelativePosition bytes (None: malformed or unknown to this document)."""
+    """Code point offsets for RelativePosition bytes (None: malformed or unknown to this document).
+
+    An offset depends on the document state and the position alone, so it is kept for the newest states:
+    opening a project asks for the same claims' anchors in several requests at once, and the first one
+    decodes them for all (the others wait for it; they would only compete for the interpreter)."""
+    digest = hashlib.sha256(state or b"").digest()
+    with _decode_lock:
+        known = _decoded.setdefault(digest, {})
+        _decoded.move_to_end(digest)
+        missing = list(dict.fromkeys(r for r in rels if r and r not in known))
+        if missing:
+            known.update(zip(missing, _decode(state, missing), strict=True))
+        while len(_decoded) > _KEEP_STATES:
+            _decoded.popitem(last=False)
+        return [known[r] if r else None for r in rels]
+
+
+def _decode(state: bytes | None, rels: list[bytes]) -> list[int | None]:
     current = str(load_doc(state)[1])
     chars = list(islice(_free_chars(set(current)), _PROBE_SPAN // 2))
     if not chars:  # the text holds every Unicode scalar value: no probe can be told apart
@@ -174,7 +201,7 @@ def _decode_chunk(state: bytes | None, rels: list[bytes | None], chars: list[str
         probes[i] = (char, _is_deleted(ds, rel.client, rel.clock))
     landed = _landing_offsets(str(text), {c for c, _ in probes.values()})
     after = {i: landed[char] for i, (char, deleted) in probes.items()}
-    if any(ord(c) > 0xFFFF for c in current):
+    if current and max(current) > "\uffff":
         after.update(_astral_fix(state, current, {i: (parsed[i], after[i]) for i, (_, deleted)
                                                   in probes.items() if not deleted}))
     out: list[int | None] = []

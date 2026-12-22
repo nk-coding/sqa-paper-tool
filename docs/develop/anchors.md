@@ -99,6 +99,12 @@ anchor on the same range after a server replacement), vitest
 4. Otherwise a sticky range that is still weakly similar (≥ 0.4) is kept as `fuzzy`; else the
    anchor is **orphaned**.
 
+Decoding (step 1) copies the document and looks at every deletion ever made in it, so it costs more the
+longer a text has been edited, and opening a project asks for the same claims' anchors in several
+requests at once (claims, Verify queue, cite sites, validation groups). An offset depends on the document
+state and the position alone, so `positions.decode` keeps the offsets of the newest states and one request
+decodes for all (`test_anchors_of_one_document_state_are_decoded_once_for_every_request.py`).
+
 After a good resolve the stored quote, context, position hint and (for moved anchors) the
 relative positions are refreshed, so the next external edit is matched against the current
 wording. An anchor found by fuzzy search stays `fuzzy` (shown as such) until it is re-created.

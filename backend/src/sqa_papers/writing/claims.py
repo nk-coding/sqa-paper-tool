@@ -279,7 +279,9 @@ def changed(conn, project_id: str, claim_id, who: Who | None = None) -> None:
 
 def scan(conn, project_id: str) -> list[dict]:
     """Every ``\\cite`` site of the .tex files with its sentence and the covering claim (if any)."""
-    claims = [c for c in list_claims(conn, project_id, with_text=False) if c.get("anchor")]
+    rows = _rows(conn, project_id)  # where the claims sit is all this needs: no evidence, no review state
+    anchors = anchored.as_json(conn, project_id, [str(r["anchor_id"]) for r in rows])
+    claims = [{"id": str(r["id"]), "anchor": a} for r in rows if (a := anchors.get(str(r["anchor_id"])))]
     out = []
     for row in P.tex_files(conn, project_id):
         text = P.read_text(conn, row["id"])
