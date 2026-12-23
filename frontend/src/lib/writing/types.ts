@@ -208,6 +208,10 @@ export interface GitInfo {
     head: string | null;
     dirty: boolean;
     last_snapshot_at: string | null;
+    /** Nobody has written anything yet: a plain push may bring a repository with a history of its own. */
+    first_push?: boolean;
+    /** The project before each force push, newest first (owners). */
+    replaced?: Commit[];
 }
 
 /** git name-status letter: A(dded), M(odified), D(eleted), R(enamed), C(opied), T(ype). */

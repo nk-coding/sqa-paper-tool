@@ -161,7 +161,8 @@ def _git(archive: Archive, project_id: str) -> bool:
         try:
             git.run(repo, "bundle", "verify", "--quiet", str(bundle))
             git.run(repo, "-c", "fetch.fsckObjects=true", "fetch", "--quiet", str(bundle),
-                    "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*")
+                    "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
+                    "+refs/backup/*:refs/backup/*")
         except git.GitError as exc:
             raise Refused("the git history in the archive is damaged") from exc
     return True

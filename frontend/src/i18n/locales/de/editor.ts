@@ -366,6 +366,10 @@ export default {
         restoreAll: "Alle Dateien dieses Commits wiederherstellen",
         restoreFileHint: "Datei auf diesen Stand zurücksetzen (als neue Änderung; nichts geht verloren)",
         confirm: "Zum Wiederherstellen erneut klicken",
+        firstPush: "In diesem Projekt hat noch niemand geschrieben, daher können Sie ein vorhandenes Repository samt Verlauf mitbringen. Seine Dateien ersetzen die Startdateien. Im Repository ausführen:",
+        firstPushLogin: "Anmelden mit Ihrem Benutzernamen und einem Agent-Token mit dem Scope „git“ als Passwort.",
+        replaced: "Vor einem Force-Push",
+        replacedHint: "Das Projekt, wie es war, als ein Force-Push den Verlauf ersetzte. Wiederherstellen legt eine neue Änderung an.",
     },
     search: {
         title: "Suche",

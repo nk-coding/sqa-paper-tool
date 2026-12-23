@@ -366,6 +366,10 @@ export default {
         restoreAll: "Restore all files of this commit",
         restoreFileHint: "Set the file back to this commit (as a new change; nothing is lost)",
         confirm: "Click again to restore",
+        firstPush: "Nobody has written in this project yet, so you can bring an existing repository with its history. Its files replace the starter files. Run this in the repository:",
+        firstPushLogin: "Log in with your user name and, as the password, an agent token with the scope “git”.",
+        replaced: "Before a force push",
+        replacedHint: "The project as it was when a force push replaced its history. Restoring adds a new change.",
     },
     search: {
         title: "Search",

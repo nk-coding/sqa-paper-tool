@@ -78,10 +78,23 @@ after the first change that is not in git yet, and always right before a clone o
 you get the latest text. Commit authors are the members whose edits are included (further ones
 as `Co-authored-by`); edits by guests are committed without a name of their own.
 
+#### Bring an existing repository
+
+While nobody has written in a project yet, it takes a repository with a history of its own. Create a
+project (any template), open *Git & history*, copy the `git push … HEAD:main` command shown there and run
+it in your repository. Your files replace the starter files, your history becomes the project's, and the
+main file and engine are set from your sources. This works with a plain push until someone edits a file
+or pushes.
+
 **Push rules.**
 
 - Only `main`, and only fast-forward: when the project changed since your last fetch, `git pull`
   first, then push.
+- **Owners may force-push** (`git push --force`), also a repository with a different history. The project
+  then holds the pushed files. What was there, edits not yet in git included, is kept on the server: *Git
+  & history* lists it under *Before a force push*, where it can be restored, and owners can fetch it as
+  `refs/backup/<n>`. Editors, and anyone using a share link, cannot force-push. Because the old state is
+  kept, a force push does not erase something that should never have been in the project.
 - `main` cannot be deleted; files over 20 MB and projects over 200 MB are rejected.
 - Pushed changes to generated files (`sqa-refs.bib`) are ignored, as are symlinks and submodules.
 - New text files (by name and UTF-8 content) become live documents, everything else binary.

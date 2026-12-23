@@ -28,13 +28,16 @@ def _commit(project_id: str, sha: str) -> tuple:
 
 @tool("list_history", "projects:read",
       "Commits of the project's history, newest first (sha, message, authors, time, changed files); "
-      "`path` limits to one file.")
+      "`path` limits to one file. `replaced` (owners): the state before each force push; its sha works "
+      "like any other.")
 def list_history(conn, viewer: Viewer, limit: int = 20, path: str | None = None) -> Result:
     from ...gitrepo import history
 
     _row, who = project(conn, viewer)
-    commits = history.log(_repo(who.project_id), max(1, min(int(limit), 200)), path or None)
-    return result(who, {"commits": commits})
+    repo = _repo(who.project_id)
+    commits = history.log(repo, max(1, min(int(limit), 200)), path or None)
+    return result(who, {"commits": commits,
+                        **({"replaced": history.replaced(repo)} if who.role == "owner" else {})})
 
 
 @tool("get_history_diff", "projects:read",

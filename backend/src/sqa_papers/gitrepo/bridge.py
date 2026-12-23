@@ -76,6 +76,13 @@ def import_claims(conn, project_id, data: bytes, user_id: str | None = None,
     return True
 
 
+def settle(conn, project_id, user_id: str | None) -> None:
+    """Main file, engine and managed bibliography after a push (``projects.latex_import.settle``)."""
+    module = optional("sqa_papers.projects.latex_import")
+    if module is not None:
+        module.settle(conn, str(project_id), str(user_id) if user_id else None)
+
+
 def reanchor(conn, project_id) -> dict | None:
     anchors = optional("sqa_papers.anchors")
     fn = getattr(anchors, "reanchor_project", None) if anchors else None

@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 from .. import db
-from . import latex_sources, paths, registry, store, templates, textdocs, zipio
+from . import events, latex_sources, paths, registry, store, templates, textdocs, zipio
 from .errors import TooLarge
 
 _OWN = (".sqa", "sqa-out")
@@ -125,6 +125,23 @@ def _literature(conn, project_id: str, managed: bytes | None, user_id: str) -> i
                               decisions={e.key: "auto" for e in entries})["added"]
     refs.regenerate(conn, project_id)
     return added
+
+
+def settle(conn, project_id: str, user_id: str | None) -> None:
+    """After a git push: a project whose main file is gone gets the pushed one and its engine, and a pushed
+    ``sqa-refs.bib`` in a project that had none goes to Literature (not for share-link guests, who
+    cannot change papers)."""
+    project = registry.require_project(conn, project_id)
+    if store.get_file_by_path(conn, project_id, project["main_path"]) is None:
+        rows = store.list_files(conn, project_id)
+        texts = {r["path"]: textdocs.read_text(conn, str(r["id"])) for r in rows if r["kind"] == "text"}
+        if _settings(conn, project_id, texts, {r["path"] for r in rows})["main"]:
+            events.publish(conn, project_id, "project", {"fields": ["engine", "main_path"]})
+    row = store.get_file_by_path(conn, project_id, templates.MANAGED_BIB_PATH)
+    if row is not None and row["kind"] == "text" and not row["generated"] and user_id:
+        managed = store.read_raw(conn, row)
+        store.delete_file(conn, project_id, str(row["id"]))
+        _literature(conn, project_id, managed, user_id)
 
 
 def _bibs(conn, project_id: str, texts: dict[str, str]) -> list[dict]:

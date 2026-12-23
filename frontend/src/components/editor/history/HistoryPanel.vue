@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The rail's Git & history panel (git): clone URL, named versions (editors name the
- * live state), commits with per-file diffs and restore. Follows `git` events.
+ * live state), commits with per-file diffs and restore. A project nobody wrote in yet shows how to push
+ * an existing repository into it; owners also see what force pushes replaced. Follows `git` events.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -77,6 +78,11 @@ onBeforeUnmount(() => off?.());
                     <span v-if="git.dirty">· {{ t("editor.history.dirty") }}</span>
                 </p>
                 <CopyField :value="`git clone ${git.clone_url}`" :label="t('editor.history.clone')" />
+                <div v-if="git.first_push" class="space-y-1.5 rounded-md bg-muted px-3 py-2 text-[11px]" data-git-first-push>
+                    <p>{{ t("editor.history.firstPush") }}</p>
+                    <CopyField :value="`git push ${git.clone_url} HEAD:main`" :label="t('editor.history.firstPush')" />
+                    <p class="text-muted-foreground">{{ t("editor.history.firstPushLogin") }}</p>
+                </div>
             </template>
             <form v-if="session.ctx.canEdit.value" class="flex flex-wrap items-center gap-1" @submit.prevent="nameVersion">
                 <Input v-model="label" :placeholder="t('editor.history.versionLabel')" class="h-8 min-w-32 flex-1 text-xs md:text-xs" />
@@ -92,6 +98,13 @@ onBeforeUnmount(() => off?.());
             <ul ref="list" class="divide-y divide-border">
                 <CommitRow v-for="c in commits" :key="c.sha" :commit="c" :version="versionOf.get(c.sha)" @restored="load" />
             </ul>
+            <section v-if="git?.replaced?.length" class="border-t border-border" data-git-replaced>
+                <h3 class="px-3 pt-3 text-xs font-semibold">{{ t("editor.history.replaced") }}</h3>
+                <p class="px-3 pb-1 text-[11px] text-muted-foreground">{{ t("editor.history.replacedHint") }}</p>
+                <ul class="divide-y divide-border">
+                    <CommitRow v-for="c in git.replaced" :key="c.sha" :commit="c" @restored="load" />
+                </ul>
+            </section>
         </div>
     </div>
 </template>

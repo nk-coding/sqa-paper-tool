@@ -1,7 +1,8 @@
 """Bare repository per project: ``DATA_DIR/git/<project_id>.git``.
 
 ``ensure`` creates it (branch ``main``) and (re)installs the ``pre-receive`` hook that only
-accepts fast-forward updates of ``refs/heads/main`` within the size caps. It is safe to call
+accepts updates of ``refs/heads/main`` within the size caps, fast-forward unless ``MAY_REWRITE`` is set
+(owners, ``smart_http``). It is safe to call
 concurrently (parallel first requests, API and worker): the slow path runs under an exclusive
 file lock ``DATA_DIR/git/.locks/<project_id>.lock`` (``flock``, so threads and processes on the
 same data dir both wait), every step is idempotent, and the hook - written last, atomically -
@@ -22,12 +23,13 @@ from pathlib import Path
 from ..config import settings
 from . import git
 
+MAY_REWRITE = "SQA_MAY_REWRITE"  # the hook's environment for a push that may replace the history
 MAX_FILE_MB = 20
 MAX_TOTAL_MB = 200
 _SHA_RE = re.compile(r"^[0-9a-f]{4,64}$")
 
 CONFIG = (
-    ("receive.denyNonFastForwards", "true"),
+    ("receive.denyNonFastForwards", "true"),  # lifted per request for owners (smart_http)
     ("receive.denyDeletes", "true"),
     ("receive.fsckObjects", "true"),
     ("http.receivepack", "false"),  # enabled per request for editors (smart_http)
@@ -49,8 +51,9 @@ while read old new ref; do
   if [ "$new" = "$zero" ]; then
     echo "main cannot be deleted" >&2; exit 1
   fi
-  if [ "$old" != "$zero" ] && ! git merge-base --is-ancestor "$old" "$new"; then
-    echo "non-fast-forward push rejected: fetch and merge first" >&2; exit 1
+  if [ "$old" != "$zero" ] && [ -z "${may_rewrite}" ] && ! git merge-base --is-ancestor "$old" "$new"; then
+    echo "non-fast-forward push rejected: fetch and merge first (only a project owner can force-push)" >&2
+    exit 1
   fi
   big=$(git rev-list --objects "$new" --not --all \\
         | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' \\
@@ -87,8 +90,9 @@ def config() -> tuple[tuple[str, str], ...]:
 
 def hook_script() -> str:
     return PRE_RECEIVE.format(
-        zero=git.ZERO, max_input=max_input_bytes(), max_file=MAX_FILE_MB * 1024 * 1024,
-        max_total=MAX_TOTAL_MB * 1024 * 1024, max_file_mb=MAX_FILE_MB, max_total_mb=MAX_TOTAL_MB,
+        zero=git.ZERO, may_rewrite=f"{{{MAY_REWRITE}}}", max_input=max_input_bytes(),
+        max_file=MAX_FILE_MB * 1024 * 1024, max_total=MAX_TOTAL_MB * 1024 * 1024,
+        max_file_mb=MAX_FILE_MB, max_total_mb=MAX_TOTAL_MB,
     )
 
 

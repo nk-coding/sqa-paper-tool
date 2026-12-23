@@ -1,5 +1,6 @@
-"""Guard: the repository accepts only fast-forward updates of ``main`` within the size caps;
-force pushes, other refs, deleting main and oversized files are refused and change nothing."""
+"""Guard: the repository accepts only fast-forward updates of ``main`` within the size caps from everyone
+but an owner who force-pushes (``test_git_an_untouched_project_takes_any_history_and_only_owners_
+replace_one.py``); other refs, deleting main and oversized files are refused and change nothing."""
 # ruff: noqa: F811  (pytest fixtures are imported and used as arguments)
 
 from urllib.parse import urlsplit
@@ -10,12 +11,13 @@ from git_stubs import git, git_server, git_token, live_text, make_project, make_
 from sqa_papers.gitrepo import repo as repo_mod
 
 
-def _setup(base: str, tmp_path, files: dict[str, str]):
+def _setup(base: str, tmp_path, files: dict[str, str], role: str = "owner"):
     owner = make_user()
-    project = make_project(owner, files)
+    member = owner if role == "owner" else make_user()
+    project = make_project(owner, files, **({} if role == "owner" else {str(member["id"]): role}))
     parts = urlsplit(base)
-    secret = git_token(owner, project)
-    url = f"{parts.scheme}://{owner['username']}:{secret}@{parts.netloc}/git/{project['slug']}.git"
+    secret = git_token(member, project)
+    url = f"{parts.scheme}://{member['username']}:{secret}@{parts.netloc}/git/{project['slug']}.git"
     git(tmp_path, "clone", url, "a")
     git(tmp_path, "clone", url, "b")
     return project, tmp_path / "a", tmp_path / "b"
@@ -29,7 +31,7 @@ def _commit(work, name: str, text: str, message: str) -> None:
 
 def test_git_non_fast_forward_pushes_are_rejected(git_server, tmp_path):
     base, _ = git_server
-    project, a, b = _setup(base, tmp_path, {"main.tex": "start\n"})
+    project, a, b = _setup(base, tmp_path, {"main.tex": "start\n"}, role="editor")
     _commit(a, "main.tex", "from a\n", "a")
     git(a, "push", "origin", "main")
     _commit(b, "main.tex", "from b\n", "b")

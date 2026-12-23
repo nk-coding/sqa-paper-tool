@@ -44,6 +44,11 @@ class GitAccess:
         return self.role in PUSH_ROLES
 
     @property
+    def can_rewrite(self) -> bool:
+        """Whether a force push may replace the history: owners themselves, never a share link."""
+        return self.role == "owner" and self.share_link_id is None
+
+    @property
     def remote_user(self) -> str:
         return self.username or f"share-{(self.share_link_id or 'link')[:8]}"
 

@@ -9,6 +9,9 @@ Guard: tests/test_projects_every_template_compiles.py.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
+
 TEMPLATES = ("article", "ieee", "acm", "lncs", "beamer", "thesis", "empty")
 MANAGED_BIB_PATH = "sqa-refs.bib"
 MANAGED_BIB_GENERATOR = "sqa-refs"
@@ -237,6 +240,21 @@ _FILES: dict[str, tuple[str, tuple[str, str]]] = {
 
 def latex_escape(text: str) -> str:
     return "".join(_LATEX_SPECIALS.get(c, c) for c in text)
+
+
+def is_starter(files: dict[str, Callable[[], str]]) -> bool:
+    """Whether ``files`` (path → reader; generated ones left out) are just what some template starts
+    with, whatever title it was given: nobody has written anything yet."""
+    for template in TEMPLATES:
+        starter = {path: text for path, text, generated in files_for(template, "") if not generated}
+        if set(starter) == set(files):
+            main = _FILES[template][0] if starter else ""
+            shape = {p: re.escape(t) for p, t in starter.items()}
+            if "main.tex" in shape:
+                shape["main.tex"] = re.escape(main).replace(re.escape("@TITLE@"), ".*")
+            if all(re.fullmatch(shape[p], read()) for p, read in files.items()):
+                return True
+    return False
 
 
 def files_for(template: str, title: str) -> list[tuple[str, str, str | None]]:

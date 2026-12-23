@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import bridge, git, lock
+from . import bridge, git, lock, rewrite
 from . import repo as repo_mod
 from .apply import is_text, write_new
 from .snapshot import CLAIMS_PATH, snapshot
@@ -37,11 +37,11 @@ def _trailer_name(value: str) -> str:
     return value[:mail].rstrip() if value.endswith(">") and mail > 0 else value
 
 
-def log(repo: Path, limit: int = 50, path: str | None = None) -> list[dict]:
-    """``[{sha, message, authors, at, files:[{path, status}]}]``, newest first."""
+def log(repo: Path, limit: int = 50, path: str | None = None, start: str = "refs/heads/main") -> list[dict]:
+    """``[{sha, message, authors, at, files:[{path, status}]}]`` from ``start`` back, newest first."""
     if repo_mod.main_head(repo) is None:
         return []
-    args = ["log", f"--max-count={limit}", "-M", "--name-status", f"--format={LOG_FORMAT}", "refs/heads/main"]
+    args = ["log", f"--max-count={limit}", "-M", "--name-status", f"--format={LOG_FORMAT}", start]
     out = git.run(repo, *args, *(["--", path] if path else []))
     commits = []
     for chunk in out.decode("utf-8", errors="replace").split(RS)[1:]:
@@ -50,6 +50,11 @@ def log(repo: Path, limit: int = 50, path: str | None = None) -> list[dict]:
         commits.append({"sha": sha, "message": subject, "authors": list(dict.fromkeys(authors)), "at": at,
                         "files": _status_entries(rest.strip("\n").splitlines())})
     return commits
+
+
+def replaced(repo: Path) -> list[dict]:
+    """What the project was before each force push (:mod:`.rewrite`), as :func:`log` entries."""
+    return [entry for sha in rewrite.backups(repo) for entry in log(repo, 1, start=sha)]
 
 
 def diff(repo: Path, sha: str, path: str | None = None) -> dict:

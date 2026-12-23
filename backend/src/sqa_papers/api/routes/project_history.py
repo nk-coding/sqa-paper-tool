@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from ... import db
 from ...config import settings
-from ...gitrepo import bridge, history, snapshot
+from ...gitrepo import bridge, history, rewrite, snapshot
 from ...gitrepo import repo as repo_mod
 from ...projects.paths import is_text_name, mime_for
 from ..errors import api_error
@@ -86,7 +86,10 @@ class VersionBody(BaseModel):
 
 @router.get("/git")
 def git_info(project_id: UUID, viewer=Depends(VIEWER)) -> dict:
+    """Clone URL and state; ``first_push``: a plain push may still bring any history; ``replaced``: what
+    force pushes replaced (owners)."""
     with db.connection() as conn:
+        first_push = viewer.role in ("editor", "owner") and rewrite.untouched(conn, str(project_id))
         row = conn.execute(
             "SELECT p.slug, p.git_head, p.dirty_at, p.git_synced_upto < coalesce((SELECT max(y.id)"
             " FROM ydoc_updates y JOIN project_files f ON f.id = y.file_id WHERE f.project_id = p.id), 0)"
@@ -103,7 +106,8 @@ def git_info(project_id: UUID, viewer=Depends(VIEWER)) -> dict:
     return {"clone_url": f"{base}/{row['slug']}.git",
             "clone_url_share_hint": f"{base}/s/<share-token>/{row['slug']}.git",
             "head": row["git_head"], "dirty": bool(row["dirty_at"] or row["behind"]),
-            "last_snapshot_at": at}
+            "last_snapshot_at": at, "first_push": first_push,
+            "replaced": history.replaced(repo) if viewer.role == "owner" else []}
 
 
 @router.get("/history")

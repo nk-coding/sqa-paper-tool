@@ -69,8 +69,32 @@ path tokens) so git prompts.
 **Push rules** live in the repository (`repo.ensure` rewrites them on every use):
 `receive.denyNonFastForwards`, `receive.denyDeletes`, `receive.fsckObjects`,
 `receive.maxInputSize` (a changed `GIT_PUSH_MAX_MB` rewrites hook and config), and a `pre-receive`
-hook that accepts only `refs/heads/main`, only fast-forward, no blob over 20 MB and no tree over
-200 MB.
+hook that accepts only `refs/heads/main`, only fast-forward (except below), no blob over 20 MB and no tree
+over 200 MB.
+
+### Replacing the history
+
+Two pushes may bring a history that does not build on `main` (`rewrite.py`). Applying them needs nothing
+special: `apply_push` compares trees, not commits.
+
+- **The first push into an untouched project.** Untouched: nothing was ever pushed and the files are
+  exactly some template's starter files (`templates.is_starter`, any title) or none. `info/refs` then hides
+  `main` from the pusher (`receive.hideRefs`), so git sends a creating update and a plain `git push` works.
+  When that update arrives, under the project's lock and if the project still is untouched, the server's own
+  first snapshot is taken off `main` (`set_aside`) and put back if the push fails. A clone of the untouched
+  project pushes the same way.
+- **A force push by an owner** (`GitAccess.can_rewrite`: role owner, not through a share link). The
+  request lifts `receive.denyNonFastForwards` and tells the hook through `SQA_MAY_REWRITE`; everyone else is
+  refused with the reason. `refs/backup/<n>` holds the old `main` before git runs (`hold`; dropped again
+  if the push replaced nothing), and before the push reaches the live documents `keep_replaced` commits the
+  live state on top of it, so neither commits nor unsnapshotted edits are lost, not even in a crash. `GET /git` (`replaced`) and the tool `list_history` list these states to owners; diff
+  and restore work with their shas. The refs are hidden from everyone else's fetches and travel with a
+  project export.
+
+After any push, `latex_import.settle` sets main file and engine when the project's main file is gone, and
+takes a pushed root `sqa-refs.bib` into Literature when the project had no generated one.
+
+Guard: `test_git_an_untouched_project_takes_any_history_and_only_owners_replace_one.py`.
 
 `repo.ensure` is safe to call in parallel (the first requests of a new project, API and worker):
 creating and configuring the repository runs under an exclusive `flock` on
@@ -168,5 +192,5 @@ message, where a newline would add trailers.
 The live documents must accept edits from browsers, agents and git at the same time. Making git
 the source would need a working tree per project and locks around every keystroke; making Yjs
 the source lets git be rebuilt at any time, and a push becomes just another writer that goes
-through the same minimal-diff path as an agent. Fast-forward-only keeps the merge in one place:
-the server merges live edits, the client merges with `git pull`.
+through the same minimal-diff path as an agent. Fast-forward-only as the rule keeps the merge in one
+place: the server merges live edits, the client merges with `git pull`.

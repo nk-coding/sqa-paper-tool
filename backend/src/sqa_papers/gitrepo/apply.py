@@ -202,6 +202,7 @@ def apply_push(conn, project_id, old: str, new: str, user_id: str | None = None)
             apply_change(conn, repo, pid, ch, actor, out)
         if claims is not None and bridge.import_claims(conn, pid, claims, user_id, base):
             out.applied.append(CLAIMS_PATH)
+        bridge.settle(conn, pid, user_id)
         bridge.reanchor(conn, pid)
     sha = snapshot(conn, pid, f"Merge live edits into push {new[:8]}", after_push=new)
     result = {**out.as_dict(), "head": sha or new}
