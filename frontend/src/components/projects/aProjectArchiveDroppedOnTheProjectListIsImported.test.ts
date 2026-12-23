@@ -4,7 +4,7 @@ import { createI18n } from "vue-i18n";
 import editor from "@/i18n/locales/en/editor";
 import shell from "@/i18n/locales/en/shell";
 import ImportProjectDialog from "./ImportProjectDialog.vue";
-import { isProjectArchive } from "./archiveFile";
+import { isProjectZip } from "./archiveFile";
 
 /**
  * docs/guide/writing.md, "Import project": a project archive dropped on the project list (or on the
@@ -21,9 +21,9 @@ vi.mock("@/lib/projectArchive", async (orig) => ({ ...(await orig<object>()), ar
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 describe("a project archive dropped on the project list is imported", () => {
-    it("knows an archive by its .zip name", () => {
-        expect(isProjectArchive({ name: "thesis.sqaproj.zip", type: "" })).toBe(true);
-        expect(isProjectArchive({ name: "paper.pdf", type: "application/pdf" })).toBe(false);
+    it("takes any .zip, which the import job tells apart by content", () => {
+        expect(isProjectZip({ name: "thesis.sqaproj.zip", type: "" })).toBe(true);
+        expect(isProjectZip({ name: "paper.pdf", type: "application/pdf" })).toBe(false);
     });
 
     it("imports the dropped archive as soon as the dialog opens", async () => {

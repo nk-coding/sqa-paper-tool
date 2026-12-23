@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * "Import project" on the project list (ADR 8): choose or drop a `.sqaproj.zip` (`file`: one dropped on
+ * "Import project" on the project list (ADR 8): choose or drop a `.sqaproj.zip` or an ordinary LaTeX ZIP
+ * (Overleaf's download; its result is LatexImportReport) (`file`: one dropped on
  * the list, imported as soon as the dialog opens), upload it, follow the import
  * job, then read what happened (people restored as members, invited, or kept only by name; rows left
  * out; embeddings) and open the new project. Any signed-in user imports, always as a new project of
@@ -13,10 +14,11 @@ import { FolderOpen, Upload } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorText } from "@/lib/api";
-import { archiveApi, droppedCount, followJob, unmatched, type ArchiveJob, type ArchivePerson } from "@/lib/projectArchive";
+import { archiveApi, droppedCount, followJob, unmatched, type ArchiveJob, type ArchivePerson, type ImportReport } from "@/lib/projectArchive";
 import FileDrop from "@/components/common/FileDrop.vue";
 import ArchiveProgress from "./ArchiveProgress.vue";
-import { isProjectArchive } from "./archiveFile";
+import LatexImportReport from "./LatexImportReport.vue";
+import { isProjectZip } from "./archiveFile";
 
 const props = defineProps<{ file?: File | null }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -30,7 +32,9 @@ const job = ref<ArchiveJob | null>(null);
 const error = ref("");
 let stop = new AbortController();
 const running = computed(() => uploading.value || (!!job.value && ["queued", "running"].includes(job.value.status)));
-const report = computed(() => (job.value?.status === "done" ? job.value.report ?? null : null));
+const done = computed(() => (job.value?.status === "done" ? job.value.report ?? null : null));
+const latex = computed(() => (done.value?.kind === "latex" ? done.value : null));
+const report = computed(() => (done.value && done.value.kind !== "latex" ? (done.value as ImportReport) : null));
 const names = (people: ArchivePerson[]) => people.map((p) => p.display_name || p.username).join(", ");
 
 watch(open, (now) => {
@@ -49,9 +53,9 @@ function picked(e: Event) {
     input.value = "";
     if (file) void start(file);
 }
-/** An archive dropped on the dialog (while nothing runs). */
+/** A ZIP dropped on the dialog (while nothing runs). */
 function dropped(files: File[]) {
-    const file = files.find(isProjectArchive);
+    const file = files.find(isProjectZip);
     if (file && !running.value) void start(file);
 }
 
@@ -62,9 +66,9 @@ async function start(file: File) {
     try {
         const { id } = await archiveApi.startImport(file);
         uploading.value = false;
-        const done = await followJob(() => archiveApi.importStatus(id), (j) => (job.value = j), { signal: stop.signal });
-        if (done?.status === "failed") error.value = (done.problems ?? []).join(" ") || t("editor.archive.failed");
-        if (done?.status === "done") emit("imported");
+        const ended = await followJob(() => archiveApi.importStatus(id), (j) => (job.value = j), { signal: stop.signal });
+        if (ended?.status === "failed") error.value = (ended.problems ?? []).join(" ") || t("editor.archive.failed");
+        if (ended?.status === "done") emit("imported");
     } catch (err) {
         error.value = errorText(err);
     } finally {
@@ -73,8 +77,8 @@ async function start(file: File) {
 }
 
 async function openProject() {
-    if (!report.value) return;
-    const projectId = report.value.project.id;
+    if (!done.value) return;
+    const projectId = done.value.project.id;
     open.value = false;
     await router.push({ name: "project", params: { projectId } });
 }
@@ -89,9 +93,10 @@ async function openProject() {
             </DialogHeader>
             <input ref="picker" type="file" accept=".zip,application/zip" class="hidden" data-import-file @change="picked" />
             <ArchiveProgress v-if="running" :job="job" :uploading="uploading" />
-            <FileDrop v-else-if="!report" any-file :label="t('editor.archive.drop')" data-import-drop @files="dropped">
+            <FileDrop v-else-if="!done" any-file :label="t('editor.archive.drop')" data-import-drop @files="dropped">
                 <p class="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">{{ t("editor.archive.dropHere") }}</p>
             </FileDrop>
+            <LatexImportReport v-else-if="latex" :report="latex" data-import-report />
             <div v-else-if="report" class="space-y-2 text-xs" data-import-report>
                 <p class="text-sm font-medium">{{ t("editor.archive.imported", { title: report.project.title }) }}</p>
                 <p v-if="report.trusted" class="text-muted-foreground">{{ t(`editor.archive.trust.${report.trust}`) }}</p>
@@ -104,8 +109,8 @@ async function openProject() {
             </div>
             <p v-if="error" class="text-xs text-destructive" data-import-error>{{ error }}</p>
             <DialogFooter>
-                <Button variant="outline" @click="open = false">{{ report ? t("shell.common.close") : t("shell.common.cancel") }}</Button>
-                <Button v-if="report" data-import-open @click="openProject"><FolderOpen />{{ t("editor.archive.open") }}</Button>
+                <Button variant="outline" @click="open = false">{{ done ? t("shell.common.close") : t("shell.common.cancel") }}</Button>
+                <Button v-if="done" data-import-open @click="openProject"><FolderOpen />{{ t("editor.archive.open") }}</Button>
                 <Button v-else :disabled="running" data-import-choose @click="picker?.click()"><Upload />{{ t("editor.archive.choose") }}</Button>
             </DialogFooter>
         </DialogContent>

@@ -70,9 +70,12 @@ and sources too, whole; every export is recorded, so keep the file where only pe
 can reach it. The export runs in the background; *Download* appears when it is ready and stays for a day,
 for you only.
 
-**Import project** (the project list's header; on a phone in the *New project* dialog) uploads such a
-file — or drop the `.sqaproj.zip` anywhere on the project list, or on the import dialog — and makes it a **new** project of yours; nothing that exists changes, and importing the same file
-twice gives two projects. Papers and sources keep their *confidential* flag and lock. People are found by
+**Import project** (the project list's header; on a phone in the *New project* dialog) takes a ZIP — or
+drop it anywhere on the project list, or on the import dialog — and makes it a **new** project of yours;
+nothing that exists changes, and importing the same file twice gives two projects. It takes both project
+archives and [ordinary LaTeX projects](#import-from-overleaf-or-a-folder) and tells them apart by itself.
+
+In a project archive, papers and sources keep their *confidential* flag and lock. People are found by
 their account:
 
 - an archive this instance exported (and nobody changed), or one an admin imports: they become members
@@ -86,6 +89,26 @@ member, who was invited and who is only a name. Running builds and chat answers 
 the other instance used a different embedding model, papers are embedded again in the background.
 Admins move large projects with `sqa-papers export-project` / `import-project`
 ([Project archives](../develop/project-archive)).
+
+### Import from Overleaf or a folder
+
+In Overleaf choose *Menu → Download → Source* and import that ZIP; a zipped LaTeX folder works the same
+way. The project is named after the ZIP. The result shows
+
+- the **main file** and the **engine**, both of which you can change right there. The main file is the
+  document that loads the others (not a cover letter, a chapter or a standalone figure). The engine comes
+  from a `% !TeX program` line, a `latexmkrc` or packages such as `fontspec`, else it is pdfLaTeX. An
+  Overleaf ZIP does not say which compiler was set there.
+- each **`.bib` file with papers in it**, with
+  [*Move to Literature*](./writing-references#move-a-bib-to-literature). Nothing moves until you ask.
+- what was **converted**: sources in an older encoding such as Latin 1 become UTF-8, together with their
+  `inputenc` line.
+- what was **left out**: a `.git` folder (to keep a history, [push it](./writing-sharing#bring-an-existing-repository)),
+  and files whose name starts with `-`.
+
+Builds do not read a `latexmkrc`, and they run in the project's top folder; the result says so when either
+matters. A project may have up to 2000 files and 200 MB unpacked. A `sqa-refs.bib` at the top (from a ZIP
+download or clone of a project here) goes back to Literature under its keys.
 
 ## Roles
 

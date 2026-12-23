@@ -2,7 +2,8 @@
 
 Owners export: ``POST /projects/{id}/export`` starts a job, ``GET …/exports/{job}`` tells its progress
 and ``GET …/exports/{job}/file`` hands the archive to the owner who started it. Any signed-in user
-imports: ``POST /projects/import`` takes the archive as the request body (at most ``IMPORT_MAX_MB``),
+imports: ``POST /projects/import`` takes the archive, or an ordinary LaTeX ZIP (Overleaf's download),
+as the request body (at most ``IMPORT_MAX_MB``) and its file name as ``name``,
 ``GET /projects/imports/{job}`` tells progress, problems and, when done, the new project and the report.
 Agent tokens and share links reach none of them (docs/develop/agent-parity.md)."""
 
@@ -11,7 +12,7 @@ from __future__ import annotations
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 
 from ... import db, jobs
@@ -91,10 +92,12 @@ async def _receive(request: Request) -> str:
 
 
 @router.post("/import", status_code=202)
-async def start_import(request: Request, user: User = Depends(current_user)) -> dict:
-    """Queue the import of an archive as a new project owned by the caller (ADR 8 decision 5)."""
-    name = await _receive(request)
-    payload = {"upload": name, "user_id": str(user.id), "admin": bool(user.is_admin)}
+async def start_import(request: Request, name: str = Query("", max_length=300),
+                       user: User = Depends(current_user)) -> dict:
+    """Queue the import of an archive or a LaTeX ZIP as a new project owned by the caller (ADR 8 decision
+    5); a LaTeX project is titled after the file ``name``."""
+    payload = {"upload": await _receive(request), "user_id": str(user.id), "admin": bool(user.is_admin),
+               "name": name}
     return {"id": jobs.enqueue(service.IMPORT, payload), "status": "queued"}
 
 

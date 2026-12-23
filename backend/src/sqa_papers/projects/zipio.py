@@ -60,14 +60,35 @@ def _read_limited(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
     return data
 
 
-def unpack(data: bytes) -> list[tuple[str, bytes | None]]:
+def _leave_out(infos: list[zipfile.ZipInfo], skipped: list[dict]) -> list[zipfile.ZipInfo]:
+    """The entries without a git repository and without names no project file may have (``-x.tex`` reads
+    as an option); those go to ``skipped`` as ``{path, reason}``, the repository once."""
+    kept = []
+    for info in infos:
+        segments = info.filename.split("/")
+        if ".git" in segments:
+            if all(s["reason"] != "git" for s in skipped):
+                skipped.append({"path": ".git", "reason": "git"})
+        elif any(s.startswith("-") for s in segments):
+            skipped.append({"path": info.filename, "reason": "name"})
+        else:
+            kept.append(info)
+    return kept
+
+
+def unpack(data: bytes, skipped: list[dict] | None = None) -> list[tuple[str, bytes | None]]:
     """``(relative path, content)`` per entry, folders with content ``None``.
 
     Every path is validated with ``paths.normalise`` (no ``..``, absolute paths, backslashes);
-    one bad name rejects the whole archive before anything is written.
+    one bad name rejects the whole archive before anything is written. With a ``skipped`` list the merely
+    unusable ones (:func:`_leave_out`) are left out and named there instead.
     """
     zf = _open(data)
     infos = [i for i in zf.infolist() if _wanted(i)]
+    if skipped is not None:
+        infos = _leave_out(infos, skipped)
+    if any(i.flag_bits & 1 for i in infos):
+        raise Invalid("the zip is protected with a password")
     _check_sizes(infos)
     for info in infos:
         paths.normalise(info.filename)  # absolute, backslash or ``..`` names reject the archive

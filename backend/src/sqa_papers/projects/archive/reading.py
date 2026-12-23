@@ -44,6 +44,8 @@ def _check_infos(infos: list[zipfile.ZipInfo]) -> None:
         raise Refused(f"the archive has more than {MAX_ENTRIES} entries")
     if len(set(names)) != len(names):
         raise Refused("the archive names an entry twice")
+    if MANIFEST not in names:
+        raise Refused("the ZIP is neither a project archive nor a LaTeX project (no .tex file)")
     if bad := [n for n in names if not _NAME.match(n)]:
         raise Refused(f"the archive holds entries this format does not define: {', '.join(bad[:5])}")
     unpacked = sum(i.file_size for i in infos)
@@ -54,8 +56,6 @@ def _check_infos(infos: list[zipfile.ZipInfo]) -> None:
     for i in infos:
         if i.file_size > RATIO_FROM and i.file_size > MAX_RATIO * max(i.compress_size, 1):
             raise Refused(f"entry {i.filename} is compressed suspiciously well")
-    if MANIFEST not in names:
-        raise Refused("the archive has no manifest.json: not a project archive")
 
 
 class Archive:

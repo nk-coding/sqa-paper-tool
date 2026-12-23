@@ -88,7 +88,7 @@ ROWS: tuple[Row, ...] = (
        "The archive carries confidential papers and sources whole; only owners export, in person, and every "
        "export is audited (ADR 8 §4).",
        routes=["POST /export", "GET /exports/{job_id}", "GET /exports/{job_id}/file"]),
-    _r("project.import", "Project", NO, "Import a project archive as a new project (project list)",
+    _r("project.import", "Project", NO, "Import a project archive or LaTeX ZIP as a project (project list)",
        "Creates a project outside the token's one project, like a copy (ADR 8 decision 6); the routes are "
        "session-only and outside /api/projects/{project_id}."),
     _r("project.confidentiality_changes", "Project", NO, "Recent confidentiality changes (owners)",

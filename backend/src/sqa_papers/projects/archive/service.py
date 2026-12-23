@@ -1,7 +1,8 @@
 """The archive jobs and their files (ADR 8 §3).
 
 ``project_export`` writes ``DATA_DIR/exports/<job>.sqaproj.zip`` for the owner who started it;
-``project_import`` reads an upload from ``DATA_DIR/imports/`` and removes it afterwards. Housekeeping
+``project_import`` reads an upload from ``DATA_DIR/imports/`` and removes it afterwards; an upload that
+is an ordinary LaTeX ZIP goes to :mod:`..latex_import`. Housekeeping
 removes both kinds of file after ``ARCHIVE_KEEP_HOURS``. A refused archive ends its job ``done`` with
 ``refused`` problems (retrying cannot help); other failures are retried like any job."""
 
@@ -16,6 +17,8 @@ from pathlib import Path
 
 from ... import db, jobs
 from ...config import settings
+from .. import latex_import
+from ..errors import ProjectError
 from .export import export_project
 from .importing import import_archive
 from .reading import Refused
@@ -74,12 +77,22 @@ def run_export(payload: dict) -> dict:
             "download": download_name(manifest["project"]["slug"]), "confidential": manifest["confidential"]}
 
 
+def _import(path: Path, payload: dict) -> dict:
+    """A project archive or, when the ZIP holds a ``.tex`` file (an archive never does), a LaTeX project."""
+    if latex_import.is_latex_zip(path):
+        try:
+            return latex_import.import_zip(path, payload["user_id"], payload.get("name") or "")
+        except ProjectError as exc:
+            raise Refused(exc.detail) from exc
+    return {"kind": "archive", **import_archive(path, payload["user_id"], admin=bool(payload.get("admin")),
+                                                progress=_progress)}
+
+
 @jobs.handler(IMPORT, deadline=DEADLINE)
 def run_import(payload: dict) -> dict:
     path = upload_path(payload["upload"])
     try:
-        report = import_archive(path, payload["user_id"], admin=bool(payload.get("admin")),
-                                progress=_progress)
+        report = _import(path, payload)
     except Refused as exc:
         path.unlink(missing_ok=True)
         return {"refused": exc.problems}

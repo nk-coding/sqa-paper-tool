@@ -1,10 +1,12 @@
 /**
  * Project export and import (ADR 8, docs/develop/project-archive.md): both run as worker jobs. The
  * owner starts an export in the project settings and downloads the file when the job is done; anyone
- * uploads an archive on the project list and the import job makes a new project of theirs.
+ * uploads an archive, or an ordinary LaTeX ZIP (Overleaf's download), on the project list and the import
+ * job makes a new project of theirs.
  */
 import { apiUrl, request } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
+import type { Engine } from "@/lib/writing/types";
 
 const enc = encodeURIComponent;
 
@@ -23,7 +25,29 @@ export interface ArchivePerson {
     matched?: boolean;
 }
 
+/** The import of an ordinary LaTeX ZIP (`projects/latex_import.py`): what was guessed, left out, found. */
+export interface LatexImportReport {
+    kind: "latex";
+    project: { id: string; slug: string; title: string };
+    files: number;
+    /** Null when no file has a `\documentclass`. */
+    main: string | null;
+    /** Every file that can be the main file, the likeliest first. */
+    documents: string[];
+    engine: Engine | null;
+    engine_from: "magic" | "latexmkrc" | "package" | "default" | null;
+    notes: ("latexmkrc" | "no_main" | "nested_main")[];
+    /** Entries of a `sqa-refs.bib` that went back to Literature. */
+    literature: number;
+    /** The project's .bib files with papers that could move to Literature. */
+    bibs: { id: string; path: string; papers: number }[];
+    skipped: { path: string; reason: "git" | "name" | "own" }[];
+    /** Files whose older encoding became UTF-8. */
+    converted: string[];
+}
+
 export interface ImportReport {
+    kind?: "archive";
     project: { id: string; slug: string; title: string };
     /** The signature verified here ("signed") or an admin imported it ("admin"); else people were invited. */
     trusted: boolean;
@@ -50,7 +74,7 @@ export interface ArchiveJob {
     size?: number;
     confidential?: { papers: number; sources: number };
     /** Import: what happened. */
-    report?: ImportReport;
+    report?: ImportReport | LatexImportReport;
 }
 
 export const archiveApi = {
@@ -60,7 +84,8 @@ export const archiveApi = {
         request<ArchiveJob>(`/projects/${enc(projectId)}/exports/${jobId}`),
     download: (projectId: string, job: ArchiveJob) =>
         downloadFile(apiUrl(`/projects/${enc(projectId)}/exports/${job.id}/file`), job.download ?? "project.sqaproj.zip"),
-    startImport: (file: Blob) => request<{ id: number }>("/projects/import", { method: "POST", body: file }),
+    startImport: (file: File) =>
+        request<{ id: number }>("/projects/import", { method: "POST", body: file, query: { name: file.name.slice(-300) } }),
     importStatus: (jobId: number) => request<ArchiveJob>(`/projects/imports/${jobId}`),
 };
 

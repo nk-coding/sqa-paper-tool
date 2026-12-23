@@ -136,6 +136,28 @@ Agents get neither: `project.export` and `project.import` are excluded in the
 [agent-parity table](./agent-parity) (a whole-project download with confidential papers and a new
 project owned by a person are decisions for people).
 
+## Ordinary LaTeX ZIPs
+
+The same route and job take a LaTeX project (Overleaf's *Download source*, a zipped folder), so people need
+not know which kind of ZIP they have. `service.run_import` decides by content: a ZIP with a `.tex` entry goes
+to `projects/latex_import.py`, everything else to the archive import, whose entry whitelist never allows a
+`.tex`. The check runs in the job, not in the request: a hostile central directory costs the worker, not
+the API. The body's file name comes as `?name=` and titles the project.
+
+- Unpacking is `zipio.unpack` with its limits. Hostile names (`..`, absolute, backslash) refuse the ZIP;
+  merely unusable ones (`-x.tex`, `.git/`) are left out and reported.
+- `latex_sources.py` (pure functions) guesses the main document (rank: not a `subfiles`/`standalone` part
+  and not loaded by another document, `\begin{document}`, `% !TeX root` pointers, depth, name, size of
+  what it loads) and the engine (`% !TeX program`, `latexmkrc`, packages; a document that tests its engine
+  with `iftex` conditionals says nothing).
+- Text in an older encoding is decoded with the codec its `inputenc` declares (else cp1252) and the
+  declaration becomes `utf8`: live documents are UTF-8, and a Latin 1 `.tex` would be an uneditable binary.
+- A root `sqa-refs.bib` is imported into Literature, which writes the generated file; `.sqa/` and
+  `sqa-out/` are the tool's own and stay out.
+
+The report has `kind: "latex"`. Guard:
+`test_a_latex_zip_becomes_a_project_that_compiles_as_it_did.py`.
+
 ## Where this differs from ADR 8
 
 - Git is fetched from the bundle into a repository made like every other (hooks, config) instead of

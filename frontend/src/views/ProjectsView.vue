@@ -2,7 +2,7 @@
 /**
  * `/`: the projects the user is a member of — the unit of everything: rows, create
  * (from a template or "related work only"), copy, archive, delete; pending invitations above them
- * (ADR 3 §11); import a project archive as a new project (ADR 8: the header's import action, and in
+ * (ADR 3 §11); import a project archive or a LaTeX ZIP as a new project (ADR 8: the header's import action, and in
  * the create dialog, which is how a phone reaches it). The user's personal tags (docs/develop/data-model.md) filter the rows (every selected
  * tag) and can group them (a project under each of its tags, untagged last, groups collapsible).
  */
@@ -22,7 +22,7 @@ import PendingInvitations from "@/components/editor/shell/PendingInvitations.vue
 import TemplatePicker from "@/components/editor/shell/TemplatePicker.vue";
 import ImportProjectDialog from "@/components/projects/ImportProjectDialog.vue";
 import FileDrop from "@/components/common/FileDrop.vue";
-import { isProjectArchive } from "@/components/projects/archiveFile";
+import { isProjectZip } from "@/components/projects/archiveFile";
 import ManageTagsDialog from "@/components/projects/ManageTagsDialog.vue";
 import ProjectRow from "@/components/projects/ProjectRow.vue";
 import TagFilterBar from "@/components/projects/TagFilterBar.vue";
@@ -49,11 +49,11 @@ const template = ref<ProjectStart>("article");
 const copying = ref<ProjectSummary | null>(null);
 const copyOpen = ref(false);
 const importOpen = ref(false);
-/** A project archive dropped on the list: the import starts with it. */
+/** A ZIP dropped on the list: the import starts with it. */
 const importFile = ref<File | null>(null);
 const openImport = () => ((createOpen.value = false), (importFile.value = null), (importOpen.value = true));
 function dropped(files: File[]) {
-    const file = files.find(isProjectArchive);
+    const file = files.find(isProjectZip);
     if (!file) return;
     createOpen.value = false;
     importFile.value = file;
