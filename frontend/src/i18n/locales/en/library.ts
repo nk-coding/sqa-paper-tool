@@ -97,7 +97,7 @@ export default {
         overview: "Overview",
         openOnline: "Open the paper’s page in a new tab",
         overviewHint: "Back to the Literature overview (search in papers, references)",
-        noPdf: "No PDF yet. Drop one here to analyse this paper.",
+        noPdf: "No PDF yet. Drop one here or upload it to analyse this paper.",
         noPdfReadOnly: "This paper has no PDF yet.",
         notInProject: "This paper is not part of the project.",
         membersOnly: "The reader is open to project members only.",

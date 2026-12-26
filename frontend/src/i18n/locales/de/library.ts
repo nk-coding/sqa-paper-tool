@@ -97,7 +97,7 @@ export default {
         overview: "Übersicht",
         openOnline: "Seite des Papers in einem neuen Tab öffnen",
         overviewHint: "Zurück zur Literaturübersicht (in Papern suchen, Literaturverzeichnis)",
-        noPdf: "Noch kein PDF. Legen Sie eines hier ab, um das Paper zu analysieren.",
+        noPdf: "Noch kein PDF. Legen Sie eines hier ab oder laden Sie es hoch, um das Paper zu analysieren.",
         noPdfReadOnly: "Zu diesem Paper gibt es noch kein PDF.",
         notInProject: "Dieses Paper gehört nicht zum Projekt.",
         membersOnly: "Der Reader steht nur Mitgliedern des Projekts offen.",

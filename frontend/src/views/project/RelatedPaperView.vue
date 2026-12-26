@@ -4,7 +4,7 @@
  * search, selection popover) beside the extracted structure. `?item=<key>` opens the item (agent
  * deep links, search hits); `&also=<key>,…` marks more items (the other passages a quote search in a
  * cited work found, ADR 12 §6). Editors flip the confidential flag and give a
- * missing-PDF paper its PDF by drop; "Cite" copies `\cite{key}` to the clipboard (never types into
+ * missing-PDF paper its PDF by drop or with the upload button in its place; "Cite" copies `\cite{key}` to the clipboard (never types into
  * the editor: its cursor may be anywhere). Editors drag a PDF text selection or a
  * structure row into the manuscript to cite it with the item as evidence (`useEvidenceDrag`).
  * "BibTeX" opens the paper's entry in sqa-refs.bib (`PaperBibtexDialog`). "Overview" (first in the bar)
@@ -13,7 +13,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { Braces, Check, ChevronLeft, Lock, Quote } from "@lucide/vue";
+import { Braces, Check, ChevronLeft, Lock, Quote, Upload } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { BarItem } from "@/components/layout/bar";
@@ -119,6 +119,7 @@ const uploading = ref(false);
 async function upload(files: File[]) {
     if (!files[0] || !ctx.canEdit.value) return;
     uploading.value = true;
+    error.value = null;
     try {
         store.upsert((await ctx.api.value!.upload(files[0], { paperId: paperId.value })).paper);
     } catch (err) {
@@ -126,6 +127,14 @@ async function upload(files: File[]) {
     } finally {
         uploading.value = false;
     }
+}
+
+const picker = ref<HTMLInputElement | null>(null);
+function picked(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    void upload(files);
 }
 
 const drag = useEvidenceDrag();
@@ -225,8 +234,14 @@ async function cite() {
             <ResizablePanel :default-size="62" :min-size="30" class="sheet flex min-h-0 flex-col overflow-hidden">
                 <FileDrop :label="t('library.row.dropPdf')" :disabled="!ctx.canEdit.value" class="flex min-h-0 flex-1 flex-col" @files="upload">
                     <PaperPdf v-if="pdfUrl" :paper-id="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" :items="marks" @drag-passage="dragPassage" />
-                    <div v-else class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-                        {{ uploading ? t("shell.common.loading") : ctx.canEdit.value ? t("library.paper.noPdf") : t("library.paper.noPdfReadOnly") }}
+                    <div v-else class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+                        <p>{{ ctx.canEdit.value ? t("library.paper.noPdf") : t("library.paper.noPdfReadOnly") }}</p>
+                        <template v-if="ctx.canEdit.value">
+                            <Button variant="outline" size="sm" :disabled="uploading" data-paper-upload @click="picker?.click()">
+                                <Upload />{{ uploading ? t("shell.common.loading") : t("library.row.uploadPdf") }}
+                            </Button>
+                            <input ref="picker" type="file" accept="application/pdf,.pdf" class="hidden" data-paper-upload-input @change="picked" />
+                        </template>
                     </div>
                 </FileDrop>
             </ResizablePanel>

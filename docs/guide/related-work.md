@@ -51,7 +51,7 @@ Editors add papers in three ways:
 - **One field** for a DOI, an arXiv id, a URL or a **title**. A title is looked up in the
   metadata services (Crossref, arXiv, OpenAlex); only the title leaves the house.
 - **PDFs**: drop them anywhere on the side panel or use the upload button. A paper without a
-  PDF gets one from the upload button on its row or by dropping it on the reader.
+  PDF gets one from the upload button on its row or in the reader, or by dropping it on the reader.
 - **Import BibTeX**: paste, choose or drop a `.bib` (on the side panel, PDFs and a `.bib` in one
   drop: the PDFs are added, the import opens with the `.bib`'s entries). The preview shows for each entry whether
   an existing paper is reused, a new one is registered, or the match is ambiguous, and
