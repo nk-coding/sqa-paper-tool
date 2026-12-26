@@ -53,7 +53,7 @@ from .. import db, jobs, llm, llm_priority, papers
 from ..access import references, verify
 from ..access.common import AccessError
 from ..config import settings
-from ..sources import number_check
+from ..sources import names, number_check
 from . import _ext, anchored, claims, evidence, latex, refs, review
 
 log = logging.getLogger(__name__)
@@ -111,7 +111,8 @@ candidate's words as usual, the CITES line does not change the label."""
 
 def _candidate(i: dict) -> str:
     if i.get("type") == "source":
-        where = f"{i.get('path') or i.get('name')} {i.get('label') or i.get('selector') or 'whole'}"
+        what = i.get("path") or names.full(i.get("name"), i.get("detail"))
+        where = f"{what} {i.get('label') or i.get('selector') or 'whole'}"
         if i.get("url"):  # web: "(web, docs.example.org, fetched 2026-12-14, s:3)"
             where = (f"{urlsplit(i['url']).hostname}, fetched {str(i.get('fetched_at') or '?')[:10]}, "
                      f"{i.get('selector') or 'whole page'}")
@@ -187,7 +188,8 @@ def _decisive(ev: dict, quote: str | None = None) -> dict:
     quote = quote if quote is not None else ev.get("text")
     if ev.get("type") == "source":
         return {"address": ev["address"], "source_id": str(ev["source_id"]), "source_key": ev["source_key"],
-                "selector": ev.get("selector"), "kind": ev.get("kind"), "title": ev.get("name"),
+                "selector": ev.get("selector"), "kind": ev.get("kind"),
+                "title": names.full(ev.get("name"), ev.get("detail")),
                 "locator": loc, "quote": quote}
     return {"address": ev["address"], "paper_id": str(ev["paper_id"]), "paper_ref": ev["paper_ref"],
             "item_key": ev["item_key"], "title": ev.get("title"), "page": loc.get("page"),

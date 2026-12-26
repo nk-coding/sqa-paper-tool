@@ -14,6 +14,7 @@ import { sourceAddress } from "@/lib/sources/address";
 import type { SourceBrief } from "@/lib/sources/types";
 import { useSources } from "./context";
 import { kindIcon } from "./kinds";
+import SourceName from "./SourceName.vue";
 import SourcePills from "./SourcePills.vue";
 import SourceStage from "./SourceStage.vue";
 
@@ -28,7 +29,7 @@ useRowListKeys(list);
 
 const rows = computed(() => {
     const needle = q.value.trim().toLowerCase();
-    return store.sources.filter((s) => !!s.head && (!needle || [s.name, s.key, s.path].some((x) => x?.toLowerCase().includes(needle))));
+    return store.sources.filter((s) => !!s.head && (!needle || [s.name, s.detail, s.key, s.path].some((x) => x?.toLowerCase().includes(needle))));
 });
 
 function choose(s: SourceBrief) {
@@ -52,7 +53,7 @@ function attach(whole = false) {
                 <li v-for="s in rows" :key="s.id">
                     <button type="button" class="row-focus flex w-full items-center gap-2 px-2 py-1 text-left text-xs hover:bg-accent" data-row :data-pick-source="s.key" @click="choose(s)">
                         <component :is="kindIcon(s.kind)" class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
+                        <SourceName :source="s" class="min-w-0 flex-1" />
                         <SourcePills :source="s" :only="['version', 'confidential']" />
                     </button>
                 </li>
@@ -62,7 +63,7 @@ function attach(whole = false) {
             <div class="flex items-center gap-1">
                 <TooltipButton variant="ghost" size="icon-xs" :tooltip="t('sources.picker.back')" @click="chosen = null"><ArrowLeft /></TooltipButton>
                 <component :is="kindIcon(chosen.kind)" class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <p class="min-w-0 flex-1 truncate text-xs font-medium">{{ chosen.name }}</p>
+                <SourceName :source="chosen" class="min-w-0 flex-1 text-xs font-medium" />
                 <span class="font-mono text-[11px] text-muted-foreground" data-pick-selector>{{ selector || t("sources.evidence.whole") }}</span>
             </div>
             <div class="h-64 overflow-hidden rounded-md border">

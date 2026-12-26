@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from ... import db
 from ...projects.access import ProjectViewer, project_viewer
-from ...sources import artefacts, resolve, service, web
+from ...sources import artefacts, names, resolve, service, web
 from ...writing.deps import access_errors
 from ...writing.project import Who
 from ..errors import api_error
@@ -83,7 +83,7 @@ def add_source(body: AddSource, viewer: ProjectViewer = Depends(WRITER)) -> dict
 
 async def _read_limited(file: UploadFile) -> bytes:
     """The upload's bytes, refused past 25 MB or the kind's own larger limit (data: 50 MB)."""
-    limit = max(MAX_UPLOAD, resolve.for_kind(resolve.kind_for_name(file.filename or "")).max_bytes)
+    limit = max(MAX_UPLOAD, resolve.for_kind(resolve.kind_for_name(names.split(file.filename)[0])).max_bytes)
     if file.size is not None and file.size > limit:
         raise api_error(413, "file too large")
     buf = bytearray()
@@ -96,12 +96,15 @@ async def _read_limited(file: UploadFile) -> bytes:
 
 @router.post("/upload", status_code=201)
 async def upload_source(file: Annotated[UploadFile, File()], key: Annotated[str | None, Form()] = None,
+                        detail: Annotated[str | None, Form(max_length=1000)] = None,
                         viewer: ProjectViewer = Depends(WRITER)) -> dict:
     """Upload a file (code; data by extension: .csv/.tsv, .json, .log/.txt/.out; images: PNG, JPEG,
-    WebP): a new source, or a new version of the uploaded source ``key``."""
+    WebP): a new source, or a new version of the uploaded source ``key``. ``detail``: where the file is
+    from, shown behind the name in brackets."""
     data = await _read_limited(file)
     with access_errors(), db.connection() as conn:
-        return service.upload(conn, _who(viewer), file.filename or "", data, key=key or None)
+        return service.upload(conn, _who(viewer), file.filename or "", data, key=key or None,
+                              detail=detail)
 
 
 @router.post("/links", status_code=201)

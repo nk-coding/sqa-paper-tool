@@ -93,8 +93,10 @@ def test_both_holders_of_a_split_paper_keep_verified_claims_and_signed_groups(be
     conn.commit()
 
     applied = _migrate(conn, monkeypatch)
-    assert applied.index(MIGRATION) < applied.index("022_verification_binds_to_what_was_seen.sql") \
-        < applied.index("022_verification_binds_to_what_was_seen.py") == len(applied) - 1
+    # Data steps run after every SQL file, so they see the final schema.
+    sql_done = max(i for i, name in enumerate(applied) if name.endswith(".sql"))
+    assert applied.index(MIGRATION) < applied.index("022_verification_binds_to_what_was_seen.sql")
+    assert sql_done < applied.index("022_verification_binds_to_what_was_seen.py")
 
     owners = conn.execute("SELECT DISTINCT p.project_id::text FROM claim_evidence e "
                           "JOIN papers p ON p.id = e.paper_id WHERE p.id <> %s", (paper,)).fetchall()

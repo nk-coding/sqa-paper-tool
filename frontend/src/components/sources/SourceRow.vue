@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One source in the Sources panel (list row rules: the whole row opens it, ↑/↓ via the list): kind
- * icon, name, a meta line (key · project path · claims), the pills (`v3`, confidential, changed
+ * icon, name (where it is from in brackets), a meta line (key · project path · claims), the pills (`v3`, confidential, changed
  * upstream, lost). Over the row's end on hover, or once Tab reaches them: copy the address and, for
  * editors, a new version of an upload, the confidential flag (not for project files) and remove.
  */
@@ -13,8 +13,11 @@ import { Check, Copy, Lock, LockOpen, Upload, X } from "@lucide/vue";
 import { TooltipButton } from "@/components/ui/button";
 import MetaParts from "@/components/related/MetaParts.vue";
 import { copyText } from "@/lib/paper";
+import { TooltipHint } from "@/components/ui/tooltip";
+import { sourceFullName } from "@/lib/sources/evidence";
 import type { SourceBrief } from "@/lib/sources/types";
 import { kindIcon } from "./kinds";
+import SourceName from "./SourceName.vue";
 import SourcePills from "./SourcePills.vue";
 
 const props = defineProps<{ source: SourceBrief; to: RouteLocationRaw; canEdit: boolean; active?: boolean; busy?: boolean }>();
@@ -44,8 +47,8 @@ function picked(e: Event) {
     >
         <component :is="kindIcon(source.kind)" class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div class="min-w-0 flex-1">
-            <RouterLink :to="to" class="block after:absolute after:inset-0 after:content-['']" :aria-current="active ? 'page' : undefined" data-row-main>
-                <span class="block truncate text-xs leading-snug font-medium">{{ source.name }}</span>
+            <TooltipHint :text="source.detail && sourceFullName(source)" side="right"><RouterLink :to="to" class="block after:absolute after:inset-0 after:content-['']" :aria-current="active ? 'page' : undefined" data-row-main>
+                <SourceName :source="source" class="text-xs leading-snug font-medium" />
                 <span class="block truncate text-[11px] text-muted-foreground">
                     <MetaParts
                         :parts="[
@@ -55,7 +58,7 @@ function picked(e: Event) {
                         ]"
                     />
                 </span>
-            </RouterLink>
+            </RouterLink></TooltipHint>
         </div>
         <span class="relative z-10 flex shrink-0 items-center pt-px group-hover:invisible group-has-[[data-row-actions]_:focus-visible]:invisible">
             <SourcePills :source="source" />

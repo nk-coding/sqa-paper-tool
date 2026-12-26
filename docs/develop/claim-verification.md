@@ -488,6 +488,12 @@ Evidence beyond papers (ADR 2; built: code, data, notes, web links, HTML artefac
   `file:<path>[@version]#<selector>` (it becomes a source on first use). Selectors are canonical too
   (`L10-L10` → `L10`, `L10-42` → `L10-L42`); the parser knows the selectors of every planned kind
   (`rows=`, `col=`, `cell=`, `key=`, `p:`, `s:`, `sec:`, `rect=`, `el=`), the resolvers accept their own.
+- **Names** (`sources/names.py`). `name` is the file's own name, `detail` where it is from. The extension that
+  ends the name decides kind, format and the browser's highlighting, so an upload named
+  `AppConfig.kt (repo/backend)` is split into the two (`names.split`; U+2215, which agents wrote for `/`,
+  becomes a slash), and so were the names stored before (data step of migration 042) and are those of an older
+  project archive (`projects/archive/hooks.py`). Keys, kinds and versions stayed, so written addresses hold.
+  Guard: `test_an_uploaded_source_has_a_short_name_and_its_origin_as_detail.py`.
 - **Resolvers** (`sources/resolve/`): one per kind, registered by `kind`: `prepare(bytes, name)` checks
   and describes a version, `resolve(version, selector)` returns the span (text, locator,
   `span_sha256`, label), `follow(old, new, selector)` maps a selector onto a newer version (or

@@ -14,6 +14,7 @@ const span = (over: Partial<SourceEvidence> = {}): SourceEvidence => ({
 describe("source evidence in claim cards and hovers", () => {
     it("reads as the source's name and its span, the whole source when there is no selector", () => {
         expect(evidenceTitle(span())).toBe("eval.py");
+        expect(evidenceTitle(span({ detail: "repo/code" }))).toBe("eval.py (repo/code)");
         expect(evidenceSpan(span(), "whole")).toBe("L3-L4");
         expect(evidenceSpan(span({ selector: "" }), "whole")).toBe("whole");
         expect(evidenceAddressOf(span())).toBe("src:eval-py@bbbbbbbbbbbb#L3-L4");

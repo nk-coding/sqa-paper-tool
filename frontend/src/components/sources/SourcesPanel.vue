@@ -39,7 +39,7 @@ const linkOpen = dialogOpen("link");
 const rows = computed(() => {
     const needle = q.value.trim().toLowerCase();
     if (!needle) return store.sources;
-    return store.sources.filter((s) => [s.name, s.key, s.path, s.url, s.kind].some((x) => x?.toLowerCase().includes(needle)));
+    return store.sources.filter((s) => [s.name, s.detail, s.key, s.path, s.url, s.kind].some((x) => x?.toLowerCase().includes(needle)));
 });
 const activeKey = computed(() => (typeof route.params.sourceKey === "string" ? route.params.sourceKey : null));
 const cited = computed(() => store.sources.flatMap((s) => (s.path ? [s.path] : [])));

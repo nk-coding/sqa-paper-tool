@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from .. import db
 from ..access.common import AccessError
-from ..sources import address, search, service
+from ..sources import address, names, search, service
 from ..writing import project as P
 from . import sources
 from .tools import _DISPATCH, SCHEMAS, ToolContext, ToolError, ToolResult, _cap, _fn
@@ -52,19 +52,23 @@ def _run(ctx: ToolContext, fn):
         raise ToolError(exc.detail) from exc
 
 
+def _title(src: dict) -> str:
+    return names.full(src["name"], src["detail"])
+
+
 def register_span(ctx: ToolContext, out: dict) -> int:
     """Register a read (``service.read`` shape) in the citation registry; its ``[Source n]`` number."""
     src = out["source"]
     ref = f"src:{src['key']}@{out['version']}"
     return sources.register(ctx.reg, {
-        "ref": ref, "key": out["selector"] or out["label"], "kind": src["kind"], "title": src["name"],
+        "ref": ref, "key": out["selector"] or out["label"], "kind": src["kind"], "title": _title(src),
         "label": f"{src.get('path') or src['name']} {out['label']}", "quote": out["text"] or "",
         "locator": out["locator"], "paper_id": None, "page": None})
 
 
 def tool_list_sources(ctx: ToolContext, args: dict) -> ToolResult:
     rows = _run(ctx, lambda conn, who: service.list_sources(conn, who))
-    lines = [f"{s['key']}  [{s['kind']}] {s.get('path') or s['name']}  v{(s['head'] or {}).get('seq', '?')} "
+    lines = [f"{s['key']}  [{s['kind']}] {s.get('path') or _title(s)}  v{(s['head'] or {}).get('seq', '?')} "
              f"({s['address']}){'  confidential' if s['confidential'] else ''}" for s in rows]
     return ToolResult(_cap("\n".join(lines) or "The project has no sources."), f"{len(rows)} sources")
 

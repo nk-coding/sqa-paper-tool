@@ -20,7 +20,7 @@ from psycopg.types.json import Jsonb
 from ..access.common import AccessError, jsonable
 from ..writing import evidence as paper_evidence
 from ..writing.project import Who
-from . import address, follow, model, pixels, project_files, resolve, vision
+from . import address, follow, model, names, pixels, project_files, resolve, vision
 
 MAX_NOTE_NAME = 120
 
@@ -73,7 +73,7 @@ def brief(row: dict, citations: dict | None = None) -> dict:
                 "seq": row["head_seq"], "size": row["head_size"], "created_at": row["head_at"]}
     return jsonable({
         "id": row["id"], "key": row["key"], "kind": row["kind"], "format": row["format"], "name": row["name"],
-        "origin": row["origin"], "path": row.get("file_path"), "url": row.get("url"),
+        "detail": row["detail"], "origin": row["origin"], "path": row.get("file_path"), "url": row.get("url"),
         "confidential": bool(row["confidential"]),
         "confidential_locked": row["origin"] == "project_file" or bool(row.get("confidential_locked")),
         "settings": row.get("settings") or {},
@@ -177,12 +177,24 @@ def _new_head(conn, who: Who, source: dict, data: bytes) -> dict:
     return {**brief(fresh), "new_version": changed}
 
 
-def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) -> dict:
+def _retell(conn, who: Who, source: dict, detail: str) -> dict:
+    """The source with a new detail (an empty one keeps what is there)."""
+    detail = names.clean_detail(detail)
+    if not detail or detail == source["detail"]:
+        return source
+    conn.execute("UPDATE sources SET detail = %s, updated_at = now() WHERE id = %s", (detail, source["id"]))
+    return model.get(conn, who.project_id, str(source["id"]))
+
+
+def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None,
+           detail: str | None = None) -> dict:
     """An upload: a new source of the kind its name says (``.html`` → html; data: ``.csv``/``.tsv``,
     ``.json``, logs ``.log``/``.txt``/``.out``; ``.png``/``.jpg``/``.webp`` → image; else code), or a new
-    version of the uploaded source ``key`` (its kind stays). HTML artefacts take uploads too."""
+    version of the uploaded source ``key`` (its kind and name stay). HTML artefacts take uploads too.
+    ``detail`` says where the file is from; brackets at the end of ``name`` count as one (:mod:`.names`)."""
     require_writer(who)
-    name = str(name or "").strip().rsplit("/", 1)[-1]
+    name, bracketed = names.split(str(name or ""))
+    name, detail = name.rsplit("/", 1)[-1].strip(), detail or bracketed
     if not name:
         raise AccessError("a file name is required", "invalid", 422)
     if key:
@@ -194,11 +206,11 @@ def upload(conn, who: Who, name: str, data: bytes, *, key: str | None = None) ->
             if source["origin"] not in ("upload", "artefact"):
                 raise AccessError(f"source {source['key']!r} is not an upload ({source['origin']})",
                                   "conflict", 409)
-            return new_version(conn, who, source, data)
+            return new_version(conn, who, _retell(conn, who, source, detail), data)
     kind = resolve.kind_for_name(name)
     resolve.for_kind(kind).prepare(data, name)  # refuse bad bytes before a source exists
     source = model.create(conn, who.project_id, kind=kind, name=name, origin="upload", key=key,
-                          created_by=who.user_id, created_via=paper_evidence.via_of(who))
+                          created_by=who.user_id, created_via=paper_evidence.via_of(who), detail=detail)
     return new_version(conn, who, source, data)
 
 

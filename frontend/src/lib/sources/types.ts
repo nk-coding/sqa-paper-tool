@@ -35,7 +35,10 @@ export interface SourceBrief {
     kind: SourceKind;
     /** Code: the language (`python`), notes `markdown`. */
     format: string;
+    /** Short, the extension last (it decides the highlighting). */
     name: string;
+    /** Where it is from (repository, folder), shown behind the name in brackets; "" when nothing was said. */
+    detail?: string;
     origin: SourceOrigin;
     path: string | null;
     url: string | null;

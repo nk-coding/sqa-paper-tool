@@ -28,7 +28,7 @@ const VIEWS = computed(() => [
 const source = computed<SourceBrief>(() => {
     const e = props.evidence;
     return store.byKey(e.source_key) ?? {
-        id: e.source_id, key: e.source_key, kind: e.kind, format: e.format, name: e.name, origin: "", path: e.path, url: null,
+        id: e.source_id, key: e.source_key, kind: e.kind, format: e.format, name: e.name, detail: e.detail, origin: "", path: e.path, url: null,
         confidential: e.confidential, confidential_locked: false, head: null, address: e.address,
         citations: { current: 0, lost: 0, claims: 0 }, fetch: null, created_via: "", created_at: "", updated_at: "",
     };

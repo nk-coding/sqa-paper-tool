@@ -112,6 +112,8 @@ export interface SourceEvidence {
     source_id: string;
     source_key: string;
     name: string;
+    /** Where the source is from (repository, folder); "" when nothing was said. */
+    detail?: string;
     format: string;
     path: string | null;
     /** Empty: the whole source. */

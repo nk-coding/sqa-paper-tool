@@ -7,11 +7,16 @@
   ``error``, a running chat turn as ``cancelled``, an analysis that had not finished as ``failed``.
 - A hook may drop a row (``None``): a ``written_statements`` row of an archive made before migration 038
   (it has a ``state``) was recorded automatically, and those are gone (docs/develop/claim-verification.md).
+- An uploaded source of an archive made before migration 042 has its detail split from its name, as that
+  migration's data step does.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+
+from ...sources import names
+from ...sources.resolve import code
 
 _REVIEW_RESET = {"review_state": "unverified", "review_note": "", "reviewed_by": None, "reviewed_at": None,
                  "review_fingerprint": None, "review_self": False, "review_rule": None}
@@ -51,10 +56,19 @@ def _statements(row: dict, _people) -> dict | None:
     return None if "state" in row else row
 
 
+def _sources(row: dict, _people) -> dict:
+    if row.get("origin") != "upload" or "detail" in row:
+        return row
+    name, detail = names.split(row.get("name"))
+    fmt = code.language(name) if row.get("kind") == "code" else row.get("format")
+    return {**row, "name": name, "detail": detail, "format": fmt}
+
+
 HOOKS: dict[str, Callable[[dict, object], dict | None]] = {
     "claims": _claims,
     "validation_groups": _groups,
     "written_statements": _statements,
+    "sources": _sources,
     "project_builds": _unfinished("status", ("running",), "error"),
     "chat_turns": _unfinished("status", ("running",), "cancelled"),
     "paper_files": _unfinished("status", ("queued", "processing"), "failed",

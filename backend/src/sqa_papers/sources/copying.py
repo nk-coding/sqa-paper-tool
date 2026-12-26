@@ -56,10 +56,11 @@ def _file_in_copy(conn, dst: str, path: str | None) -> str | None:
 
 def _copy_source(conn, row: dict, dst: str) -> str:
     new = conn.execute(
-        "INSERT INTO sources (project_id, key, kind, format, name, origin, project_file_id, url, "
+        "INSERT INTO sources (project_id, key, kind, format, name, detail, origin, project_file_id, url, "
         "confidential, confidential_locked, settings, created_by, created_via, created_at, updated_at, "
-        "removed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (dst, row["key"], row["kind"], row["format"], row["name"], row["origin"],
+        "removed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "RETURNING id",
+        (dst, row["key"], row["kind"], row["format"], row["name"], row["detail"], row["origin"],
          _file_in_copy(conn, dst, row["file_path"]), row["url"], row["confidential"], row["confidential"],
          Jsonb(_settings(row["settings"])), row["created_by"], row["created_via"], row["created_at"],
          row["updated_at"], row["removed_at"])).fetchone()

@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { errorText } from "@/lib/api";
 import { confirmUnflag } from "@/lib/confidentialConfirm";
+import { sourceFullName } from "@/lib/sources/evidence";
 import type { SourceBrief } from "@/lib/sources/types";
 import { useSources } from "./context";
 
@@ -63,7 +64,7 @@ export function useSourceActions() {
 
     async function remove(s: SourceBrief): Promise<boolean> {
         const cited = s.citations.claims;
-        if (!window.confirm(t("sources.row.confirmRemove", { name: s.name, n: cited }, cited))) return false;
+        if (!window.confirm(t("sources.row.confirmRemove", { name: sourceFullName(s), n: cited }, cited))) return false;
         const done = await run(s.key, () => api().remove(s.key));
         if (!done) return false;
         store.drop(s.key);

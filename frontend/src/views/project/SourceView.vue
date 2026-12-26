@@ -14,6 +14,7 @@ import ShowListButton from "@/components/related/ShowListButton.vue";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
 import MetaParts from "@/components/related/MetaParts.vue";
 import CitedSpans from "@/components/sources/CitedSpans.vue";
+import SourceName from "@/components/sources/SourceName.vue";
 import SourcePills from "@/components/sources/SourcePills.vue";
 import SourceSelectionBar from "@/components/sources/SourceSelectionBar.vue";
 import SourceStage from "@/components/sources/SourceStage.vue";
@@ -23,7 +24,9 @@ import { kindIcon } from "@/components/sources/kinds";
 import { useSourceActions } from "@/components/sources/useSourceActions";
 import { previousVersion, useSourceView } from "@/components/sources/useSourceView";
 import { useProjectShell } from "@/components/layout/projectShell";
+import { TooltipHint } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/api";
+import { sourceFullName } from "@/lib/sources/evidence";
 import { saveBlob } from "@/lib/download";
 import { rightsOf } from "@/lib/annotations/roles";
 import type { SourceBrief, SourceCitation } from "@/lib/sources/types";
@@ -78,7 +81,7 @@ function saved(row: SourceBrief) {
                 <BarItem :priority="90" :flex="112" class="gap-2">
                     <component :is="kindIcon(detail.kind)" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <div class="min-w-0">
-                        <p class="truncate text-sm leading-tight font-medium" data-source-name>{{ detail.name }}</p>
+                        <TooltipHint :text="detail.detail && sourceFullName(detail)" side="bottom" align="start"><SourceName :source="detail" class="text-sm leading-tight font-medium" data-source-name /></TooltipHint>
                         <p class="truncate text-[11px] leading-tight text-muted-foreground">
                             <MetaParts :parts="[{ text: detail.key, mono: true }, { text: detail.path, mono: true }, { text: t(`sources.origin.${detail.origin}`) }]" />
                         </p>

@@ -24,6 +24,7 @@ import json
 from .. import jobs
 from ..access import audit as audit_log
 from ..access.common import AccessError
+from ..sources import names
 
 # Only the PDF / content is protected (ADR 10): everything else about it is visible already.
 EXPOSED = ("agent tokens (its PDF and full text, not only capped excerpts)",
@@ -76,7 +77,8 @@ def recent(conn, project_id: str, limit: int = RECENT) -> list[dict]:
     paper's title or the source's key and name as they are now."""
     rows = conn.execute(
         "SELECT a.at, a.tool, a.paper_id, a.source_id, a.detail, u.id AS user_id, u.username, u.display_name,"
-        " p.title, s.key, s.name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id"
+        " p.title, s.key, s.name, s.detail AS source_detail"
+        " FROM audit_log a LEFT JOIN users u ON u.id = a.user_id"
         " LEFT JOIN papers p ON p.id = a.paper_id LEFT JOIN sources s ON s.id = a.source_id"
         " WHERE a.project_id = %s AND a.tool = ANY(%s) ORDER BY a.at DESC, a.id DESC LIMIT %s",
         (str(project_id), list(TOOLS.values()), limit)).fetchall()
@@ -85,7 +87,8 @@ def recent(conn, project_id: str, limit: int = RECENT) -> list[dict]:
 
 def _change(r: dict) -> dict:
     paper = r["tool"] == TOOLS["paper"]
-    label = r["title"] if paper else (f"{r['key']} · {r['name']}" if r["key"] else None)
+    source = f"{r['key']} · {names.full(r['name'], r['source_detail'])}" if r["key"] else None
+    label = r["title"] if paper else source
     by = {"id": str(r["user_id"]), "username": r["username"], "display_name": r["display_name"]} \
         if r["user_id"] else None
     detail = r["detail"] or {}

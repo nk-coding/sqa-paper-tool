@@ -36,7 +36,8 @@ CONFIDENTIAL_IMAGE = ("Confidential image: agents get its size and the cited rec
 
 @tool("list_sources", "projects:read",
       "The project's sources (evidence beyond papers: code, notes, data, web links; later images, HTML): "
-      "key, kind, name, project file path, head version (`version` = sha prefix, `seq` = v<n>), how many "
+      "key, kind, name, `detail` (where it is from, shown behind the name in brackets), project file path, "
+      "head version (`version` = sha prefix, `seq` = v<n>), how many "
       "claims cite it (current / lost), and `confidential` (capped excerpts only).")
 def list_sources(conn, viewer: Viewer) -> Result:
     _row, who = project(conn, viewer, manuscript=False)
@@ -208,14 +209,18 @@ def search_sources(conn, viewer: Viewer, query: str, kind: str | None = None, so
       "or the project tree) or an image (`.png`, `.jpg`, `.webp` ≤ 20 MB and 50 Mpx; no SVG); a `.html` "
       "name makes an HTML artefact (see publish_artefact). With the `key` of an "
       "uploaded source it becomes that source's new version (evidence follows it: unchanged spans move, "
-      "changed ones make their claims `changed`); otherwise a new source. Project files: use add_source "
+      "changed ones make their claims `changed`); otherwise a new source. `filename` is the short file name "
+      "with its extension last (`AppConfig.kt`: it decides kind and syntax highlighting); repository, commit "
+      "and folder go into `detail` (`shop@e581935/backend/config`), shown behind the name in brackets. "
+      "Project files: use add_source "
       "or file:<path>#L… addresses instead.")
-def upload_source(conn, viewer: Viewer, filename: str, content_base64: str, key: str | None = None) -> Result:
+def upload_source(conn, viewer: Viewer, filename: str, content_base64: str, key: str | None = None,
+                  detail: str | None = None) -> Result:
     _row, who = project(conn, viewer, "editor", manuscript=False)
     data = decode_b64(content_base64)
     if viewer.external:
         limits.check_uploads(conn, viewer.user_id, logged_already=False)
-    return result(who, {"source": service.upload(conn, who, filename, data, key=key)})
+    return result(who, {"source": service.upload(conn, who, filename, data, key=key, detail=detail)})
 
 
 @tool("publish_artefact", "projects:write",

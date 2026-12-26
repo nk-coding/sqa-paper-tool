@@ -11,9 +11,14 @@ export function evidenceAddressOf(e: Evidence): string {
     return e.address ?? `${e.paper_ref}#${e.item_key}`;
 }
 
+/** A source's name with where it is from in brackets, as plain text: `eval.py (repo/code)`. */
+export function sourceFullName(s: { name: string; detail?: string }): string {
+    return s.detail ? `${s.name} (${s.detail})` : s.name;
+}
+
 /** What the item is in: the paper's title (or ref), the source's name. */
 export function evidenceTitle(e: Evidence): string {
-    return isSourceEvidence(e) ? e.name : e.title || e.paper_ref;
+    return isSourceEvidence(e) ? sourceFullName(e) : e.title || e.paper_ref;
 }
 
 /** Where in it: the item key, or the source selector (`whole` when it cites all of the source). */

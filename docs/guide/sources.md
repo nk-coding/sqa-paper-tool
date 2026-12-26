@@ -15,13 +15,14 @@ see [Images](#images)), **web links** (a page fetched once, shown as its text) a
 **Sources** in the project rail (the paperclip, last in the rail) opens the side
 panel with the project's sources, one row each:
 
-- the kind icon and the name, the key (`eval-py`), the project path of a project file and how many
+- the kind icon and the name, where the file is from in brackets when that was said
+  (`AppConfig.kt (shop@e581935/platform/backend)`), the key (`eval-py`), the project path of a project file and how many
   claims cite it;
 - pills: the version (`v3`), *confidential*, *changed* (a newer version changed spans that claims
   cite; those claims show *changed* in the Claims area) and *lost* (a cited span could not follow the newest
   version, for example because its lines were deleted).
 
-Filter the list by name, key or path. Hovering a row (or reaching its actions with Tab) shows: copy the
+Filter the list by name, origin in brackets, key or path. Hovering a row (or reaching its actions with Tab) shows: copy the
 address, upload a new version (uploaded files), mark confidential, remove. Selecting a row opens the
 source in the main area; clicking the active rail item folds the panel away, and **Show the source
 list** brings it back.
@@ -41,7 +42,7 @@ Editors add sources with **+** in the panel header:
 
 | Entry | What it does |
 |---|---|
-| Upload file | A text file becomes a new source (several at once; dropping files on the panel does the same). |
+| Upload file | A text file becomes a new source (several at once; dropping files on the panel does the same). Its name decides the syntax highlighting, so it should end in the extension; brackets after it (`eval.py (repo/code)`) become the origin shown behind the name. |
 | From project file | Cites a file of the project tree (pushed with git, for example `code/eval.py`). The file stays where it is and stays editable; the source keeps a version of it whenever it has changed. |
 | New note | Asks for a title and opens an empty note to write. |
 | Add link | Shown disabled until the server can fetch web pages; then a URL becomes a source (only the URL leaves the house). |

@@ -68,7 +68,8 @@ class Hit:
     def brief(self) -> dict:
         """The hit as tools show it (``snippet`` is what callers may cap)."""
         src = self.source
-        return {"source": src["key"], "kind": src["kind"], "name": src["name"], "path": src.get("file_path"),
+        return {"source": src["key"], "kind": src["kind"], "name": src["name"], "detail": src["detail"],
+                "path": src.get("file_path"),
                 "format": src["format"], "confidential": bool(src["confidential"]),
                 "version": self.version.short, "seq": self.version.seq, "unit": self.unit.unit,
                 "selector": self.unit.selector, "address": self.address, "snippet": self.snippet}

@@ -11,6 +11,7 @@ import { TooltipButton } from "@/components/ui/button";
 import type { SourceEvidence } from "@/lib/annotations/types";
 import { sourceEvidenceChanged } from "@/lib/sources/evidence";
 import { kindIcon } from "./kinds";
+import SourceName from "./SourceName.vue";
 
 const props = defineProps<{ evidence: SourceEvidence; canEdit: boolean }>();
 const emit = defineEmits<{ open: []; remove: [] }>();
@@ -23,7 +24,7 @@ const changed = computed(() => sourceEvidenceChanged(props.evidence));
         <button type="button" class="min-w-0 flex-1 text-left" @click="emit('open')">
             <p class="flex min-w-0 items-center gap-1 text-muted-foreground">
                 <component :is="kindIcon(evidence.kind)" class="size-3 shrink-0" aria-hidden="true" />
-                <span class="truncate">{{ evidence.name }}</span>
+                <SourceName :source="evidence" class="min-w-0" />
                 <span class="shrink-0 font-mono">· {{ evidence.selector || t("sources.evidence.whole") }} · v{{ evidence.version_seq }}</span>
                 <span v-if="evidence.state === 'lost'" class="shrink-0 rounded-full bg-destructive/10 px-1.5 text-[10px] text-destructive">{{ t("sources.evidence.lost") }}</span>
                 <span v-else-if="changed" class="shrink-0 rounded-full bg-accent-amber/15 px-1.5 text-[10px] text-accent-amber">{{ t("sources.evidence.changed") }}</span>

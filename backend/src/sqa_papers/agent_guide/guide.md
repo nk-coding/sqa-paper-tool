@@ -259,6 +259,15 @@ image version keeps a rectangle if the size is unchanged (the claim turns `chang
 pixels inside it changed) and loses it if the image was resized. Writes need the editor role; uploads
 and link fetches count against the upload allowance.
 
+**Name a source briefly.** `filename` of `upload_source` is the file's own name with the extension last
+(`AppConfig.kt`, `results.csv`): it makes the key and decides the kind, the format and the syntax
+highlighting. Where the file is from (repository, commit, folder) goes into `detail`, with ordinary
+slashes: `filename: "AppConfig.kt"`, `detail: "shop@e581935/platform/backend"` is shown as
+*AppConfig.kt (shop@e581935/platform/backend)*. Files of the same name are fine: their keys get `-2`,
+`-3`, and the detail tells them apart. A detail in brackets at the end of `filename` is split off the same
+way. To correct a detail, upload the same bytes with the source's `key` and the new `detail`: that makes
+no new version, and the name and key stay.
+
 A table's rows follow new versions by their content, or by the columns you name with
 `set_source_row_key`; columns follow by header name. The checker compares every number of a sentence
 with the evidence (cited data and the text of cited items) at the precision the sentence writes it:
@@ -277,11 +286,11 @@ keeps its claims as they are, a changed one marks them `changed`, a vanished one
 
 | Tool | Scope | Arguments | Returns |
 |---|---|---|---|
-| `list_sources` | projects:read | – | sources: key, kind, name, `path` (project file), head version (`version`, `seq`), citing claims (`current`, `lost`), `confidential` |
+| `list_sources` | projects:read | – | sources: key, kind, name, `detail` (where it is from), `path` (project file), head version (`version`, `seq`), citing claims (`current`, `lost`), `confidential` |
 | `get_source` | projects:read | `source` | one source with its versions (newest first) and the evidence citing it (claim, address, `state`, `prev_version` / `prev_selector` when the span changed) |
 | `read_source` | projects:read | `source`, `selector`, `version`, `include_raw`, `offset`, `limit` | numbered `lines` of the span (default the whole head version), its `locator` and the `address` to cite; data comes as a window (`offset`, `limit` rows, JSON children or lines) with `data`: a table's `header`, `rows` `{no, cells}`, `rows_total`, `more`; a JSON node's `children` with their pointers; tables number line 0 as the header; HTML artefacts also their `elements`. `include_raw`: the bytes as base64 (open sources only). Images: no `lines`; open ones bring the region as PNG (`image_base64`, at most 2048 px a side) and `vision` (what a vision model said about it); confidential ones only `locator` and `meta`, never pixels. Confidential sources: capped excerpts (`truncated`), budgeted, never raw, no `data` |
 | `search_sources` | projects:read | `query`, `kind`, `source`, `limit` | units of the sources' head versions that contain all words of `query` (up to 8, case-insensitive; `limit` ≤ 50, default 20): lines of code, notes and logs (`L<n>`), table rows (`row:<n>`, cells joined by ` \| `), JSON scalar values (`key:<pointer>`, shown as `<pointer>: <value>`), web sentences (`s:<n>`; lines `L<n>` of code links), the innermost matching element of an HTML artefact (`el:<id>`), what a vision model said about an image (whole, or `rect:…`). Each hit: `source`, `kind`, `name`, `unit`, `selector`, `address` (to cite), a short `snippet`; `read_source` gives the whole unit. Confidential sources: capped snippets charged to their budget (`truncated`), confidential images none |
-| `upload_source` | projects:write | `filename`, `content_base64`, `key` | a code file (UTF-8 text ≤ 2 MB), data file (CSV/TSV, JSON, log; ≤ 25 MB here) or image (`.png`, `.jpg`, `.webp`) as a new source (a `.html` name: an HTML artefact), or with `key` a new version of that upload (identical bytes make no version) |
+| `upload_source` | projects:write | `filename`, `content_base64`, `key`, `detail` | a code file (UTF-8 text ≤ 2 MB), data file (CSV/TSV, JSON, log; ≤ 25 MB here) or image (`.png`, `.jpg`, `.webp`) as a new source (a `.html` name: an HTML artefact), or with `key` a new version of that upload (identical bytes make no version) |
 | `set_source_row_key` | projects:write | `source`, `row_key` | names the columns that identify a table's rows across versions (they must be unique in the head); empty clears it |
 | `add_source` | projects:write | `project_file`, `url` | exactly one: `project_file` makes a project file a source (code; a data file or image by its extension; snapshotted now; edits become versions when it is cited again or the checker runs); `url` adds a web link and queues its fetch (`fetch.state`; `existing` when the project has the link already) |
 | `refetch_source` | projects:write | `source` | queues a new fetch of a web link (one at a time); identical bytes make no version, only a new fetch date |
@@ -307,7 +316,7 @@ file. Binary files travel as base64 (at most 25 MB; larger ones as multipart
 and hour. Anything over a few hundred kB is better sent as multipart over REST with the same token
 than as base64 through MCP (a base64 argument passes through your context): project files as above,
 paper PDFs as `POST <base>/api/projects/{id}/papers/upload` (form fields `file`, optional `paper_id`),
-sources as `POST <base>/api/projects/{id}/sources/upload` (`file`, optional `key`), e.g.
+sources as `POST <base>/api/projects/{id}/sources/upload` (`file`, optional `key` and `detail`), e.g.
 `curl -H "Authorization: Bearer $TOKEN" -F file=@paper.pdf <base>/api/projects/{id}/papers/upload`.
 
 | Tool | Scope | Arguments | Returns |

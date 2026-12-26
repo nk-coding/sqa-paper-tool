@@ -21,6 +21,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from ..access.common import AccessError
+from ..sources import names
 from . import groups, refs, review, verify_queue
 
 MAX_EXCERPT = 2000
@@ -85,7 +86,8 @@ def source_entry(e: dict) -> dict:
     seq = e.get("version_seq")
     image = e.get("kind") == "image" and (e.get("locator") or {}).get("kind") == "rect"
     out = {"type": "source", "address": e["address"], "kind": e.get("kind"),
-           "name": e.get("path") or e.get("name") or e.get("source_key"), "ref": e.get("source_key"),
+           "name": e.get("path") or names.full(e.get("name"), e.get("detail")) or e.get("source_key"),
+           "ref": e.get("source_key"),
            "version": f"v{seq}" if seq else e.get("version"), "bibtex_key": None, "page": None,
            "url": e.get("url"), "fetched_at": e.get("fetched_at"), "state": e.get("state") or "current",
            "lines": _where(e), "excerpt": image_note(e["locator"]) if image else _source_excerpt(e)}

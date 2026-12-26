@@ -67,8 +67,8 @@ def detach(conn, claim_id: str, source_id: str, selector: str) -> bool:
 
 def _rows(conn, claim_ids: list[str]) -> list[dict]:
     return conn.execute(
-        "SELECT e.*, s.key, s.kind, s.name, s.format, s.confidential, s.removed_at, s.project_id, s.url, "
-        "v.meta->>'fetched_at' AS fetched_at, "
+        "SELECT e.*, s.key, s.kind, s.name, s.detail, s.format, s.confidential, s.removed_at, s.project_id, "
+        "s.url, v.meta->>'fetched_at' AS fetched_at, "
         "f.path AS file_path, v.seq, v.sha256, v.mime, v.meta, pv.sha256 AS prev_sha256 "
         "FROM claim_source_evidence e "
         "JOIN sources s ON s.id = e.source_id JOIN source_versions v ON v.id = e.version_id "
@@ -107,7 +107,7 @@ def _item(r: dict, *, with_text: bool, with_notes: bool, withheld: bool, reveal:
     span = span_of(r)
     item = {"type": "source", "address": address.format_address(r["key"], r["sha256"], r["selector"]),
             "kind": r["kind"], "source_id": r["source_id"], "source_key": r["key"], "name": r["name"],
-            "format": r["format"], "path": r["file_path"], "selector": r["selector"],
+            "detail": r["detail"], "format": r["format"], "path": r["file_path"], "selector": r["selector"],
             "version": r["sha256"][:address.VERSION_HEX], "version_seq": r["seq"],
             "version_id": r["version_id"],
             "locator": span.locator if span else address.parse_selector(r["selector"]),

@@ -18,7 +18,7 @@ from psycopg.types.json import Jsonb
 
 from .. import blobs
 from ..access.common import AccessError
-from . import address, resolve
+from . import address, names, resolve
 
 KINDS = ("code", "data", "web", "note", "image", "html")
 ORIGINS = ("upload", "project_file", "url", "artefact", "note")
@@ -87,7 +87,8 @@ def get(conn, project_id: str, ident: str, *, include_removed: bool = False) -> 
 
 def list_rows(conn, project_id: str) -> list[dict]:
     sql = f"{_SELECT} WHERE s.project_id = %s AND s.removed_at IS NULL"
-    return conn.execute(sql + " ORDER BY lower(s.name), s.key", (str(project_id),)).fetchall()
+    sql += " ORDER BY lower(s.name), lower(s.detail), s.key"
+    return conn.execute(sql, (str(project_id),)).fetchall()
 
 
 def by_project_file(conn, project_id: str, file_id: str) -> dict | None:
@@ -149,15 +150,16 @@ def derive_key(conn, project_id: str, name: str, wanted: str | None = None) -> s
 
 def create(conn, project_id: str, *, kind: str, name: str, origin: str, created_by: str | None,
            created_via: str, project_file_id: str | None = None, key: str | None = None,
-           fmt: str = "") -> dict:
-    """A new (open) source without versions; add one with :func:`add_version`."""
+           fmt: str = "", detail: str = "") -> dict:
+    """A new (open) source without versions; add one with :func:`add_version`. The key comes from the
+    short name; ``detail`` says where the source is from (:mod:`.names`)."""
     resolve.for_kind(kind)
     name = (name or "").strip()[:MAX_NAME] or kind
     row = conn.execute(
-        "INSERT INTO sources (project_id, key, kind, format, name, origin, project_file_id, created_by, "
-        "created_via) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (str(project_id), derive_key(conn, project_id, name, key), kind, fmt or kind, name, origin,
-         project_file_id, created_by, created_via)).fetchone()
+        "INSERT INTO sources (project_id, key, kind, format, name, detail, origin, project_file_id, "
+        "created_by, created_via) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (str(project_id), derive_key(conn, project_id, name, key), kind, fmt or kind, name,
+         names.clean_detail(detail), origin, project_file_id, created_by, created_via)).fetchone()
     return get(conn, project_id, str(row["id"]))
 
 
