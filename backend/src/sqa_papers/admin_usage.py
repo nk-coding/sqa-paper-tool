@@ -10,6 +10,10 @@ Figures, each from one grouped query over all projects (no per-project round tri
 * storage: entries and binary bytes of the file tree, exactly what the project quota counts
   (``projects.store.usage_by_project``), plus the PDF versions of the project's own paper rows
   (``paper_files.size``; logical bytes: identical PDFs are one blob on disk);
+* disk, for the server as a whole: what is really used, since a sum over the projects counts a file
+  that several of them hold (a project copy) once each. Bytes of the blob store on disk (every file
+  once; also source versions and build outputs, which no project figure has), cached like git, and
+  the size of the database;
 * git: bytes of the bare repository on disk, measured like the git quota
   (``gitrepo.incoming.disk_usage``), per project from the filesystem, cached ``GIT_CACHE_SECONDS``;
 * AI: prompt and completion tokens per model from ``llm_usage``, last ``WINDOW_DAYS`` days and all time;
@@ -22,7 +26,9 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
 
+from . import blobs
 from .config import settings
 from .gitrepo import repo as git_repo
 from .gitrepo.incoming import disk_usage
@@ -30,11 +36,11 @@ from .projects import store
 
 TITLE_PREFIX = 3
 WINDOW_DAYS = 30
-GIT_CACHE_SECONDS = 300
+GIT_CACHE_SECONDS = 300  # also how long the blob store's size is kept
 _WINDOW = f"now() - interval '{WINDOW_DAYS} days'"
 
-_git_cache: dict[str, tuple[float, int]] = {}
-_git_lock = threading.Lock()
+_size_cache: dict[Path, tuple[float, int]] = {}
+_size_lock = threading.Lock()
 
 
 def title_prefix(title: str | None) -> str:
@@ -42,17 +48,28 @@ def title_prefix(title: str | None) -> str:
     return (title or "").strip()[:TITLE_PREFIX] + "…"
 
 
-def git_bytes(project_id: str) -> int:
-    """Size of the project's bare repository, measured at most every ``GIT_CACHE_SECONDS``."""
+def _folder_bytes(folder: Path) -> int:
+    """Size of a folder on disk, measured at most every ``GIT_CACHE_SECONDS``."""
     now = time.monotonic()
-    with _git_lock:
-        hit = _git_cache.get(project_id)
+    with _size_lock:
+        hit = _size_cache.get(folder)
     if hit and now - hit[0] < GIT_CACHE_SECONDS:
         return hit[1]
-    size = disk_usage(git_repo.path(project_id))
-    with _git_lock:
-        _git_cache[project_id] = (now, size)
+    size = disk_usage(folder)
+    with _size_lock:
+        _size_cache[folder] = (now, size)
     return size
+
+
+def git_bytes(project_id: str) -> int:
+    """Size of the project's bare repository."""
+    return _folder_bytes(git_repo.path(project_id))
+
+
+def _disk(conn) -> dict:
+    """What the server really uses: stored files (each once) and the database."""
+    database = conn.execute("SELECT pg_database_size(current_database()) AS bytes").fetchone()["bytes"]
+    return {"blob_bytes": _folder_bytes(blobs.blob_dir()), "database_bytes": database}
 
 
 def _papers(conn) -> dict[str, dict]:
@@ -117,7 +134,8 @@ def _row(p: dict, files: dict, papers: dict, tokens: dict, builds: dict, agents:
 
 
 def overview(conn) -> dict:
-    """Every project's figures (storage descending), the quotas, and model usage tied to no project."""
+    """Every project's figures (storage descending), the quotas, the disk space really used, and model
+    usage tied to no project."""
     projects = conn.execute(
         "SELECT p.id, p.title, u.username, u.display_name FROM projects p JOIN users u ON u.id = p.owner_id"
     ).fetchall()
@@ -130,6 +148,7 @@ def overview(conn) -> dict:
         "git_cache_seconds": GIT_CACHE_SECONDS,
         "quota": {"project_max_mb": settings.project_max_mb, "project_max_files": settings.project_max_files,
                   "git_repo_max_mb": settings.git_repo_max_mb},
+        "disk": _disk(conn),
         "projects": rows,
         "unattributed_llm": _llm_figures(tokens.get(None, [])),
     }

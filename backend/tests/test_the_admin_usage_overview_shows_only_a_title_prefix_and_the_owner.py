@@ -1,8 +1,8 @@
 """Guard (docs/develop/deployment.md "Project usage overview"): ``GET /api/admin/projects/usage`` is for
 admins only and names a project only by the first three characters of its title plus "…" and its
 owner; full titles, ids, slugs, files, members and papers never leave the route. Its figures come from
-the quota's measurement, the git repository on disk, ``llm_usage``, ``project_builds`` and
-``audit_log``."""
+the quota's measurement, the git repository on disk, the blob store and database sizes, ``llm_usage``,
+``project_builds`` and ``audit_log``."""
 # ruff: noqa: F811  (pytest fixtures are imported and used as arguments)
 
 import json
@@ -91,3 +91,27 @@ def test_the_figures_come_from_files_papers_git_tokens_builds_and_audit(app):
     assert body["quota"]["project_max_mb"] > 0 and body["window_days"] == 30
     sizes = [r["storage"]["bytes"] + r["storage"]["paper_bytes"] for r in body["projects"]]
     assert sizes == sorted(sizes, reverse=True), "storage descending by default"
+
+
+def test_a_file_two_projects_hold_counts_once_in_the_disk_space_used(app):
+    owner, user = signed_in(app)
+    admin, _ = signed_in(app, role="admin")
+    data = uuid.uuid4().bytes * 5000  # 80,000 bytes no other test stores
+
+    def upload_to_a_new_project() -> tuple[int, int]:
+        pid = new_project(owner)["id"]
+        assert owner.post(f"/api/projects/{pid}/files/upload", files={"file": ("data.bin", data)},
+                          data={"path": "data.bin"}).status_code == 201
+        admin_usage._size_cache.clear()
+        body = admin.get(URL).json()
+        mine = [r for r in body["projects"] if r["owner"]["username"] == user["username"]]
+        assert body["disk"]["database_bytes"] > 0
+        return body["disk"]["blob_bytes"], sum(r["storage"]["bytes"] for r in mine)
+
+    admin_usage._size_cache.clear()
+    before = admin.get(URL).json()["disk"]["blob_bytes"]
+    disk_one, summed_one = upload_to_a_new_project()
+    disk_two, summed_two = upload_to_a_new_project()
+    assert disk_one - before >= len(data)
+    assert summed_two - summed_one >= len(data)
+    assert disk_two - disk_one < len(data)

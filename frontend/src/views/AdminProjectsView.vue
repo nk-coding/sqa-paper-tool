@@ -2,7 +2,8 @@
 /**
  * Admin → Projects: every project's resource demands as rows (docs/develop/deployment.md "Project usage
  * overview"). A project is only its three-character title prefix and its owner (the server truncates).
- * Columns sort on click (again: reverse); the totals row sums every project plus calls without one.
+ * Columns sort on click (again: reverse); the totals row sums every project plus calls without one;
+ * its storage is what the server really uses (a file several projects hold counts once), the sum below it.
  */
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -130,9 +131,11 @@ onMounted(async () => {
                 <div v-if="sum && rows.length" :class="[GRID, 'border-t bg-panel-header py-2 text-xs tabular-nums']">
                     <p class="text-sm font-medium">{{ t("settings.admin.usage.totals") }}</p>
                     <div>
-                        <p class="text-sm">{{ bytes(sum.storage.bytes) }}</p>
-                        <p v-if="sum.storage.paper_files" class="text-muted-foreground">
-                            {{ t("settings.admin.usage.papers", { size: bytes(sum.storage.paper_bytes), n: sum.storage.paper_files }) }}
+                        <p class="text-sm" data-usage-disk>{{ t("settings.admin.usage.onDisk", { size: bytes(data.disk.blob_bytes + data.disk.database_bytes) }) }}</p>
+                        <p class="text-muted-foreground">{{ t("settings.admin.usage.storedFiles", { size: bytes(data.disk.blob_bytes) }) }}</p>
+                        <p class="text-muted-foreground">{{ t("settings.admin.usage.database", { size: bytes(data.disk.database_bytes) }) }}</p>
+                        <p class="text-muted-foreground" data-usage-sum>
+                            {{ t("settings.admin.usage.summed", { size: bytes(sum.storage.bytes + sum.storage.paper_bytes) }) }}
                         </p>
                     </div>
                     <p class="text-sm">{{ bytes(sum.git_bytes) }}</p>

@@ -318,9 +318,16 @@ file, member or paper leaves the route (guard
 | Compile | builds started in the last 30 days and build time (30 days and all time) from `project_builds` |
 | Agent traffic | agent-token calls and characters served in the last 30 days from `audit_log` (the rows of one call share its transaction time, so a call is a distinct `(token_id, at)`) |
 
+The storage of the totals row is what the server really uses (`disk` in the response), because a sum
+over the projects counts a file once per project that holds it, and a project copy shares every
+paper PDF and binary with its original: the blob store on disk (`DATA_DIR/blobs`, every file once; also
+source versions, build outputs and blobs not yet garbage collected, which no project's figure
+includes) plus the database (`pg_database_size`, with the analysis of papers, which a copy does
+duplicate). Git repositories are in the Git column only. The sum over the projects is shown below it.
+
 Each figure is one grouped query over all projects (five queries per request, no per-project round
-trips). Git sizes walk each repository on disk and are kept in memory for 5 minutes per process
-(`GIT_CACHE_SECONDS`), so a reload within that window shows the same git figure. The page sorts by any
+trips), plus one for the database size. Git sizes and the blob store walk the files on disk and are kept in memory for 5 minutes per process
+(`GIT_CACHE_SECONDS`), so a reload within that window shows the same figures. The page sorts by any
 column (default: storage descending; clicking the sorted column reverses it), formats bytes (KB/MB/GB)
 and tokens (k/M), lists the tokens per model under each project's figure and ends with a totals row
 (`AdminProjectsView.vue`, `components/admin/projectUsage.ts`, guard

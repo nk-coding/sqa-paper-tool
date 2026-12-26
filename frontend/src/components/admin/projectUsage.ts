@@ -36,6 +36,8 @@ export interface UsageOverview {
     window_days: number;
     git_cache_seconds: number;
     quota: { project_max_mb: number; project_max_files: number; git_repo_max_mb: number };
+    /** Really used by the server: every stored file once, however many projects hold it. */
+    disk: { blob_bytes: number; database_bytes: number };
     projects: ProjectUsage[];
     unattributed_llm: LlmFigures;
 }
@@ -77,7 +79,8 @@ function addModels(into: Map<string, ModelTokens>, models: ModelTokens[]) {
     }
 }
 
-/** The totals row: every project summed, plus model calls tied to no project. */
+/** The totals row: every project summed, plus model calls tied to no project. Its storage counts a
+ *  file once per project that holds it; what the server really uses is `UsageOverview.disk`. */
 export function totals(overview: UsageOverview): Omit<ProjectUsage, "title_prefix" | "owner"> {
     const models = new Map<string, ModelTokens>();
     const out = {
