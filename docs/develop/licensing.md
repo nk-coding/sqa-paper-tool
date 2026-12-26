@@ -31,6 +31,18 @@ Images (image sources, ADR 2) are decoded with Pillow (MIT-CMU, the historical P
 listed as HPND; permissive), now a direct dependency instead of only through Docling. Only its PNG,
 JPEG and WebP decoders are used, and its decompression-bomb guard stays on (`sources/pixels.py`).
 
+## Shown in the app
+
+*Settings → About* names the running version and lists what the app is made of:
+
+- **Browser**: `third-party-licenses.json`, written by the frontend build beside the app
+  (`frontend/build/licenses.ts`): every npm package with a module in a chunk or worker, the app's direct
+  dependencies and the service worker's, each with the license and notice files it ships.
+- **Server**: `GET /api/licenses` (`sqa_papers/notices.py`) reads the installed Python distributions, so it lists
+  what this image runs; signed-in users only, since it tells exact versions.
+- **Separate programs and data**: a short list by hand, `PROGRAMS` in `frontend/src/lib/about.ts`. A new
+  program in an image or in the Helm chart gets a line there.
+
 ## PDF engine
 
 PDFs are read with PDFium (pypdfium2, BSD-3-Clause / Apache-2.0; the wheel bundles FreeType under

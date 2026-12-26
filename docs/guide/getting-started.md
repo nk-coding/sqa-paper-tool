@@ -32,8 +32,9 @@ your account; the mark at the top leads back to the projects.
 
 Both settings open as a **dialog** over the page you are on, with their sections on the left.
 The global **settings** hold *Account* (user name, display name, password), *Appearance* (light or
-dark theme, language Deutsch/English) and *Agent tokens* (all your tokens, read-only; a click on a
-token's project opens that project's settings at its tokens). An open dialog is part of the
+dark theme, language Deutsch/English), *Agent tokens* (all your tokens, read-only; a click on a
+token's project opens that project's settings at its tokens) and *About* (the version that is running and
+the open-source software it is made of, each part with its license). An open dialog is part of the
 address (`?settings=appearance`, `?projectSettings=tokens`), so it can be bookmarked or sent;
 the old addresses `/settings` and `/p/<id>/settings` open the dialogs.
 

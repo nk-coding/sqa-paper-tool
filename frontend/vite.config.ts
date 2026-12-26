@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
+import { bundledPackages, licenseList } from "./build/licenses.ts";
 import { APP_FRAME_POLICY, OWN_POLICY_PREFIXES } from "./src/lib/security/framePolicy.ts";
 
 /**
@@ -52,13 +53,17 @@ const pwaOptions: Partial<VitePWAOptions> = {
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), "");
     const apiTarget = process.env.SQA_API_TARGET || env.SQA_API_TARGET || "http://127.0.0.1:8050";
+    const packages = new Set<string>(); // what the app and its workers bundle (build/licenses.ts)
+    const root = fileURLToPath(new URL(".", import.meta.url));
+    // Bundled by the service worker's own build, which no plugin of ours sees.
+    const serviceWorker = ["workbox-core", "workbox-precaching", "workbox-routing", "workbox-window"];
     const proxy = { target: apiTarget, changeOrigin: true, secure: false };
 
     return {
         // Relative asset URLs: the same build serves at / or under any path prefix; index.html's
         // <base href> (set by the image's nginx from BASE_PATH) anchors them (src/lib/basePath.ts).
         base: "./",
-        plugins: [vue(), tailwindcss(), VitePWA(pwaOptions), appFramePolicy()],
+        plugins: [vue(), tailwindcss(), VitePWA(pwaOptions), appFramePolicy(), bundledPackages(packages), licenseList(packages, root, serviceWorker)],
         resolve: {
             alias: [
                 { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
@@ -79,7 +84,7 @@ export default defineConfig(({ mode }) => {
             fs: { allow: [".", "../docs", ...(mode === "test" ? ["../infra/nginx", "../backend/src/sqa_papers/sources/resolve"] : [])] },
         },
         // Monaco's editor worker is bundled as an ES module worker (`?worker` in monaco/setup.ts).
-        worker: { format: "es" as const },
+        worker: { format: "es" as const, plugins: () => [bundledPackages(packages)] },
         build: {
             chunkSizeWarningLimit: 2000,
             rolldownOptions: {

@@ -120,7 +120,7 @@ only the project list, settings and admin.
   (`ProjectRail`): Files (+ outline), Search & replace, Review, Literature, Claims, Chat,
   Git & history, Share & members, Sources; bottom: project settings gear, settings gear, account (logo = back to projects).
 - **Settings are dialogs, not pages** (2026-12-11; `components/settings/`, `dialogQuery.ts`):
-  global settings (Account, Appearance = theme + language, Agent tokens) at `?settings=<section>`
+  global settings (Account, Notifications, Appearance = theme + language, Agent tokens, About = version + licences) at `?settings=<section>`
   over any page, project settings at `?projectSettings=<section>`; language and theme live only
   there, never in the rail.
   Files, Search, Review, Literature (compact list + add), Sources (compact list + add), Git & history and Share open a resizable
