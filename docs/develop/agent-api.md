@@ -174,13 +174,41 @@ prompt stand against those.
 
 Answers are not excerpts: their audit rows (`ask_paper`, then `ask_paper:answer` with the outcome and
 `answer_chars` in `detail`) carry 0 `chars_returned`, the column the budget sums. `ASK_PER_HOUR` (60) per
-user protects the model server. A paper longer than `AGENT_CONTEXT_CHARS` is read in part (headings, the
-sentences found for the question, the start of each section, then the rest as far as it fits) and the
-answer says `partial`. Like `verify_claim`, the call waits up to `VERIFY_WAIT_SECONDS` and otherwise
+user protects the model server. Like `verify_claim`, the call waits up to `VERIFY_WAIT_SECONDS` and otherwise
 returns a `job_id` (`ask_status`; `access/inline_jobs.py`); an answer about an open paper is not given out
 once the paper has become confidential.
 
+### How the paper is read
+
+`access/ask_reading.py` picks one of three ways; the sorting request also says whether a question is about
+some places in the paper or about all of it.
+
+| Paper and question | Way |
+|---|---|
+| up to `ASK_WHOLE_CHARS` (40000) characters | **At once:** the whole text goes into one request. |
+| longer, about some places | **Explore:** an agent starts with the abstract, the outline (every section with its size, every figure and table) and the first search hits, then calls `read` (a section with its subsections, a table, a figure, a sentence with its neighbours) and `search` until it can answer. |
+| longer, about the paper as a whole | **Survey:** every part (about 20000 characters, cut at section borders, without the bibliography) gets a reader that takes notes; one request merges the notes with the passages they cite. |
+
+- **Limits of exploring:** 10 rounds, 15 calls, 10 minutes, and reading ends when `AGENT_CONTEXT_CHARS` is
+  full, so nothing the agent has read is dropped before it answers. At a limit it must answer from what it
+  has, and the result says `partial` with a `note`.
+- **What was read** is counted by code (`access/ask_document.py`), not claimed by the model:
+  `sections_read` were shown to the end, `sections_unread` not or only partly. A survey part whose reader
+  failed counts as unread and makes the answer `partial`; when all fail, the question fails.
+- A partial analysis without sections is read by page (`page:3`).
+
+Why not always the whole text, or only search hits: an agent that searches and opens passages answered
+better than a fixed set of search hits (55.8 % against 48.1 % on average over 12 models,
+[SagaScale](https://arxiv.org/abs/2601.09723)), and accuracy peaked at 7 to 10 tool calls and fell above 15
+([ACL 2026 industry track](https://aclanthology.org/2026.acl-industry.133/)). For texts that fit, the
+studies disagree: the first found the full text better, the second the tools. So `ASK_WHOLE_CHARS` is
+provisional until both ways are compared on real papers with the deployed model. A summary needs what no
+search asks for, hence the survey; findings on merged notes are mixed
+([for](https://arxiv.org/abs/2502.00977), [against](https://arxiv.org/abs/2410.23609)), and the cited
+passages go into the merge to keep it close to the text.
+
 Guards: `test_an_agent_may_ask_anything_about_a_confidential_paper_but_never_gets_its_text.py`,
+`test_a_long_paper_is_read_section_by_section_and_the_answer_says_what_was_read.py`,
 `test_an_answers_copied_wording_is_found_however_it_is_spaced_and_shared_terms_are_not.py`.
 
 ## The guide for agents

@@ -173,14 +173,3 @@ def test_questions_are_limited_per_user_and_hour_only(setup, monkeypatch):
     with override(ask_per_hour=1):
         assert ask_(agent, paper).status_code == 200
         assert ask_(agent, paper).status_code == 429
-
-
-def test_a_paper_too_long_for_the_model_keeps_its_outline_and_what_was_found():
-    common = {"label": None, "section_key": "sec:1", "page": 1}
-    rows = [{"kind": "section", "key": "sec:1", "text": "Method", **common}]
-    rows += [{"kind": "sentence", "key": f"s:{i}", "text": "word " * 20, **common} for i in range(50)]
-    text, partial = ask.paper_text(rows, ["s:40"], 1000)
-    assert partial and len(text) <= 1000
-    assert "[sec:1]" in text and "[s:40]" in text and "[s:0]" in text and "[s:45]" not in text
-    assert text.index("[s:0]") < text.index("[s:40]"), "reading order"
-    assert ask.paper_text(rows, [], 100_000)[1] is False

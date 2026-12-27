@@ -17,7 +17,8 @@ and what keeps the switches down.
 | chat (`LLM_SUBAGENT_MODEL`, else the turn's model) | `chat/subagents.py` | every round of a `compare_papers` reader (up to `AGENT_MAX_SUBAGENTS` in parallel threads) |
 | chat (`LLM_FAST_MODEL`) | `chat/verify.py` | the verification pass after a cited answer |
 | chat (`LLM_MODEL`) | `access/verify.py` `verify` | `verify_claim` (chat tool, MCP/REST tool, queued `verify_claim` job, manual claim check), after a search |
-| chat (`LLM_MODEL`) | `access/ask.py` | `ask_paper` (MCP/REST): sorting the request, the answer from the whole paper, rewording if it copied (one request only for an open paper); a paper too long for one request adds a search before the answer |
+| chat (`LLM_MODEL`) | `access/ask.py` | `ask_paper` (MCP/REST): sorting the request (not for a short open paper), rewording if a confidential paper's answer copied |
+| chat (`LLM_MODEL`) | `access/ask_reading.py` | `ask_paper` reading: one request for a short paper; up to 11 streamed rounds of an agent, with a search first and in its `search` calls; or one request per part (about 20000 characters, at most about 40, 4 at a time per process) and one to merge ([how it is chosen](./agent-api#how-the-paper-is-read)) |
 | chat (`LLM_MODEL`) | `writing/link_check.py` `judge` | the background link checker (`claim_check` job) |
 | chat (`LLM_MODEL`) | `writing/cited_quotes.py` `judge` | a quote search in a cited work (`cited_quotes` job, ADR 12 §6), after a search |
 | embed (`EMBED_MODEL`) | `access/search.py` dense arm → `llm.embed_query` | every `search_file`: chat `search` with a `paper`, `verify_claim`, MCP/REST `search_paper`, the reader's search box and evidence picker, claim suggestions |
