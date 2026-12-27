@@ -21,7 +21,7 @@ export default {
     password: { title: "Passwort", current: "Aktuelles Passwort", next: "Neues Passwort", submit: "Passwort ändern", done: "Passwort geändert." },
     tokens: {
         title: "Agenten-Tokens",
-        hint: "Externe Agenten verbinden sich mit einem Token dieses Projekts. Ein Token handelt in deinem Namen, sieht nur dieses Projekt (offene Paper ganz, vertrauliche nur in kurzen Auszügen) und jeder Aufruf wird protokolliert.",
+        hint: "Externe Agenten verbinden sich mit einem Token dieses Projekts. Ein Token handelt in deinem Namen, sieht nur dieses Projekt (offene Paper ganz, vertrauliche nur in kurzen Auszügen und Antworten auf Fragen) und jeder Aufruf wird protokolliert.",
         overviewHint: "Deine Tokens in allen Projekten. Angelegt und widerrufen werden sie in den Einstellungen des jeweiligen Projekts.",
         none: "Noch keine Tokens.",
         project: "Projekt",
@@ -39,7 +39,7 @@ export default {
             git: "Git clone und push",
         },
         scopeHint: {
-            read: "Paper dieses Projekts finden und lesen: Text, Abbildungen, Tabellen, Referenzen, Suche. Offene Paper ganz, vertrauliche nur in kurzen Auszügen.",
+            read: "Paper dieses Projekts finden und lesen: Text, Abbildungen, Tabellen, Referenzen, Suche. Offene Paper ganz, vertrauliche nur in kurzen Auszügen; Fragen zu beiden.",
             register: "Paper hinzufügen (DOI, arXiv, BibTeX, PDF hochladen), Notizen setzen, Paper aus dem Projekt entfernen. Braucht die Rolle Bearbeiten.",
             verify: "Den Prüfer beurteilen lassen, ob ein Paper eine Aussage stützt. Als geprüft markieren nur Menschen.",
             "projects:read": "Dateien, Kompilieren und PDF, Gliederung, Suche, Kommentare, Vorschläge, Aussagen und Verlauf lesen. Ändert nichts, auch wenn du bearbeiten darfst.",
@@ -82,7 +82,7 @@ export default {
         columns: { at: "Zeit", tool: "Werkzeug", paper: "Paper", item: "Element", chars: "Zeichen", status: "Status" },
         budgets: {
             title: "Auszüge aus vertraulichen Papern",
-            hint: "Die Agent-Tokens eines Mitglieds erhalten insgesamt höchstens ein Viertel des Texts eines vertraulichen Papers. Zurücksetzen erlaubt erneut so viel; jedes Zurücksetzen wird protokolliert.",
+            hint: "Die Agent-Tokens eines Mitglieds erhalten insgesamt höchstens ein Viertel des Texts eines vertraulichen Papers. Zurücksetzen erlaubt erneut so viel; jedes Zurücksetzen wird protokolliert. Fragen zu einem Paper zählen nicht.",
             none: "Noch hat kein Agent ein vertrauliches Paper dieses Projekts gelesen.",
             used: "{used} von {cap} Zeichen ({percent} %)",
             reset: "Zurücksetzen",

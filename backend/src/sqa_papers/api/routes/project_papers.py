@@ -270,7 +270,7 @@ def _processing(conn, file_id: str | None, paper: dict) -> dict | None:
                        (file_id,)).fetchone()
     steps = conn.execute(
         "SELECT kind, status, error, finished_at FROM jobs WHERE payload->>'file_id' = %s "
-        "AND kind <> 'verify_claim' ORDER BY id", (file_id,),
+        "AND kind NOT IN ('verify_claim', 'ask_paper') ORDER BY id", (file_id,),
     ).fetchall()
     return {**(row or {}), "steps": steps, "ingest": (paper.get("metadata") or {}).get("ingest")}
 

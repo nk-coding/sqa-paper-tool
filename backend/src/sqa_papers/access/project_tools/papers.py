@@ -23,7 +23,8 @@ def _whole(conn, viewer: Viewer, paper: str) -> tuple[dict, str]:
     file_id = require_ready(row)
     if not whole_paper_allowed(conn, viewer, str(row["id"])):
         raise AccessError("This paper is confidential in the project: only capped excerpts (search_paper, "
-                          "get_passage, find_statement) and single figures/tables.", "confidential", 403)
+                          "get_passage, find_statement), single figures/tables and answers to questions "
+                          "(ask_paper).", "confidential", 403)
     return row, file_id
 
 

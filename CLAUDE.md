@@ -41,7 +41,9 @@ only the project list, settings and admin.
   A paper the token's project holds non-confidentially: full text, PDF and figures, no caps or budget.
   A confidential project paper: only capped excerpts (`EXTERNAL_MAX_SENTENCES`, `EXTERNAL_MAX_CHARS`,
   per-user per-paper 24 h and lifetime budget; claim evidence text in `list_project_claims` is charged
-  too) and single figures/tables; no PDF, no full text, nothing that reassembles it. Everything else
+  too), single figures/tables, and answers of `ask_paper` (always, no budget: the server's model says in
+  its own words what the paper says; a request for the text is refused and copied wording cut,
+  `access.ask`, `access.wording`); no PDF, no full text, nothing that reassembles it. Everything else
   about it (existence, metadata, BibTeX entry in every `sqa-refs.bib`, claims and evidence addresses,
   checker results) is visible to tokens and guests. Guests read no paper's content at all (no reader,
   no excerpts, no item text, no checker rationale). Every token call is written to `audit_log`. An

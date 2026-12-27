@@ -10,24 +10,18 @@
    values named (``capped_by: numbers``).
 
 The external call waits up to ``VERIFY_WAIT_SECONDS``; slower runs continue in a thread
-and are finished on their ``jobs`` row, which ``verify_status`` reads.
+and are finished on their ``jobs`` row, which ``verify_status`` reads (:mod:`.inline_jobs`).
 """
 
 from __future__ import annotations
 
-import logging
 from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as FutureTimeout
-
-from psycopg.types.json import Jsonb
 
 from .. import db, jobs, llm, llm_priority
 from ..config import settings
 from ..sources import number_check
-from . import search
+from . import inline_jobs, search
 from .common import address, deep_link, jsonable
-
-log = logging.getLogger(__name__)
 
 LABELS = ("supported", "partially", "refuted", "not_found")
 MAX_CHECKED = 400
@@ -145,62 +139,24 @@ def _result(paper: dict, claim: str, verdict: dict, evidence: list[dict],
     })
 
 
-def _start_job(payload: dict) -> int:
-    with db.connection() as conn:
-        return conn.execute(
-            "INSERT INTO jobs (kind, payload, status, attempts, locked_at) "
-            "VALUES ('verify_claim', %s, 'running', 1, now()) RETURNING id",
-            (Jsonb(payload),),
-        ).fetchone()["id"]
-
-
-def _run_and_store(job_id: int, paper: dict, file_id: str, claim: str, project_id: str | None) -> dict:
-    try:
-        result = verify(paper, file_id, claim, project_id=project_id)
-    except Exception as exc:  # noqa: BLE001 - recorded on the job row
-        log.exception("verify job %s failed", job_id)
-        jobs.fail(job_id, jobs.MAX_ATTEMPTS, f"{type(exc).__name__}: {exc}")
-        raise
-    jobs.complete(job_id, result)
-    return result
-
-
 def verify_or_job(paper: dict, file_id: str, claim: str, wait: float | None = None,
                   user_id: str | None = None, project_id: str | None = None) -> dict:
-    """Verdict if ready within ``wait`` seconds, else ``{"job_id", "status": "running"}``; when the check
-    failed (the model server), ``{"job_id", "status": "failed", "error"}`` — never nothing.
+    """Verdict if ready within ``wait`` seconds, else its ``job_id`` with ``status: running``; when the
+    check failed (the model server), ``status: failed`` with the ``error`` (:mod:`.inline_jobs`).
 
     ``user_id`` is stored on the job so only that user can read it back (:func:`job_status`);
     ``project_id`` (the token's project) makes the evidence links point into its reader."""
     payload = {"paper_id": str(paper["id"]), "file_id": file_id, "claim": claim,
                "user_id": str(user_id) if user_id else None, "project_id": project_id}
-    job_id = _start_job(payload)
-    future = _POOL.submit(_run_and_store, job_id, dict(paper), file_id, claim, project_id)
-    try:
-        timeout = settings.verify_wait_seconds if wait is None else wait
-        return {**future.result(timeout=timeout), "job_id": job_id}
-    except FutureTimeout:
-        return {"job_id": job_id, "status": "running",
-                "hint": "Verification takes longer; call verify_status with this job_id."}
-    except Exception as exc:  # noqa: BLE001 - the model server failed: say so, in the documented shape
-        return {"job_id": job_id, "status": "failed", "error": f"{type(exc).__name__}: {exc}"[:300],
-                "hint": "The check could not run (model server unavailable?); try again later."}
+    return inline_jobs.run(
+        _POOL, "verify_claim", payload, lambda: verify(dict(paper), file_id, claim, project_id=project_id),
+        slow="Verification takes longer; call verify_status with this job_id.",
+        failed="The check could not run (model server unavailable?); try again later.", wait=wait)
 
 
 def job_status(job_id: int, paper_visible, user_id: str | None) -> dict:
-    """State of a verify job of ``user_id``; ``paper_visible(paper_id)`` re-checks access.
-
-    Jobs of other users (ids are sequential) and jobs without an owner look ``unknown``."""
-    row = jobs.get(job_id)
-    payload = (row or {}).get("payload") or {}
-    if (not row or row["kind"] != "verify_claim" or not user_id
-            or str(payload.get("user_id") or "") != str(user_id)
-            or not paper_visible(payload.get("paper_id"))):
-        return {"job_id": job_id, "status": "unknown"}
-    if row["status"] == "done":
-        return {**(row["result"] or {}), "job_id": job_id, "status": "done",
-                "paper_id": payload.get("paper_id")}
-    return jsonable({"job_id": job_id, "status": row["status"], "error": row["error"]})
+    """State of a verify job of ``user_id`` (:func:`.inline_jobs.state`)."""
+    return inline_jobs.state("verify_claim", job_id, paper_visible, user_id)
 
 
 @jobs.handler("verify_claim", model="chat")

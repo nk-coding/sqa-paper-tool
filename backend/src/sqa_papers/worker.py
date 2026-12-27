@@ -20,6 +20,7 @@ HANDLER_MODULES = (
     "sqa_papers.ingest.handlers",
     "sqa_papers.metadata",
     "sqa_papers.access.verify",
+    "sqa_papers.access.ask",
     "sqa_papers.gitrepo.worker_hook",
     "sqa_papers.builds.worker_hook",
     "sqa_papers.writing.check_worker",

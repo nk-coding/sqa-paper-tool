@@ -165,7 +165,7 @@ error code's translated message.
 | a member (per user, all projects) | synchronous model calls: `POST …/claims/{id}/check`, `…/verify`, `…/suggest-evidence` | `USER_MODEL_CALLS_PER_HOUR` = 60 an hour | `model_rate_limited` |
 
 Members and agent tokens keep their own limits otherwise: the build cooldown below editor
-(`builds.service.VIEWER_MIN_INTERVAL`), `VERIFY_PER_HOUR` for `verify_claim`, the upload
+(`builds.service.VIEWER_MIN_INTERVAL`), `VERIFY_PER_HOUR` for `verify_claim`, `ASK_PER_HOUR` for `ask_paper`, the upload
 allowance (`access/project_tools/limits.py`). `POST …/verify/check` stays open to commenter
 guests (the sweep runs server-side and its results reach guests only through their claim view), so
 it is counted against the link rather than closed. Automatic builds after a source change

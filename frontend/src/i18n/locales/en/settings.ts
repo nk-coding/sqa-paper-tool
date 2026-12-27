@@ -21,7 +21,7 @@ export default {
     password: { title: "Password", current: "Current password", next: "New password", submit: "Change password", done: "Password changed." },
     tokens: {
         title: "Agent tokens",
-        hint: "External agents connect with a token of this project. A token acts as you, sees this project only (open papers whole, confidential ones only as short excerpts) and is logged on every call.",
+        hint: "External agents connect with a token of this project. A token acts as you, sees this project only (open papers whole, confidential ones only as short excerpts and answers to questions) and is logged on every call.",
         overviewHint: "Your tokens in all projects. Tokens are created and revoked in a project's settings.",
         none: "No tokens yet.",
         project: "Project",
@@ -39,7 +39,7 @@ export default {
             git: "Git clone and push",
         },
         scopeHint: {
-            read: "Find and read this project's papers: text, figures, tables, references, search. Open papers whole, confidential ones only as short excerpts.",
+            read: "Find and read this project's papers: text, figures, tables, references, search. Open papers whole, confidential ones only as short excerpts; questions about both.",
             register: "Add papers (DOI, arXiv, BibTeX, PDF upload), set notes, remove papers from the project. Needs the editor role.",
             verify: "Let the checker judge whether a paper supports a claim. Only people mark claims as verified.",
             "projects:read": "Read files, compile and the PDF, outline, search, comments, suggestions, claims, history. Changes nothing, even if you are an editor.",
@@ -82,7 +82,7 @@ export default {
         columns: { at: "Time", tool: "Tool", paper: "Paper", item: "Item", chars: "Chars", status: "Status" },
         budgets: {
             title: "Excerpts of confidential papers",
-            hint: "Over all time, a member's agent tokens get at most a quarter of a confidential paper's text. Resetting lets them read that much again; every reset is logged.",
+            hint: "Over all time, a member's agent tokens get at most a quarter of a confidential paper's text. Resetting lets them read that much again; every reset is logged. Questions about a paper do not count.",
             none: "No agent has read a confidential paper of this project yet.",
             used: "{used} of {cap} characters ({percent} %)",
             reset: "Reset",

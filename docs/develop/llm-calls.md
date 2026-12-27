@@ -17,6 +17,7 @@ and what keeps the switches down.
 | chat (`LLM_SUBAGENT_MODEL`, else the turn's model) | `chat/subagents.py` | every round of a `compare_papers` reader (up to `AGENT_MAX_SUBAGENTS` in parallel threads) |
 | chat (`LLM_FAST_MODEL`) | `chat/verify.py` | the verification pass after a cited answer |
 | chat (`LLM_MODEL`) | `access/verify.py` `verify` | `verify_claim` (chat tool, MCP/REST tool, queued `verify_claim` job, manual claim check), after a search |
+| chat (`LLM_MODEL`) | `access/ask.py` | `ask_paper` (MCP/REST): sorting the request, the answer from the whole paper, rewording if it copied (one request only for an open paper); a paper too long for one request adds a search before the answer |
 | chat (`LLM_MODEL`) | `writing/link_check.py` `judge` | the background link checker (`claim_check` job) |
 | chat (`LLM_MODEL`) | `writing/cited_quotes.py` `judge` | a quote search in a cited work (`cited_quotes` job, ADR 12 §6), after a search |
 | embed (`EMBED_MODEL`) | `access/search.py` dense arm → `llm.embed_query` | every `search_file`: chat `search` with a `paper`, `verify_claim`, MCP/REST `search_paper`, the reader's search box and evidence picker, claim suggestions |
@@ -131,8 +132,8 @@ requests of a chat turn:
 - **Jobs in arrival order.** Jobs ran oldest first, so an ingest, a claim check queued by the
   sweeper while someone types, a figure description and the next ingest alternated between
   embedding, chat and vision. Handlers now declare the model role they mostly call
-  (`@jobs.handler("describe_figures", model="vision")`; `ingest_file` embed, `claim_check` and
-  `verify_claim` chat); the worker remembers the model of its last job and claims due jobs of other
+  (`@jobs.handler("describe_figures", model="vision")`; `ingest_file` embed, `claim_check`,
+  `verify_claim` and `ask_paper` chat); the worker remembers the model of its last job and claims due jobs of other
   models only after the due jobs of the same model (`jobs.claim(defer=…)`, `worker._ModelGroup`).
   Jobs without a model (metadata, git) keep their place; after `MAX_STREAK` (20) jobs of one model
   in a row the oldest job goes first again, so no model starves. Roles naming the same model (a

@@ -143,6 +143,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Literature | Open a paper's PDF | tool | read | `get_paper_pdf` | Non-confidential papers only (decision 2026-12-11); a confidential paper never leaves whole. |
 | Literature | Search the literature / find evidence for a sentence | tool | read | `search_papers` | Hybrid search over the project's papers; excerpts of confidential ones are capped and budgeted. |
 | Literature | Check a statement against one paper | tool | verify | `verify_claim`, `verify_status` | LLM verdict with evidence quotes (capped); not the human verification of a claim. |
+| Literature | Ask a question about a paper | tool | read | `ask_paper`, `ask_status` | The server's model answers from the whole paper, confidential ones too, without excerpt budget; only requests for a confidential paper's text itself are refused (ADR 10, amendment). |
 | Sources | Sources list, versions, citing evidence | tool | projects:read | `list_sources`, `get_source` | Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap). |
 | Sources | Open a source in its viewer (a version, a selection) | tool | projects:read | `read_source` | By selector; open sources whole (raw bytes as base64 too, images as the cited region in PNG), confidential ones as capped, budgeted excerpts, never raw, and images never as pixels. |
 | Sources | Find text in the sources (the project chat's search_sources) | tool | projects:read | `search_sources` | Lines, table rows, JSON values, web sentences, HTML element text and vision descriptions, each with its citable address; confidential sources only as capped, budgeted snippets, confidential images never. |
@@ -197,8 +198,8 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | History | History, diffs, file at a commit | tool | projects:read | `list_history`, `get_history_diff`, `read_file_at_version` | Snapshots are the external view (no confidential references). |
 | History | Restore files or the project | tool | projects:write | `restore_version` | The restore is itself a commit. |
 | History | Named versions | tool | projects:read, projects:write | `list_versions`, `create_version` | Git tags v/1, v/2, … |
-| Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent. |
+| Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent and asks about a paper with ask_paper. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-103 → tool: 77, REST only: 6, git: 1, excluded: 19, in progress: 0
+104 → tool: 78, REST only: 6, git: 1, excluded: 19, in progress: 0
 <!-- parity:end -->

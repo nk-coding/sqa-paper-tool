@@ -72,6 +72,13 @@ try again.
   `<field>_withheld: true`, while labels, pages, addresses, figure images and verdict labels always
   come. `get_paper_text` / `get_paper_pdf` answer `confidential` (HTTP 403). Every call is audited
   either way.
+- **Questions always work.** `ask_paper` lets the server's model read the whole paper, confidential or
+  not, and answer your question: facts, methods, results, comparisons, a summary of the paper or of any
+  part. It costs no excerpt budget and works when that is used up, so prefer it to collecting excerpts
+  when you want to know what a confidential paper says. Only a request for a confidential paper's text
+  itself (verbatim, sentence by sentence, translated or encoded passage by passage) comes back as
+  `status: refused`; ask what the passage says instead. The answer names the items it rests on: it is a
+  model's reading, so check what you build on with `verify_claim` or the linked passage.
 - **Sources follow the same rule.** The project's sources (code, data, notes, web links, HTML artefacts,
   images; see "The project's sources") start open and come whole; a source a member marks confidential
   comes only as capped excerpts against a per-user, per-source 24 h budget, never raw. `search_sources`
@@ -122,6 +129,8 @@ try again.
 | `find_statement` | read | `paper`, `text` | where a quoted sentence is (key, page, link) |
 | `verify_claim` | verify | `paper`, `claim` | `supported`/`partially`/`refuted`/`not_found`, rationale, evidence quotes with links; or `job_id` with `status: running` after ~60 s (poll `verify_status`); or `status: failed` with `error` when the model server could not answer (try again later) |
 | `verify_status` | verify | `job_id` | the finished verdict or the job state |
+| `ask_paper` | read | `paper`, `question` | `answer` in the model's own words with item keys in brackets, `evidence` (their addresses, pages, links); `partial` when the paper was too long to read at once, `wording_withheld` when copied passages were cut out; `status: refused` for a request for a confidential paper's text; `job_id` with `status: running` after ~60 s (poll `ask_status`), or `status: failed`. At most `ASK_PER_HOUR` (60) questions per user and hour |
+| `ask_status` | read | `job_id` | the finished answer or the job state |
 | `search_papers` | read | `query`, `k` | best sentences across the project's analysed papers (capped for confidential papers) |
 
 `paper` accepts a DOI, arXiv id, `sqa:` id, paper uuid, DOI/arXiv URL or exact title.

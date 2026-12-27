@@ -107,6 +107,7 @@ class Settings:
     external_budget_chars_per_paper: int
     verify_wait_seconds: int
     verify_per_hour: int
+    ask_per_hour: int
     max_tokens_per_user: int
     login_attempts_per_15min: int
     # Chat (ADR 3 §12): models a turn may pick besides LLM_MODEL, and per-user turn limits.
@@ -232,6 +233,7 @@ def load_settings() -> Settings:
         external_budget_chars_per_paper=_int("EXTERNAL_BUDGET_CHARS_PER_PAPER", 20000),
         verify_wait_seconds=_int("VERIFY_WAIT_SECONDS", 60),
         verify_per_hour=_int("VERIFY_PER_HOUR", 60),
+        ask_per_hour=_int("ASK_PER_HOUR", 60),
         max_tokens_per_user=_int("MAX_TOKENS_PER_USER", 10),
         login_attempts_per_15min=_int("LOGIN_ATTEMPTS_PER_15MIN", 10),
         chat_models=tuple(m.strip() for m in _env("LLM_CHAT_MODELS").split(",") if m.strip()),

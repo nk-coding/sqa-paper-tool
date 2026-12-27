@@ -78,6 +78,7 @@ or fetch snapshots the live state first, so git always shows what people see.
 | Small edits while people are editing | `read_project_file` → `edit_project_file` (unique `find`) or `write_project_file` with `expected_sha256` |
 | Figures from the VM without git | `upload_project_file` (base64, ≤ 25 MB) or multipart `POST /api/projects/{id}/files/upload` |
 | Literature | `list_project_papers`, `register_paper` (DOI/arXiv/title), `upload_paper_pdf`, `import_bibtex`, `set_paper_note` |
+| What a paper says about something | `ask_paper` with the question (any paper, confidential ones too), then check the passages it names |
 | Evidence for a sentence | `search_papers` with the sentence; read around it with `get_passage`, or the whole open paper with `get_paper_text` / `get_paper_pdf` (confidential papers: capped excerpts only) |
 | Cite it | `cite_item` (inserts `\cite`, gives the key, links the claim with the item) or `link_evidence` |
 | Compile and fix | `compile_project` → `get_project_diagnostics` / `get_project_build_log` → `find_pdf_for_source` / `find_source_for_pdf` → `get_project_pdf` |
@@ -104,11 +105,13 @@ after changes and fix every error get_project_diagnostics reports. Never mark cl
   imports without uploading its PDF itself) come only as excerpts of at most
   `EXTERNAL_MAX_SENTENCES` (10) sentences / `EXTERNAL_MAX_CHARS` (4000) characters, counted against a
   per-user, per-paper budget of `EXTERNAL_BUDGET_CHARS_PER_PAPER` (20000) characters in 24 h, and
-  never as PDF or full text: the platform guarantees they never leave in whole. `sqa-refs.bib` read
+  never as PDF or full text: the platform guarantees they never leave in whole. Questions about them
+  always work and cost no budget: `ask_paper` answers from the whole paper in its own words. `sqa-refs.bib` read
   as a file and git clones keep the entry of one whose DOI or arXiv id is confirmed (published
   metadata, so your local build resolves it) and leave out the others; the compiled PDF cites them
   all (deliberately).
-- **Uploads**: 120 per user and hour across all tokens; **verification**: `VERIFY_PER_HOUR`; compiles
+- **Uploads**: 120 per user and hour across all tokens; **verification**: `VERIFY_PER_HOUR`;
+  **questions**: `ASK_PER_HOUR`; compiles
   below the editor role are rate-limited like in the UI.
 - **Owner decisions stay with people** (members, links, tokens, archiving), and only people verify
   claims.

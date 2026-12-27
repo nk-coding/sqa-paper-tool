@@ -226,6 +226,10 @@ ROWS: tuple[Row, ...] = (
     _r("lit.check", "Literature", TOOL, "Check a statement against one paper",
        "LLM verdict with evidence quotes (capped); not the human verification of a claim.",
        tools=["verify_claim", "verify_status"]),
+    _r("lit.ask", "Literature", TOOL, "Ask a question about a paper",
+       "The server's model answers from the whole paper, confidential ones too, without excerpt budget; only "
+       "requests for a confidential paper's text itself are refused (ADR 10, amendment).",
+       tools=["ask_paper", "ask_status"]),
     # ── sources (ADR 2) ────────────────────────────────────────────────────────────────
     _r("sources.list", "Sources", TOOL, "Sources list, versions, citing evidence",
        "Orientation; confidential ones flagged. The browser routes are closed to tokens (the tools cap).",
@@ -425,7 +429,8 @@ ROWS: tuple[Row, ...] = (
        tools=["list_versions", "create_version"], routes=["GET /versions", "POST /versions"]),
     # ── internal agent ─────────────────────────────────────────────────────────────────
     _r("chat", "Internal agent", NO, "Project chat",
-       "The internal agent reads confidential papers and uncapped text; an external agent is its own agent.",
+       "The internal agent reads confidential papers and uncapped text; an external agent is its own agent "
+       "and asks about a paper with ask_paper.",
        routes=["GET /chats", "POST /chats", "GET /chats/{chat_id}", "PATCH /chats/{chat_id}",
                             "DELETE /chats/{chat_id}", "POST /chats/{chat_id}/cancel",
                             "POST /chats/{chat_id}/messages", "GET /chats/{chat_id}/sources"]),

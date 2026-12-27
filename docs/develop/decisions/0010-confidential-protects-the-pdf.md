@@ -132,6 +132,21 @@ What answer 2 changes in §2: guests get no checker rationale on any claim (§2.
 over paper text), and no validation report export (§2.5: it quotes excerpts). Everything else in §2
 holds for them.
 
+## Amendment (2026-12-27): questions are always allowed
+
+The user decided that agent tokens may ask anything about a confidential paper: "it should always be
+possible to ask these, but there should be some classification, because just citing the whole paper
+should still not be allowed, but summarizing etc. should always be allowed". Excerpts alone made an agent
+stop once its quarter of a paper was used up, though it only wanted to know what the paper says.
+
+- `ask_paper` answers from the whole paper with the server's own model. It is not charged against the
+  excerpt budget and works when that is used up. Accepted with it: agents learn the substance of
+  confidential papers, and many questions together can reveal much of what a paper says.
+- The line stays at the text. The request is sorted first (question or reproduction, in doubt a
+  question); a reproduction is refused. Independently, code compares every answer with the paper and
+  copied wording is reworded or cut. How: [Agent API → Questions about a paper](../agent-api#questions-about-a-paper).
+- Papers only: confidential sources and share-link guests are unchanged.
+
 ## Outcome (built 2026-12-20)
 
 - Backend: `Who.is_guest` replaces `hides_confidential`; `refs.left_out` and the filtered bib copies

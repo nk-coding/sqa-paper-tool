@@ -44,7 +44,8 @@ this token as Bearer.
 Papers: find_paper / list_project_papers (search_papers across them) → paper_overview → lists →
 get_figure / get_table / search_paper / get_passage. A paper the project holds openly can be read
 whole (get_paper_text, get_paper_pdf); a paper marked confidential only in capped excerpts that count
-against a per-paper daily budget (figures, tables and verdicts do not). Cite by `address` (e.g.
+against a per-paper budget. Questions about any paper, confidential or not, and summaries always work and
+cost no budget: ask_paper(paper, question). Cite by `address` (e.g.
 arxiv:2401.01234#fig:3) and give the user the `link`. register_paper / upload_paper_pdf /
 import_bibtex add literature.
 Manuscript (projects:read / projects:write): get_project → list_project_files → read_project_file

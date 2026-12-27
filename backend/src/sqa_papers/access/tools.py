@@ -815,5 +815,5 @@ def set_paper_bibtex(conn, viewer: Viewer, paper: str, bibtex: str, rename_citat
 # The remaining project tools (files, literature, review, history, SyncTeX, settings) live in
 # ``access.project_tools`` and register themselves here; docs/develop/agent-parity.md lists them all.
 # Linking sentences to evidence and following their verification: ``access.verify_tools``; the passages of a
-# cited work (ADR 12 §6): ``access.cited_quote_tools``.
-from . import cited_quote_tools, project_tools, verify_tools  # noqa: E402, F401
+# cited work (ADR 12 §6): ``access.cited_quote_tools``; questions about a paper: ``access.ask_tools``.
+from . import ask_tools, cited_quote_tools, project_tools, verify_tools  # noqa: E402, F401

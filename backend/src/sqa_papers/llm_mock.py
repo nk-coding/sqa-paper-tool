@@ -3,7 +3,8 @@
 * :func:`complete` answers blocking calls. A system prompt containing ``VERIFY_JUDGE``
   gets a claim-verification verdict computed from word overlap between the claim and the
   candidates listed in the user message (a candidate runs until the next ``[key]`` line, so a
-  code span's numbered lines count); anything else gets a short echo.
+  code span's numbered lines count); ``ASK_CLASSIFY`` and ``ASK_PAPER`` (``access.ask``) get a keyword
+  sort and one cited sentence; anything else gets a short echo.
 * :func:`vision` stands in for the vision model (it sees the mean colour of the picture).
 * :func:`embed` returns tiny hashed bag-of-words vectors (stable across runs).
 * :func:`mock_chat_model` is a LangChain chat model for the agent loop (M4 extends it).
@@ -21,6 +22,8 @@ _WORD = re.compile(r"[^\W_]{3,}", re.UNICODE)
 _CANDIDATE = re.compile(r"^\[(?P<key>[^\]]+)\]\s*(?:\(p\.\s*\d+\)\s*)?(?P<text>.+)$", re.MULTILINE)
 _CLAIM = re.compile(r"^CLAIM:\s*(?P<claim>.+)$", re.MULTILINE)
 _CITE_MARK = re.compile(r"\[cite:[^\]]*\]")  # the link checker's citation markers are not claim words
+
+_VERBATIM = re.compile(r"verbatim|word for word|full text|wörtlich", re.IGNORECASE)
 
 EMBED_DIM = 64
 
@@ -66,6 +69,12 @@ def complete(messages: list[dict]) -> str:
         ends = [m.start() for m in found[1:]] + [len(user)]
         cands = [(m.group("key"), user[m.start("text"):end]) for m, end in zip(found, ends, strict=True)]
         return json.dumps(judge(claim, cands))
+    if "ASK_CLASSIFY" in system:
+        return json.dumps({"kind": "reproduction" if _VERBATIM.search(user) else "question"})
+    if "ASK_PAPER" in system:
+        question = user.rsplit("QUESTION:", 1)[-1]
+        best = max(_CANDIDATE.finditer(user), key=lambda m: overlap(question, m.group("text")), default=None)
+        return f"(mock) The paper addresses this [{best.group('key')}]." if best else "(mock) No text."
     return f"(mock) {user[:200]}"
 
 

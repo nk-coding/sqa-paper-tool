@@ -53,7 +53,7 @@ export function toggleScope(scopes: readonly TokenScope[], scope: TokenScope, on
 
 /** One line per scope for the agent itself (English, like the guide it reads). */
 export const SCOPE_FOR_AGENTS: Record<TokenScope, string> = {
-    read: "find and read this project's papers (text, figures, tables, references, search); open papers whole, confidential ones only as capped excerpts",
+    read: "find and read this project's papers (text, figures, tables, references, search); open papers whole, confidential ones only as capped excerpts; ask_paper answers questions about any of them",
     register: "manage the project's literature: register_paper, upload_paper_pdf, import_bibtex, set_paper_note, remove_project_paper (editor role)",
     verify: "run the claim checker against a paper: verify_claim, verify_status (only people mark claims verified)",
     "projects:read": "read the project: files, compile and PDF, outline, search, comments, suggestions, claims, history, BibTeX entries",

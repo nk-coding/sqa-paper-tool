@@ -85,7 +85,7 @@ tokens: non-confidential project papers; share-link guests: never), `access.budg
   `list_project_claims` (`budget.EvidenceCharger`, ADR 10), and confidential sources' version `meta`
   (`get_source`, `read_source`, charged to the source's budget). A field that no longer fits is
   withheld (`null` plus `<field>_withheld: true`); labels, pages, addresses, figure pixels and the
-  verdict label always come. Bibliography entries are not charged (citations of other works). No
+  verdict label always come. Answers of `ask_paper` are not charged ([below](#questions-about-a-paper)). Bibliography entries are not charged (citations of other works). No
   PDF, no full text (`confidential`, 403).
 - Papers of other projects do not exist for tokens (`not_found`), even when another project holds
   the same paper openly.
@@ -149,6 +149,39 @@ strict JSON (`supported | partially | refuted | not_found`, evidence sentence id
 rationale) → code checks that the evidence ids exist and that every number in the claim
 appears in the evidence. The call waits up to `VERIFY_WAIT_SECONDS` (60) and otherwise
 returns a `job_id` for `verify_status`.
+
+## Questions about a paper
+
+`ask_paper(paper, question)` (scope `read`, `access/ask.py`, decision: ADR 10, amendment of 2026-12-27):
+the server's model reads the paper and answers with the items it rests on (`[s:12]`; invented keys are
+dropped, `evidence` carries addresses, pages and links, no quotes). For a paper the token may not read
+whole, two independent steps keep the text inside:
+
+1. **The request is sorted** by a model call that sees only the request, not the paper: `question`
+   (anything one wants to know, summaries of any part included) or `reproduction` (the text itself:
+   verbatim, sentence by sentence, translated passage by passage, encoded). In doubt, and when the
+   sorting is malformed, it is a question. A reproduction answers `status: refused` with a hint, before
+   the paper is read.
+2. **The answer is compared with the whole paper** by code (`access/wording.py`), as bare letters and
+   digits, so spacing, case and punctuation hide nothing. A shared run of 60 such characters (about ten
+   words) is copied; shorter shared runs of 30 or more are when together they make up over half of the
+   answer. The title, bibliography entries and display equations may be repeated. Copied passages go back
+   to the model once to be reworded; what is still copied is replaced by `[wording withheld]`
+   (`wording_withheld` counts them), so a question still gets its answer.
+
+What the second step cannot see is a translation or an encoded copy: only the sorting and the answer
+prompt stand against those.
+
+Answers are not excerpts: their audit rows (`ask_paper`, then `ask_paper:answer` with the outcome and
+`answer_chars` in `detail`) carry 0 `chars_returned`, the column the budget sums. `ASK_PER_HOUR` (60) per
+user protects the model server. A paper longer than `AGENT_CONTEXT_CHARS` is read in part (headings, the
+sentences found for the question, the start of each section, then the rest as far as it fits) and the
+answer says `partial`. Like `verify_claim`, the call waits up to `VERIFY_WAIT_SECONDS` and otherwise
+returns a `job_id` (`ask_status`; `access/inline_jobs.py`); an answer about an open paper is not given out
+once the paper has become confidential.
+
+Guards: `test_an_agent_may_ask_anything_about_a_confidential_paper_but_never_gets_its_text.py`,
+`test_an_answers_copied_wording_is_found_however_it_is_spaced_and_shared_terms_are_not.py`.
 
 ## The guide for agents
 

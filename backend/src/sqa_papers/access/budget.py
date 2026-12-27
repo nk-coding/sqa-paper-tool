@@ -10,7 +10,8 @@ any 24 h window, summed from ``audit_log.chars_returned``, and at most ``LIFETIM
 paper's text over all time (ADR 3 §8; counted since the newest owner reset, ``excerpt_budget_resets``).
 Everything that returns paper text is charged (:class:`Meter`): excerpts, ``verify_claim`` quotes,
 rationale and dropped-evidence text, captions, table cells, equations, figure descriptions and the
-abstract; figure pixels, outlines and verdict labels are not. A field that no longer fits is withheld,
+abstract; figure pixels, outlines, verdict labels and the answers of ``ask_paper`` (:mod:`.ask`: in the
+model's own words, checked against the paper's) are not. A field that no longer fits is withheld,
 the rest of the answer stays. Check and charge happen under a per-user advisory lock
 (:func:`lock_user`) in the tool call's transaction, together with the audit row the charge is summed
 from, so parallel calls cannot overrun the budget. The lock is taken when a call first reads a budget
@@ -108,11 +109,11 @@ def remaining_chars(conn, viewer: Viewer, paper_id: str) -> int | None:
 
 
 EXHAUSTED = {
-    "daily": "Text budget for this paper is used up for 24 h. Figures, tables and verify_claim verdicts "
-             "still work; ask the user to check the rest in the reader.",
-    "lifetime": "The lifetime text budget for this paper (25 % of its text) is used up. Figures and "
-                "verify_claim verdicts still work; ask the project owner to reset it, or check the rest "
-                "in the reader.",
+    "daily": "Text budget for this paper is used up for 24 h. ask_paper still answers any question about it, "
+             "and figures, tables and verify_claim verdicts still work.",
+    "lifetime": "The lifetime text budget for this paper (25 % of its text) is used up. ask_paper "
+                "still answers any question about it, and figures and verify_claim verdicts still work; the "
+                "project owner can reset the budget.",
 }
 
 

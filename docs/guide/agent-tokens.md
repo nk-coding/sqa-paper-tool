@@ -32,7 +32,10 @@ PDF included. Papers marked **confidential** in the project it reaches only in c
 (about ten sentences or one subsection), counted against a 24-hour budget per user (summed over all
 their tokens) and paper, and over all time at most a quarter of the paper's text (captions, tables,
 check rationales and the text of claim evidence included); the project owner can reset that per member and paper under Project
-settings → Agent tokens. Never as a PDF. An uploaded PDF without DOI or arXiv id starts
+settings → Agent tokens. Never as a PDF. **Questions always work**: the agent may ask anything about a
+confidential paper, summaries included, also when its excerpts are used up. The platform's own model
+reads the paper and answers in its own words; only requests for the text itself are refused. So an agent
+can learn what a confidential paper says, but not get its text. An uploaded PDF without DOI or arXiv id starts
 confidential; only members change the flag. Everything else about a confidential paper (title,
 metadata, BibTeX entry, the claims citing it) the agent sees like any other. Every call is in the
 token's call log.

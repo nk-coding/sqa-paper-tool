@@ -70,7 +70,8 @@ who uploaded it stay invisible. Notes, cite keys, claims and comments stay per p
 
 Mark a paper as **confidential** (lock icon on its row, switch in the reader) when it is
 unpublished or under review. Confidential means its **PDF and full text stay in the platform**: the
-project's agent tokens read it only in capped excerpts (never whole, never the PDF), while they may
+project's agent tokens read it only in capped excerpts (never whole, never the PDF) and may ask
+questions about it, which the platform's own model answers in its own words, while they may
 read the other papers of the project whole, and it is never offered for reuse to other projects.
 Everything else about it — title and metadata, its BibTeX entry, the claims that cite it — is visible
 to agent tokens and guests of share links like any other paper (guests never open any paper's text). A PDF you upload without a DOI or arXiv id starts confidential, and so does a paper
