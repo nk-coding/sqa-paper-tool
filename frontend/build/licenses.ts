@@ -22,6 +22,11 @@ export interface PackageLicense {
 
 const LICENSE_FILES = /^(licen[cs]e|copying|notice|third-?party-?notices?)([.-].*)?$/i;
 
+/** Licences a package keeps beside a part of it that we ship: pdf.js's image decoders (PDFium's JBIG2, OpenJPEG). */
+const PART_LICENSES: Record<string, string[]> = {
+    "pdfjs-dist": ["LICENSE_JBIG2", "LICENSE_PDFJS_JBIG2", "LICENSE_OPENJPEG", "LICENSE_PDFJS_OPENJPEG"].map((f) => `wasm/${f}`),
+};
+
 /** The package folder a module lies in (`…/node_modules/[@scope/]name`), null for our own modules. */
 export function packageDir(moduleId: string): string | null {
     const id = moduleId.replace(/^\0/, "").replace(/[?#].*$/, "").replaceAll("\\", "/");
@@ -33,7 +38,7 @@ export function readPackage(dir: string): PackageLicense | null {
     if (!existsSync(join(dir, "package.json"))) return null;
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     if (!pkg.name || !pkg.version) return null;
-    const files = readdirSync(dir).filter((f) => LICENSE_FILES.test(f)).sort();
+    const files = readdirSync(dir).filter((f) => LICENSE_FILES.test(f)).sort().concat(PART_LICENSES[pkg.name] ?? []);
     const repository = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
     const url = [pkg.homepage, repository?.replace(/^git\+/, "").replace(/\.git$/, "")].find((u) => typeof u === "string" && /^https?:/.test(u));
     const text = files.map((f) => readFileSync(join(dir, f), "utf8").trim()).join("\n\n\n");

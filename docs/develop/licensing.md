@@ -89,6 +89,11 @@ their source is public at github.com/hylimo/hylimo (`packages/diagram-ui`) and
 github.com/eclipse-sprotty/sprotty. Should we ever change one of their files, that file's changes
 are EPL-2.0 and must be published. The rest of HyLiMo is MIT; its bundled fonts are OFL-1.1.
 
+pdf.js (Apache-2.0) brings its image decoders as WASM files: JBIG2 and CCITT fax from PDFium
+(BSD-3-Clause), JPEG 2000 from OpenJPEG (BSD-2-Clause). Their licence texts lie beside them in
+`pdfjs-dist/wasm/` and are added to pdf.js's entry in *Settings → About* (`PART_LICENSES`,
+`frontend/build/licenses.ts`).
+
 ## draw.io (Apache-2.0, served beside the bundle)
 
 The draw.io editor ([draw.io diagrams](./drawio#licences)) is jgraph's web app, Apache-2.0, served

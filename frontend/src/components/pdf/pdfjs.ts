@@ -7,10 +7,7 @@
  * project shell's first load, and most visits open no PDF at all
  * (docs/develop/deployment.md, "Caching and the service worker").
  *
- * The WASM image decoders (JBIG2, JPEG 2000, ICC) are not wired up: they are a
- * DIRECTORY pdf.js appends file names to (`wasmUrl`), which a `?url` import
- * cannot provide. Theses are born-digital PDFs; a scanned appendix with JBIG2
- * images would log a decoder warning and render that image blank.
+ * Its image decoders for scans are files of their own: ./imageDecoders.
  */
 import type * as Pdfjs from "pdfjs-dist";
 

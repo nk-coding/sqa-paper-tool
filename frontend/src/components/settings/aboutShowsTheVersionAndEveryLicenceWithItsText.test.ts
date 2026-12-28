@@ -84,4 +84,9 @@ describe("the build's licence list", () => {
         expect(vue.text).toContain("Permission is hereby granted");
         expect(readPackage("/nowhere")).toBeNull();
     });
+
+    it("carries the licences of pdf.js's image decoders, which lie in a folder of their own", () => {
+        const text = readPackage(`${process.cwd()}/node_modules/pdfjs-dist`)!.text;
+        for (const owner of ["The PDFium Authors", "Universite catholique de Louvain"]) expect(text).toContain(owner);
+    });
 });

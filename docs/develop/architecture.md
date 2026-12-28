@@ -483,7 +483,10 @@ and the active search hit stay mounted wherever the reader is (their component r
 has scrolled to them). A mounted page still rasterises only near the view and gives the raster
 back when it leaves (IntersectionObserver, 150 %). The search index (the text of every page) is
 built when search is first opened (`ensureText`), not at load. pdf.js has no cheaper source of
-all page sizes than one `getPage` per page, so sizes arrive with the pages instead. Every page has
+all page sizes than one `getPage` per page, so sizes arrive with the pages instead. Scans need decoders
+pdf.js keeps as WASM files of their own (JBIG2 and CCITT fax, JPEG 2000); `imageDecoders.ts` hands it their
+hashed addresses, and they load with the first image that needs one. Without them the images are left
+out and a scanned paper is blank pages. Every page has
 one gap around it (`PAGE_GAP`, the column's padding too): a fitted page has one at each side, a
 document opens with page 1 one gap below the toolbar (scroll 0), and a page jump keeps one gap above
 its page instead of aligning the page's edge flush with the toolbar. A viewer that ends inside a

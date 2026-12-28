@@ -355,6 +355,7 @@ shell even opens offline.
   they load when a `.hyl` file is opened, so visitors who never open one never download them.
   The same holds for draw.io (`/drawio/`, its own static app): neither precached nor routed to
   `index.html` (`DRAWIO_PATHS`), cached by the browser with `no-cache` revalidation.
+- **Not pdf.js's image decoders** (`assets/*.wasm`, ≈ 0.3 MB): they load with the first scanned PDF.
 - **Only build output is cached.** There is no runtime caching: `/api`, `/mcp` and `/git`
   are never answered from the cache and never routed to `index.html`, so data, login,
   SSE, websockets, PDFs, compile output and git always go to the server. Every SPA route,

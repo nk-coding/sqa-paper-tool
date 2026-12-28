@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from "vue";
+import { ImageDecoderFactory } from "./imageDecoders";
 import { loadPdfjs, type PDFDocumentProxy } from "./pdfjs";
 import { findMatches, joinTextItems } from "./pdfSearch";
 import { watchStall } from "./stall";
@@ -165,7 +166,7 @@ export function usePdfDocument(source: {
         const { getDocument } = await loadPdfjs();
         if (seq !== loadSeq) return;
 
-        const task = getDocument({ url });
+        const task = getDocument({ url, BinaryDataFactory: ImageDecoderFactory });
         loadingTask = task;
         const stall = watchStall(() => {
             if (seq !== loadSeq) return;
