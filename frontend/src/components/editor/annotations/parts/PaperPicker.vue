@@ -144,7 +144,7 @@ function add() {
             <PdfViewer v-if="paper && url" :key="paper.id" :kind="viewerKey" :label="paper.ref" :url="url" :active="true" />
         </template>
         <template #actions>
-            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{{ item ? (item.text || item.label || item.key) : paper ? t("annotations.picker.itemHint") : "" }}</p>
+            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground phone:basis-full">{{ item ? (item.text || item.label || item.key) : paper ? t("annotations.picker.itemHint") : "" }}</p>
             <Button size="sm" :disabled="!item" data-pick-attach @click="add"><Paperclip />{{ t("annotations.claims.addEvidence") }}</Button>
         </template>
     </PickerPanes>

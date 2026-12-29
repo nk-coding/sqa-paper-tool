@@ -71,7 +71,7 @@ function attach(whole = false) {
             <SourceStage v-if="ctx.api.value && chosen?.head" :key="chosen.id" :api="ctx.api.value" :source="chosen" :version="chosen.head.version" head :selector="selector" mode="pick" @select="(s) => (selector = s)" />
         </template>
         <template #actions>
-            <p class="min-w-0 flex-1 text-xs text-muted-foreground">
+            <p class="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground phone:basis-full">
                 <span v-if="selector" class="font-mono" data-pick-selector>{{ selector }}</span>
                 <template v-else-if="chosen">{{ t("sources.picker.hint") }}</template>
             </p>
