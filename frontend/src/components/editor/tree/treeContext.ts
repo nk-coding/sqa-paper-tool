@@ -155,6 +155,8 @@ export interface FileTreeContext {
     canEdit: Readonly<Ref<boolean>>;
     /** The project's main file (marked with a star). */
     mainPath: Readonly<Ref<string>>;
+    /** The root document whose PDF is on screen (marked with an eye); null before the first PDF. */
+    pdfPath: Readonly<Ref<string | null>>;
     /** The row that carries the tab stop. A tree is ONE stop, not one per file; the arrows are
      *  the way through it. */
     focusPath: Ref<string | null>;

@@ -6,7 +6,7 @@ import { useCompileTarget } from "./compileTarget";
 
 /**
  * *Compile* builds the document the open file is or belongs to (docs/guide/writing-compile.md,
- * "Compile targets"); a document pinned in the menu wins; without a document for the file the one shown stays.
+ * "Compile targets"); without a document for the file the one shown stays.
  */
 const DOC = (...inputs: string[]) => `\\documentclass{article}\n\\begin{document}\n${inputs.map((i) => `\\input{${i}}`).join("\n")}\n\\end{document}\n`;
 const FILES: Record<string, string> = {
@@ -41,10 +41,10 @@ describe("the root document of the open file", () => {
 });
 
 function setup(open: string | null) {
-    const chosen = ref<string | null>(null), pinned = ref<string | null>(null), openPath = ref(open);
+    const chosen = ref<string | null>(null), openPath = ref(open);
     const paths = ref<string[] | null>(Object.keys(FILES));
     const c = useCompileTarget({
-        chosen, pinned, mainPath: ref("main.tex"), paths: computed(() => paths.value),
+        chosen, mainPath: ref("main.tex"), paths: computed(() => paths.value),
         openDocument: async () => root(openPath.value, c.target.value),
     });
     /** A click on Compile, as session.ts does it. */
@@ -52,7 +52,7 @@ function setup(open: string | null) {
         c.show(await c.next());
         return c.target.value;
     };
-    return { c, chosen, pinned, paths, openPath, compile };
+    return { c, chosen, paths, openPath, compile };
 }
 
 describe("a click on Compile", () => {
@@ -71,16 +71,13 @@ describe("a click on Compile", () => {
         expect(await s.compile()).toBe("poster.tex");
     });
 
-    it("takes the pinned document whatever is open, until it is unpinned or gone", async () => {
+    it("takes the open document again after another one was picked in the menu, and the main file once that is gone", async () => {
         const s = setup("main.tex");
-        s.c.pin("poster.tex");
-        expect(await s.compile()).toBe("poster.tex");
-        s.c.pin(null);
-        expect(s.c.target.value).toBe("poster.tex"); // the next compile moves on
+        s.c.show("poster.tex"); // as the menu does
+        expect(s.c.target.value).toBe("poster.tex");
         expect(await s.compile()).toBe("main.tex");
-        s.c.pin("poster.tex");
+        s.c.show("poster.tex");
         s.paths.value = ["main.tex"];
-        expect(s.c.pinnedTarget.value).toBeNull();
-        expect(await s.compile()).toBe("main.tex");
+        expect(s.c.target.value).toBe("main.tex");
     });
 });

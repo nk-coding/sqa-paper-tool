@@ -110,14 +110,14 @@ export function useBuilds(api: ProjectApi, autoCompile: Ref<boolean>, target: Re
         void loadLatest();
     });
 
-    return { lastBuild, pdfBuild, target, compiling, running, error, autoCompile, loadLatest, compile, onBuildEvent };
+    return { lastBuild, pdfBuild, shown: useShownBuild(pdfBuild), target, compiling, running, error, autoCompile, loadLatest, compile, onBuildEvent };
 }
 
 export type Builds = ReturnType<typeof useBuilds>;
 
 /** The build whose PDF is shown: the latest one that has a PDF; it stays while a newer one runs or
  *  failed, and after a switch of the compile target until that target has a PDF. */
-export function useShownBuild(pdfBuild: Ref<Build | null>): Ref<Build | null> {
+function useShownBuild(pdfBuild: Ref<Build | null>): Ref<Build | null> {
     const shown = shallowRef<Build | null>(null);
     watch(pdfBuild, (b) => {
         if (b?.pdf_url) shown.value = b;

@@ -183,13 +183,16 @@ compiled and viewed on its own:
   shown. Before each compile the open editors' live text is
   read (`LatexProject.openDocument`, after waiting at most 3 s for just opened files to sync). Only a compile
   moves the document shown: opening files never swaps the PDF. The phone has no open file and compiles
-  what it shows (`compileShown`). A document picked in the Compile menu is pinned and wins.
-- **Both are per browser** (`lib/writing/prefs.ts`): `ProjectPrefs.target`, the document shown (null = the
-  main file), and `ProjectPrefs.pinnedTarget` (null = *Open document*). A file that no longer exists is
-  neither: the pin is dropped, and `compileTarget()` falls back to the main file. `builds.ts` lists,
+  what it shows (`compileShown`). A document picked in the Compile menu is compiled and shown once
+  (`compileDocument`); nothing is pinned.
+- **The document shown is per browser** (`ProjectPrefs.target` in `lib/writing/prefs.ts`, null = the main
+  file); when its file no longer exists, `compileTarget()` falls back to the main file. `builds.ts` lists,
   compiles and follows events of the document shown only, so the PDF pane, SyncTeX, the Problems panel,
   the PDF download and the word count all follow it. Guard:
-  `compileTakesTheOpenDocumentUnlessOneIsPinned.test.ts`.
+  `compileTakesTheOpenDocument.test.ts`.
+- **The eye in the file tree** (`pdfPath` in `tree/treeContext.ts`) follows the PDF on screen
+  (`builds.shown`, its `main_path`), not the target: after a switch to a document without a PDF yet the
+  pane still shows the old PDF, and the eye stays with it.
 - **The editor outline** (`latex/outline.ts` `outlineRoot`) shows one root document at a time, the
   one the open `.tex` file belongs to (the active tab, else the last `.tex` tab that was active,
   `LatexProject.openTexFileId`):

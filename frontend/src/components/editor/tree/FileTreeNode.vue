@@ -11,7 +11,7 @@
  */
 import { computed, inject, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, ChevronRight, File, FileImage, FileText, Lock, Shapes, Star, Workflow } from "@lucide/vue";
+import { ChevronDown, ChevronRight, Eye, File, FileImage, FileText, Lock, Shapes, Star, Workflow } from "@lucide/vue";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { isDrawioPath } from "@/lib/diagrams/drawio";
@@ -35,6 +35,8 @@ const active = computed(() => props.node.path === tree.activePath.value);
 const renaming = computed(() => tree.renamingPath.value === props.node.path);
 const draggable = computed(() => tree.mutable(props.node) && !renaming.value);
 const isMain = computed(() => !!props.node.file && props.node.path === tree.mainPath.value);
+/** The PDF on screen is this document's (it follows the PDF, not the open file). */
+const inPdf = computed(() => !!props.node.file && props.node.path === tree.pdfPath.value);
 const icon = computed(() => {
     const f = props.node.file;
     if (!f) return File;
@@ -134,6 +136,9 @@ onBeforeUnmount(() => clearTimeout(spring));
                 />
                 <template v-else>
                     <span class="min-w-0 flex-1 truncate" :class="node.isFolder ? 'font-medium' : ''">{{ node.name }}</span>
+                    <TooltipHint v-if="inPdf" :text="t('editor.tree.shownInPdf')" side="right">
+                        <Eye class="size-3 shrink-0 text-primary" :aria-label="t('editor.tree.shownInPdf')" data-testid="shown-in-pdf" />
+                    </TooltipHint>
                     <TooltipHint v-if="isMain" :text="t('editor.tree.mainFile')" side="right">
                         <Star class="size-3 shrink-0 text-muted-foreground" :aria-label="t('editor.tree.mainFile')" />
                     </TooltipHint>

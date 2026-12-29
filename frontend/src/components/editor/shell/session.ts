@@ -76,16 +76,15 @@ function useViewPrefs(projectId: string) {
     /** The project rail's side panel (files, search, history, share) is open. */
     const sidePanel = ref(prefs.sidePanel);
     const problemsOpen = ref(prefs.problemsOpen);
-    /** The document shown (null: the project's main file) and the one pinned for *Compile* (compileTarget.ts). */
+    /** The document shown (null: the project's main file; compileTarget.ts). */
     const chosenTarget = ref<string | null>(prefs.target);
-    const pinnedTarget = ref<string | null>(prefs.pinnedTarget);
-    watch([layout, sidePanel, problemsOpen, chosenTarget, pinnedTarget], () =>
+    watch([layout, sidePanel, problemsOpen, chosenTarget], () =>
         savePrefs(projectId, {
             layout: layout.value, sidePanel: sidePanel.value, problemsOpen: problemsOpen.value,
-            target: chosenTarget.value, pinnedTarget: pinnedTarget.value,
+            target: chosenTarget.value,
         }),
     );
-    return { layout, sidePanel, problemsOpen, chosenTarget, pinnedTarget };
+    return { layout, sidePanel, problemsOpen, chosenTarget };
 }
 
 /**
@@ -220,10 +219,10 @@ export function createEditorSession(opts: SessionOptions) {
     const { title, role, mainPath, error, canEdit, canComment } = state;
     const files = ref<EditorFile[]>([]);
     const tabs = useTabs(projectId, files);
-    const { chosenTarget, pinnedTarget, ...view } = useViewPrefs(projectId);
-    /** The root document compiled and shown here: the open file's, unless one is pinned (compileTarget.ts). */
+    const { chosenTarget, ...view } = useViewPrefs(projectId);
+    /** The root document compiled and shown here: a click on *Compile* moves it to the open file's (compileTarget.ts). */
     const compileTarget = useCompileTarget({
-        chosen: chosenTarget, pinned: pinnedTarget, mainPath,
+        chosen: chosenTarget, mainPath,
         paths: computed(() => (files.value.length ? files.value.map((f) => f.path) : null)),
         openDocument: () => registry.synced(SYNC_WAIT).then(() => latexProject(ctx).openDocument(compileTarget.target.value)),
     });
@@ -253,11 +252,13 @@ export function createEditorSession(opts: SessionOptions) {
 
     /** Compile the document shown (a diagram PDF older than its source is written first, so the build includes it). */
     const compileShown = () => diagrams.now().then(builds.compile);
-    /** *Compile* in the editor: the open file's document, which is then the one shown. */
-    async function compile(): Promise<void> {
-        compileTarget.show(await compileTarget.next());
-        await compileShown();
+    /** Compile one document, which is then the one shown (picked in the Compile menu). */
+    function compileDocument(path: string): Promise<void> {
+        compileTarget.show(path);
+        return compileShown();
     }
+    /** *Compile* in the editor: the open file's document. */
+    const compile = async () => compileDocument(await compileTarget.next());
 
     const ctx: EditorContext = {
         projectId, title, role, shareToken: opts.shareToken, guestName, files,
@@ -306,7 +307,7 @@ export function createEditorSession(opts: SessionOptions) {
     }
 
     return {
-        ctx, api, project: state.project, manuscript: state.manuscript, missing: state.missing, files, error, tabs, builds, compileTarget, compileShown, registry, ...view,
+        ctx, api, project: state.project, manuscript: state.manuscript, missing: state.missing, files, error, tabs, builds, compileTarget, compileShown, compileDocument, registry, ...view,
         cites, pdfWindow, shownLayout, pdfRequest: nav.pdfRequest, revealFromPdf: nav.revealFromPdf, openSource: nav.openSource, showFile: nav.showFile, gitConflict: feeds.gitConflict,
         updateProject: state.updateProject, loadProject: state.loadProject, autoCompile: state.autoCompile,
         start, dispose, refreshFiles,

@@ -217,6 +217,7 @@ function treeContext(p: ContextParts): FileTreeContext {
     };
     return {
         activePath: p.activePath, canEdit: session.ctx.canEdit, mainPath: session.ctx.mainPath,
+        pdfPath: computed(() => session.builds.shown.value?.main_path ?? null),
         focusPath: focus.focusPath, renamingPath: naming.renamingPath, creating: naming.creating,
         dragging: drag.dragging, dropDir: drag.dropDir,
         openMenu, setMenu, isOpen, setOpen, mutable, movableBib,

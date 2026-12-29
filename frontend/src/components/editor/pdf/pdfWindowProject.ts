@@ -10,7 +10,7 @@ import { projectApi, type ShareAuth } from "@/lib/writing/api";
 import { ProjectEvents } from "@/lib/writing/events";
 import { compileTarget, loadGuestName, loadPrefs } from "@/lib/writing/prefs";
 import type { Project } from "@/lib/writing/types";
-import { useBuilds, useShownBuild } from "../shell/builds";
+import { useBuilds } from "../shell/builds";
 
 export function usePdfWindowProject(opts: { projectId: string; shareToken: string | null; target: Ref<string | null> }) {
     const auth: ShareAuth = { shareToken: opts.shareToken, guestName: loadGuestName() };
@@ -21,7 +21,7 @@ export function usePdfWindowProject(opts: { projectId: string; shareToken: strin
     const target = computed(() => opts.target.value ?? compileTarget(chosen, project.value?.main_path || "main.tex", null));
     // The window never compiles; the switch is only part of the builds' shape.
     const builds = useBuilds(api, ref(true), target);
-    const shown = useShownBuild(builds.pdfBuild);
+    const { shown } = builds;
     const events = new ProjectEvents(api.eventsUrl());
 
     async function load(): Promise<boolean> {

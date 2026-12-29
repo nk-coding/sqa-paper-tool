@@ -38,12 +38,15 @@ then the main file, then the others). If no document contains the open file, or 
 Compile builds the document on screen again. Opening a file alone does not change the PDF; the next
 compile does.
 
-To stay with one document whatever is open, pick it in the menu next to *Compile* under **Compile
-target** (the main file is marked *main*); **Open document** goes back to the default and shows which
-document that is now. The PDF, SyncTeX (double-click in the PDF, *Show this line in the PDF*), the
+To build another document without opening it, pick it in the menu next to *Compile* under **Compile
+target** (the main file is marked *main*, the document on screen has the check mark). It is compiled and
+shown; the next click on *Compile* takes the open document again. In the file tree an **eye** marks the
+document whose PDF is on screen.
+
+The PDF, SyncTeX (double-click in the PDF, *Show this line in the PDF*), the
 Problems panel, the PDF download and the word count follow the document compiled last. All this is
-yours alone and remembered in this browser per project; others keep their own. If the pinned file is
-deleted or renamed, Compile follows the open document again.
+yours alone and remembered in this browser per project; others keep their own. If that file is
+deleted or renamed, the main file is shown again.
 
 With automatic compilation on, the server builds the main file and every other root document that
 someone compiled or viewed in the last 24 hours after each change. Each version compiles in its

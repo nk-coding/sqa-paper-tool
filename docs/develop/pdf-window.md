@@ -38,7 +38,7 @@ The window shows only the PDF viewer and its bar (page, zoom, fit, search, downl
 state at the left end, *Show the PDF in the editor again* at the right end while an editor tab is
 connected), on one sheet filling the window, without rails (route meta `detached`). Its tab is
 named *PDF · project title*, like the shell's tabs. It loads the project row and the builds itself
-(`useBuilds`, the same `useShownBuild` as the pane) and follows the project's event stream, so it
+(`useBuilds` and its `shown`, as the pane) and follows the project's event stream, so it
 works with no editor tab open and keeps zoom and scroll on a new build (`keep-view`). The document it
 shows is the active editor tab's compile target; before a tab answers, the target this browser
 chose last, else the main file.

@@ -10,7 +10,6 @@ import { loadSyncTex } from "@/lib/synctex";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import type { MarginEntry } from "@/lib/annotations/marginEntries";
 import type { EditorLayout } from "@/lib/writing/prefs";
-import { useShownBuild } from "../shell/builds";
 import type { EditorSession } from "../shell/session";
 import { useReviewMark } from "./reviewMark";
 import { useDocumentTexts } from "./useDocumentTexts";
@@ -49,7 +48,7 @@ export function useManuscriptPdf(opts: {
     const { session } = opts;
     const annotations = useAnnotationsStore();
     /** The build whose PDF is shown: the latest one that has a PDF (also while a newer one runs or failed). */
-    const shown = useShownBuild(session.builds.pdfBuild);
+    const shown = session.builds.shown;
     const pdfUrl = computed(() => (shown.value ? session.api.pdfUrl(shown.value.number) : null));
     const synctexUrl = computed(() => (shown.value?.synctex_url ? session.api.synctexUrl(shown.value.number) : null));
     /** The shown build's exact positions (its position build), when it has one. */

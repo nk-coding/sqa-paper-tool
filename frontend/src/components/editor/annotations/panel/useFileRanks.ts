@@ -6,11 +6,10 @@
 import { shallowRef, watch } from "vue";
 import { fileRanks } from "@/lib/annotations/reviewPanel";
 import { loadPositions, positionsEpoch } from "@/lib/positions/load";
-import { useShownBuild } from "../../shell/builds";
 import type { EditorSession } from "../../shell/session";
 
 export function useFileRanks(session: Pick<EditorSession, "builds" | "api">) {
-    const shown = useShownBuild(session.builds.pdfBuild);
+    const shown = session.builds.shown;
     const ranks = shallowRef<ReadonlyMap<string, number>>(new Map());
     let asked = 0;
     watch([() => shown.value, positionsEpoch], async ([build]) => {

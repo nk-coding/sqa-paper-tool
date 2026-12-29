@@ -50,3 +50,21 @@ describe("the PDF stays on the last successful build while a newer one runs", ()
         expect(api.compile).not.toHaveBeenCalled();
     });
 });
+
+describe("the PDF shown after a switch of the document", () => {
+    it("stays the old document's until the new one has a PDF, so the file tree's eye names the PDF on screen", async () => {
+        const of = (main_path: string, b: Build): Build => ({ ...b, main_path });
+        const lists: Record<string, Build[]> = { "main.tex": [of("main.tex", build(1, "success"))], "poster.tex": [of("poster.tex", build(2, "running"))] };
+        const api = { ...fakeApi([]), builds: vi.fn(async (_limit: number, main: string) => lists[main]) } as unknown as ProjectApi;
+        const target = ref("main.tex");
+        const builds = useBuilds(api, ref(true), target);
+        await builds.loadLatest();
+        expect(builds.shown.value?.main_path).toBe("main.tex");
+        target.value = "poster.tex";
+        await vi.waitFor(() => expect(builds.lastBuild.value?.number).toBe(2));
+        expect(builds.shown.value?.main_path).toBe("main.tex");
+        lists["poster.tex"] = [of("poster.tex", build(2, "success"))];
+        builds.onBuildEvent({ number: 2, main_path: "poster.tex" });
+        await vi.waitFor(() => expect(builds.shown.value?.main_path).toBe("poster.tex"));
+    });
+});

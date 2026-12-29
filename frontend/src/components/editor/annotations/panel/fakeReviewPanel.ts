@@ -44,7 +44,7 @@ export function fakeReviewPanel(opts: { layout?: EditorLayout; active?: string |
     const layout = ref<EditorLayout>(opts.layout ?? "both");
     const session = {
         shownLayout: layout,
-        builds: { pdfBuild: shallowRef(null) },
+        builds: { shown: shallowRef(null) },
         api: { positionsUrl: () => "" },
     };
     const list = ref<HTMLElement | null>(null);
