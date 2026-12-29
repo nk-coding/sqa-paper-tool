@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Compile button (Ctrl/Cmd+S, Ctrl/Cmd+Enter) with a menu: the compile target (the main file or another
- * root document, a choice of this browser), the word count of that target (a dialog, ADR 5 §7), and
+ * Compile button (Ctrl/Cmd+S, Ctrl/Cmd+Enter) with a menu: the compile target (the open document, or one
+ * root document pinned in this browser; compileTarget.ts), the word count of the document shown (a dialog, ADR 5 §7), and
  * for editors auto-compile and the way to the project settings (engine, main file, spell check —
  * shared by all members). `compact`: the button without its label (a narrow top bar).
  */
@@ -24,24 +24,24 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const session = useSession();
-const { builds, ctx } = session;
+const { builds, ctx, compileTarget } = session;
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const shortcut = isMac ? "⌘S / ⌘↵" : "Ctrl+S / Ctrl+Enter";
 
 /** Root documents, loaded when the menu opens (the server detects `\documentclass`). */
 const targets = ref<CompileTarget[]>([]);
+/** What *Open document* would compile now. */
+const openTarget = ref<string | null>(null);
 const wordsOpen = ref(false);
 async function loadTargets(open: boolean) {
     if (!open) return;
+    openTarget.value = null;
+    if (!compileTarget.pinnedTarget.value) void compileTarget.next().then((path) => (openTarget.value = path));
     try {
         targets.value = await session.api.compileTargets();
     } catch {
         targets.value = [{ path: ctx.mainPath.value, main: true }];
     }
-}
-
-function choose(target: CompileTarget) {
-    session.chosenTarget.value = target.main ? null : target.path;
 }
 
 function openSettings() {
@@ -72,8 +72,15 @@ function openSettings() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" class="w-60">
                 <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">{{ t("editor.build.target") }}</DropdownMenuLabel>
-                <DropdownMenuItem v-for="target in targets" :key="target.path" data-testid="compile-target" @select="choose(target)">
-                    <Check class="size-3.5 shrink-0" :class="target.path === builds.target.value ? '' : 'invisible'" />
+                <DropdownMenuItem data-testid="compile-open-document" @select="compileTarget.pin(null)">
+                    <Check class="size-3.5 shrink-0" :class="compileTarget.pinnedTarget.value ? 'invisible' : ''" />
+                    <span class="min-w-0">
+                        <span class="block">{{ t("editor.build.openDocument") }}</span>
+                        <span v-if="!compileTarget.pinnedTarget.value" class="block min-h-4 truncate text-[11px] leading-4 text-muted-foreground" data-testid="compile-open-path">{{ openTarget }}</span>
+                    </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem v-for="target in targets" :key="target.path" data-testid="compile-target" @select="compileTarget.pin(target.path)">
+                    <Check class="size-3.5 shrink-0" :class="target.path === compileTarget.pinnedTarget.value ? '' : 'invisible'" />
                     <span class="truncate">{{ target.path }}</span>
                     <span v-if="target.main" class="ml-auto shrink-0 text-[11px] text-muted-foreground">{{ t("editor.build.mainTarget") }}</span>
                 </DropdownMenuItem>

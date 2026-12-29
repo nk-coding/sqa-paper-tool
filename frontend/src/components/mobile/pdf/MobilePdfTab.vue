@@ -86,7 +86,7 @@ function onItemClick(key: string) {
                         :aria-label="running ? t('mobile.pdf.compiling') : t('mobile.pdf.compile')"
                         :disabled="running"
                         data-mobile-compile
-                        @click="session.ctx.compile()"
+                        @click="session.compileShown()"
                     ><RefreshCw class="size-5" :class="running && 'animate-spin'" /></button>
                 </TooltipHint>
             </template>

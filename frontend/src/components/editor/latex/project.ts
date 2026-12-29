@@ -9,7 +9,7 @@ import { shallowRef, watch, type ShallowRef } from "vue";
 import type { EditorContext, EditorFile } from "@/components/editor/context";
 import { writingRequest, type ShareAuth } from "@/lib/writing/http";
 
-import { flattenOutline, outlineRoot, type OutlineItem } from "./outline";
+import { compileRoot, flattenOutline, outlineRoot, type OutlineItem } from "./outline";
 import { parseLatex } from "./parseClient";
 import { katexMacros, macrosKey, type KatexMacros } from "./macros";
 import type { LabelInfo, LatexStructure, MacroDef } from "./structure";
@@ -210,6 +210,24 @@ export class LatexProject {
     outlineRootPath(openFileId: string | null = this.openTexFileId.value): string | null {
         const openPath = openFileId ? (this.entries.value.get(openFileId)?.path ?? null) : null;
         return outlineRoot([...this.entries.value.values()], this.mainPath(), openPath);
+    }
+
+    /**
+     * The root document to compile for the open file (outline.ts `compileRoot`). Files open in an editor are
+     * parsed from their text as it is now: the index has a just opened one as empty until its text arrives,
+     * and one being typed in as it was before the last debounce. Call it once the open editors have synced.
+     */
+    async openDocument(shown: string | null): Promise<string | null> {
+        const openId = this.openTexFileId.value;
+        await this.refresh();
+        const files = this.ctx.files.value.filter((f) => f.kind === "text" && isTexPath(f.path));
+        const read = await Promise.all(files.map(async (f) => {
+            const live = this.ctx.getYText(f.id);
+            const structure = live?.length ? await parseLatex(live.toString()) : this.entries.value.get(f.id)?.structure;
+            return structure ? [{ fileId: f.id, path: f.path, structure }] : [];
+        }));
+        const openPath = files.find((f) => f.id === openId)?.path ?? null;
+        return compileRoot(read.flat(), this.ctx.mainPath.value, openPath, shown);
     }
 
     /** Outline of {@link outlineRootPath}. */

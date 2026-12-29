@@ -15,14 +15,16 @@ import { findPaper, relatedApi } from "@/lib/relatedApi";
 import { projectApi, type ProjectApi, type ShareAuth } from "@/lib/writing/api";
 import { gitConflictOf, ProjectEvents, type GitConflict } from "@/lib/writing/events";
 import { presenceEntries } from "@/lib/writing/presence";
-import { compileTarget, loadPrefs, savePrefs, type EditorLayout } from "@/lib/writing/prefs";
+import { loadPrefs, savePrefs, type EditorLayout } from "@/lib/writing/prefs";
 import type { EditorFile, Project, ProjectPatch } from "@/lib/writing/types";
 import { router } from "@/router";
+import { latexProject } from "../latex/project";
 import { setSpellLanguage } from "../latex/spellLang";
 import { setProjectTracking } from "@/lib/trackChanges/mode";
 import { createDiagramSweep } from "../diagrams/sweep";
 import { PdfWindowEditor } from "../pdf/pdfWindowEditor";
 import { useBuilds } from "./builds";
+import { useCompileTarget } from "./compileTarget";
 import { createAnnotationsApi } from "@/lib/annotations/api";
 import { useUnresolvedCites } from "../problems/unresolvedCites";
 import { EditorRegistry, type OpenEditor } from "./registry";
@@ -30,6 +32,9 @@ import { useNavigation } from "./navigation";
 import { useTabs } from "./tabs";
 
 const RANK: Record<ProjectRole, number> = { viewer: 0, commenter: 1, editor: 2, owner: 3 };
+
+/** How long Compile waits for just opened files to arrive (ms) before it takes what is known. */
+const SYNC_WAIT = 3000;
 
 export interface SessionOptions {
     projectId: string;
@@ -71,14 +76,16 @@ function useViewPrefs(projectId: string) {
     /** The project rail's side panel (files, search, history, share) is open. */
     const sidePanel = ref(prefs.sidePanel);
     const problemsOpen = ref(prefs.problemsOpen);
-    /** The chosen compile target (null: the project's main file); see `target` in the session. */
+    /** The document shown (null: the project's main file) and the one pinned for *Compile* (compileTarget.ts). */
     const chosenTarget = ref<string | null>(prefs.target);
-    watch([layout, sidePanel, problemsOpen, chosenTarget], () =>
+    const pinnedTarget = ref<string | null>(prefs.pinnedTarget);
+    watch([layout, sidePanel, problemsOpen, chosenTarget, pinnedTarget], () =>
         savePrefs(projectId, {
-            layout: layout.value, sidePanel: sidePanel.value, problemsOpen: problemsOpen.value, target: chosenTarget.value,
+            layout: layout.value, sidePanel: sidePanel.value, problemsOpen: problemsOpen.value,
+            target: chosenTarget.value, pinnedTarget: pinnedTarget.value,
         }),
     );
-    return { layout, sidePanel, problemsOpen, chosenTarget };
+    return { layout, sidePanel, problemsOpen, chosenTarget, pinnedTarget };
 }
 
 /**
@@ -213,12 +220,14 @@ export function createEditorSession(opts: SessionOptions) {
     const { title, role, mainPath, error, canEdit, canComment } = state;
     const files = ref<EditorFile[]>([]);
     const tabs = useTabs(projectId, files);
-    const view = useViewPrefs(projectId);
-    /** The root document compiled and shown here: the chosen one while it exists, else the main file. */
-    const target = computed(() =>
-        compileTarget(view.chosenTarget.value, mainPath.value, files.value.length ? files.value.map((f) => f.path) : null),
-    );
-    const builds = useBuilds(api, state.autoCompile, target);
+    const { chosenTarget, pinnedTarget, ...view } = useViewPrefs(projectId);
+    /** The root document compiled and shown here: the open file's, unless one is pinned (compileTarget.ts). */
+    const compileTarget = useCompileTarget({
+        chosen: chosenTarget, pinned: pinnedTarget, mainPath,
+        paths: computed(() => (files.value.length ? files.value.map((f) => f.path) : null)),
+        openDocument: () => registry.synced(SYNC_WAIT).then(() => latexProject(ctx).openDocument(compileTarget.target.value)),
+    });
+    const builds = useBuilds(api, state.autoCompile, compileTarget.target);
     const stopCiteLabels = useBuildCiteLabels(api, builds);
     const registry = new EditorRegistry(opts.user.name);
     const events = new ProjectEvents(api.eventsUrl());
@@ -242,6 +251,14 @@ export function createEditorSession(opts: SessionOptions) {
         }
     }
 
+    /** Compile the document shown (a diagram PDF older than its source is written first, so the build includes it). */
+    const compileShown = () => diagrams.now().then(builds.compile);
+    /** *Compile* in the editor: the open file's document, which is then the one shown. */
+    async function compile(): Promise<void> {
+        compileTarget.show(await compileTarget.next());
+        await compileShown();
+    }
+
     const ctx: EditorContext = {
         projectId, title, role, shareToken: opts.shareToken, guestName, files,
         activeFileId: tabs.activeFileId,
@@ -249,8 +266,7 @@ export function createEditorSession(opts: SessionOptions) {
         getEditor: (fileId) => registry.get(fileId ?? tabs.activeFileId.value ?? "")?.editor ?? null,
         getYText: (fileId) => registry.get(fileId)?.ytext ?? null,
         lastBuild: builds.lastBuild,
-        // A diagram PDF older than its source is written first, so the build includes it.
-        compile: () => diagrams.now().then(builds.compile),
+        compile,
         revealInPdf: nav.revealInPdf,
         onEvent: (type, fn) => events.on(type, fn),
         openPaperItem: (ref, key) => void openPaperItem(projectId, auth, ref, key),
@@ -290,7 +306,7 @@ export function createEditorSession(opts: SessionOptions) {
     }
 
     return {
-        ctx, api, project: state.project, manuscript: state.manuscript, missing: state.missing, files, error, tabs, builds, registry, ...view,
+        ctx, api, project: state.project, manuscript: state.manuscript, missing: state.missing, files, error, tabs, builds, compileTarget, compileShown, registry, ...view,
         cites, pdfWindow, shownLayout, pdfRequest: nav.pdfRequest, revealFromPdf: nav.revealFromPdf, openSource: nav.openSource, showFile: nav.showFile, gitConflict: feeds.gitConflict,
         updateProject: state.updateProject, loadProject: state.loadProject, autoCompile: state.autoCompile,
         start, dispose, refreshFiles,

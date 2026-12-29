@@ -116,6 +116,21 @@ export function outlineRoot(sources: OutlineSource[], mainPath: string | null, o
     return outlineRoots(sources, mainPath).find((root) => reachable(byPath, root).has(openPath)) ?? openPath;
 }
 
+/**
+ * The root document *Compile* builds while `openPath` is open: the file itself when it is a root (the main
+ * file or a `\documentclass`), else a root that inputs it, `shown` (the document on screen) before the
+ * main file before the others. Null when no document contains the file: there is nothing to compile it with.
+ */
+export function compileRoot(sources: OutlineSource[], mainPath: string | null, openPath: string | null, shown: string | null): string | null {
+    const byPath = new Map(sources.map((s) => [s.path, s]));
+    if (!openPath || !byPath.has(openPath)) return null;
+    const roots = outlineRoots(sources, mainPath).filter((path) => path.endsWith(".tex"));
+    if (roots.includes(openPath)) return openPath;
+    const reaches = (root: string) => reachable(byPath, root).has(openPath);
+    if (shown && roots.includes(shown) && reaches(shown)) return shown;
+    return roots.find(reaches) ?? null;
+}
+
 function sectionItem(src: OutlineSource, s: LatexStructure["sections"][number]): OutlineItem {
     return {
         id: `${src.fileId}:${s.from}`, kind: "section", level: s.level, depth: 0, title: s.title, starred: s.starred,

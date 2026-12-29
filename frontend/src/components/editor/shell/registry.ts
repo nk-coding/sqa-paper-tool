@@ -61,6 +61,14 @@ export class EditorRegistry {
         return this.editors.get(fileId) ?? null;
     }
 
+    /** Resolves once every open editor has its server content, or after `limit` ms (offline). */
+    async synced(limit: number): Promise<void> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, limit)));
+        await Promise.race([Promise.all([...this.editors.values()].map((e) => e.synced)), late]);
+        clearTimeout(timer);
+    }
+
     /** The editor of a file once it is open (now, or when CodeEditor registers it). */
     waitFor(fileId: string): Promise<OpenEditor> {
         const ed = this.get(fileId);

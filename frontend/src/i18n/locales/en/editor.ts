@@ -74,6 +74,7 @@ export default {
         options: "Compile options",
         autoCompile: "Compile automatically after edits",
         target: "Compile target",
+        openDocument: "Open document",
         mainTarget: "main",
         spellCheck: "Spell check",
         spellLang: { off: "Off", en: "English", de: "German" },

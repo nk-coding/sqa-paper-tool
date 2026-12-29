@@ -74,6 +74,7 @@ export default {
         options: "Kompilier-Optionen",
         autoCompile: "Nach Änderungen automatisch kompilieren",
         target: "Kompilierziel",
+        openDocument: "Geöffnetes Dokument",
         mainTarget: "Hauptdatei",
         spellCheck: "Rechtschreibprüfung",
         spellLang: { off: "Aus", en: "Englisch", de: "Deutsch" },

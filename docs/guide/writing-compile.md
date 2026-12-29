@@ -31,13 +31,19 @@ EPS figures are converted to PDF on the server before TeX runs.
 
 ## Compile targets
 
-The main file is the project's document, but a project can hold several root documents (`.tex`
-files with their own `\documentclass`), for example a long and a short version of a paper. The
-arrow next to *Compile* lists them under **Compile target**, the main file marked *main*. Pick one
-to compile and view it: the PDF, SyncTeX (double-click in the PDF, *Show this line in the PDF*), the Problems panel, the
-PDF download and the word count then follow that document. The choice is yours alone and is
-remembered in this browser per project; others keep seeing their own choice (by default the main
-file). If the chosen file is deleted or renamed, the view falls back to the main file.
+A project can hold several root documents (`.tex` files with their own `\documentclass`), for example
+a long and a short version of a paper. **Compile takes the open document**: the file you have open if it
+is a root document, otherwise the document that `\input`s or `\include`s it (the one on screen if it does,
+then the main file, then the others). If no document contains the open file, or no `.tex` file is open,
+Compile builds the document on screen again. Opening a file alone does not change the PDF; the next
+compile does.
+
+To stay with one document whatever is open, pick it in the menu next to *Compile* under **Compile
+target** (the main file is marked *main*); **Open document** goes back to the default and shows which
+document that is now. The PDF, SyncTeX (double-click in the PDF, *Show this line in the PDF*), the
+Problems panel, the PDF download and the word count follow the document compiled last. All this is
+yours alone and remembered in this browser per project; others keep their own. If the pinned file is
+deleted or renamed, Compile follows the open document again.
 
 With automatic compilation on, the server builds the main file and every other root document that
 someone compiled or viewed in the last 24 hours after each change. Each version compiles in its
@@ -78,7 +84,7 @@ the output of latexmk. It is searchable (Enter: next match, Shift+Enter: previou
 
 ## Word count
 
-*Words* in the editor toolbar counts with `texcount` over the main file and everything it
+*Word count…* in the menu next to *Compile* counts with `texcount` over the document on screen and everything it
 `\input`s or `\include`s: words in the text, in headings and in captions, plus inline and
 displayed formulas.
 

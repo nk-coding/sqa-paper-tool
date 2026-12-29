@@ -177,11 +177,19 @@ compiled and viewed on its own:
 - **Automatic builds** cover the main file plus every **active** target: one that was compiled or
   whose build list was read (`project_build_targets.requested_at`) within `ACTIVE_HOURS` (24 h).
   A target that disappears or stops being a root document is refused and drops out after 24 h.
-- **The choice is per browser** (`lib/writing/prefs.ts` `ProjectPrefs.target`, null = the main
-  file) and appears in the Compile split button's menu (*Compile target*). `compileTarget()` falls
-  back to the main file when the chosen file no longer exists. `builds.ts` lists, compiles and
-  follows events of the target in effect only, so the PDF pane, SyncTeX, the Problems panel, the
-  PDF download and the word count all follow it.
+- **Compile takes the open document** (`editor/shell/compileTarget.ts`, `latex/outline.ts` `compileRoot`):
+  the open `.tex` file itself when it is a root, else a root whose `\input`/`\include`/`\subfile` tree
+  reaches it (the document shown, then the main file, then the others by path), else the document
+  shown. Before each compile the open editors' live text is
+  read (`LatexProject.openDocument`, after waiting at most 3 s for just opened files to sync). Only a compile
+  moves the document shown: opening files never swaps the PDF. The phone has no open file and compiles
+  what it shows (`compileShown`). A document picked in the Compile menu is pinned and wins.
+- **Both are per browser** (`lib/writing/prefs.ts`): `ProjectPrefs.target`, the document shown (null = the
+  main file), and `ProjectPrefs.pinnedTarget` (null = *Open document*). A file that no longer exists is
+  neither: the pin is dropped, and `compileTarget()` falls back to the main file. `builds.ts` lists,
+  compiles and follows events of the document shown only, so the PDF pane, SyncTeX, the Problems panel,
+  the PDF download and the word count all follow it. Guard:
+  `compileTakesTheOpenDocumentUnlessOneIsPinned.test.ts`.
 - **The editor outline** (`latex/outline.ts` `outlineRoot`) shows one root document at a time, the
   one the open `.tex` file belongs to (the active tab, else the last `.tex` tab that was active,
   `LatexProject.openTexFileId`):
