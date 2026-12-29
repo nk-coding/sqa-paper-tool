@@ -27,6 +27,9 @@ leave the project. For another project, create a token there.
 Tokens created before projects owned everything (user-wide tokens without a project) were
 revoked by the migration and are rejected; create a new one in the project.
 
+To use git yourself you need none of these: sign in as described in
+[Sharing → Sign in to git](./writing-sharing#sign-in-to-git).
+
 **Limits.** Papers the project holds openly (e.g. public arXiv papers) the agent may read whole,
 PDF included. Papers marked **confidential** in the project it reaches only in capped answers
 (about ten sentences or one subsection), counted against a 24-hour budget per user (summed over all

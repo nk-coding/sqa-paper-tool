@@ -66,7 +66,8 @@ People see papers only through
 `project_papers` (`project_id`, `paper_id`, `source`, `confidential`, `confidential_locked`,
 `awaits_agent_pdf`, `note`,
 imported BibTeX `bibtex_key`/`entry`): a member sees the papers of their projects, agent tokens
-(`api_tokens.project_id`) all papers of their project (confidential ones only as capped excerpts)
+(`api_tokens.project_id`; rows of `kind = 'git'` are [personal git tokens](./auth#personal-git-tokens),
+which have no project and read no papers) all papers of their project (confidential ones only as capped excerpts)
 and share-link guests all of them too, without any paper's content (ADR 10;
 `sqa_papers.access.visibility`).
 A project paper whose paper has no ready PDF shows as *missing PDF* (the former "wanted").

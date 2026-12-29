@@ -15,6 +15,8 @@ export const STORAGE_KEYS = {
     verifyByGroup: "sqa-papers-verify-by-group",
     /** Project settings → Agent tokens: the agent client whose connection snippet is shown (lib/agentClients.ts). */
     agentClient: "sqa-papers-agent-client",
+    /** Git & history: "Don't show again" of the git sign-in setup; per browser, as every computer needs it once (lib/gitLogin.ts). */
+    gitSetupHidden: "sqa-papers-git-setup-hidden",
     /** sessionStorage: set by an explicit sign-out, so /login shows its button instead of signing straight back in. */
     signedOut: "sqa-papers-signed-out",
     /** sessionStorage: when /login last sent this tab to the OIDC provider on its own (lib/autoSignIn.ts). */

@@ -40,10 +40,13 @@ the bootstrap password is then the only way in at all, the chart refuses to rend
   expiry, `last_used_at` and can be revoked by their user or the project owner. `GET /api/tokens`
   lists a user's tokens across projects read-only. User-wide tokens from before the
   reorganisation were revoked by migration 009 and are rejected.
+- **Personal git tokens** (`sqa_git_<prefix>_<secret>`) are a person's own login to git, for all their
+  projects and for nothing else ([below](#personal-git-tokens)).
 - **Closed by default**: route modules import their gate from `sqa_papers.api.deps`:
   `current_user`, `require_admin`, `agent_principal` + `require_scope("read"|"register"|"verify")`,
   or `public` (only `/api/health`, `/api/auth/{login,logout,config}` and
-  `/api/auth/oidc/{login,callback}`, and the signed one-click unsubscribe of notification mails
+  `/api/auth/oidc/{login,callback}`, the code exchange of git's browser sign-in
+  `/api/git/signin/token`, and the signed one-click unsubscribe of notification mails
   `/api/notify/unsubscribe`, [notifications](./notifications.md)). A guard test walks all
   routes and fails on an unguarded one. FastAPI 0.167 wraps included routers, so
   `app.routes` holds no `APIRoute`s — walk them with `sqa_papers.api.app.api_routes(app)`.
@@ -56,6 +59,46 @@ the bootstrap password is then the only way in at all, the chart refuses to rend
   with role ≥ editor add and remove project papers and flip *confidential*. Chats and reports
   belong to a project and are private to their owner unless shared with the project's members.
   There is no global library and no paper visible to everybody.
+
+## Personal git tokens
+
+[ADR 13](decisions/0013-personal-git-tokens). `auth/git_tokens.py`, `auth/git_signin.py`, routes in
+`api/routes/git_login.py`, all for a signed-in person's session except the code exchange.
+
+- **Stored** in `api_tokens` with `kind = 'git'` (migration 043), no project, scope `git`, always an
+  expiry (a CHECK holds all three); hashed like agent tokens. 180 days by default, at most 365, at most
+  20 active ones per person (agent tokens are counted apart).
+- **They open only `/git/`.** `tokens.principal_for_token`, which REST and MCP use, takes only
+  `kind = 'agent'` tokens that have a project. `gitrepo.access.by_personal_token` looks up the person's
+  membership on every request, so a role change or removal holds at once. The user name git sends is
+  ignored (helpers send `OAUTH_USER` or `oauth2`).
+- **404 for a project the person cannot open**, the same as for one that does not exist: on 401 git
+  would delete the saved login, which still works for the other projects. Revoked, expired and unknown
+  tokens and disabled accounts get 401, so git asks again.
+- **Attribution**: `git_pushes` records person and token; the history shows the person, without
+  "(agent)".
+
+**Browser sign-in** (authorization code flow with PKCE, for git credential helpers):
+
+1. The helper opens `/authorize-git?…` in the browser. Signed out, the person goes through `/login`
+   and comes back.
+2. The page has the server check the request (`POST /api/git/signin/check`): the one client id, `S256`,
+   and a redirect to `http://` on `127.0.0.1`, `[::1]` or `localhost`. Anything else is refused, so a
+   code never leaves the computer.
+3. *Allow* (`POST /api/git/signin/decide`; session and [origin check](#origin-check)) stores the
+   hash of a one-time code for five minutes (`git_signin_codes`) and sends the browser to the helper.
+4. The helper trades code and PKCE verifier for a token (`POST /api/git/signin/token`, public, RFC 6749
+   answers, `no-store`). Every attempt uses the code up.
+
+`GET /api/git/setup` gives the addresses for the copyable `git config` commands
+(`frontend/src/lib/gitLogin.ts`). They carry the settings of both Git Credential Manager and
+git-credential-oauth, scoped to the host.
+
+Guards: `test_a_personal_git_token_opens_all_projects_of_its_owner.py`,
+`test_a_personal_git_token_opens_no_api_and_always_expires.py`,
+`test_a_browser_sign_in_gives_a_git_client_one_token_and_only_on_this_computer.py`,
+`theGitSetupHintStaysAwayOncePerBrowser.test.ts`,
+`git-signs-in-through-the-browser-once-for-every-project.spec.ts`.
 
 ## Who is external
 

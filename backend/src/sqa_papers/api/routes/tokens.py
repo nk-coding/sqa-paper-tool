@@ -44,11 +44,12 @@ def _project_token(conn, token_id: UUID, viewer: ProjectViewer) -> dict:
 
 @router.get("/tokens")
 def list_all_tokens(user: User = Depends(current_user)) -> list[dict]:
-    """All tokens of the caller with their project's title (read-only overview)."""
+    """All agent tokens of the caller with their project's title (read-only overview)."""
     with db.connection() as conn:
         rows = conn.execute(
             f"SELECT {_COLS}, p.title AS project_title FROM api_tokens t"
-            " LEFT JOIN projects p ON p.id = t.project_id WHERE t.user_id = %s ORDER BY t.created_at DESC",
+            " LEFT JOIN projects p ON p.id = t.project_id WHERE t.user_id = %s AND t.kind = 'agent'"
+            " ORDER BY t.created_at DESC",
             (user.id,),
         ).fetchall()
     return [{**tokens.public_token(r), "project_title": r["project_title"]} for r in rows]

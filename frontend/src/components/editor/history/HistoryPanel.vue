@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The rail's Git & history panel (git): clone URL, named versions (editors name the
+ * The rail's Git & history panel (git): git sign-in setup for this computer, clone URL, named versions (editors name the
  * live state), commits with per-file diffs and restore. A project nobody wrote in yet shows how to push
  * an existing repository into it; owners also see what force pushes replaced. Follows `git` events.
  */
@@ -15,7 +15,10 @@ import type { Commit, GitInfo, ProjectVersion } from "@/lib/writing/types";
 import CopyField from "../share/CopyField.vue";
 import { useSession } from "../shell/inject";
 import PanelHeader from "../shell/PanelHeader.vue";
+import CopyBlock from "@/components/common/CopyBlock.vue";
+import { connectCommands } from "@/lib/gitLogin";
 import CommitRow from "./CommitRow.vue";
+import GitSetupHint from "./GitSetupHint.vue";
 
 const { t } = useI18n();
 const session = useSession();
@@ -73,6 +76,7 @@ onBeforeUnmount(() => off?.());
         <PanelHeader :title="t('shell.project.history')" />
         <div class="space-y-2 border-b border-border p-3">
             <template v-if="git">
+                <GitSetupHint />
                 <p class="text-[11px] text-muted-foreground">
                     {{ t("editor.history.clone") }}
                     <span v-if="git.dirty">· {{ t("editor.history.dirty") }}</span>
@@ -80,8 +84,7 @@ onBeforeUnmount(() => off?.());
                 <CopyField :value="`git clone ${git.clone_url}`" :label="t('editor.history.clone')" />
                 <div v-if="git.first_push" class="space-y-1.5 rounded-md bg-muted px-3 py-2 text-[11px]" data-git-first-push>
                     <p>{{ t("editor.history.firstPush") }}</p>
-                    <CopyField :value="`git push ${git.clone_url} HEAD:main`" :label="t('editor.history.firstPush')" />
-                    <p class="text-muted-foreground">{{ t("editor.history.firstPushLogin") }}</p>
+                    <CopyBlock class="bg-background" :value="connectCommands(git.clone_url)" :label="t('editor.history.firstPush')" />
                 </div>
             </template>
             <form v-if="session.ctx.canEdit.value" class="flex flex-wrap items-center gap-1" @submit.prevent="nameVersion">

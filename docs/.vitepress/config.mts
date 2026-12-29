@@ -70,6 +70,7 @@ const SECTIONS: Section[] = [
       { path: 'decisions/0010-confidential-protects-the-pdf', title: 'ADR 10: Confidential protects the PDF and its content, nothing else' },
       { path: 'decisions/0011-review-panel-in-the-rail', title: 'ADR 11: Review in a side panel of the project rail' },
       { path: 'decisions/0012-citation-markers-resolved', title: 'ADR 12: Citation markers say which work they mean' },
+      { path: 'decisions/0013-personal-git-tokens', title: 'ADR 13: One git login per person, through the browser' },
       { path: 'testing', title: 'Testing' },
       { path: 'demo', title: 'Demo data' },
     ],

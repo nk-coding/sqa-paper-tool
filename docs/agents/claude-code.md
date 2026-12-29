@@ -60,11 +60,14 @@ Without MCP every tool is also `POST $SQA_PAPERS_URL/api/v1/agent/tools/<name>` 
 Clone the paper next to the code without writing the token into `.git/config`:
 
 ```bash
-git -c credential.helper='!f() { echo "username=$SQA_PAPERS_USER"; echo "password=$SQA_PAPERS_TOKEN"; }; f' \
+git -c credential.helper= -c credential.helper='!f() { echo "username=$SQA_PAPERS_USER"; echo "password=$SQA_PAPERS_TOKEN"; }; f' \
   clone "$SQA_PAPERS_URL/git/<slug>.git" paper
-cd paper && git config credential.helper \
+cd paper && git config credential.helper "" && git config --add credential.helper \
   '!f() { echo "username=$SQA_PAPERS_USER"; echo "password=$SQA_PAPERS_TOKEN"; }; f'
 ```
+
+The empty helper comes first on purpose: it drops the helpers configured before it. Without it, a git login
+you saved on the same computer would answer, and the agent would push as you.
 
 `get_project` returns the `git_clone_url`. A push is merged three-way into the live documents, so
 co-authors' concurrent edits survive; a non-fast-forward push is rejected (pull first). Every clone

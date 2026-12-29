@@ -1,7 +1,7 @@
 export default {
     title: "Settings",
-    description: "Your account, the appearance of the app and your agent tokens.",
-    sections: { account: "Account", notifications: "Notifications", appearance: "Appearance", tokens: "Agent tokens", about: "About" },
+    description: "Your account, the appearance of the app, git access and your agent tokens.",
+    sections: { account: "Account", notifications: "Notifications", appearance: "Appearance", git: "Git access", tokens: "Agent tokens", about: "About" },
     about: {
         title: "About",
         version: "Version",
@@ -19,6 +19,19 @@ export default {
     appearance: { title: "Appearance", theme: "Theme", light: "Light", dark: "Dark", language: "Language" },
     profile: { title: "Profile", displayName: "Display name", username: "User name" },
     password: { title: "Password", current: "Current password", next: "New password", submit: "Change password", done: "Password changed." },
+    git: {
+        setupTitle: "Set up this computer for git",
+        setupHint: "Run these commands once on each computer. The first clone or push then opens the browser to sign you in; git remembers the login for all your projects here.",
+        setupHelpers: "Git for Windows brings the helper this needs (Git Credential Manager). On macOS or Linux install Git Credential Manager or git-credential-oauth.",
+        noBrowser: "No browser there? Create a token",
+        dontShowAgain: "Don't show again",
+        tokensTitle: "Your git tokens",
+        tokensHint: "Each one signs git in as you, for every project you are a member of, with your role there. Browser sign-ins appear here too. For an agent, create an agent token in the project instead.",
+        namePlaceholder: "e.g. server without a browser",
+        secretHint: "It is shown only once. When git asks, enter {user} as the user name and this as the password.",
+        expiresAt: "expires {when}",
+        expired: "expired {when}",
+    },
     tokens: {
         title: "Agent tokens",
         hint: "External agents connect with a token of this project. A token acts as you, sees this project only (open papers whole, confidential ones only as short excerpts and answers to questions) and is logged on every call.",

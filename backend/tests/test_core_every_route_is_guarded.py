@@ -5,6 +5,7 @@ from sqa_papers.auth.deps import public
 
 PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/logout", "/api/auth/config",
                 "/api/auth/oidc/login", "/api/auth/oidc/callback",
+                "/api/git/signin/token",  # a credential helper's one-time code + PKCE verifier (ADR 13)
                 "/api/notify/unsubscribe"}  # signed one-click unsubscribe from notification mails (ADR 6)
 
 
@@ -39,6 +40,7 @@ def test_every_route_has_an_auth_gate():
 def test_the_core_routes_are_mounted():
     paths = {r.path for r in api_routes(create_app(with_mcp=False))}
     for p in ("/api/health", "/api/auth/login", "/api/auth/me", "/api/users", "/api/tokens",
+              "/api/git/tokens", "/api/git/setup", "/api/git/signin/decide",
               "/api/projects/{project_id}/tokens", "/api/projects/{project_id}/tokens/{token_id}/calls"):
         assert p in paths
 

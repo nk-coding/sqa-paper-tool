@@ -59,8 +59,9 @@ refused with:
 
 Refusals are written to `audit_log` (status `refused`, `detail.reason`).
 
-Access (`access.py`): HTTP Basic with user name + agent token with scope `git` of a project
-member (role = membership), or user `share` + share token, or the share token in the path
+Access (`access.py`): HTTP Basic with a [personal git token](./auth#personal-git-tokens) as the
+password (any user name; role = the person's membership, 404 where they have none), user name + agent
+token with scope `git` of a project member (role = membership), or user `share` + share token, or the share token in the path
 (role = link role: viewer, commenter or editor). `receive-pack` is enabled per request (`http.receivepack` via
 `GIT_CONFIG_*`) only for editors and owners. Every service call is written to `audit_log`; share
 tokens in paths are scrubbed from the access log. A 401 carries `WWW-Authenticate` (except for
@@ -176,7 +177,7 @@ snapshot can commit between the ref update and the merge.
 claim. `smart_http.after_push` records the authenticated pusher of every pushed range in
 `git_pushes` (user, token or share link, `old..new`, committed before the push is applied), and
 `GET /history` marks the commits of the newest 100 ranges: `pushed_by` `{name, via}` ("Name (agent)"
-for tokens, "… (guest)" for links) and `authors_verified: false`; commits the server made keep
+for agent tokens, the plain name for a personal git token, "… (guest)" for links) and `authors_verified: false`; commits the server made keep
 `authors_verified: true`. A pushed claim change (`.sqa/claims.json`) is attributed to the pusher too
 (its author or last editor, [Four-eyes](./claim-verification#four-eyes)). Guard
 `test_the_history_shows_pushed_authors_as_unverified_beside_the_pusher.py`.

@@ -15,7 +15,7 @@ declare module "vue-router" {
         section?: SectionId;
         /** The project shell draws its own rail (the project's activity bar). */
         shell?: boolean;
-        /** A window of its own (the manuscript PDF): no rail, it names its tab itself. */
+        /** A window of its own (the manuscript PDF, git's sign-in): no rail, it names its tab itself. */
         detached?: boolean;
     }
 }
@@ -84,6 +84,8 @@ export const router = createRouter({
     routes: [
         { path: "/login", name: "login", component: () => import("@/views/LoginView.vue"), meta: { public: true } },
         { path: "/", name: "projects", component: () => import("@/views/ProjectsView.vue") },
+        // A git credential helper asks for access (ADR 13). Not below /git/, which nginx hands to the backend.
+        { path: "/authorize-git", name: "authorize-git", component: () => import("@/views/AuthorizeGitView.vue"), meta: { detached: true } },
         // The manuscript PDF in a window of its own (docs/develop/pdf-window.md), for members and guests.
         { path: "/p/:projectId/pdf", name: "project-pdf-window", component: pdfWindow, props: true, meta: { detached: true } },
         {

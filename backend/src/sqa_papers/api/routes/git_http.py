@@ -20,10 +20,15 @@ access.install_log_scrubber()
 
 
 def git_access(request: Request) -> GitAccess:
-    """Gate: Basic (user + agent token with scope ``git``, or ``share`` + share token) or path token."""
+    """Gate: Basic (personal git token, user + agent token with scope ``git``, or ``share`` + share token)
+    or path token."""
     params = request.path_params
-    found = access.resolve(params.get("slug", ""), request.headers.get("authorization"),
-                           params.get("share_token"))
+    try:
+        found = access.resolve(params.get("slug", ""), request.headers.get("authorization"),
+                               params.get("share_token"))
+    except access.NoSuchRepository:
+        raise HTTPException(404, detail={"detail": "no such repository, or this account is not a member",
+                                         "code": "not_found"}) from None
     if found is None:
         headers = None if params.get("share_token") else {"WWW-Authenticate": REALM}
         raise HTTPException(401, detail={"detail": "git access needs credentials", "code": "unauthorized"},

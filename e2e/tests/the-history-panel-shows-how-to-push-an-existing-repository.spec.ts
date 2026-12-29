@@ -22,27 +22,30 @@ function repository(dir: string, name: string, text: string): string {
 
 test("the history panel shows how to push an existing repository, and what a force push replaced", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("Pushed"), {}, "article");
-    const token = await api.post(`/api/projects/${id}/tokens`, { data: { name: uniq("git"), scopes: ["git"], expires_days: 1 } });
+    const token = await api.post("/api/git/tokens", { data: { name: uniq("git"), expires_days: 1 } });
     expect(token.ok(), await token.text()).toBeTruthy();
     const { secret } = await token.json();
-    const login = (command: string) => command.replace("://", `://e2e:${secret}@`).split(" ");
 
     await page.goto(`/p/${id}/files`);
     await railItem(page, "history").click();
     const hint = page.locator("[data-git-first-push]");
     await expect(hint).toBeVisible({ timeout: 60_000 });
-    const command = await hint.getByRole("textbox").inputValue();
-    expect(command).toMatch(/^git push .*\.git HEAD:main$/);
+    const commands = (await hint.locator("[data-copy-block]").innerText()).trim();
+    expect(commands).toMatch(/^git remote add paper \S+\.git\ngit push -u paper HEAD:main$/);
+    const [connect, push] = commands.replace("://", `://any:${secret}@`).split("\n").map((c) => c.split(" ").slice(1));
 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sqa-e2e-push-"));
     try {
-        git(repository(dir, "first", "From my repository."), ...login(command).slice(1));
+        const first = repository(dir, "first", "From my repository.");
+        git(first, ...connect);
+        git(first, ...push);
         await expect(hint).toHaveCount(0);
         await expect(page.getByText("History of first")).toBeVisible();
         expect(await projectFileText(api, id, "paper.tex")).toContain("From my repository.");
 
-        const [, , ...rest] = login(command);
-        git(repository(dir, "second", "A new beginning."), "push", "--force", ...rest);
+        const second = repository(dir, "second", "A new beginning.");
+        git(second, ...connect);
+        git(second, "push", "--force", ...push.slice(1));
         await expect(page.getByText("History of second")).toBeVisible();
         await expect(page.locator("[data-git-replaced]")).toContainText("State before the force push");
         expect(await projectFileText(api, id, "paper.tex")).toContain("A new beginning.");

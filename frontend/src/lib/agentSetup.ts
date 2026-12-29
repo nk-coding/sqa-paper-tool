@@ -99,9 +99,10 @@ function gitSection(i: AgentSetupInput): string[] {
         "## Git (bulk work)",
         "Clone without writing the token into .git/config (user name + token as password):",
         "```bash",
-        `git -c credential.helper=${helper} \\`,
+        // The empty helper drops the ones configured before it: a person's saved git login must not answer for the agent.
+        `git -c credential.helper= -c credential.helper=${helper} \\`,
         `  clone ${url} paper`,
-        `cd paper && git config credential.helper ${helper}`,
+        `cd paper && git config credential.helper "" && git config --add credential.helper ${helper}`,
         "```",
         "A push is merged three-way into the live text; pull before, push after.",
     ];

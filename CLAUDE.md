@@ -61,7 +61,8 @@ only the project list, settings and admin.
 - **Closed by default.** Every route depends on a gate from `sqa_papers.api.deps`:
   `current_user`, `require_admin`, `agent_principal` + `require_scope`, `agent_or_user` (only the
   static agent guide, `GET /api/v1/agent/guide`), or `public` (only
-  health, login/logout, `/api/auth/config`, the OIDC login/callback and the signed one-click
+  health, login/logout, `/api/auth/config`, the OIDC login/callback, the code exchange of git's browser
+  sign-in `/api/git/signin/token` (ADR 13) and the signed one-click
   notification unsubscribe `/api/notify/unsubscribe`). A test walks all
   routes via `sqa_papers.api.app.api_routes(app)` (FastAPI 0.167 hides `APIRoute`s inside
   included routers).
@@ -72,7 +73,8 @@ only the project list, settings and admin.
   fails closed: `APP_ENV=production` (default) needs https and Secure cookies; plain HTTP only with
   `APP_ENV=development|test` plus `ALLOW_INSECURE_HTTP=true` (`scripts/dev.sh` sets both).
 - Agent tokens are created inside a project and see only that project's papers and files; they
-  act as their owning user; the secret is shown once and stored hashed.
+  act as their owning user; the secret is shown once and stored hashed. **Personal git tokens** (ADR 13,
+  `auth/git_tokens.py`) are the other kind: one person, all their projects, only `/git/`, always expiring.
 - **Apache-2.0, kept permissive** (docs/develop/licensing.md): no AGPL or GPL in our code or in
   anything linked into it (Python packages, the npm bundle); guard `sqa_papers/licenses.py` (CI test
   and release image check). Every PDF is read through `sqa_papers/pdf.py` (PDFium, never PyMuPDF).
@@ -122,7 +124,7 @@ only the project list, settings and admin.
   (`ProjectRail`): Files (+ outline), Search & replace, Review, Literature, Claims, Chat,
   Git & history, Share & members, Sources; bottom: project settings gear, settings gear, account (logo = back to projects).
 - **Settings are dialogs, not pages** (2026-12-11; `components/settings/`, `dialogQuery.ts`):
-  global settings (Account, Notifications, Appearance = theme + language, Agent tokens, About = version + licences) at `?settings=<section>`
+  global settings (Account, Notifications, Appearance = theme + language, Git access, Agent tokens, About = version + licences) at `?settings=<section>`
   over any page, project settings at `?projectSettings=<section>`; language and theme live only
   there, never in the rail.
   Files, Search, Review, Literature (compact list + add), Sources (compact list + add), Git & history and Share open a resizable

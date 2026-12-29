@@ -4,6 +4,7 @@ Every token belongs to one project (``api_tokens.project_id``) and sees only tha
 user-wide tokens (no project) are rejected. A token works only while its user is a member of the
 project. The full token is returned once at creation. Hashing uses HMAC-SHA256 with the server
 pepper: the secret is 256 bits of randomness, so a slow hash adds nothing but latency.
+A person's own login to git is another kind of token (:mod:`.git_tokens`), never valid here.
 """
 
 from __future__ import annotations
@@ -31,11 +32,16 @@ def parse_token(token: str) -> tuple[str, str] | None:
     return (m.group(1), m.group(2)) if m else None
 
 
-def new_token() -> tuple[str, str, str]:
-    """(prefix, secret, full token)."""
+def new_secret() -> tuple[str, str]:
+    """(prefix = the public lookup key, secret)."""
     alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     prefix = "".join(secrets.choice(alphabet) for _ in range(12))
-    secret = secrets.token_urlsafe(32)
+    return prefix, secrets.token_urlsafe(32)
+
+
+def new_token() -> tuple[str, str, str]:
+    """(prefix, secret, full token)."""
+    prefix, secret = new_secret()
     return prefix, secret, f"sqa_pat_{prefix}_{secret}"
 
 
@@ -65,8 +71,8 @@ def create_token(user_id: str, name: str, scopes: list[str] | None, expires_days
     with db.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("sqa-tokens:" + str(user_id),))
         active = conn.execute(
-            "SELECT count(*) AS n FROM api_tokens WHERE user_id = %s AND revoked_at IS NULL"
-            " AND (expires_at IS NULL OR expires_at > now())",
+            "SELECT count(*) AS n FROM api_tokens WHERE user_id = %s AND kind = 'agent'"
+            " AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())",
             (user_id,),
         ).fetchone()["n"]
         if active >= settings.max_tokens_per_user:
@@ -109,7 +115,7 @@ def principal_for_token(token: str) -> Principal | None:
             " u.id, u.username, u.display_name, u.role"
             " FROM api_tokens t JOIN users u ON u.id = t.user_id"
             " JOIN project_members m ON m.project_id = t.project_id AND m.user_id = t.user_id"
-            " WHERE t.prefix = %s AND t.revoked_at IS NULL AND NOT u.disabled"
+            " WHERE t.prefix = %s AND t.kind = 'agent' AND t.revoked_at IS NULL AND NOT u.disabled"
             " AND (t.expires_at IS NULL OR t.expires_at > now())",
             (prefix,),
         ).fetchone()

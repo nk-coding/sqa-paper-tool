@@ -416,7 +416,8 @@ confidential and the reader pages stay with members.
 For bulk file work (many files, new sections, generated figures) clone the project: `get_project`
 returns `git_clone_url` (`<base>/git/<slug>.git`); the user name is the token's user, the password
 the token (scope `git`). Keep the token out of `.git/config`, e.g. with a credential helper that
-reads it from the environment. A push is merged three-way into the live documents, so concurrent
+reads it from the environment; put an empty `credential.helper=` before that helper, or a git login the
+user saved on this computer answers first and you push as them. A push is merged three-way into the live documents, so concurrent
 edits survive; a non-fast-forward push is rejected (pull first). Every clone or fetch snapshots the
 live state first. Clones leave confidential papers without a confirmed DOI or arXiv id out of
 `sqa-refs.bib`.

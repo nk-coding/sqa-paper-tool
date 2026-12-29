@@ -42,8 +42,9 @@ def test_every_producer_records_its_kinds():
 
 
 def test_every_kind_of_the_schema_has_a_producer():
-    # The latest migration that (re)states the allowed kinds.
-    latest = [p for p in sorted(MIGRATIONS.glob("*.sql")) if _KIND_CHECK in p.read_text()][-1]
+    # The latest migration that (re)states the allowed kinds; other tables have a `kind` too.
+    latest = [p for p in sorted(MIGRATIONS.glob("*.sql"))
+              if _KIND_CHECK in p.read_text() and "notification_events" in p.read_text()][-1]
     checked = latest.read_text().rsplit(_KIND_CHECK, 1)[1].split("))", 1)[0]
     schema = set(re.findall(r"'([a-z]+\.[a-z_]+)'", checked))
     produced = set().union(*PRODUCERS.values())

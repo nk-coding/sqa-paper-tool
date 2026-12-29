@@ -28,15 +28,16 @@ def _pusher(row: dict) -> dict:
     name = row.get("display_name") or row.get("username") or "?"
     if row.get("share_link_id"):
         return {"name": f"{name if row.get('user_id') else 'Guest'} (guest)", "via": "share_link"}
-    return {"name": f"{name} (agent)" if row.get("token_id") else name,
-            "via": "token" if row.get("token_id") else "user"}
+    agent = row.get("token_id") and row.get("token_kind") != "git"  # a personal git token is the person
+    return {"name": f"{name} (agent)" if agent else name, "via": "token" if agent else "user"}
 
 
 def pushed_commits(conn, repo: Path, project_id: str) -> dict[str, dict]:
     """sha → the pusher of the range that brought it (the newest push wins)."""
     rows = conn.execute(
-        "SELECT p.old_sha, p.new_sha, p.user_id, p.token_id, p.share_link_id, u.display_name, u.username "
-        "FROM git_pushes p LEFT JOIN users u ON u.id = p.user_id WHERE p.project_id = %s "
+        "SELECT p.old_sha, p.new_sha, p.user_id, p.token_id, p.share_link_id, u.display_name, u.username, "
+        "t.kind AS token_kind FROM git_pushes p LEFT JOIN users u ON u.id = p.user_id "
+        "LEFT JOIN api_tokens t ON t.id = p.token_id WHERE p.project_id = %s "
         "ORDER BY p.id DESC LIMIT %s", (str(project_id), MAX_PUSHES)).fetchall()
     out: dict[str, dict] = {}
     for row in rows:

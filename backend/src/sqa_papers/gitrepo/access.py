@@ -1,5 +1,9 @@
 """Who may use a project's repository over smart HTTP.
 
+- HTTP Basic with a personal git token (``auth.git_tokens``, ADR 13) as the password, any user name
+  (credential helpers send their own): every project its owner is a member of; role = membership. A valid
+  one without access is answered 404, not 401: git deletes a saved login on 401, and this one still works
+  for the person's other projects.
 - HTTP Basic: user name + agent token (scope ``git``) of a project member, only for the token's own
   project; role = membership.
 - HTTP Basic with user name ``share`` + share token, or the share token in the URL path
@@ -18,7 +22,7 @@ from dataclasses import dataclass
 
 from .. import db
 from ..access import audit as audit_log
-from ..auth import tokens
+from ..auth import git_tokens, tokens
 from ..logscrub import ScrubSecrets as ScrubShareTokens  # noqa: F401 - re-exported
 from ..logscrub import install as install_log_scrubber  # noqa: F401 - re-exported
 from ..logscrub import scrub  # noqa: F401 - re-exported
@@ -27,6 +31,10 @@ from . import bridge
 log = logging.getLogger(__name__)
 
 PUSH_ROLES = ("editor", "owner")
+
+
+class NoSuchRepository(Exception):
+    """The login is valid, but there is no such project or the person is not a member of it."""
 
 
 @dataclass(frozen=True)
@@ -97,13 +105,30 @@ def by_agent_token(slug: str, username: str, token: str) -> GitAccess | None:
                      username=principal.user.username, token_id=principal.token_id)
 
 
+def by_personal_token(slug: str, token: str) -> GitAccess | None:
+    """None for an invalid token; ``NoSuchRepository`` when a valid one does not reach this project."""
+    found = git_tokens.owner_of(token)
+    if found is None:
+        return None
+    user, token_id = found
+    with db.connection() as conn:
+        row = conn.execute("SELECT p.id, m.role FROM projects p JOIN project_members m ON m.project_id = p.id"
+                           " WHERE p.slug = %s AND m.user_id = %s", (slug, user.id)).fetchone()
+    if row is None:
+        raise NoSuchRepository(slug)
+    return GitAccess(str(row["id"]), slug, row["role"], user_id=user.id, username=user.username,
+                     token_id=token_id)
+
+
 def resolve(slug: str, authorization: str | None, path_token: str | None) -> GitAccess | None:
-    """Access for a request, or None (caller answers 401)."""
+    """Access for a request, None (caller answers 401) or ``NoSuchRepository`` (404)."""
     if path_token:
         return by_share_token(slug, path_token)
     creds = parse_basic(authorization)
     if creds is None or not creds[1]:
         return None
+    if git_tokens.is_git_token(creds[1]):
+        return by_personal_token(slug, creds[1])
     if creds[0] == "share":
         return by_share_token(slug, creds[1])
     return by_agent_token(slug, creds[0], creds[1])

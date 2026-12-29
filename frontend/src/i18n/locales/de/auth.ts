@@ -19,4 +19,16 @@ export default {
             failed: "Die Anmeldung mit SQA ist fehlgeschlagen. Bitte erneut versuchen.",
         },
     },
+    git: {
+        title: "Git-Zugang",
+        ask: "Git auf diesem Rechner möchte sich als {name} ({user}) anmelden.",
+        scope: "Es kann dann {days} Tage lang alle Projekte klonen und pushen, in denen Sie Mitglied sind, mit Ihrer Rolle dort. Beenden können Sie das jederzeit unter Einstellungen → Git-Zugang.",
+        onlyIfYou: "Erlauben Sie das nur, wenn Sie gerade selbst einen Git-Befehl ausgeführt haben.",
+        allow: "Erlauben",
+        refuse: "Ablehnen",
+        allowed: "Erlaubt. Git macht weiter; Sie können dieses Fenster schließen.",
+        refused: "Abgelehnt. Sie können dieses Fenster schließen.",
+        invalid: "Dieser Anmeldelink ist für diesen Server nicht gültig. Kopieren Sie die Git-Einrichtung erneut und versuchen Sie es noch einmal.",
+        full: "Sie haben zu viele aktive Git-Tokens. Widerrufen Sie zuerst eines:",
+    },
 };

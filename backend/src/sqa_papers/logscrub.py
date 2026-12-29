@@ -4,7 +4,7 @@
 
 - ``share=<value>`` (query strings of EventSource, PDF and websocket URLs) → ``share=***``
 - ``/git/s/<token>/`` (git smart-HTTP paths) → ``/git/s/***/``
-- ``sqa_share_<prefix>_<secret>`` and ``sqa_pat_<prefix>_<secret>`` anywhere → the prefix stays
+- ``sqa_share_…``, ``sqa_pat_…`` and ``sqa_git_<prefix>_<secret>`` anywhere → the prefix stays
   (it is the non-secret lookup key shown in the UI), the secret becomes ``***``
 
 ``install()`` puts the filter on the ``uvicorn``, ``uvicorn.access`` and ``uvicorn.error`` loggers,
@@ -21,8 +21,8 @@ import re
 _PATTERNS = (
     (re.compile(r"(/git/s/)[^/\s\"'?#]+"), r"\1***"),
     (re.compile(r"(?<![A-Za-z0-9_])(share=)[^&\s\"'#]+"), r"\1***"),
-    (re.compile(r"\b(sqa_(?:share|pat)_[A-Za-z0-9]{12}_)[A-Za-z0-9_-]+"), r"\1***"),
-    (re.compile(r"\b(sqa_(?:share|pat)_)(?![A-Za-z0-9]{12}_\*\*\*)[A-Za-z0-9_-]+"), r"\1***"),
+    (re.compile(r"\b(sqa_(?:share|pat|git)_[A-Za-z0-9]{12}_)[A-Za-z0-9_-]+"), r"\1***"),
+    (re.compile(r"\b(sqa_(?:share|pat|git)_)(?![A-Za-z0-9]{12}_\*\*\*)[A-Za-z0-9_-]+"), r"\1***"),
 )
 LOGGERS = ("", "uvicorn", "uvicorn.access", "uvicorn.error")
 

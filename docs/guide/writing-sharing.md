@@ -60,12 +60,29 @@ Every project is also a git repository. You can clone it, work locally, and push
 
 **Clone URLs** (the History tab and the share dialog show them):
 
-- Members: `https://<host>/git/<slug>.git`. User name = your user name, password = an
-  [agent token](./agent-tokens) with the scope `git`. Editors and owners may push; viewers and
-  commenters only fetch.
+- Members: `https://<host>/git/<slug>.git`, signed in as yourself ([below](#sign-in-to-git)).
+  Editors and owners may push; viewers and commenters only fetch.
 - Share links: `https://<host>/git/s/<share token>/<slug>.git` needs no password; or use the
   plain URL with user name `share` and the share token as password. View and comment links
   fetch, edit links push.
+
+### Sign in to git
+
+*Git & history* shows **Set up this computer for git**: a few `git config` commands to copy and run once
+on each computer. Your first clone or push then opens the browser, you click *Allow*, and git remembers
+the login for all your projects, for 180 days. After that the browser opens once more.
+
+- **What you need**: Git for Windows brings the helper (Git Credential Manager). On macOS and Linux,
+  install Git Credential Manager or `git-credential-oauth`.
+- **Don't show again** hides the commands in this browser only, so they are there on your next computer.
+  You always find them under **Settings → Git access**.
+- **No browser on that computer**, a server for example: create a token under **Settings → Git
+  access** and enter it as the password when git asks. `git config --global credential.helper store` makes git
+  remember it, in a plain file in your home directory.
+- **End a login**: revoke it under **Settings → Git access**, for instance when a laptop is lost. A
+  login only opens git, but for every project you are a member of.
+- **Agents** get their own [agent token](./agent-tokens) with the scope `git`, for one project; it works
+  with your user name as the user name.
 
 **Clones leave the platform.** Every git clone contains the complete `sqa-refs.bib` and
 `.sqa/claims.json` with every claim's evidence by address, confidential papers included (their PDF and
@@ -81,8 +98,8 @@ as `Co-authored-by`); edits by guests are committed without a name of their own.
 #### Bring an existing repository
 
 While nobody has written in a project yet, it takes a repository with a history of its own. Create a
-project (any template), open *Git & history*, copy the `git push … HEAD:main` command shown there and run
-it in your repository. Your files replace the starter files, your history becomes the project's, and the
+project (any template), open *Git & history*, copy the two commands shown there (`git remote add`,
+`git push`) and run them in your repository. Your files replace the starter files, your history becomes the project's, and the
 main file and engine are set from your sources. This works with a plain push until someone edits a file
 or pushes.
 

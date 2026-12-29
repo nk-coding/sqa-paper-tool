@@ -19,4 +19,16 @@ export default {
             failed: "Signing in with SQA failed. Please try again.",
         },
     },
+    git: {
+        title: "Git access",
+        ask: "Git on this computer wants to sign in as {name} ({user}).",
+        scope: "It can then clone and push every project you are a member of, with your role there, for {days} days. You can end it any time under Settings → Git access.",
+        onlyIfYou: "Allow this only if you just ran a git command yourself.",
+        allow: "Allow",
+        refuse: "Refuse",
+        allowed: "Allowed. Git continues; you can close this window.",
+        refused: "Refused. You can close this window.",
+        invalid: "This sign-in link is not valid for this server. Copy the git setup commands again and retry.",
+        full: "You have too many active git tokens. Revoke one first:",
+    },
 };

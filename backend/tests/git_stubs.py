@@ -236,6 +236,14 @@ def git_token(user: dict, project: dict) -> str:
     return tokens.create_token(str(user["id"]), "git", ["git"], None, project_id=str(project["id"]))["secret"]
 
 
+def personal_token(user: dict, days: int = 180) -> dict:
+    """``{token, secret}`` of a personal git token of ``user`` (ADR 13)."""
+    from sqa_papers.auth import git_tokens
+
+    with db.connection() as conn:
+        return git_tokens.create(conn, str(user["id"]), "laptop", days)
+
+
 def _mod(name: str):
     """The module the git bridge sees under ``name`` (stub or real)."""
     return importlib.import_module(name)

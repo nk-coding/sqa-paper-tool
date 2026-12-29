@@ -1,7 +1,7 @@
 export default {
     title: "Einstellungen",
-    description: "Dein Konto, das Aussehen der Anwendung und deine Agenten-Tokens.",
-    sections: { account: "Konto", notifications: "Benachrichtigungen", appearance: "Darstellung", tokens: "Agenten-Tokens", about: "Über" },
+    description: "Dein Konto, das Aussehen der Anwendung, der Git-Zugang und deine Agenten-Tokens.",
+    sections: { account: "Konto", notifications: "Benachrichtigungen", appearance: "Darstellung", git: "Git-Zugang", tokens: "Agenten-Tokens", about: "Über" },
     about: {
         title: "Über",
         version: "Version",
@@ -19,6 +19,19 @@ export default {
     appearance: { title: "Darstellung", theme: "Design", light: "Hell", dark: "Dunkel", language: "Sprache" },
     profile: { title: "Profil", displayName: "Anzeigename", username: "Benutzername" },
     password: { title: "Passwort", current: "Aktuelles Passwort", next: "Neues Passwort", submit: "Passwort ändern", done: "Passwort geändert." },
+    git: {
+        setupTitle: "Diesen Rechner für Git einrichten",
+        setupHint: "Führe diese Befehle auf jedem Rechner einmal aus. Der erste Clone oder Push öffnet dann den Browser zur Anmeldung; Git merkt sie sich für alle deine Projekte hier.",
+        setupHelpers: "Git für Windows bringt das nötige Hilfsprogramm mit (Git Credential Manager). Unter macOS oder Linux Git Credential Manager oder git-credential-oauth installieren.",
+        noBrowser: "Kein Browser dort? Token erstellen",
+        dontShowAgain: "Nicht mehr anzeigen",
+        tokensTitle: "Deine Git-Tokens",
+        tokensHint: "Jedes meldet Git als dich an, für alle Projekte, in denen du Mitglied bist, mit deiner Rolle dort. Anmeldungen über den Browser stehen auch hier. Für einen Agenten stattdessen im Projekt ein Agenten-Token erstellen.",
+        namePlaceholder: "z. B. Server ohne Browser",
+        secretHint: "Es wird nur einmal angezeigt. Wenn Git fragt, {user} als Benutzernamen und dies als Passwort eingeben.",
+        expiresAt: "läuft ab {when}",
+        expired: "abgelaufen {when}",
+    },
     tokens: {
         title: "Agenten-Tokens",
         hint: "Externe Agenten verbinden sich mit einem Token dieses Projekts. Ein Token handelt in deinem Namen, sieht nur dieses Projekt (offene Paper ganz, vertrauliche nur in kurzen Auszügen und Antworten auf Fragen) und jeder Aufruf wird protokolliert.",
