@@ -115,6 +115,17 @@ test("an agent's HTML artefact runs sandboxed without a way out, and its element
         return claims.find((c) => c.id === claimId)!.evidence.map((e) => `${e.source_key}#${e.selector}`);
     }, { timeout: 15_000 }).toEqual([`${key}#el:summary`]);
 
+    // Every note shown from here on is recorded: none may flash up while the frame loads.
+    await page.addInitScript(() => {
+        if (window !== window.top) return;
+        const notes: string[] = [];
+        Object.assign(window, { artefactNotes: notes });
+        new MutationObserver(() => {
+            const note = document.querySelector("[data-artefact-note]")?.textContent;
+            if (note) notes.push(note);
+        }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    const notes = () => page.evaluate(() => (window as unknown as { artefactNotes: string[] }).artefactNotes);
     await page.goto(`/p/${id}/claims`);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimId, { timeout: 30_000 });
     const pane = page.locator("[data-verify-source]");
@@ -126,9 +137,16 @@ test("an agent's HTML artefact runs sandboxed without a way out, and its element
     await paneFrame.locator("#title").click();
     await expect(paneMarks).toHaveAttribute("data-sqa-marks", "chosen:summary");
 
+    expect(await notes()).toEqual([]);
+
     // The source view marks what claims cite also without a selection, and scrolls to a chosen element.
     await page.goto(viewUrl);
     await expect(marks).toHaveAttribute("data-sqa-marks", "cited:summary", { timeout: 30_000 });
     await page.goto(`${viewUrl}?sel=el:tr.1`);
     await expect(frame.getByText("81.0")).toBeInViewport({ timeout: 30_000 });
+    await expect(marks).toHaveAttribute("data-sqa-marks", /chosen:tr\.1/);
+    expect(await notes()).toEqual([]);
+    // An element that stays hidden is still reported, with its text.
+    await frame.locator("table").evaluate((table) => ((table as HTMLElement).style.display = "none"));
+    await expect(viewer.locator("[data-artefact-note]")).toContainText("flask | 81.0", { timeout: 5_000 });
 });

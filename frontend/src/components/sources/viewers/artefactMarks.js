@@ -17,6 +17,8 @@
     const CONTROLS = "a[href],button,input,select,textarea,label,option,audio,video,[contenteditable],[onclick],[role=button],[role=tab],[role=link],[role=checkbox],[role=switch],[role=menuitem]";
     /** A page that changes all the time is read again at most this often (ms). */
     const REREAD = 250;
+    /** The chosen element must be missing this long (ms) before the app hears so: pages load and redraw in steps. */
+    const MISSING = 1000;
     /** Text compared per element: more would only cost time, equal texts are told apart by their order. */
     const COMPARED = 240;
     const STYLE = `
@@ -38,6 +40,7 @@
     /** The element clicked last: it is under the pointer, so choosing it scrolls nothing. */
     let picked = null;
     let reported = null;
+    let missing = 0;
     let queued = false;
 
     const squash = (text) => text.replace(/[\s|]+/g, "");
@@ -169,11 +172,27 @@
         mark(chosen, "chosen");
         layer.replaceChildren(style, ...marks);
         if (host.dataset.sqaMarks !== names.join(" ")) host.dataset.sqaMarks = names.join(" "); // what is drawn, for tests
-        const shown = !!chosen && chosen.getClientRects().length > 0;
-        if (state.chosen && document.readyState === "complete" && reported !== `${state.chosen}:${shown}`) {
-            reported = `${state.chosen}:${shown}`;
-            send({ chosen: state.chosen, shown });
-        }
+        report();
+    }
+
+    const isShown = () => !!byKey.get(state.chosen) && byKey.get(state.chosen).getClientRects().length > 0;
+
+    function say(shown) {
+        clearTimeout(missing);
+        missing = 0;
+        if (!state.chosen || reported === `${state.chosen}:${shown}`) return;
+        reported = `${state.chosen}:${shown}`;
+        send({ chosen: state.chosen, shown });
+    }
+
+    /** Tell the app whether the chosen element can be seen: at once when it can, else only when that lasts. */
+    function report() {
+        if (!state.chosen || document.readyState !== "complete") return;
+        if (isShown()) say(true);
+        else missing ||= setTimeout(() => {
+            if (stale) index();
+            say(isShown());
+        }, MISSING);
     }
 
     function redraw() {
@@ -187,6 +206,8 @@
     channel.port1.onmessage = ({ data }) => {
         if (data.chosen !== state.chosen) reveal = !!data.chosen && data.chosen !== picked;
         picked = null;
+        clearTimeout(missing);
+        missing = 0;
         if (data.elements) stale = true;
         state = { ...state, ...data };
         if (!state.pick) hovered = null;
@@ -218,8 +239,13 @@
 
     // The reader took over: a late layout shift no longer scrolls back to the chosen element.
     for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(type, () => (reveal = false), { capture: true, passive: true });
-    for (const type of ["scroll", "resize", "load", "toggle", "transitionend", "animationend"]) addEventListener(type, redraw, { capture: true, passive: true });
-    document.addEventListener("DOMContentLoaded", redraw);
+    for (const type of ["scroll", "resize", "toggle", "transitionend", "animationend"]) addEventListener(type, redraw, { capture: true, passive: true });
+    // The page is complete: read it now, whatever was read of it while it was loading.
+    for (const type of ["DOMContentLoaded", "load"]) addEventListener(type, () => {
+        readAt = -REREAD;
+        stale = true;
+        redraw();
+    });
     new MutationObserver((records) => {
         if (records.every((r) => r.target === host)) return;
         if (records.some((r) => r.type !== "attributes" || r.attributeName === "id")) stale = true;

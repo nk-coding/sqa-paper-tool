@@ -817,7 +817,8 @@ the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/
    a generated key by tag and text (equal ones in document order), because a script that adds a paragraph
    would shift every count. Text that only scripts wrote is therefore not citable, except inside an element
    with an id. A line above the page says when the chosen element has no static text (`chars == 0`: the
-   checker cannot judge it) or cannot be seen on the page now (its text is shown there).
+   checker cannot judge it) or cannot be seen on the page (its text is
+   shown there; only once it is missing for a second, since pages load and redraw in steps).
 5. **Blocked references**: when `external_ref_count > 0`, a notice "n external references blocked"
    listing `external_refs`.
 6. **No navigation away** (found while building S4): a sandboxed frame with `allow-scripts` may still
