@@ -93,8 +93,8 @@ the review-all menu (accept or reject all, per file; with *Document*, in each fi
 **Rows** follow the list rules (`useRowListKeys`, `row-focus`, `data-row`): kind icon (`KindIcon`), the
 author or the claim's status pill, the quoted passage and the first words of the text, when, and hover
 actions overlaid at the end (resolve, accept/reject). Built without a line number: it needs each
-file's text, and the group header and the quote already place the row. A claim's row takes paper
-items and source spans dragged from the literature as evidence, as the margin's claim cards did. Rows are in **reading order**: by file in document order
+file's text, and the group header and the quote already place the row. Until 2026-12-29 a claim's row
+took paper items and source spans dragged from the literature as evidence. Rows are in **reading order**: by file in document order
 (the order the build typesets the files, from the position build; files it does not typeset come after,
 by path), then by offset. This is the order of `reviewList.ts`, which the phone's Review tab already
 uses, so both shells share it.

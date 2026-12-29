@@ -9,14 +9,9 @@
  * Clicking the active item of a section with a side panel collapses / reopens the panel (VS Code).
  * A section's item may carry a badge (slot `badge`, given the section id): the Review item's count.
  * Icons only, names as tooltips, the active item marked by its background only.
- *
- * A paper item dragged from the literature (`@/lib/evidenceDrag`) that rests on an item whose section
- * shows the manuscript (Files, Search, …) opens that section, so the drag can go on into the editor.
  */
-import { onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter, type RouteLocationRaw } from "vue-router";
-import { hasEvidenceDrag } from "@/lib/evidenceDrag";
+import type { RouteLocationRaw } from "vue-router";
 import ProjectSettingsDialog from "@/components/settings/ProjectSettingsDialog.vue";
 import UnflagConfirmDialog from "@/components/confidential/UnflagConfirmDialog.vue";
 import NotificationBell from "@/components/notifications/NotificationBell.vue";
@@ -40,24 +35,6 @@ const { t } = useI18n();
 const settings = useQueryDialog(SETTINGS_QUERY, () => SETTINGS_SECTIONS);
 const projectSettings = useQueryDialog(PROJECT_SETTINGS_QUERY, () => PROJECT_SETTINGS_SECTIONS);
 
-const router = useRouter();
-const DRAG_OPEN_MS = 450;
-let dragTimer: ReturnType<typeof setTimeout> | null = null;
-const stopDragOpen = () => dragTimer && (clearTimeout(dragTimer), (dragTimer = null));
-onBeforeUnmount(stopDragOpen);
-
-function dragOver(s: Section, e: DragEvent) {
-    if (dragTimer || s.view || s.id === props.active || !hasEvidenceDrag(e.dataTransfer)) return;
-    dragTimer = setTimeout(() => {
-        dragTimer = null;
-        void router.push(props.routeFor(s.id));
-        if (s.panel) emit("openPanel");
-    }, DRAG_OPEN_MS);
-}
-function dragLeave(e: DragEvent) {
-    if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) stopDragOpen();
-}
-
 function select(s: Section, e: MouseEvent) {
     if (!s.panel) return;
     if (s.id === props.active) {
@@ -79,8 +56,6 @@ function select(s: Section, e: MouseEvent) {
                     :active="s.id === active && (s.view || panelOpen)"
                     :data-section="s.id"
                     @select="select(s, $event)"
-                    @dragover="dragOver(s, $event)"
-                    @dragleave="dragLeave"
                 ><slot name="badge" :section="s.id" /></RailItem>
             </li>
         </ul>

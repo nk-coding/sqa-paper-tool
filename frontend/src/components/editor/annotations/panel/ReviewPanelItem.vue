@@ -4,8 +4,7 @@
  * at the row's end (resolve a comment; accept or reject a suggestion), and, while it is the focused
  * item, the full card below it (ReviewItemBody), with the re-attach form while it is re-attached and,
  * in the *PDF* layout, *Show in source*. The row is marked while the pointer rests on its highlight or
- * PDF mark (`hoveredItem`) or the editor's cursor is in it (`caretItem`). A paper item or source span
- * dragged from the literature onto a claim's row joins its evidence (useEvidenceCardDrop).
+ * PDF mark (`hoveredItem`) or the editor's cursor is in it (`caretItem`).
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -16,7 +15,6 @@ import ReviewRow from "@/components/mobile/review/ReviewRow.vue";
 import type { useClaimActions } from "../claimActions";
 import { caretItem, hoveredItem } from "../editor/hover";
 import { entryHandlers, suggestionHandlers, threadHandlers } from "../margin/handlers";
-import type { useEvidenceCardDrop } from "../margin/useEvidenceCardDrop";
 import ReattachForm from "../parts/ReattachForm.vue";
 import type { useAnnotations } from "../useAnnotations";
 import ReviewItemBody from "./ReviewItemBody.vue";
@@ -27,7 +25,6 @@ const props = defineProps<{
     claimActions: ReturnType<typeof useClaimActions>;
     inGroup: boolean;
     pdfLayout: boolean;
-    drop: ReturnType<typeof useEvidenceCardDrop>;
 }>();
 const emit = defineEmits<{ open: [] }>();
 const { t } = useI18n();
@@ -42,21 +39,14 @@ const thread = computed(() => (props.entry.kind === "thread" ? props.entry.item 
 const suggestion = computed(() => (props.entry.kind === "suggestion" ? props.entry.item : null));
 const resolve = () => thread.value && threadHandlers(props.a, thread.value).resolve();
 const decide = (verdict: "accept" | "reject") => suggestion.value && suggestionHandlers(props.a, suggestion.value)[verdict]();
-const claim = computed(() => (props.entry.kind === "claim" ? props.entry.item : null));
-const dropping = computed(() => props.drop.over.value === props.entry.key);
 const actions = computed(() => (thread.value ? rights.value.comment && !thread.value.resolved_at : !!suggestion.value && rights.value.decide));
 </script>
 
 <template>
     <div
         class="border-b border-border/60"
-        :class="dropping && 'ring-2 ring-primary ring-inset'"
         :data-review-item="entry.key"
         :data-expanded="expanded || undefined"
-        :data-evidence-drop="dropping || undefined"
-        @dragover="claim && drop.dragover(claim, $event)"
-        @dragleave="claim && drop.dragleave(claim, $event)"
-        @drop="claim && drop.drop(claim, $event)"
     >
         <div data-row class="row-focus group relative" :data-hovered="marked || undefined">
             <ReviewRow

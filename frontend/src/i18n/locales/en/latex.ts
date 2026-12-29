@@ -32,21 +32,6 @@ export default {
         uploaded: "{path} uploaded, figure inserted",
         failed: "Image upload failed: {detail}",
     },
-    evidence: {
-        citing: "Citing …",
-        cited: {
-            created: "{cite} inserted, claim linked",
-            added: "{cite} inserted, evidence added",
-            none: "{cite} inserted (no item for a claim)",
-        },
-        quoted: {
-            created: "Quotation + {cite}, claim linked",
-            added: "Quotation + {cite}, evidence added",
-            none: "Quotation + {cite} (no item for a claim)",
-        },
-        failed: "Citing failed: {detail}",
-        otherProject: "This item belongs to another project",
-    },
     symbols: {
         button: "Insert math symbol",
         hint: "Click a symbol to insert it at the cursor",

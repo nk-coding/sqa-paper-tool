@@ -3,8 +3,7 @@
  * The paper's extracted structure beside the reader: outline, figures, tables,
  * equations, references and the processing state. A row click asks the reader
  * (pdf store) to jump to the item's page and paint its locator rects; the
- * copy action puts the agent address `ref#key` on the clipboard. Editors drag a row (not a
- * reference) into the manuscript to cite it with the item as evidence (`useEvidenceDrag`).
+ * copy action puts the agent address `ref#key` on the clipboard.
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -14,7 +13,6 @@ import Findable from "@/components/common/find/Findable.vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { copyText, itemAddress } from "@/lib/paper";
 import { useRowListKeys } from "@/lib/rowList";
-import { useEvidenceDrag } from "@/components/related/useEvidenceDrag";
 import { usePdfStore } from "@/stores/pdf";
 import type { Item, Structure } from "@/types";
 
@@ -30,12 +28,6 @@ const pdf = usePdfStore();
 const tab = ref("outline");
 const tabs = ref<InstanceType<typeof Tabs> | null>(null);
 useRowListKeys(() => tabs.value?.$el as HTMLElement | undefined);
-const drag = useEvidenceDrag();
-/** References are the paper's own bibliography, not evidence for a claim. */
-const draggable = (k: string) => drag.enabled.value && !!props.structure && k !== "references";
-function dragItem(e: DragEvent, item: Item) {
-    if (props.structure) drag.start(e, { id: props.paperId, ref: props.structure.ref }, item);
-}
 
 const lists = computed(() => ({
     outline: props.structure?.outline ?? [],
@@ -86,12 +78,9 @@ function indent(item: Item & { level?: number }) {
                         v-for="item in lists[k]"
                         :key="item.key"
                         class="group row-focus flex items-start gap-2 py-1.5 pr-2"
-                        :class="draggable(k) && 'cursor-grab active:cursor-grabbing'"
                         :style="k === 'outline' ? indent(item) : { paddingLeft: '0.75rem' }"
-                        :draggable="draggable(k) ? 'true' : undefined"
                         :data-item-key="item.key"
                         data-row
-                        @dragstart="dragItem($event, item)"
                     >
                         <button type="button" class="min-w-0 flex-1 text-left" :disabled="!item.locator" data-row-main @click="open(item)">
                             <img

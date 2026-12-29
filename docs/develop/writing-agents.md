@@ -90,17 +90,13 @@ persisted), the offsets are used, without offsets the answer is `409 positions_u
   (supported > partial > contradicted > unsupported), downgraded to `partial` when a number of the
   claim is missing from the attached evidence. `suggest-evidence` uses the hybrid search over the
   cited papers (free claims: all the project's papers).
-- **Citing an item** (drag & drop in the editor, `cite_item` for agents): key via `refs.add`, then
+- **Citing an item** (`cite_item`, one call for agents; `writing/citing.py`): key via `refs.add`, then
   `\cite{key}` (or a quotation + cite) at the place, appended to a `\cite` right before it, then the
   claim that covered the place gets the item as evidence, else a new `citation` claim on the sentence
-  around the cite. The text rules exist twice on purpose: `writing/citing.py` (server, one call for
-  agents) and `components/editor/latex/citeDrop.ts` (the browser applies the edit itself so it is
-  one local undo step through the Yjs binding, which a server write would not be). Their guards
-  (`test_writing_an_agent_cites_an_item_and_links_its_claim_in_one_call.py`,
-  `droppedEvidenceBecomesACiteOrAQuotation.test.ts`) check the same cases; change both together.
-  The browser creates the claim only once `GET /claims/context` returns the same sentence it sees
-  (the server has the edit), so the anchor never falls back to stale offsets. The drag payload
-  (`application/x-sqa-evidence+json`) carries one item's address and its text (capped), never more.
+  around the cite. Guard:
+  `test_writing_an_agent_cites_an_item_and_links_its_claim_in_one_call.py`. People do it in two steps
+  (`\cite{` completion or *Cite*, then *Link claim…*): dragging items out of the reader was removed on
+  2026-12-29, because the reader replaces the manuscript and every drag had to cross a view switch.
 - **Suggestions** store the text they replace (`original`). Accept (editor) applies through
   `ydocs.service.apply_edits(expect={start: original})`; if the anchor is orphaned or the text there
   changed, the suggestion becomes `stale` and accept answers `409 stale`. Empty ranges are

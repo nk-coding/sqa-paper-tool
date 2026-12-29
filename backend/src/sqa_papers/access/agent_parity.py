@@ -280,7 +280,7 @@ ROWS: tuple[Row, ...] = (
        tools=["list_unresolved_citations", "assign_citation_key"],
        routes=["GET /bib/unresolved", "POST /bib/add"]),
     # ── claims and evidence ────────────────────────────────────────────────────────────
-    _r("claims.cite", "Claims", TOOL, "Drop evidence into the text: \\cite + claim with evidence",
+    _r("claims.cite", "Claims", TOOL, "Cite an item in the text: \\cite + claim with evidence",
        "One call: key, cite and claim.", tools=["cite_item"]),
     _r("claims.list", "Claims", TOOL,
        "Claims area: the claims, filtered by review state, checker status and file; citations without claim",

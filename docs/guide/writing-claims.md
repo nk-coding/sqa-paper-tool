@@ -48,9 +48,6 @@ Per claim:
   the search empty to list figures and tables.
 - *Open in the reader* shows the item in its PDF in Literature; *Show in the source* (Claims
   tab) opens the editor with the passage selected, its card focused and marked in the PDF.
-- *Drag & drop*: drop an item from the literature (reader, search hits) on the claim's card;
-  dropping one into the text cites it and links the sentence as a claim with the item as
-  evidence (see [Citing by drag & drop](./writing#citing-by-drag-drop)).
 
 Evidence always records the version of the paper's PDF it was taken from. Only analysed papers
 can provide evidence.

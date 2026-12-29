@@ -19,7 +19,6 @@ import { registerBibModel, registerBibProviders } from "./bib";
 import { latexCompletionProvider } from "./completion";
 import { attachDoc } from "./docs";
 import { editingContribution } from "./editing";
-import { evidenceDropContribution } from "./evidenceDrop";
 import { figureContribution } from "./figures";
 import { bibtexConfiguration, bibtexGrammar, latexConfiguration, latexGrammar } from "./grammar";
 import { latexHoverProvider, registerOpenPaperCommand } from "./hover";
@@ -75,7 +74,7 @@ export const latexContributions: EditorContribution = (args: ContributionArgs) =
         ...editingContribution(args, doc),
         ...mathPreviewContribution(args, doc),
     ];
-    if (isLatexDocument(file.path)) out.push(...spellContribution(args), ...figureContribution(args), ...evidenceDropContribution(args));
+    if (isLatexDocument(file.path)) out.push(...spellContribution(args), ...figureContribution(args));
     out.push(held); // last: the others may still read the document while disposing
     return out;
 };

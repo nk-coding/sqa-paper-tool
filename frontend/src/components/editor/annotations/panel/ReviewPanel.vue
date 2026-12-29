@@ -12,8 +12,7 @@
  * (comments and suggestions are written in a popover at the selection, DraftPopover), the pinned
  * group as rows (orphaned items; in the *PDF* layout also items the PDF does not show), then the cards
  * or the rows. The focused row expands into its card; Escape or a click on the empty list folds it.
- * Rows follow the list rules (lib/rowList.ts). A claim's row or card takes paper items and source spans
- * dragged from the literature as evidence.
+ * Rows follow the list rules (lib/rowList.ts).
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -30,7 +29,6 @@ import { useClaimActions } from "../claimActions";
 import DraftCard from "../margin/DraftCard.vue";
 import MarginFilterBar from "../margin/MarginFilterBar.vue";
 import MarginGroupFilter from "../margin/MarginGroupFilter.vue";
-import { useEvidenceCardDrop } from "../margin/useEvidenceCardDrop";
 import ReattachForm from "../parts/ReattachForm.vue";
 import { useAnnotations } from "../useAnnotations";
 import AlignedCards from "./AlignedCards.vue";
@@ -43,7 +41,6 @@ const session = useSession();
 const a = useAnnotations();
 const { store, rights, notice, busy, confirmReattach } = a;
 const claimActions = useClaimActions(a);
-const cardDrop = useEvidenceCardDrop(a, claimActions);
 const vg = useValidationGroups(a);
 const list = ref<HTMLElement | null>(null);
 useRowListKeys(list);
@@ -133,7 +130,7 @@ function onKeydown(e: KeyboardEvent) {
             <section v-if="pinned.length" :class="aligned && 'max-h-1/3 shrink-0 overflow-y-auto border-b border-border'" data-review-pinned>
                 <ReviewGroupHeader :label="pinnedLabel" :open="!p.folded.has(PINNED)" @toggle="toggle(PINNED)" />
                 <template v-if="!p.folded.has(PINNED)">
-                    <ReviewPanelItem v-for="e in pinned" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" :drop="cardDrop" :in-group="false" :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
+                    <ReviewPanelItem v-for="e in pinned" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" :in-group="false" :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
                 </template>
             </section>
             <AlignedCards
@@ -144,7 +141,6 @@ function onKeydown(e: KeyboardEvent) {
                 :pdf="p.mode.value === 'pdf' ? pdfRail : null"
                 :a="a"
                 :claim-actions="claimActions"
-                :drop="cardDrop"
                 @open="p.reveal"
             />
             <template v-else-if="aligned" />
@@ -160,12 +156,12 @@ function onKeydown(e: KeyboardEvent) {
                         @toggle="toggle(g.fileId)"
                     />
                     <template v-if="!p.folded.has(g.fileId)">
-                        <ReviewPanelItem v-for="e in g.entries" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" :drop="cardDrop" in-group :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
+                        <ReviewPanelItem v-for="e in g.entries" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" in-group :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
                     </template>
                 </section>
             </template>
             <template v-else>
-                <ReviewPanelItem v-for="e in p.sorted.value.rows" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" :drop="cardDrop" in-group :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
+                <ReviewPanelItem v-for="e in p.sorted.value.rows" :key="e.key" :entry="e" :a="a" :claim-actions="claimActions" in-group :pdf-layout="p.pdfLayout.value" @open="p.open(e)" />
             </template>
         </div>
     </div>

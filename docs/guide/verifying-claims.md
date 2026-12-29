@@ -17,8 +17,7 @@ This page is about claims in the manuscript. For the citations of the chat's own
   a sentence about your own work, that clause with its cite.
 - **The project chat** names the evidence for each sentence of an edit it proposes; when you accept
   the suggestion, the sentences become claims with that evidence.
-- **People** link claims in the editor (*Link claim…*) or by dragging an item from the reader into
-  the text.
+- **People** link claims in the editor (*Link claim…*).
 
 A claim cites what its passage cites. When the passage has no `\cite` of its own but its sentence
 does, typically one that ends in `~\cite{key}.` and was selected without it, the claim takes the

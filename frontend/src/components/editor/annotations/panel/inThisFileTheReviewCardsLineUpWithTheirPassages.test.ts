@@ -33,9 +33,8 @@ function mountCards() {
     const places = shallowRef<ReadonlyMap<string, PdfPlace>>(new Map([["a", { page: 1, top: 100, x: 72, exact: true }], ["b", { page: 2, top: 40, x: 72, exact: true }]]));
     const store = reactive({ focus: null as { id: string } | null, draft: null, reattaching: null, picked: null, clearFocus: vi.fn(), liveRange: () => null, placedIn: () => true });
     const a = { ctx: {}, store, busy: ref(null), confirmReattach: vi.fn(), pathOf: () => "main.tex", reveal: vi.fn(), anchorFixes: () => ({}) };
-    const drop = { over: ref<string | null>(null), dragover: vi.fn(), dragleave: vi.fn(), drop: vi.fn() };
     const wrapper = mount(AlignedCards, {
-        props: { entries: [entry("a"), entry("b")], fileId: null, pdf: { viewer, places }, a: a as never, claimActions: { handlers: () => ({}) } as never, drop: drop as never },
+        props: { entries: [entry("a"), entry("b")], fileId: null, pdf: { viewer, places }, a: a as never, claimActions: { handlers: () => ({}) } as never },
         global: { plugins: [i18n], stubs: { ReviewItemBody: true, ReattachForm: true } },
     });
     return { wrapper, store };

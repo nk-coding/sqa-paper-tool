@@ -245,35 +245,12 @@ the whole outline away to one line at the bottom of the Files panel (dragging it
 click on that line brings it back, and the choice is kept per project. **Ctrl+Shift+O** lists the sections,
 figures and tables of the open file to jump to.
 
-## Citing by drag & drop
+## Citing a paper
 
-Drag a piece of the literature into a `.tex` file to cite it where it belongs:
-
-- **What can be dragged**: a row of the reader's structure list (a section of the outline, a
-  figure, a table, an equation; not the paper's own references), a hit of the search over the
-  literature, or a text selection in the PDF (its sentence is looked up by the text when you
-  drop it).
-- **Getting to the editor**: the reader replaces the manuscript in the main area, so rest the drag
-  on **Files** (or Search) in the activity bar for a moment: the manuscript opens and the drag
-  goes on. A thin caret in the editor marks where the item will land.
-- **Drop**: the paper gets its citation key (a key from your own `.bib` is kept; otherwise it
-  comes from `sqa-refs.bib`) and `\cite{key}` is inserted at the caret, with a tie after a word
-  (`word~\cite{key}`). Dropped right behind (or inside) an existing `\cite{…}`, the key is added to
-  it instead of a second command. The sentence around it becomes a [claim](./writing-claims) with
-  the dragged item as evidence; if a claim already covers the place, the item joins its evidence.
-  A short note at the bottom of the editor confirms what happened.
-- **Alt+drop** inserts a quotation of the item followed by the cite: `\enquote{…}` when the project
-  loads `csquotes`, else ``` ``…'' ```, with LaTeX special characters escaped and at most 400
-  characters (longer text ends in `\ldots`).
-- **Undo**: one **Ctrl+Z** takes the inserted text back (the claim stays and can be deleted in
-  the Review panel).
-- **Claim rows**: dropping an item on a claim's row in the Review panel adds it to that claim's
-  evidence.
-
-Only people who may edit the manuscript can drag and drop items (viewers and commenters cannot;
-share-link guests do not see the reader). Items of confidential papers can be dragged by members
-like any other; they never reach agent tokens or guests. Agents do the same with the
-[`cite_item` tool](../agents/mcp).
+Type `\cite{` and pick the paper from the list, or press **Cite** in its reader and paste the copied
+`\cite{key}`. To say what backs the sentence, select it and choose *Link claim…*: the form starts from the
+papers cited there, and you pick the sentence, figure or table as [evidence](./writing-claims). Agents do
+both in one call with the [`cite_item` tool](../agents/mcp).
 
 ## Reading the PDF
 

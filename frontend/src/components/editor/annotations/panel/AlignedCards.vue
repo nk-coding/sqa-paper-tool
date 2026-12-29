@@ -23,7 +23,6 @@ import { caretItem, hoveredItem } from "../editor/hover";
 import { editorGeometry, usePdfGeometry, type MarginGeometry, type PdfRail } from "../margin/geometry";
 import { entryHandlers } from "../margin/handlers";
 import { heightKey, useCardHeights } from "../margin/useCardHeights";
-import type { useEvidenceCardDrop } from "../margin/useEvidenceCardDrop";
 import { useMarginGeometry } from "../margin/useMarginGeometry";
 import ReattachForm from "../parts/ReattachForm.vue";
 import type { useAnnotations } from "../useAnnotations";
@@ -38,7 +37,6 @@ const props = defineProps<{
     pdf: PdfRail | null;
     a: ReturnType<typeof useAnnotations>;
     claimActions: ReturnType<typeof useClaimActions>;
-    drop: ReturnType<typeof useEvidenceCardDrop>;
 }>();
 const emit = defineEmits<{ open: [entry: MarginEntry] }>();
 const { t } = useI18n();
@@ -79,7 +77,7 @@ const layout = computed(() => {
     return laidOut.placed;
 });
 /** Cards that must be in the DOM wherever they are. */
-const kept = computed(() => new Set([focusKey.value, store.reattaching?.id, props.drop.over.value].filter((k): k is string => !!k)));
+const kept = computed(() => new Set([focusKey.value, store.reattaching?.id].filter((k): k is string => !!k)));
 /** The rendered cards: those near the view (memoised, so scrolling within the band re-renders nothing). */
 let shown: MarginPlacement[] = [];
 const visible = computed(() => {
@@ -152,13 +150,9 @@ const pathOf = (e: MarginEntry) => props.a.pathOf(e.item.anchor.file_id) || e.it
                 :data-expanded="p.id === focusKey || undefined"
                 :data-hovered="p.id === hoveredItem || p.id === caretItem || undefined"
                 class="margin-card absolute top-0 right-2 left-3 rounded-md border-l-2 bg-background p-2 text-xs shadow-xs ring-1 data-hovered:ring-ring [&_:is(input,textarea)]:cursor-text"
-                :class="[BAR[p.entry.kind], p.id === focusKey ? 'z-10 shadow-sm ring-ring/60' : 'cursor-pointer ring-border/70', drop.over.value === p.id && 'ring-2 ring-primary']"
+                :class="[BAR[p.entry.kind], p.id === focusKey ? 'z-10 shadow-sm ring-ring/60' : 'cursor-pointer ring-border/70']"
                 :style="{ translate: `0 ${p.top}px` }"
-                :data-evidence-drop="drop.over.value === p.id || undefined"
                 @click="focusCard(p.entry)"
-                @dragover="p.entry.kind === 'claim' && drop.dragover(p.entry.item, $event)"
-                @dragleave="p.entry.kind === 'claim' && drop.dragleave(p.entry.item, $event)"
-                @drop="p.entry.kind === 'claim' && drop.drop(p.entry.item, $event)"
             >
                 <ReviewItemBody :entry="p.entry" :a="a" :claim-actions="claimActions" :on="entryHandlers(a, claimActions, p.entry)" :path="pdf ? pathOf(p.entry) : undefined" :expanded="p.id === focusKey" />
                 <Button

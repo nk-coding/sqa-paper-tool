@@ -5,8 +5,7 @@
  * deep links, search hits); `&also=<key>,…` marks more items (the other passages a quote search in a
  * cited work found, ADR 12 §6). Editors flip the confidential flag and give a
  * missing-PDF paper its PDF by drop or with the upload button in its place; "Cite" copies `\cite{key}` to the clipboard (never types into
- * the editor: its cursor may be anywhere). Editors drag a PDF text selection or a
- * structure row into the manuscript to cite it with the item as evidence (`useEvidenceDrag`).
+ * the editor: its cursor may be anywhere).
  * "BibTeX" opens the paper's entry in sqa-refs.bib (`PaperBibtexDialog`). "Overview" (first in the bar)
  * leads back to the Literature overview (search in papers, references).
  */
@@ -27,9 +26,7 @@ import StructurePanel from "@/components/paper/StructurePanel.vue";
 import MetaParts from "@/components/related/MetaParts.vue";
 import RelatedStatePill from "@/components/related/RelatedStatePill.vue";
 import ShowListButton from "@/components/related/ShowListButton.vue";
-import { useEvidenceDrag } from "@/components/related/useEvidenceDrag";
 import { useRelatedPapers } from "@/components/related/useRelatedPapers";
-import type { SelectedPassage } from "@/components/pdf/selectionDrag";
 import type { ItemMark } from "@/components/pdf/mark";
 import { errorText } from "@/lib/api";
 import CiteLabel from "@/components/common/CiteLabel.vue";
@@ -137,12 +134,6 @@ function picked(e: Event) {
     void upload(files);
 }
 
-const drag = useEvidenceDrag();
-/** A selected passage of the PDF: its sentence is looked up by its text when it is dropped. */
-function dragPassage(e: DragEvent, p: SelectedPassage) {
-    if (paper.value) drag.start(e, { id: paper.value.id, ref: paper.value.ref }, { key: "", text: p.text, kind: "sentence" }, p.pageFrom);
-}
-
 const toOverview = () => void router.push(ctx.to("related"));
 
 const bibtexOpen = ref(false);
@@ -233,7 +224,7 @@ async function cite() {
         <ResizablePanelGroup v-else direction="horizontal" :auto-save-id="PAPER_COLUMNS_SAVE_ID" class="min-h-0 flex-1 gap-0">
             <ResizablePanel :default-size="62" :min-size="30" class="sheet flex min-h-0 flex-col overflow-hidden">
                 <FileDrop :label="t('library.row.dropPdf')" :disabled="!ctx.canEdit.value" class="flex min-h-0 flex-1 flex-col" @files="upload">
-                    <PaperPdf v-if="pdfUrl" :paper-id="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" :items="marks" @drag-passage="dragPassage" />
+                    <PaperPdf v-if="pdfUrl" :paper-id="paper.id" :label="paper.ref" :url="pdfUrl" :active="true" :items="marks" />
                     <div v-else class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
                         <p>{{ ctx.canEdit.value ? t("library.paper.noPdf") : t("library.paper.noPdfReadOnly") }}</p>
                         <template v-if="ctx.canEdit.value">

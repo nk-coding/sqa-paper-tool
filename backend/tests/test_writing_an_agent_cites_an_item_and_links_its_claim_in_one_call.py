@@ -1,9 +1,8 @@
-"""Guard: ``cite_item`` does in one call what a drag from the literature into the editor does — the
+"""Guard: ``cite_item`` cites an item and links its claim in one call — the
 paper gets its key, ``\\cite{key}`` lands at the place (appended to a cite right before it, never nested),
 the sentence becomes a claim with the item as evidence (an existing claim takes the evidence) — only
 for editors with ``projects:write``, confidential papers included (decision 2026-12-11: tokens may use
-them as evidence), and a quotation is charged like an excerpt. The pure insertion rules are mirrored by
-the editor (frontend ``citeDrop.ts``)."""
+them as evidence), and a quotation is charged like an excerpt."""
 # ruff: noqa: F811
 
 from db_fixtures import agent_client, app, signed_in, temp_db  # noqa: F401

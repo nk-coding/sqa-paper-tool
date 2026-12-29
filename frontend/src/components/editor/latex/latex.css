@@ -44,12 +44,3 @@
 .lx-upload-error {
     color: var(--destructive);
 }
-
-/* Drop place of a paper item dragged from the literature (evidenceDrop.ts): a content widget. */
-.lx-drop-caret {
-    width: 2px;
-    height: 1.35em;
-    margin-left: -1px;
-    pointer-events: none;
-    background-color: var(--primary);
-}

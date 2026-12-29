@@ -32,21 +32,6 @@ export default {
         uploaded: "{path} hochgeladen, Abbildung eingefügt",
         failed: "Bild-Upload fehlgeschlagen: {detail}",
     },
-    evidence: {
-        citing: "Zitiere …",
-        cited: {
-            created: "{cite} eingefügt, Claim verknüpft",
-            added: "{cite} eingefügt, Beleg ergänzt",
-            none: "{cite} eingefügt (kein Element für einen Claim)",
-        },
-        quoted: {
-            created: "Zitat + {cite}, Claim verknüpft",
-            added: "Zitat + {cite}, Beleg ergänzt",
-            none: "Zitat + {cite} (kein Element für einen Claim)",
-        },
-        failed: "Zitieren fehlgeschlagen: {detail}",
-        otherProject: "Dieses Element gehört zu einem anderen Projekt",
-    },
     symbols: {
         button: "Mathematisches Symbol einfügen",
         hint: "Symbol anklicken, um es an der Cursorposition einzufügen",

@@ -93,15 +93,15 @@ async function uploadable(file: File, path: string): Promise<File> {
 
 // ---------------------------------------------------------------------------- status overlay
 
-/** A one-line status at the bottom right of the editor (`id`: one widget per purpose and editor). */
-export function statusWidget(editor: Monaco.editor.IStandaloneCodeEditor, id = "sqa.latex.uploadStatus") {
+/** A one-line status at the bottom right of the editor. */
+function statusWidget(editor: Monaco.editor.IStandaloneCodeEditor) {
     const dom = document.createElement("div");
     dom.className = "lx-upload";
     dom.setAttribute("role", "status");
     let timer: ReturnType<typeof setTimeout> | null = null;
     let shown = false;
     const widget: Monaco.editor.IOverlayWidget = {
-        getId: () => id,
+        getId: () => "sqa.latex.uploadStatus",
         getDomNode: () => dom,
         getPosition: () => ({ preference: 1 /* OverlayWidgetPositionPreference.BOTTOM_RIGHT_CORNER */ }),
     };

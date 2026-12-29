@@ -1,11 +1,9 @@
 """Citing a paper item at a place of a .tex file: ``\\cite{key}`` (or a quotation of the item plus the cite)
 and a citation claim on the sentence around it with the item as evidence, in one step.
 
-The editor does the same when an item is dragged from the literature into the manuscript (the text edit
-runs in the browser there, so one undo step takes it back: ``frontend/.../latex/citeDrop.ts`` mirrors
-:func:`cite_edit` / :func:`quote_edit`); agents call :func:`cite_item` through the ``cite_item`` tool.
+Agents call :func:`cite_item` through the ``cite_item`` tool.
 
-Rules: a drop inside the braces of a ``\\cite…{…}`` or right after one (only spaces between) appends
+Rules: a place inside the braces of a ``\\cite…{…}`` or right after one (only spaces between) appends
 the key to it instead of nesting a second command; a new cite after a letter or digit gets a tie
 (``word~\\cite{key}``). A quotation is ``\\enquote{…}`` when any .tex file of the project loads csquotes,
 else ````…''``, LaTeX-escaped and capped at :data:`MAX_QUOTE_CHARS`. When a claim already covers the

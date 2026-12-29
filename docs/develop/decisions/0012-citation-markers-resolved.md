@@ -118,7 +118,7 @@ passages.
 
 - From a claim's evidence: stored as **evidence proposals** (`evidence_proposals`: claim, item, score,
   reason, by job, dismissed), shown on the claim's card and in the Claims area under the evidence with
-  accept / dismiss; accepting adds the evidence as dragging it would.
+  accept / dismiss; accepting adds the evidence to the claim.
 - Without a claim: the Literature reader opens the paper at the best passage with the others marked
   (the reader's evidence marks); if the job had to wait, the notification links there.
 - The requester gets a notification (ADR 6, in-app bell; mail only by their settings) when a waiting

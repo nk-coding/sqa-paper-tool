@@ -30,7 +30,6 @@ import type { PdfViewerGeometry } from "./geometry";
 import { createReveal, isScrollKey, type RevealGoal } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
 import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionEnds, type PdfSelection } from "./selection";
-import { CONTEXT_DRAG_MIME, useSelectionDrag, type SelectedPassage } from "./selectionDrag";
 import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
 import { usePageWindow } from "./usePageWindow";
 import { usePdfDocument } from "./usePdfDocument";
@@ -68,8 +67,6 @@ const { t } = useI18n();
 const pdfStore = usePdfStore();
 const emit = defineEmits<{
     quote: [{ page_from: number; page_to: number; text: string }];
-    /** A text selection starts being dragged out (synchronous: a listener may add drag data). */
-    dragPassage: [event: DragEvent, passage: SelectedPassage];
     /** The item mark under the pointer (null: none). */
     itemHover: [key: string | null];
     /** An item mark was clicked (not a text selection). */
@@ -634,29 +631,6 @@ async function copySelection() {
         /* clipboard refused (insecure context) — nothing sensible to do */
     }
 }
-
-/** Dragging the selection: carries the ContextItem next to the plain text, so
- *  a drop on the chat composer can add it as context with its pages. */
-useSelectionDrag(
-    scrollRoot,
-    (range) => {
-        const { from, to } = pagesOfRange(range, currentPage.value);
-        return { pageFrom: from, pageTo: to };
-    },
-    (event, passage) => {
-        selection.value = null;
-        event.dataTransfer?.setData(
-            CONTEXT_DRAG_MIME,
-            JSON.stringify({
-                kind: props.kind,
-                page_from: passage.pageFrom,
-                page_to: passage.pageTo,
-                text: passage.text,
-            }),
-        );
-        emit("dragPassage", event, passage);
-    },
-);
 
 /**
  * For a column beside the pages (the editor's review rail in the PDF layout, ADR 5): where each page
