@@ -51,11 +51,11 @@ export type TreeRow =
     | { kind: "new"; key: "new"; depth: number; type: Creating["type"]; taken: string[] };
 
 /**
- * The tree flattened to the rows on screen, top to bottom. The children of a folder in
- * `collapsed` are left out. The row of a new entry is the LAST of its group (it has no place
+ * The tree flattened to the rows on screen, top to bottom. Only the folders in
+ * `open` show their children. The row of a new entry is the LAST of its group (it has no place
  * among its siblings to defend yet), and an empty folder still shows it.
  */
-export function visibleRows(nodes: TreeNode[], collapsed: ReadonlySet<string>, creating?: Creating | null): TreeRow[] {
+export function visibleRows(nodes: TreeNode[], open: ReadonlySet<string>, creating?: Creating | null): TreeRow[] {
     const out: TreeRow[] = [];
     const naming = (group: TreeNode[], dir: string, depth: number) => {
         if (creating?.dir !== dir) return;
@@ -64,7 +64,7 @@ export function visibleRows(nodes: TreeNode[], collapsed: ReadonlySet<string>, c
     const visit = (group: TreeNode[], depth: number) => {
         for (const node of group) {
             out.push({ kind: "node", key: node.path, node, depth });
-            if (!node.isFolder || collapsed.has(node.path)) continue;
+            if (!node.isFolder || !open.has(node.path)) continue;
             visit(node.children, depth + 1);
             naming(node.children, node.path, depth + 1);
         }

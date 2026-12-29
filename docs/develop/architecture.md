@@ -134,7 +134,10 @@ drawn, so the tree is flattened as drawn (`visibleRows` in `treeContext.ts`) and
 about neighbours (arrows, Home/End, type-ahead, the row a new entry is named in) is asked of
 that list; each row draws one guide per open folder it hangs in (`guideLeft`: one icon, 14 px,
 per level, the guide through the middle of the folder's chevron). State and behaviour live in
-`useFileTree.ts`/`treeKeys.ts` and reach the rows by injection (`fileTreeKey`). The tree is one
+`useFileTree.ts`/`treeKeys.ts` and reach the rows by injection (`fileTreeKey`). Folders start closed; the
+open ones are kept per project in localStorage with the editor's other view state (`openFolders.ts`,
+`lib/writing/prefs.ts`; at most 200 paths, shared with the phone's tree). A file that becomes active opens
+its folders once: a reload with the same file leaves alone what was closed since. The tree is one
 tab stop (roving `tabindex`); focus does not open files, Enter does. Naming (new entries and
 renames) happens in the row (`TreeNameInput`), checked like the server's `normalise`; only the
 delete confirmation is a dialog. Unlike mpa-corpus the tree is sorted by name, so a drop lands
@@ -370,7 +373,7 @@ A sheet is a dialog on the stacking scale (`--z-dialog`). Settings and project s
   Claims) without the decisions.
 - **Files.** `MobileFiles` shows the project's tree (`MobileFileTree`: `buildTree` and `visibleRows`
   as on the desktop, folders first and indented, a folder row a disclosure button that folds on tap;
-  all start open, the folded ones are kept while a file is open). A file opens by its kind: text
+  all start closed, the open ones are remembered as on the desktop). A file opens by its kind: text
   read-only with line numbers and find, coloured like the editor (no editor on a phone: Monaco's
   colorizer alone, `editor/monaco/colorize.ts`, tokenizes it in Monaco's lazy chunk and returns
   escaped HTML per line; the text shows plain until it is done), a PDF in the same `PdfViewer` as the

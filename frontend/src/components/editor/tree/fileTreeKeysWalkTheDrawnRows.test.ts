@@ -10,7 +10,7 @@ const file = (path: string, kind: EditorFile["kind"] = "text"): EditorFile => ({
 const nodes = buildTree([file("sections/intro.tex"), file("sections/setup.tex"), file("empty", "folder"), file("main.tex"), file("macros.sty")]);
 const byPath = treeIndex(nodes);
 const node = (path: string) => byPath.get(path)!;
-const rows = visibleRows(nodes, new Set());
+const rows = visibleRows(nodes, new Set(["sections", "empty"]));
 const order = rowOrder(rows);
 
 describe("the file tree's keys walk the rows as drawn", () => {

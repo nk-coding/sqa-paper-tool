@@ -1,6 +1,6 @@
 /**
  * The file tree's state and behaviour, in one place (ported from mpa-corpus `ProjectFileTree`):
- * which folders are closed, which row has the keyboard, the row being renamed, what is being
+ * which folders are open (kept per project, `openFolders.ts`), which row has the keyboard, the row being renamed, what is being
  * named, what is being dragged and where it would land. The rows read it through
  * {@link fileTreeKey}; `FileTree.vue` only draws it.
  *
@@ -10,7 +10,9 @@
 import { computed, nextTick, ref, watch, type Ref } from "vue";
 import type { EditorFile } from "@/lib/writing/types";
 import { ancestorDirs, buildTree, dirName, joinPath, treeIndex, type TreeNode } from "@/lib/writing/tree";
+import { loadPrefs, savePrefs } from "@/lib/writing/prefs";
 import type { EditorSession } from "../shell/session";
+import { useOpenFolders, type OpenFolders } from "./openFolders";
 import type { TreeActions } from "./treeActions";
 import {
     canMoveInto, carriesFiles, dropDirOf, rowOrder, visibleRows, type Creating, type FileTreeContext, type NodeAction,
@@ -47,7 +49,7 @@ function useTreeFocus(root: Ref<HTMLElement | null>, order: Ref<string[]>) {
 }
 
 /** Desktop files and rows dragged onto a folder (or the empty area, "" = the root). */
-function useTreeDrop(session: EditorSession, actions: TreeActions, open: (dir: string) => void) {
+function useTreeDrop(session: EditorSession, actions: TreeActions, open: (dir: string) => void, folders: OpenFolders) {
     const dragging = ref<TreeNode | null>(null);
     const dropDir = ref<string | null>(null);
 
@@ -76,14 +78,14 @@ function useTreeDrop(session: EditorSession, actions: TreeActions, open: (dir: s
         open(dir);
         const files = Array.from(event.dataTransfer?.files ?? []);
         if (files.length) void actions.upload(files, dir);
-        else if (dragged?.file) void actions.move(dragged.file, dir);
+        else if (dragged?.file) void actions.move(dragged.file, dir).then((moved) => moved && folders.moved(dragged.path, joinPath(dir, dragged.name)));
     }
 
     return { dragging, dropDir, dragOver, drop };
 }
 
 /** Renaming a row and naming a new file or folder in place, instead of dialogs. */
-function useTreeNaming(session: EditorSession, actions: TreeActions, show: { reveal(path: string): void; open(dir: string): void }, focusRow: (path: string | null) => void) {
+function useTreeNaming(session: EditorSession, actions: TreeActions, show: { reveal(path: string): void; open(dir: string): void; folders: OpenFolders }, focusRow: (path: string | null) => void) {
     const renamingPath = ref<string | null>(null);
     const creating = ref<Creating | null>(null);
 
@@ -106,7 +108,12 @@ function useTreeNaming(session: EditorSession, actions: TreeActions, show: { rev
         // The focus came from the field that is about to disappear.
         focusRow(node.path);
         if (name === undefined || name === node.name || !node.file) return;
-        void actions.rename(node.file, name).then((ok) => ok && focusRow(joinPath(dirName(node.path), name)));
+        const path = joinPath(dirName(node.path), name);
+        void actions.rename(node.file, name).then((ok) => {
+            if (!ok) return;
+            show.folders.moved(node.path, path);
+            focusRow(path);
+        });
     }
 
     function endCreate(name?: string): void {
@@ -114,7 +121,11 @@ function useTreeNaming(session: EditorSession, actions: TreeActions, show: { rev
         creating.value = null;
         if (!where || !name) return;
         const path = joinPath(where.dir, name);
-        void actions.create(where.type, where.dir, name).then((ok) => ok && where.type === "folder" && focusRow(path));
+        void actions.create(where.type, where.dir, name).then((ok) => {
+            if (!ok || where.type !== "folder") return;
+            show.reveal(path); // the name may be a path ("figures/raw")
+            focusRow(path);
+        });
     }
 
     return { renamingPath, creating, startRename, startCreate, endRename, endCreate };
@@ -123,34 +134,29 @@ function useTreeNaming(session: EditorSession, actions: TreeActions, show: { rev
 export function useFileTree(session: EditorSession, actions: TreeActions, root: Ref<HTMLElement | null>, requestUpload: (dir: string) => void) {
     const nodes = computed(() => buildTree(session.files.value));
     const byPath = computed(() => treeIndex(nodes.value));
-    const collapsed = ref<ReadonlySet<string>>(new Set());
+    const folders = useOpenFolders(session.ctx.projectId);
     const deleting = ref<EditorFile | null>(null);
     /** The .bib whose *Move to Literature* dialog is open. */
     const movingBib = ref<EditorFile | null>(null);
 
-    function setOpenPaths(paths: string[], open: boolean): void {
-        const next = new Set(collapsed.value);
-        for (const p of paths) (open ? next.delete(p) : next.add(p));
-        collapsed.value = next;
-    }
     /** Open every folder `path` hangs in, so its row can be seen. */
-    const reveal = (path: string) => setOpenPaths(ancestorDirs(path), true);
+    const reveal = (path: string) => folders.set(ancestorDirs(path), true);
     /** Open a folder and everything it hangs in ("" = the root, always open). */
     const open = (dir: string) => {
-        if (dir) setOpenPaths([...ancestorDirs(dir), dir], true);
+        if (dir) folders.set([...ancestorDirs(dir), dir], true);
     };
 
-    const naming = useTreeNaming(session, actions, { reveal, open }, (p) => focus.focusRow(p));
-    const rows = computed(() => visibleRows(nodes.value, collapsed.value, naming.creating.value));
+    const naming = useTreeNaming(session, actions, { reveal, open, folders }, (p) => focus.focusRow(p));
+    const rows = computed(() => visibleRows(nodes.value, folders.open.value, naming.creating.value));
     const order = computed(() => rowOrder(rows.value));
     const focus = useTreeFocus(root, order);
-    const drag = useTreeDrop(session, actions, open);
+    const drag = useTreeDrop(session, actions, open, folders);
     const activePath = computed(() => session.files.value.find((f) => f.id === session.tabs.activeFileId.value)?.path ?? null);
 
     watchFocus(order, activePath, focus.focusPath);
-    watchActive(activePath, reveal, focus);
+    watchActive(session.ctx.projectId, activePath, reveal, focus);
 
-    const context = treeContext({ session, byPath, nodes, collapsed, setOpenPaths, activePath, focus, naming, drag, deleting, movingBib, requestUpload });
+    const context = treeContext({ session, byPath, nodes, folders, activePath, focus, naming, drag, deleting, movingBib, requestUpload });
     return { context, nodes, rows, order, byPath, deleting, movingBib, focus, naming, drag };
 }
 
@@ -167,11 +173,17 @@ function watchFocus(order: Ref<string[]>, activePath: Ref<string | null>, focusP
 }
 
 /** The active file's row is revealed (its folders opened) and scrolled into view once per
- *  change of the active file, not after every reload of the list. */
-function watchActive(activePath: Ref<string | null>, reveal: (path: string) => void, focus: ReturnType<typeof useTreeFocus>): void {
+ *  change of the active file, not after every reload of the list, and not again when the tree or the
+ *  page is opened anew with the same file: folders closed since then stay closed. */
+function watchActive(projectId: string, activePath: Ref<string | null>, reveal: (path: string) => void, focus: ReturnType<typeof useTreeFocus>): void {
+    let first = true;
     watch(activePath, (path) => {
         if (path === null) return;
+        const again = first && loadPrefs(projectId).revealed === path;
+        first = false;
+        if (again) return;
         reveal(path);
+        savePrefs(projectId, { revealed: path });
         focus.focusPath.value = path;
         void nextTick(() => focus.rowEl(path)?.scrollIntoView({ block: "nearest" }));
     }, { immediate: true });
@@ -181,8 +193,7 @@ interface ContextParts {
     session: EditorSession;
     byPath: Ref<Map<string, TreeNode>>;
     nodes: Ref<TreeNode[]>;
-    collapsed: Ref<ReadonlySet<string>>;
-    setOpenPaths(paths: string[], open: boolean): void;
+    folders: OpenFolders;
     activePath: Ref<string | null>;
     focus: ReturnType<typeof useTreeFocus>;
     naming: ReturnType<typeof useTreeNaming>;
@@ -198,8 +209,8 @@ function treeContext(p: ContextParts): FileTreeContext {
     const { session, focus, naming, drag } = p;
     const mutable = (node: TreeNode) => session.ctx.canEdit.value && !!node.file && !node.file.generated;
     const movableBib = (node: TreeNode) => mutable(node) && !session.ctx.shareToken && !node.isFolder && node.path.toLowerCase().endsWith(".bib");
-    const isOpen = (node: TreeNode) => node.isFolder && !p.collapsed.value.has(node.path);
-    const setOpen = (node: TreeNode, open: boolean) => p.setOpenPaths([node.path], open);
+    const isOpen = (node: TreeNode) => node.isFolder && p.folders.open.value.has(node.path);
+    const setOpen = (node: TreeNode, open: boolean) => p.folders.set([node.path], open);
     const openMenu = ref<string | null>(null);
     const setMenu = (key: string, open: boolean) => {
         if (open) openMenu.value = key;

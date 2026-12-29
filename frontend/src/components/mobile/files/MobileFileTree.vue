@@ -2,7 +2,7 @@
 /**
  * The project's files on a phone as the tree the desktop shows (lib/writing/tree.ts, drawn row by row as
  * in `visibleRows`): folders first, then files, each by name, a level's rows indented under their
- * folder. A tap on a folder folds or unfolds it (all start open); a tap on a file opens it (`?path=`).
+ * folder. A tap on a folder folds or unfolds it (all start closed; the open ones are remembered, `openFolders.ts`); a tap on a file opens it (`?path=`).
  * Read-only: no menus, no drag. A folder row is a disclosure button (`aria-expanded`); the rows are one
  * tab stop, arrows move (useRowListKeys).
  */
@@ -14,20 +14,14 @@ import { useRowListKeys } from "@/lib/rowList";
 import { buildTree, isLatexFile, previewKind, type TreeNode } from "@/lib/writing/tree";
 import type { EditorFile } from "@/lib/writing/types";
 
-const props = defineProps<{ files: EditorFile[] }>();
-/** The folded folders, kept while a file is open (the screen stays mounted). */
-const collapsed = defineModel<ReadonlySet<string>>("collapsed", { required: true });
+const props = defineProps<{ files: EditorFile[]; open: ReadonlySet<string> }>();
+const emit = defineEmits<{ toggle: [path: string] }>();
 
 const rows = computed(() =>
-    visibleRows(buildTree(props.files), collapsed.value).flatMap((r) => (r.kind === "node" ? [{ node: r.node, depth: r.depth }] : [])));
+    visibleRows(buildTree(props.files), props.open).flatMap((r) => (r.kind === "node" ? [{ node: r.node, depth: r.depth }] : [])));
 const list = ref<HTMLElement | null>(null);
 useRowListKeys(list);
 
-function toggle(path: string) {
-    const next = new Set(collapsed.value);
-    if (!next.delete(path)) next.add(path);
-    collapsed.value = next;
-}
 function icon(node: TreeNode) {
     const f = node.file;
     if (!f) return File;
@@ -46,13 +40,13 @@ const ROW = "flex min-h-11 w-full items-center gap-2 py-1.5 pr-4 text-left text-
                 type="button"
                 :class="ROW"
                 :style="indent(r.depth)"
-                :aria-expanded="!collapsed.has(r.node.path)"
+                :aria-expanded="open.has(r.node.path)"
                 data-row-main
                 :data-file-row="r.node.path"
                 :data-depth="r.depth"
-                @click="toggle(r.node.path)"
+                @click="emit('toggle', r.node.path)"
             >
-                <component :is="collapsed.has(r.node.path) ? ChevronRight : ChevronDown" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <component :is="open.has(r.node.path) ? ChevronDown : ChevronRight" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <Folder class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate">{{ r.node.name }}</span>
             </button>

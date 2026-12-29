@@ -21,6 +21,7 @@ import { downloadFile } from "@/lib/download";
 import { baseName, dirName, findByPath, previewKind } from "@/lib/writing/tree";
 import { colorizedLines } from "@/components/editor/monaco/colorize";
 import MobileTopBar from "../MobileTopBar.vue";
+import { useOpenFolders } from "@/components/editor/tree/openFolders";
 import MobileFileTree from "./MobileFileTree.vue";
 
 const { t } = useI18n();
@@ -28,7 +29,7 @@ const route = useRoute();
 const session = useSession();
 const shell = useProjectShell();
 const path = computed(() => (typeof route.query.path === "string" ? route.query.path : null));
-const collapsed = ref<ReadonlySet<string>>(new Set());
+const folders = useOpenFolders(session.ctx.projectId);
 
 const file = computed(() => (path.value ? findByPath(session.files.value, path.value) : null));
 /** How the open file shows: its text, a viewer, or only its download. */
@@ -109,7 +110,7 @@ const back = computed(() => (path.value && shell ? shell.to("files") : shell?.gu
             </template>
             <template v-else>
                 <p class="shrink-0 bg-panel-header px-4 py-2 text-xs text-muted-foreground">{{ t("mobile.files.readOnly") }}</p>
-                <MobileFileTree v-model:collapsed="collapsed" :files="session.files.value" />
+                <MobileFileTree :files="session.files.value" :open="folders.open.value" @toggle="(p) => folders.set([p], !folders.open.value.has(p))" />
             </template>
         </div>
     </div>

@@ -11,37 +11,38 @@ const file = (path: string, kind: EditorFile["kind"] = "text"): EditorFile => ({
 
 // a/ [b/ [c.tex], d.tex], main.tex
 const tree = () => buildTree([file("a", "folder"), file("a/b/c.tex"), file("a/d.tex"), file("main.tex")]);
+const ALL = new Set(["a", "a/b"]);
 const drawn = (rows: TreeRow[]) => rows.map((r) => (r.kind === "node" ? `${r.node.path}@${r.depth}` : `new:${r.type}@${r.depth}`));
 
 describe("the file tree's rows are the tree as drawn", () => {
     it("lays an open tree out top to bottom with its depth", () => {
-        expect(drawn(visibleRows(tree(), new Set()))).toEqual(["a@0", "a/b@1", "a/b/c.tex@2", "a/d.tex@1", "main.tex@0"]);
+        expect(drawn(visibleRows(tree(), ALL))).toEqual(["a@0", "a/b@1", "a/b/c.tex@2", "a/d.tex@1", "main.tex@0"]);
     });
 
     it("leaves out what a closed folder holds, however deep", () => {
-        expect(drawn(visibleRows(tree(), new Set(["a"])))).toEqual(["a@0", "main.tex@0"]);
-        expect(drawn(visibleRows(tree(), new Set(["a/b"])))).toEqual(["a@0", "a/b@1", "a/d.tex@1", "main.tex@0"]);
+        expect(drawn(visibleRows(tree(), new Set(["a/b"])))).toEqual(["a@0", "main.tex@0"]);
+        expect(drawn(visibleRows(tree(), new Set(["a"])))).toEqual(["a@0", "a/b@1", "a/d.tex@1", "main.tex@0"]);
     });
 
     it("puts the row a new entry is named in last in its group, with the names it may not take", () => {
-        const rows = visibleRows(tree(), new Set(), { dir: "a/b", type: "text" });
+        const rows = visibleRows(tree(), ALL, { dir: "a/b", type: "text" });
         expect(drawn(rows)).toEqual(["a@0", "a/b@1", "a/b/c.tex@2", "new:text@2", "a/d.tex@1", "main.tex@0"]);
         expect(rows[3]).toMatchObject({ kind: "new", taken: ["c.tex"] });
     });
 
     it("names at the root after everything else", () => {
-        const rows = visibleRows(tree(), new Set(["a"]), { dir: "", type: "folder" });
+        const rows = visibleRows(tree(), new Set(), { dir: "", type: "folder" });
         expect(drawn(rows)).toEqual(["a@0", "main.tex@0", "new:folder@0"]);
         expect(rows[2]).toMatchObject({ taken: ["a", "main.tex"] });
     });
 
     it("gives an empty folder a row to name something in", () => {
-        expect(drawn(visibleRows(buildTree([file("figs", "folder")]), new Set(), { dir: "figs", type: "text" })))
+        expect(drawn(visibleRows(buildTree([file("figs", "folder")]), new Set(["figs"]), { dir: "figs", type: "text" })))
             .toEqual(["figs@0", "new:text@1"]);
     });
 
     it("keys a row by its path, so it keeps its component when others open, and orders only nodes", () => {
-        const rows = visibleRows(tree(), new Set(), { dir: "", type: "text" });
+        const rows = visibleRows(tree(), ALL, { dir: "", type: "text" });
         expect(rows.map((r) => r.key)).toEqual(["a", "a/b", "a/b/c.tex", "a/d.tex", "main.tex", "new"]);
         expect(rowOrder(rows)).toEqual(["a", "a/b", "a/b/c.tex", "a/d.tex", "main.tex"]);
     });

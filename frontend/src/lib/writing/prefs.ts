@@ -1,5 +1,5 @@
 /**
- * What the editor remembers per project in localStorage (layout, open tabs, panels)
+ * What the editor remembers per project in localStorage (layout, open tabs, panels, open folders)
  * and the guest display name. Keys follow lib/storageKeys.ts (`sqa-papers-` prefix).
  */
 export type EditorLayout = "source" | "both" | "pdf";
@@ -15,6 +15,10 @@ export interface ProjectPrefs {
     target: string | null;
     /** The Files panel's outline is open (closed: only its header line, at the panel's bottom). */
     outlineOpen: boolean;
+    /** The file tree's open folders (editor/tree/openFolders.ts); every other folder is closed. */
+    openFolders: string[];
+    /** The file whose folders the tree opened last, so a reload leaves them closed if they were closed since. */
+    revealed: string | null;
 }
 
 export const GUEST_NAME_KEY = "sqa-papers-guest-name";
@@ -25,7 +29,7 @@ export function splitterSaveId(projectId: string, which: string): string {
     return `sqa-papers-editor-${which}-${projectId}`;
 }
 
-const DEFAULTS: ProjectPrefs = { layout: "both", tabs: [], active: null, sidePanel: true, problemsOpen: false, target: null, outlineOpen: true };
+const DEFAULTS: ProjectPrefs = { layout: "both", tabs: [], active: null, sidePanel: true, problemsOpen: false, target: null, outlineOpen: true, openFolders: [], revealed: null };
 
 /** The document shown: the chosen root document while it exists, else the project's main
  *  file (`paths` null: the file list is not loaded yet, so the choice is trusted). */

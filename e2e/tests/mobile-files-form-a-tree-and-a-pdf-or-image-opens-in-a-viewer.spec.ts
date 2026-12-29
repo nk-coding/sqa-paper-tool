@@ -12,7 +12,7 @@ const INTRO = "\\section{Intro} Hello. % x < y & <b>z</b>\n";
 
 /**
  * ADR 7 §3 on a phone: Files (from More) is the project's tree — folders first, their files indented
- * below them, a tap on a folder folds it — and every file opens: text read-only with line numbers and
+ * below them, folders start closed and a tap opens or folds them — and every file opens: text read-only with line numbers and
  * coloured like the editor (Monaco's colorizer; markup in the text stays text), a PDF in the phone's
  * PDF viewer, an image as a picture.
  */
@@ -32,6 +32,9 @@ test("the files form a tree, and a PDF or an image opens in a viewer", async ({ 
     await expect(page).toHaveURL(new RegExp(`/p/${id}/files$`));
 
     const rows = page.locator("[data-mobile-files] [data-file-row]");
+    await expect(rows).toHaveText([/figures/, /sections/, /main\.tex/]);
+    await page.locator('[data-file-row="sections"]').tap();
+    await page.locator('[data-file-row="figures"]').tap();
     await expect(rows).toHaveText([/figures/, /mark\.png/, /paper\.pdf/, /sections/, /intro\.tex/, /main\.tex/]);
     const folder = page.locator('[data-file-row="figures"]');
     await expect(folder).toHaveAttribute("aria-expanded", "true");

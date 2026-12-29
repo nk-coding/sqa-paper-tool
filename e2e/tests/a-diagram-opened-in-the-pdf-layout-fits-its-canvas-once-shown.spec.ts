@@ -15,6 +15,7 @@ const DIAGRAM = [
 test("a diagram restored in the PDF layout fits its canvas once the pane shows", async ({ api, authedPage: page }) => {
     const { id } = await apiProject(api, uniq("Diagram"), { "main.tex": MAIN, "figures/flow.hyl": DIAGRAM });
     await openProject(page, id, "Diagrams.");
+    await page.getByRole("treeitem", { name: "figures" }).click(); // folders start closed
     await page.getByText("flow.hyl", { exact: true }).click();
     const canvas = page.getByTestId("hylimo-canvas").locator(":scope:visible");
     await expect(canvas.getByText("Paper").first()).toBeVisible({ timeout: 30_000 });
