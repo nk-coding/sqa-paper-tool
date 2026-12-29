@@ -21,8 +21,8 @@ This page is about claims in the manuscript. For the citations of the chat's own
 
 A claim cites what its passage cites. When the passage has no `\cite` of its own but its sentence
 does, typically one that ends in `~\cite{key}.` and was selected without it, the claim takes the
-sentence's keys and is a citation claim, as the claim form proposes. Only a claim made as *free* stays
-free.
+sentence's keys, as the claim form proposes. Only a claim whose keys were cleared in the form cites
+nothing.
 
 ## The checker
 
@@ -164,7 +164,7 @@ Keys (not while typing in a field):
 | S or → | skip to the next |
 | ← | back |
 | E | open the sentence in the editor: selected there, its row open in the Review panel, marked in the PDF |
-| A | add evidence: search the project's papers and pick an item, or (tab *Sources*) select a span of a source |
+| A | add evidence, in a dialog: search the project's papers and pick an item, or (tab *Sources*) select a span of a source |
 | D | (passage marked as needing evidence) remove the mark: it needs no evidence |
 | G | move the claim (or the selected claims) to a validation group |
 

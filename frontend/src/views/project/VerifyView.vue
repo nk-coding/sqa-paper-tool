@@ -28,7 +28,7 @@ import { TooltipHint } from "@/components/ui/tooltip";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { BarItem } from "@/components/layout/bar";
 import WorkbenchBar from "@/components/editor/shell/WorkbenchBar.vue";
-import EvidencePicker from "@/components/editor/annotations/parts/EvidencePicker.vue";
+import EvidenceDialog from "@/components/editor/annotations/parts/EvidenceDialog.vue";
 import DraftCard from "@/components/editor/annotations/margin/DraftCard.vue";
 import { reattachInEditor } from "@/components/editor/annotations/reattachInEditor";
 import CitationSites from "@/components/verify/CitationSites.vue";
@@ -58,7 +58,6 @@ import { canDecide, keyAction, type VerifyAction } from "@/lib/annotations/revie
 import { isSourceEvidence, type Evidence, type ScanSite } from "@/lib/annotations/types";
 import { splitterSaveId } from "@/lib/writing/prefs";
 import { useDeepLink } from "@/lib/notifications/deepLink";
-import type { Item, Paper } from "@/types";
 
 defineProps<{ projectId?: string }>();
 const { t } = useI18n();
@@ -146,11 +145,6 @@ function reattach() {
     void reattachInEditor(a.store, a.ctx, c.anchor.file_id, () => router.push(shell.to("files")), fix.reattach);
 }
 
-function picked(paper: Paper, item: Item) {
-    picking.value = false;
-    void q.addEvidence(paper.ref, item.key);
-}
-
 const ACTIONS: Record<VerifyAction, () => void> = {
     verify: () => canReview.value && decidable.value && void q.review("verified"),
     reject: () => canReview.value && decidable.value && void details.value?.startReject(),
@@ -179,11 +173,6 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
 });
 
 const openEvidence = (e: Evidence) => (isSourceEvidence(e) ? a.openSource(e) : a.openEvidence(e.paper_id, e.paper_ref, e.item_key));
-
-function attached(address: string) {
-    picking.value = false;
-    void q.addEvidence(address, "");
-}
 
 /** A cite site's sentence in the editor (the PDF follows). */
 const openSite = (s: ScanSite) => a.ctx.openFile(s.file_id, { from: s.start, to: s.end }, { pdf: true });
@@ -336,7 +325,7 @@ async function createFromSite(site: ScanSite) {
                                     @open="(id, r, k) => a.openEvidence(id, r, k)"
                                     @add="edits.addCandidate"
                                 />
-                                <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
+                                <EvidenceDialog v-if="picking" v-model:open="picking" :quote="q.current.value.anchor.quote" :cite-keys="claim?.cite_keys" @add="(r, k) => void q.addEvidence(r, k)" />
                                 <p v-if="q.error.value || a.notice.value || pdfNotice" class="text-xs text-destructive">{{ q.error.value || a.notice.value || pdfNotice }}</p>
                             </div>
                         </div>

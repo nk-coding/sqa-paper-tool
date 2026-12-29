@@ -2,7 +2,7 @@
  * `\cite` sites from GET /claims/scan → "unlinked citations" and the body that turns one
  * into a citation claim; the claim form's defaults from GET /claims/context. Owner: G.
  */
-import type { ClaimContext, RangeBody, ScanSite } from "./types";
+import type { ClaimContext, ClaimKind, RangeBody, ScanSite } from "./types";
 
 /** Sticky-position encoder for an open file (null when the file is not open). */
 export type EncodeRange = (fileId: string, start: number, end: number) => { rel_start: string; rel_end: string } | null;
@@ -23,15 +23,24 @@ export function scanToClaimBody(site: ScanSite, encode?: EncodeRange): RangeBody
 
 /** Starting values of the claim form for a selection, from GET /claims/context. */
 export interface ClaimFormDefaults {
-    kind: "citation" | "free";
     keys: string;
     /** Offer to anchor the whole sentence (its cite lies outside the selection or at the cursor). */
     offerSentence: boolean;
 }
 
-export function claimFormDefaults(ctx: Pick<ClaimContext, "kind" | "cite_keys" | "source"> | null): ClaimFormDefaults {
-    if (!ctx) return { kind: "free", keys: "", offerSentence: false };
-    return { kind: ctx.kind, keys: ctx.cite_keys.join(", "), offerSentence: ctx.source === "sentence" };
+export function claimFormDefaults(ctx: Pick<ClaimContext, "cite_keys" | "source"> | null): ClaimFormDefaults {
+    if (!ctx) return { keys: "", offerSentence: false };
+    return { keys: ctx.cite_keys.join(", "), offerSentence: ctx.source === "sentence" };
+}
+
+/**
+ * Kind and keys of a new claim, from its one field, the cited keys: with keys it is a citation claim,
+ * without a free one. `text` null (nothing known about the passage yet, nothing typed): the server reads them off the text.
+ */
+export function claimKindOf(text: string | null): { kind?: ClaimKind; keys?: string[] } {
+    if (text === null) return {};
+    const keys = parseKeys(text);
+    return keys.length ? { kind: "citation", keys } : { kind: "free" };
 }
 
 /** Cite keys typed into the form ("a, b c") → unique, trimmed keys. */

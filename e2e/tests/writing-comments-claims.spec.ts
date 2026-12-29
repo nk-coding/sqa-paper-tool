@@ -68,11 +68,10 @@ test("comments and claims live in the rail's Review panel, level with their line
     await expect(panel(page)).toBeVisible(); // the side panel's section is part of the address
     await expect(page.getByText(/^Orphaned/)).toHaveCount(0);
 
-    // Link a free claim: its row shows up in the panel, opened and unchecked.
+    // Link a claim that cites nothing: its row shows up in the panel, opened and unchecked.
     await selectLineAndPick(page, CLAIMED, "Link claim…");
-    // The kind is a ui-kit Select (no native value): its trigger carries the chosen kind.
-    await expect(panel(page).getByRole("combobox", { name: "Kind" })).toHaveAttribute("data-claim-kind", "free");
-    await panel(page).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(panel(page).locator("[data-claim-cites]")).toHaveText("Cites nothing");
+    await panel(page).getByRole("button", { name: "Save & suggest evidence" }).click();
     await expect(panel(page).locator("[data-review-item][data-expanded]", { hasText: "unchecked" })).toBeVisible();
     const listed = await (await api.get(`/api/projects/${id}/claims`)).json();
     expect(listed).toEqual([expect.objectContaining({ kind: "free", anchor: expect.objectContaining({ quote: CLAIMED }) })]);

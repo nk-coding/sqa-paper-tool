@@ -32,7 +32,7 @@ function row(props: { manualCheck?: ManualCheck | null; claim?: Claim }, shareTo
         global: {
             plugins: [i18n],
             provide: { [EDITOR_CTX as symbol]: ctx },
-            stubs: { TooltipButton, ReviewControls: true, AnchorOriginNote: true, AnchorState: true, AssignGroupPopover: true, EvidencePicker: true },
+            stubs: { TooltipButton, ReviewControls: true, AnchorOriginNote: true, AnchorState: true, AssignGroupPopover: true, EvidenceDialog: true },
         },
     });
 }

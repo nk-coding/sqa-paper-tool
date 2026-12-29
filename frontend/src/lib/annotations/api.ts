@@ -1,12 +1,12 @@
 /**
  * Typed client for the project's annotation routes (references, comments, claims,
  * suggestions) and the bits of its related-work papers the claim cards need (pick a paper,
- * search its items, figure crops). Owner: R5. Guests of a shared project authenticate with
+ * figure crops). Owner: R5. Guests of a shared project authenticate with
  * their share token (`writingRequest`), so every client is built from the editor context's auth.
  */
-import { apiUrl, normaliseStructure, type RawStructure, type RequestOptions } from "@/lib/api";
+import { apiUrl, type RequestOptions } from "@/lib/api";
 import { writingRequest, type ShareAuth } from "@/lib/writing/http";
-import type { Item, Page, Paper } from "@/types";
+import type { Page, Paper } from "@/types";
 import type {
     AnchorOrigin, BibEntry, Claim, ClaimContext, ClaimKind, DecideAllResult, EvidenceCandidate, GroupLogEntry, RangeBody, ReportFormat, ReviewEntry,
     ReviewState, ScanSite, Suggestion, SuggestionStatus, Thread, UnresolvedKey, UnsupportedStatement, ValidationGroup, ValidationGroups, VerifyFilter,
@@ -138,13 +138,10 @@ export function createAnnotationsApi(src: ProjectAuthSource) {
             reject: (id: string) => post<Suggestion>(`/suggestions/${enc(id)}/reject`),
             reanchor: (id: string, range: RangeBody) => put<Suggestion>(`/suggestions/${enc(id)}/anchor`, range),
         },
-        /** The project's related-work papers (evidence picker, reference quick-fix). */
+        /** The project's related-work papers (reference quick-fix, figure crops). */
         papers: {
             list: (q: string, limit = 8) =>
                 call<Paper[] | Page<Paper>>("/papers", { query: { q, limit } }).then((r) => (Array.isArray(r) ? r : r.items).slice(0, limit)),
-            structure: (paperId: string) => call<RawStructure>(`/papers/${enc(paperId)}/structure`).then(normaliseStructure),
-            search: (paperId: string, q: string) =>
-                call<{ hits: Item[] }>(`/papers/${enc(paperId)}/search`, { query: { q } }).then((r) => r.hits),
             imageUrl: (paperId: string, itemKey: string) => apiUrl(`${base}/papers/${enc(paperId)}/items/${enc(itemKey)}/image`),
         },
     };

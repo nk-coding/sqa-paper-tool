@@ -5,28 +5,23 @@ a figure, a table, an equation), addressed as `<paper ref>#<item key>` like ever
 the tool. A reader can then open each piece of evidence in the reader and check it. The `.tex`
 files stay clean: claims are stored next to the text, not as macros in it.
 
-## Two kinds
+## Linking a claim
 
-- **Citation claim**: a passage that contains `\cite{…}`. Its cite keys are taken from the
-  passage; the cited papers are where verification and evidence suggestions look first.
-- **Free claim**: any passage, for example a statement you make without citing. Evidence
-  suggestions search the project's papers.
-
-Create one by selecting text and choosing *Link claim…* in the menu above the selection
-(editors). The [Review panel](./writing-review#the-review-panel) then opens with a *New claim*
-form, already set up from the text around it:
+Select text and choose *Link claim…* in the menu above the selection (editors). The
+[Review panel](./writing-review#the-review-panel) opens with a *New claim* form. What the claim
+**cites** is read off your text and shown as one line:
 
 - The selection contains `\cite`-like commands (`\cite`, `\citep`, `\parencite`, `\textcite`,
-  …; not `\nocite`, not commented out): the kind is *Citation claim* and the cite keys are filled
-  in.
-- The selection has no cite, but the sentence it sits in does: also *Citation claim* with that
-  sentence's keys, and *Whole sentence (with its citation)* is switched on, so the claim covers
+  …; not `\nocite`, not commented out): the claim cites those papers.
+- The selection has no cite, but the sentence it sits in does: the claim cites that sentence's
+  papers, and *Whole sentence (with its citation)* is switched on, so the claim covers
   the sentence and its cite (switch it off to keep just your selection).
-- Otherwise it is a *Free claim*; you can still switch to *Citation claim* and type keys.
+- Otherwise the claim *cites nothing*, for example a statement of your own. It can have evidence
+  all the same.
 
-You can change the kind and edit the keys (comma-separated). For a citation claim the button
-reads *Save & suggest evidence*: saving immediately searches the cited papers for evidence and
-lists the candidates under the claim.
+The pencil beside the line lets you edit the cite keys (comma-separated); this changes the claim only,
+never the text. *Save & suggest evidence* saves the claim, searches the cited papers for evidence
+(all of the project's papers when it cites nothing) and lists the candidates under the claim.
 
 ## Evidence
 
@@ -42,10 +37,12 @@ Claims show up in two places:
 
 Per claim:
 
-- *Suggest evidence*: search the cited papers (free claims: all of the project's papers) for
+- *Suggest evidence*: search the cited papers (all of the project's papers when the claim cites nothing) for
   matching items; *Add as evidence* takes one.
-- *Add evidence by hand*: pick one of the project's papers and search its sentences, or leave
-  the search empty to list figures and tables.
+- *Add evidence* (the plus): opens a large dialog. Under *Papers* pick one of the project's papers (the
+  cited ones come first) and search its sentences, or leave the search empty to list its figures and
+  tables; the paper's PDF beside the list marks the one you choose, and *Add as evidence* links it.
+  Under *Sources* select a span of a [source](./sources) in its viewer.
 - *Open in the reader* shows the item in its PDF in Literature; *Show in the source* (Claims
   tab) opens the editor with the passage selected, its card focused and marked in the PDF.
 
@@ -97,7 +94,7 @@ or *Suggest evidence* and do not see the project agent's reasons for its suggest
 
 In the [Claims area](./verifying-claims#citations-without-claim), the filter *Citations without claim*
 lists every `\cite` site without a claim, with its sentence. It only lists; *Create claim* turns the
-sentence into a citation claim in one click and suggests evidence for it.
+sentence into a claim in one click and suggests evidence for it.
 
 ## Orphaned claims
 
@@ -122,7 +119,7 @@ again after the next push or restore (a passage that came back is found then).
 passage in the editor (any file of the project; the selection menu stays closed meanwhile), check
 the original quote and the new passage in the Review panel, and click *Re-attach here*.
 *Re-attach* in the Claims area opens the claim's file first. The claim keeps
-its evidence and its id. A citation claim takes the cite keys of the new passage; if the text
+its evidence and its id. A claim that cites papers takes the cite keys of the new passage; if the text
 differs from the old quote, the status goes back to *unchecked* (the last verdict was about other
 words). Re-attaching claims needs the editor role.
 

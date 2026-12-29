@@ -9,12 +9,11 @@ import { isSourceEvidence, type Claim, type Evidence, type EvidenceCandidate, ty
 import { evidenceAddressOf, evidenceTitle } from "@/lib/sources/evidence";
 import CiteLabel from "@/components/common/CiteLabel.vue";
 import SourceEvidenceRow from "@/components/sources/SourceEvidenceRow.vue";
-import type { Item, Paper } from "@/types";
 import { EDITOR_CTX } from "@/components/editor/context";
 import { markerState } from "@/lib/annotations/review";
 import { rightsOf } from "@/lib/annotations/roles";
 import type { ReviewState } from "@/lib/annotations/types";
-import EvidencePicker from "./EvidencePicker.vue";
+import EvidenceDialog from "./EvidenceDialog.vue";
 import ReviewControls from "./ReviewControls.vue";
 import ReviewPill from "./ReviewPill.vue";
 import EvidenceRow from "./EvidenceRow.vue";
@@ -102,15 +101,6 @@ async function moveTo(fn: () => Promise<unknown>) {
 const assignTo = (groupId: string | null) => moveTo(() => groups.api().assign([props.claim.id], groupId));
 const createAndAssign = (name: string) =>
     moveTo(async () => groups.api().assign([props.claim.id], (await groups.api().create(name)).id));
-
-function picked(paper: Paper, item: Item) {
-    picking.value = false;
-    emit("addEvidence", paper.ref, item.key);
-}
-function attached(address: string) {
-    picking.value = false;
-    emit("addEvidence", address, "");
-}
 </script>
 
 <template>
@@ -125,7 +115,7 @@ function attached(address: string) {
                 <TooltipButton v-if="!card" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.jump')" @click="emit('reveal')"><LocateFixed /></TooltipButton>
                 <TooltipButton v-if="canReview" variant="ghost" size="icon-xs" :disabled="busy || manualCheck?.running" :tooltip="t('annotations.claims.checkNow')" data-claim-check @click="emit('check')"><Bot /></TooltipButton>
                 <TooltipButton v-if="canEdit" variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.claims.suggest')" @click="emit('suggest')"><Sparkles /></TooltipButton>
-                <TooltipButton v-if="canEdit && canPick" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.addManually')" @click="picking = !picking"><Plus /></TooltipButton>
+                <TooltipButton v-if="canEdit && canPick" variant="ghost" size="icon-xs" :tooltip="t('annotations.claims.addManually')" data-claim-add-evidence @click="picking = true"><Plus /></TooltipButton>
                 <AssignGroupPopover v-if="canGroup" v-model:open="assigning" :groups="groups.groups" :current="claim.group_id ?? null" @assign="assignTo" @create="createAndAssign">
                     <TooltipButton variant="ghost" size="icon-xs" :disabled="busy" :tooltip="t('annotations.groups.assign')" data-claim-assign-group><Layers /></TooltipButton>
                 </AssignGroupPopover>
@@ -169,7 +159,7 @@ function attached(address: string) {
             </ReferenceCardHost>
             <p v-else class="text-xs text-muted-foreground">{{ t("annotations.claims.noEvidence") }}</p>
             <CandidateList v-if="candidates" :candidates="candidates" :can-edit="canEdit" @open="(id, r, k) => emit('open', id, r, k)" @add="(r, k) => emit('addEvidence', r, k)" />
-            <EvidencePicker v-if="picking" @pick="picked" @attach="attached" @cancel="picking = false" />
+            <EvidenceDialog v-if="picking" v-model:open="picking" :quote="claim.anchor.quote" :cite-keys="claim.cite_keys" @add="(r, k) => emit('addEvidence', r, k)" />
             <Button v-if="!claim.evidence.length && canEdit && !candidates" variant="outline" size="xs" :disabled="busy" @click="emit('suggest')">
                 <Sparkles />{{ t("annotations.claims.suggest") }}
             </Button>

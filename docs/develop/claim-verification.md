@@ -918,8 +918,15 @@ over the static text (what the checker judges).
   the last change and at once before a selection is cited; lines or paragraphs `p:<n>`, counted as
   `sources/resolve/note.py` counts them, `lib/sources/address.ts`). Version texts are cached per
   source and version (`useSourceText.ts`; the content route's normalised lines, a note's raw bytes for
-  editing). **Attach flow**: `EvidencePicker` has pill tabs *Papers | Sources* (`SourcePicker`: list →
-  viewer in `pick` mode → *Attach selection* / *Attach whole source*, emits the address); the view's
+  editing). **Attach flow**: `EvidenceDialog` (a claim card's plus, key **A**; a dialog
+  over most of the window, as a side panel is too narrow to read a page or select lines in) has pill tabs
+  *Papers | Sources*, both drawn in `PickerPanes`: the list left, the chosen thing in full size right.
+  `PaperPicker`: papers (cited ones first, only analysed ones) → items, marked in the PDF, whose viewer has
+  the document key `evidence:<paper id>` so a PDF of the same paper behind the dialog stays put.
+  `SourcePicker`: viewer in `pick` mode → *Attach selection* / *Attach whole source*, emits the address.
+  Guard `evidenceIsAddedByHandInADialogWithThePaperOrSourceInFullSize.test.ts`. The new-claim form has no
+  *kind*: it shows what the claim cites, and the kind follows from the keys (`claimKindOf`; the API keeps
+  `kind`); the view's
   `SourceSelectionBar` (always shown, so selecting never shifts the text) offers the address to copy
   and *Link to claim…* (`LinkToClaimPopover`). Evidence is not dragged anywhere (writing-agents.md,
   "Citing an item"; guard `evidenceIsLinkedFromMenusAndNeverDragged.test.ts`).

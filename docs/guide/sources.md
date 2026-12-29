@@ -76,9 +76,9 @@ lines. From there:
 
 The chips at the right of the bar show the spans claims cite already; a chip selects its span.
 
-You can also start from the claim: **Add evidence** on a claim card, *Link claim…* on a passage in the
-editor (a new claim), or key **A** in the Claims area, has two tabs, *Papers* and *Sources*. Under *Sources* pick a source, select a span in its viewer (lines, rows,
-a cell, a JSON node or an image area) and choose **Attach selection** (or **Attach whole source**).
+You can also start from the claim: **Add evidence** on a claim card, or key **A** in the Claims area,
+opens a dialog with two tabs, *Papers* and *Sources*. Under *Sources* pick a source on the left, select a
+span in its viewer on the right (lines, rows, a cell, a JSON node or an image area) and choose **Attach selection** (or **Attach whole source**).
 
 ## Notes
 

@@ -186,7 +186,7 @@ export default {
         papers: "Papers",
         sources: "Sources",
         none: "No sources in this project yet.",
-        back: "Back to the sources",
+        choose: "Choose a source on the left to open it here.",
         hint: "Select what to cite: lines, paragraphs or sentences, rows or a cell of a table, a JSON node, an area of an image or an element of a page.",
         whole: "Attach whole source",
         attach: "Attach selection",

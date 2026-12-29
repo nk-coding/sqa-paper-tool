@@ -186,7 +186,7 @@ export default {
         papers: "Paper",
         sources: "Quellen",
         none: "Dieses Projekt hat noch keine Quellen.",
-        back: "Zurück zu den Quellen",
+        choose: "Wähle links eine Quelle, um sie hier zu öffnen.",
         hint: "Wähle, was zitiert wird: Zeilen, Absätze oder Sätze, Zeilen oder eine Zelle einer Tabelle, einen JSON-Knoten, einen Bildbereich oder ein Element einer Seite.",
         whole: "Ganze Quelle anhängen",
         attach: "Auswahl anhängen",
