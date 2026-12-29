@@ -10,7 +10,6 @@
 import { computed, nextTick, ref, watch, type Ref } from "vue";
 import type { EditorFile } from "@/lib/writing/types";
 import { ancestorDirs, buildTree, dirName, joinPath, treeIndex, type TreeNode } from "@/lib/writing/tree";
-import { loadPrefs, savePrefs } from "@/lib/writing/prefs";
 import type { EditorSession } from "../shell/session";
 import { useOpenFolders, type OpenFolders } from "./openFolders";
 import type { TreeActions } from "./treeActions";
@@ -154,7 +153,7 @@ export function useFileTree(session: EditorSession, actions: TreeActions, root: 
     const activePath = computed(() => session.files.value.find((f) => f.id === session.tabs.activeFileId.value)?.path ?? null);
 
     watchFocus(order, activePath, focus.focusPath);
-    watchActive(session.ctx.projectId, activePath, reveal, focus);
+    watchActive(activePath, reveal, focus);
 
     const context = treeContext({ session, byPath, nodes, folders, activePath, focus, naming, drag, deleting, movingBib, requestUpload });
     return { context, nodes, rows, order, byPath, deleting, movingBib, focus, naming, drag };
@@ -173,17 +172,12 @@ function watchFocus(order: Ref<string[]>, activePath: Ref<string | null>, focusP
 }
 
 /** The active file's row is revealed (its folders opened) and scrolled into view once per
- *  change of the active file, not after every reload of the list, and not again when the tree or the
- *  page is opened anew with the same file: folders closed since then stay closed. */
-function watchActive(projectId: string, activePath: Ref<string | null>, reveal: (path: string) => void, focus: ReturnType<typeof useTreeFocus>): void {
-    let first = true;
+ *  change of the active file and when the tree opens (a page reload), not after every reload of
+ *  the list. */
+function watchActive(activePath: Ref<string | null>, reveal: (path: string) => void, focus: ReturnType<typeof useTreeFocus>): void {
     watch(activePath, (path) => {
         if (path === null) return;
-        const again = first && loadPrefs(projectId).revealed === path;
-        first = false;
-        if (again) return;
         reveal(path);
-        savePrefs(projectId, { revealed: path });
         focus.focusPath.value = path;
         void nextTick(() => focus.rowEl(path)?.scrollIntoView({ block: "nearest" }));
     }, { immediate: true });

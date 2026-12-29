@@ -34,18 +34,14 @@ describe("the file tree's folders", () => {
         expect(openTree("main.tex", "p2").order()).toEqual(CLOSED);
     });
 
-    it("open for the file that becomes active, but not again on a reload once closed", async () => {
+    it("open for the file that becomes active, and again on a reload, so the open file is always in view", async () => {
         const first = openTree("main.tex");
         first.activeFileId.value = "sections/intro.tex";
         await nextTick();
         expect(first.order()).toContain("sections/intro.tex");
         first.press("sections");
         first.close();
-        const again = openTree("sections/intro.tex");
-        expect(again.order()).toEqual(CLOSED);
-        again.close();
-        // Another file was opened while the tree was away (a search result): that one is shown.
-        expect(openTree("figures/plot.tex").order()).toContain("figures/plot.tex");
+        expect(openTree("sections/intro.tex").order()).toEqual(["figures", "sections", "sections/old", "sections/intro.tex", "main.tex"]);
     });
 
     it("stay open under their new name when renamed or moved, with the folders inside", () => {

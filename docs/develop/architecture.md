@@ -136,8 +136,8 @@ that list; each row draws one guide per open folder it hangs in (`guideLeft`: on
 per level, the guide through the middle of the folder's chevron). State and behaviour live in
 `useFileTree.ts`/`treeKeys.ts` and reach the rows by injection (`fileTreeKey`). Folders start closed; the
 open ones are kept per project in localStorage with the editor's other view state (`openFolders.ts`,
-`lib/writing/prefs.ts`; at most 200 paths, shared with the phone's tree). A file that becomes active opens
-its folders once: a reload with the same file leaves alone what was closed since. The tree is one
+`lib/writing/prefs.ts`; at most 200 paths, shared with the phone's tree). The active file's
+folders open when it becomes active and whenever the tree opens (a reload), so its row is in view. The tree is one
 tab stop (roving `tabindex`); focus does not open files, Enter does. Naming (new entries and
 renames) happens in the row (`TreeNameInput`), checked like the server's `normalise`; only the
 delete confirmation is a dialog. Unlike mpa-corpus the tree is sorted by name, so a drop lands
