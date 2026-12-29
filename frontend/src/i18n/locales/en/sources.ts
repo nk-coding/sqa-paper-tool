@@ -175,7 +175,6 @@ export default {
     selection: {
         hint: "Select a span of the source to cite it",
         comparing: "Comparing two versions",
-        drag: "Drag into the manuscript or onto a claim card to link it",
         copy: "Copy address",
         clear: "Clear selection",
         link: "Link to claim…",

@@ -69,7 +69,6 @@ test("share-link guests read open sources read-only and see only the name of a c
         await line.click({ clickCount: 3 });
         await expect(view.locator("[data-source-address]")).toHaveText(new RegExp(`^src:${open.key}@[0-9a-f]{12}#L2$`));
         await expect(view.locator("[data-source-link-claim]")).toHaveCount(0);
-        await expect(view.locator("[data-source-address]")).not.toHaveAttribute("draggable", "true");
         await guest.keyboard.type("x = 1");
         await expect(view.locator(".view-line", { hasText: "x = 1" })).toHaveCount(0);
         await expect(view.locator("[data-source-confidential-switch]")).toHaveCount(0);

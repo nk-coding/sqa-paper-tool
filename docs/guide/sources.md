@@ -71,17 +71,13 @@ their own way, see [Data](#data) and [Images](#images)). The bar above the text 
 selection's **address**, for example `src:eval-py@3f2a9c1b04de#L10-L42`: the key, the version and the
 lines. From there:
 
-- **drag** the address into the manuscript: the sentence at the drop place becomes a claim with the
-  span as evidence (or the span joins the claim already there). Nothing is inserted into the text:
-  sources have no `\cite`.
-- **drag** it onto a claim's row in the Review panel: the span joins that claim's evidence;
-- **Link to claim…** picks one of the project's claims from a list;
+- **Link to claim…** picks one of the project's claims from a list: the span joins its evidence;
 - **copy** the address, for an agent or a sidecar.
 
 The chips at the right of the bar show the spans claims cite already; a chip selects its span.
 
-You can also start from the claim: **Add evidence** on a claim card, or key **A** in the Claims area, has two
-tabs, *Papers* and *Sources*. Under *Sources* pick a source, select a span in its viewer (lines, rows,
+You can also start from the claim: **Add evidence** on a claim card, *Link claim…* on a passage in the
+editor (a new claim), or key **A** in the Claims area, has two tabs, *Papers* and *Sources*. Under *Sources* pick a source, select a span in its viewer (lines, rows,
 a cell, a JSON node or an image area) and choose **Attach selection** (or **Attach whole source**).
 
 ## Notes

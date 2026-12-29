@@ -85,7 +85,7 @@ the checker disagrees). Nothing opens the panel by itself; opening an item does 
   out, or one added after the last build where no SyncTeX data places it) are pinned there too, as
   *Not in the PDF (n)*; opening one opens its file beside the PDF, and an open row offers *Show in
   source*.
-- **Evidence by drag and drop**: drag a paper item or a source span from the literature onto a
+- **Evidence by drag and drop**: drag a paper item from the literature onto a
   claim's row (hold it over the Review icon to open the panel) and it joins that claim's evidence.
 
 ## Comments

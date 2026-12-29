@@ -920,10 +920,9 @@ over the static text (what the checker judges).
   source and version (`useSourceText.ts`; the content route's normalised lines, a note's raw bytes for
   editing). **Attach flow**: `EvidencePicker` has pill tabs *Papers | Sources* (`SourcePicker`: list →
   viewer in `pick` mode → *Attach selection* / *Attach whole source*, emits the address); the view's
-  `SourceSelectionBar` (always shown, so selecting never shifts the text) offers the address as a drag
-  (`lib/evidenceDrag.ts` payload with `address`, no paper), copy and *Link to claim…*
-  (`LinkToClaimPopover`). A source dropped into a .tex file links the sentence at the drop place
-  (`evidenceCite.ts` `linkSourceDropped`; nothing inserted), on a claim card it joins the claim.
+  `SourceSelectionBar` (always shown, so selecting never shifts the text) offers the address to copy and *Link to claim…*
+  (`LinkToClaimPopover`). It is not draggable: the view replaces the manuscript, so a drag had to cross
+  a view switch (only paper items are dragged, `lib/evidenceDrag.ts`).
   `Evidence` is a union (`PaperEvidence | SourceEvidence`, `isSourceEvidence`); claim cards render
   `SourceEvidenceRow`, hovers *name · selector* (`lib/sources/evidence.ts`), and `EvidencePane` shows
   `SourceEvidenceView` (the viewer in `focus` mode at the evidence's version; for changed evidence the

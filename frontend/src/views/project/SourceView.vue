@@ -3,8 +3,7 @@
  * One project source in the main area (ADR 2 §11; `sources/:sourceKey?v=&sel=&diff=`): its kind's
  * viewer (components/sources/registry.ts) at the version `v` (default: the head), the selection `sel`
  * marked, or two versions compared (`diff`). Above the viewer the spans claims cite, and a selection's
- * address: drag it into the editor or onto a claim card, copy it, or *Link to claim…*. Editors write a
- * note on its head (saved debounced) and flip the confidential flag; guests read open sources, and of a
+ * address: copy it, or *Link to claim…*. Editors write a note on its head (saved debounced) and flip the confidential flag; guests read open sources, and of a
  * confidential one only what it is (ADR 10: its content stays inside).
  */
 import { BarItem } from "@/components/layout/bar";
@@ -38,7 +37,6 @@ const view = useSourceView(() => props.sourceKey);
 const { ctx, detail, shown, compare, selector, address } = view;
 const actions = useSourceActions();
 const canLink = computed(() => !ctx.guest && !!shell && rightsOf(shell.role.value).claim && ctx.manuscript.value);
-const canDrag = computed(() => canLink.value);
 const error = computed(() => view.error.value || actions.error.value);
 /** A share-link guest on a confidential source: its name and pills, never its content. */
 const withheld = computed(() => !!ctx.guest && !!detail.value?.confidential);
@@ -119,10 +117,7 @@ function saved(row: SourceBrief) {
             <SourceSelectionBar
                 :address="compare ? null : address"
                 :hint="compare ? t('sources.selection.comparing') : detail.kind === 'html' ? t('sources.html.hint') : t('sources.selection.hint')"
-                :kind="detail.kind"
-                :project-id="ctx.projectId.value"
                 :can-link="canLink"
-                :can-drag="canDrag"
                 @clear="view.setQuery({ sel: null })"
                 @linked="view.load()"
             >

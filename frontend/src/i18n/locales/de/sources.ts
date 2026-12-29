@@ -175,7 +175,6 @@ export default {
     selection: {
         hint: "Einen Abschnitt der Quelle auswählen, um ihn zu zitieren",
         comparing: "Zwei Versionen im Vergleich",
-        drag: "In das Manuskript oder auf eine Claim-Karte ziehen, um zu verknüpfen",
         copy: "Adresse kopieren",
         clear: "Auswahl aufheben",
         link: "Mit Claim verknüpfen …",
