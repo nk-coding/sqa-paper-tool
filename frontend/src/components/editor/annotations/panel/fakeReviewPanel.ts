@@ -12,7 +12,7 @@ import { useReviewPanel } from "./useReviewPanel";
 
 const anchor = (file_id: string | null, start: number, state = "ok") => ({ file_id, start, end: start + 4, state, path: null, quote: "q" });
 
-export function fakeReviewPanel(opts: { layout?: EditorLayout; active?: string | null; scope?: ReviewScope } = {}) {
+export function fakeReviewPanel(opts: { layout?: EditorLayout; active?: string | null; scope?: ReviewScope; claims?: string[]; focus?: { kind: string; id: string } } = {}) {
     reviewMargin.projectId = null;
     reviewScope.projectId = null;
     localStorage.clear();
@@ -26,9 +26,9 @@ export function fakeReviewPanel(opts: { layout?: EditorLayout; active?: string |
             { id: "t-intro", anchor: anchor("intro", 10), resolved_at: null, comments: [] },
             { id: "t-lost", anchor: anchor("main", 0, "orphaned"), resolved_at: null, comments: [] },
         ],
-        claims: [] as unknown[],
+        claims: (opts.claims ?? []).map((id) => ({ id, anchor: anchor("main", 30) })) as unknown[],
         suggestions: [{ id: "s-main", anchor: anchor("main", 5), status: "pending", replacement: "x" }],
-        focus: null as { kind: string; id: string; nonce: number } | null,
+        focus: (opts.focus ? { ...opts.focus, nonce: 1 } : null) as { kind: string; id: string; nonce: number } | null,
         draft: null,
         clearFocus: vi.fn(() => (store.focus = null)),
         focusItem: vi.fn((kind: string, id: string) => (store.focus = { kind, id, nonce: Date.now() })),

@@ -73,16 +73,23 @@ export function useReviewPanel(a: Annotations, session: EditorSession, list: Ref
     }
     const findEntry = (id: string) => [...sorted.value.rows, ...sorted.value.orphaned, ...sorted.value.notInPdf].find((e) => e.key === id);
 
-    /** An item got focus anywhere: listed (its kind shown, no group filter hiding it), open, in view.
-     *  Beside the editor, an item of another file (a PDF mark, the Claims area) opens its file there. */
+    const itemOf = (id: string) => [...store.threads, ...store.claims, ...store.suggestions].find((x) => x.id === id);
+    /** List the focused item (its kind shown, no group filter hiding it, its file's group open), in view. */
+    function bringIn(f: { kind: MarginEntry["kind"]; id: string }) {
+        reviewMargin.reveal(f.kind);
+        if (reviewMargin.group && !findEntry(f.id)) reviewMargin.group = null;
+        folded.delete(itemOf(f.id)?.anchor.file_id ?? null);
+        if (mode.value === "list") scrollTo(`[data-review-item="${CSS.escape(f.id)}"]`, "nearest");
+    }
+    // Focused before the panel opened: a link to the item (`?claim=`), the Claims area's "open in the editor".
+    if (store.focus) bringIn(store.focus);
+    /** An item got focus anywhere: listed, open, in view. Beside the editor, an item of another file
+     *  (a PDF mark, the Claims area) opens its file there. */
     watch(() => store.focus, (f) => {
         if (!f) return;
-        reviewMargin.reveal(f.kind);
-        const item = [...store.threads, ...store.claims, ...store.suggestions].find((x) => x.id === f.id);
-        if (reviewMargin.group && !findEntry(f.id)) reviewMargin.group = null;
-        folded.delete(item?.anchor.file_id ?? null);
-        if (mode.value !== "list") return void (item && openElsewhere(f.kind, item));
-        scrollTo(`[data-review-item="${CSS.escape(f.id)}"]`, "nearest");
+        bringIn(f);
+        const item = itemOf(f.id);
+        if (mode.value !== "list" && item) openElsewhere(f.kind, item);
     });
     function openElsewhere(kind: MarginEntry["kind"], item: MarginEntry["item"]) {
         if (mode.value !== "editor" || !reviewMargin.open || !item.anchor.file_id) return;
