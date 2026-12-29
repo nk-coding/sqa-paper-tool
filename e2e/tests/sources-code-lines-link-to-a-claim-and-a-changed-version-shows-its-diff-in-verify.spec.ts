@@ -73,7 +73,7 @@ test("lines of an uploaded code file link to a claim, Verify shows them, and a c
 
     // Verify: the source evidence opens in the code viewer, scrolled to and marking the cited lines.
     await railItem(page, "verify").click();
-    await expect(page.locator("[data-verify-view]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-verify-view='']")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimId, SLOW);
     const row = page.locator(`[data-verify-evidence-row^="src:${key}@"]`);
     await expect(row).toContainText("eval.py");

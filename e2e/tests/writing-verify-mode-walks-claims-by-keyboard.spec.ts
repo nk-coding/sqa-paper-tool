@@ -40,7 +40,7 @@ test("Verify mode: V verifies, R rejects with a note, S skips; progress and inli
     const { id } = await apiProject(api, uniq("Verify"), { "main.tex": MAIN });
     // Load the project shell while the paper is analysed (a cold dev server takes a while).
     await page.goto(`/p/${id}/claims`);
-    await expect(page.locator("[data-verify-view]")).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator("[data-verify-view='']")).toBeVisible({ timeout: 120_000 });
     const paper = await readySamplePaper(api, id);
     const [a, b, c] = await linkClaims(api, id, paper.id);
 
