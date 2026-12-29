@@ -4,7 +4,7 @@ The document is parsed with ``lxml.html`` (BSD; libxml2's HTML parser, no networ
 and reduced to its **static text**: what the page says before any of its scripts run. ``script``,
 ``style``, ``template``, ``noscript``, ``head``, ``iframe``, ``object`` and ``embed`` are dropped;
 blocks become line breaks, table cells are joined with `` | ``, other whitespace collapses. That text
-is the truth the checker judges and the viewer's *Elements* list shows (ADR 2 §3, §6, §9).
+is the truth the checker judges (ADR 2 §3, §6, §9).
 
 **Citable elements** (selector ``el:<key>``):
 
@@ -316,7 +316,7 @@ def _generated_map(old_sha: str, new_sha: str) -> dict[str, str]:
 
 
 def element_entry(ex: Extract, el: Element, *, with_text: bool = True, max_chars: int = 1000) -> dict:
-    """One row of an *Elements* list: key, selector, tag, generated, chars and (capped) static text."""
+    """One citable element: key, selector, tag, generated, chars and (capped) static text."""
     text = ex.element_text(el)
     out = {"key": el.key, "selector": f"el:{el.key}", "tag": el.tag, "generated": el.generated,
            "chars": len(text)}

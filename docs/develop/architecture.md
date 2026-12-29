@@ -200,8 +200,7 @@ container queries instead. Guards: `aBarMakesRoomLowestPriorityFirstCompactBefor
 no item outside its bar or overlapping another).
 
 **Find in page** (`components/common/find/`). Monaco and the PDF reader search themselves; every
-other viewer with text wraps its content in `Findable`: the web link's text layer, an HTML
-artefact's Elements list, a report, the paper reader's structure panel. Ctrl/Cmd+F opens the shared
+other viewer with text wraps its content in `Findable`: the web link's text layer, a report, the paper reader's structure panel. Ctrl/Cmd+F opens the shared
 `FindBar` (the PDF reader's `PdfSearchBar` is the same bar plus its no-text-layer note) only while the
 scope has the keyboard (`useKeyboardOwner`, shared with the PDF reader: focus inside, or the last click
 inside and focus on the page; the scope is `tabindex="-1"` so a click on its text focuses it), so

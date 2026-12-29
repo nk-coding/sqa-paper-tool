@@ -190,7 +190,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
       claims with their states; *Document* / *This file*; gutter marks for verified / rejected /
       changed claims.
 - [ ] **Compile**: PDF with figures and bibliography, Problems panel (undefined citation warning),
-      raw log, word count; *Compile target* lists `drafts/internal-report.tex`; SyncTeX both ways.
+      raw log, word count; *Compile target* lists `drafts/internal-report.tex`; open that file and
+      press *Compile* to build it, then a file of `sections/` to get `main.tex` back; SyncTeX both ways.
 - [ ] **Claims**: filters *To verify*, *Changed*, *Rejected*, *Verified*, *Unsupported*,
       *Citations without claim* (one click → claim + suggestions); checker-status and file filters;
       keys V / R / S / E / A / D; *Source | PDF* switch; a selected paper's *Overview* leads back to the
@@ -238,9 +239,8 @@ Sign in as `admin` / `admin`, open the demo project, and check:
         cited pointers, the changed one marked. `run_pilot.sh` at `v1` shows the lost warm-up lines;
         `coverage_eval.py` v2 the header that moved the cited lines.
   - [ ] `coverage.csv` (row key `project` + `tool`), `flaky-run.log`, the note *Pilot run decisions*
-        (editable, saves a new version), *RQ1 results explorer* and `coverage.png`: CSV, JSON, HTML and
-        images still open in the read-only text viewer (their own viewers, the sandboxed HTML frame and
-        the image viewer are phase 3), so the HTML shows its static text and the image nothing.
+        (editable, saves a new version) and `coverage.png` open in their own viewers. *RQ1 results
+        explorer* marks the row `el:row-flask` that a claim cites; click another row to select it.
   - [ ] **Claims**, *All*, paragraph *Pilot artefacts* (`sections/evaluation.tex`): the evidence
         pane shows each source span in its viewer. *Across the four subjects…* (*Changed since
         review*): *A newer version changed the cited span*, the diff v1 → v2 with *Now* beside it.

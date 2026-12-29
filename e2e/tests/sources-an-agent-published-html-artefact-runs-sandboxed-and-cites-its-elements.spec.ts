@@ -14,11 +14,16 @@ const PAGE = `<!DOCTYPE html>
 <h1 id="title">RQ1 explorer</h1>
 <p id="summary">Precision is 0.87 on the test split.</p>
 <p>Recall stays at 0.79.</p>
+<p>Precision is 0.87 on the test split.</p>
+<div style="height: 1500px"></div>
+<table><tbody><tr><td>flask</td><td>81.0</td></tr></tbody></table>
 <div id="live"></div>
 <p id="probe">static probe text</p>
 <a id="away" href="${ELSEWHERE}/landing">Leave in the frame</a>
 <a id="top" href="${ELSEWHERE}/top" target="_top">Leave the app</a>
 <script>
+  // A paragraph the script adds first: counting paragraphs on the page would now be off by one.
+  document.getElementById("summary").before(Object.assign(document.createElement("p"), { textContent: "Added by a script." }));
   document.getElementById("live").textContent = "Script ran: " + (6 * 7);
   const probe = document.getElementById("probe");
   const notes = [];
@@ -45,7 +50,7 @@ async function publishAsAgent(api: APIRequestContext, playwright: { request: { n
     }
 }
 
-test("an agent's HTML artefact runs sandboxed without a way out, and its elements are cited from the list", async ({ api, authedPage: page, playwright }) => {
+test("an agent's HTML artefact runs sandboxed without a way out, and its elements are cited and marked on the page", async ({ api, authedPage: page, playwright }) => {
     const { id } = await apiProject(api, uniq("Sources artefact"), { "main.tex": MAIN });
     const claimId = await apiClaimOn(api, id, "main.tex", SENTENCE);
     const key = await publishAsAgent(api, playwright, id);
@@ -81,14 +86,26 @@ test("an agent's HTML artefact runs sandboxed without a way out, and its element
     await viewer.locator("[data-artefact-reload]").click();
     await expect(frame.locator("#live")).toHaveText("Script ran: 42");
 
-    // The Elements list: ids as keys, generated keys marked, script-only text said so.
-    const list = viewer.locator("[data-artefact-elements]");
-    await expect(list.locator("[data-artefact-element='summary'] [data-artefact-text]")).toHaveText("Precision is 0.87 on the test split.");
-    await expect(list.locator("[data-artefact-element='live'] [data-artefact-script-only]")).toBeVisible();
-    await expect(list.locator("[data-artefact-element^='p.'] [data-artefact-generated]").first()).toBeVisible();
-    await list.locator("[data-artefact-element='summary'] [data-row-main]").click();
+    // No list beside the page: clicking a passage cites it, and the page marks it.
+    const marks = frame.locator("[data-sqa-marks]");
+    const selected = (key: string) => expect(sourceAddress(page)).toHaveText(new RegExp(`#el:${key.replace(".", "\\.")}$`));
+    await expect(viewer.locator("[data-artefact-elements]")).toHaveCount(0);
+    await frame.getByText("Recall stays at 0.79.").hover();
+    await expect(marks).toHaveAttribute("data-sqa-marks", "hover:p.1");
+    await frame.getByText("Recall stays at 0.79.").click();
+    await selected("p.1");
+    await expect(marks).toHaveAttribute("data-sqa-marks", "chosen:p.1");
+    // What only a script wrote is no evidence; a table row is cited from any of its cells.
+    await frame.getByText("Added by a script.").click();
+    await selected("p.1");
+    await frame.getByText("81.0").click();
+    await selected("tr.1");
+    await frame.locator("#live").click();
+    await selected("live");
+    await expect(viewer.locator("[data-artefact-note]")).toContainText("No static text");
+    await frame.locator("#summary").click();
     await expect(sourceAddress(page)).toHaveText(new RegExp(`^src:${key}@[0-9a-f]{12}#el:summary$`));
-    await expect(list.locator("[data-artefact-element='summary']")).toHaveAttribute("aria-current", "true");
+    await expect(marks).toHaveAttribute("data-sqa-marks", "chosen:summary");
 
     // Link to claim… attaches the element; Verify shows the artefact with that element marked.
     await page.locator("[data-source-link-claim]").click();
@@ -101,12 +118,17 @@ test("an agent's HTML artefact runs sandboxed without a way out, and its element
     await page.goto(`/p/${id}/claims`);
     await expect(page.locator("[data-verify-current]")).toHaveAttribute("data-verify-id", claimId, { timeout: 30_000 });
     const pane = page.locator("[data-verify-source]");
-    const cited = pane.locator("[data-artefact-element='summary']");
-    await expect(cited).toHaveAttribute("aria-current", "true", { timeout: 30_000 });
-    await expect(pane.locator("[data-artefact-element][aria-current]")).toHaveCount(1);
+    const paneFrame = page.frameLocator("[data-verify-source] [data-artefact-frame]");
+    const paneMarks = paneFrame.locator("[data-sqa-marks]");
+    await expect(paneMarks).toHaveAttribute("data-sqa-marks", "chosen:summary", { timeout: 30_000 });
     await expect(pane.locator("[data-artefact-frame]")).toHaveAttribute("sandbox", "allow-scripts");
-    // Focus mode is read-only: choosing another element changes nothing.
-    await pane.locator("[data-artefact-element='title'] [data-row-main]").click();
-    await expect(cited).toHaveAttribute("aria-current", "true");
-    await expect(pane.locator("[data-artefact-element='title']")).not.toHaveAttribute("aria-current", "true");
+    // Focus mode is read-only: clicking another element changes nothing.
+    await paneFrame.locator("#title").click();
+    await expect(paneMarks).toHaveAttribute("data-sqa-marks", "chosen:summary");
+
+    // The source view marks what claims cite also without a selection, and scrolls to a chosen element.
+    await page.goto(viewUrl);
+    await expect(marks).toHaveAttribute("data-sqa-marks", "cited:summary", { timeout: 30_000 });
+    await page.goto(`${viewUrl}?sel=el:tr.1`);
+    await expect(frame.getByText("81.0")).toBeInViewport({ timeout: 30_000 });
 });

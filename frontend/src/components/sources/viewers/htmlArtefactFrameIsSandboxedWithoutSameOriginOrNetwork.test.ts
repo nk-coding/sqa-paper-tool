@@ -3,20 +3,21 @@ import { defineComponent, h, nextTick } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ARTEFACT_CSP_META, ARTEFACT_FRAME_CSP, ARTEFACT_SRCDOC_PREFIX, artefactFrameIsSafe, type ArtefactDocument } from "@/lib/sources/artefact";
+import { ARTEFACT_CSP_META, ARTEFACT_FRAME_CSP, ARTEFACT_SRCDOC_PREFIX, artefactFrameIsSafe, artefactPage, type ArtefactDocument } from "@/lib/sources/artefact";
 import type { SourcesApi } from "@/lib/sources/api";
 import type { SourceBrief } from "@/lib/sources/types";
 import adr from "../../../../../docs/develop/decisions/0002-validation-sources-and-groups.md?raw";
 import backendArtefacts from "../../../../../backend/src/sqa_papers/sources/artefacts.py?raw";
 import HtmlArtefactViewer from "./HtmlArtefactViewer.vue";
 import viewerSource from "./HtmlArtefactViewer.vue?raw";
+import marksScript from "./artefactMarks.js?raw";
 
 /**
  * An HTML artefact is a page an agent wrote: its scripts must run (charts), but never as the app.
  * docs/develop/claim-verification.md "The sandboxed viewer" lists the rules this guard checks: one way
  * in (`srcdoc` in a frame whose `sandbox` is the static `allow-scripts` and nothing else), the
- * no-network policy checked before rendering, no channel back from the frame, the Elements list as the
- * only way to choose an element, and the blocked-references notice.
+ * no-network policy checked before rendering, one channel back (the port our own script hands over before
+ * the page's scripts run) that can only name an element of the document, and the blocked-references notice.
  */
 const viewerFiles = import.meta.glob<string>(["/src/components/sources/**/*.{vue,ts}", "/src/lib/sources/**/*.ts", "!**/*.test.ts"], {
     query: "?raw", import: "default", eager: true,
@@ -83,7 +84,8 @@ describe("the HTML artefact frame", () => {
         expect(frame).not.toMatch(/\sv-bind[=\s>]/);
         expect(frame).toMatch(/\sreferrerpolicy="no-referrer"/);
         expect(frame).toMatch(/\sallow=""/);
-        expect(frame).toMatch(/\s:srcdoc="doc\.srcdoc"/);
+        expect(frame).toMatch(/\s:srcdoc="page"/);
+        expect(viewerSource).toContain("doc.value && safe.value ? artefactPage(doc.value, marksScript) : \"\"");
         expect(frame).not.toMatch(/\s(?::|v-bind:)?src=/);
     });
 
@@ -103,10 +105,21 @@ describe("the HTML artefact frame", () => {
         expect(viewerSource).not.toMatch(/rawUrl|\.raw\(/);
     });
 
-    it("listens to nothing the frame sends", () => {
+    it("hears the frame in one place only, and never reaches into it", () => {
         for (const [file, src] of Object.entries(viewerFiles)) {
-            expect(src, file).not.toMatch(/["']message["']|onmessage|postMessage|contentWindow|contentDocument/);
+            expect(src, file).not.toMatch(/contentDocument/);
+            if (!file.endsWith("/useArtefactMarks.ts")) expect(src, file).not.toMatch(/["']message["']|onmessage|postMessage|contentWindow/);
         }
+    });
+
+    it("runs our marks script right behind the policy, before anything of the page, which stays unchanged", () => {
+        const doc = documentOf();
+        const page = artefactPage(doc, marksScript);
+        expect(page.startsWith(`${ARTEFACT_SRCDOC_PREFIX}<script>`)).toBe(true);
+        expect(page.endsWith(`</script>${doc.srcdoc.slice(ARTEFACT_SRCDOC_PREFIX.length)}`)).toBe(true);
+        expect(marksScript).not.toMatch(/<\/?script|<!--/i); // would end or change our script element
+        expect(marksScript.match(/parent\.postMessage\(/g)).toHaveLength(1);
+        expect(marksScript).toContain("!event.isTrusted");
     });
 });
 
@@ -150,8 +163,7 @@ describe("the no-network policy", () => {
 });
 
 describe("the HTML artefact viewer", () => {
-    it("renders the checked srcdoc sandboxed and adds no message listener", async () => {
-        const listen = vi.spyOn(window, "addEventListener");
+    it("renders the checked srcdoc sandboxed", async () => {
         const doc = documentOf();
         const { api } = await show(doc);
         expect(api.document).toHaveBeenCalledWith("rq1-explorer", "3f2a9c1b04de");
@@ -161,8 +173,7 @@ describe("the HTML artefact viewer", () => {
         expect(frame.attributes("referrerpolicy")).toBe("no-referrer");
         expect(frame.attributes("allow")).toBe("");
         expect(frame.attributes("src")).toBeUndefined();
-        expect((frame.element as HTMLIFrameElement).srcdoc).toBe(doc.srcdoc);
-        expect(listen.mock.calls.map(([type]) => type)).not.toContain("message");
+        expect((frame.element as HTMLIFrameElement).srcdoc).toBe(artefactPage(doc, marksScript));
     });
 
     it("shows an error and no frame when the policy is not the expected one", async () => {
@@ -173,23 +184,72 @@ describe("the HTML artefact viewer", () => {
         expect(wrapper!.find("iframe").exists()).toBe(false);
     });
 
-    it("lists the elements with their static text, and choosing one selects el:<key>", async () => {
-        const { viewer } = await show(documentOf());
-        const rows = wrapper!.findAll("[data-artefact-element]");
-        expect(rows.map((r) => r.attributes("data-artefact-element"))).toEqual(["intro", "chart", "h2.1"]);
-        expect(rows[0].find("[data-artefact-text]").text()).toBe("Precision is 0.87.");
-        expect(rows[1].find("[data-artefact-script-only]").exists()).toBe(true);
-        expect(rows[2].find("[data-artefact-generated]").exists()).toBe(true);
-        await rows[0].find("[data-row-main]").trigger("click");
-        expect(viewer.emitted("select")).toEqual([["el:intro"]]);
+    /** Play the frame's part: hand the app a port, as our script in the frame does first. */
+    function hello(source: unknown = frameWindow()) {
+        const { port1, port2 } = new MessageChannel();
+        const got: unknown[] = [];
+        port1.onmessage = (e) => got.push(e.data);
+        window.dispatchEvent(helloEvent(source, port2));
+        return { port: port1, got };
+    }
+    const frameWindow = () => (wrapper!.find("iframe").element as HTMLIFrameElement).contentWindow;
+    function helloEvent(source: unknown, port: MessagePort): Event {
+        const e = new Event("message");
+        Object.defineProperties(e, { source: { value: source }, ports: { value: [port] }, data: { value: "sqa-artefact-marks" } });
+        return e;
+    }
+
+    it("has no list of elements beside the page: the page takes the whole width", async () => {
+        await show(documentOf());
+        expect(wrapper!.find("[data-artefact-elements]").exists()).toBe(false);
+        expect(wrapper!.text()).not.toContain("Precision is 0.87.");
     });
 
-    it("marks the cited element in focus mode and does not select from there", async () => {
-        const { viewer } = await show(documentOf(), "focus", "el:chart");
-        const chosen = wrapper!.find("[data-artefact-element='chart']");
-        expect(chosen.attributes("aria-current")).toBe("true");
-        await chosen.find("[data-row-main]").trigger("click");
+    it("tells the frame what to mark, and a clicked element selects el:<key>", async () => {
+        const { viewer } = await show(documentOf(), "view", "el:h2.1");
+        const { port, got } = hello();
+        await vi.waitFor(() => expect(got).toHaveLength(1));
+        expect(got[0]).toMatchObject({ chosen: "h2.1", cited: [], pick: true });
+        expect((got[0] as { elements: unknown[] }).elements).toHaveLength(3);
+        port.postMessage({ pick: "intro" });
+        await vi.waitFor(() => expect(viewer.emitted("select")).toEqual([["el:intro"]]));
+        port.close();
+    });
+
+    it("acts on nothing but an element of the document, from the first port of its own frame", async () => {
+        const { viewer } = await show(documentOf());
+        const other = hello(window);
+        const first = hello();
+        const second = hello();
+        for (const { port } of [other, second]) port.postMessage({ pick: "intro" });
+        for (const bad of [{ pick: "nowhere" }, { pick: 3 }, "intro", null, { select: "el:intro" }]) first.port.postMessage(bad);
+        first.port.postMessage({ pick: "chart" });
+        await vi.waitFor(() => expect(viewer.emitted("select")).toEqual([["el:chart"]]));
+        await new Promise((r) => setTimeout(r, 20));
+        expect(viewer.emitted("select")).toEqual([["el:chart"]]);
+        for (const { port } of [other, first, second]) port.close();
+    });
+
+    it("only marks in focus mode: a click there selects nothing", async () => {
+        const { viewer } = await show(documentOf(), "focus", "el:intro");
+        const { port, got } = hello();
+        await vi.waitFor(() => expect(got[0]).toMatchObject({ chosen: "intro", pick: false }));
+        port.postMessage({ pick: "h2.1" });
+        await new Promise((r) => setTimeout(r, 20));
         expect(viewer.emitted("select")).toBeUndefined();
+        port.close();
+    });
+
+    it("says so when the checker has no text to judge, or the cited element is not visible on the page", async () => {
+        await show(documentOf(), "focus", "el:chart");
+        expect(wrapper!.find("[data-artefact-note]").text()).toBe("sources.html.scriptOnly");
+        wrapper!.unmount();
+        await show(documentOf(), "focus", "el:intro");
+        expect(wrapper!.find("[data-artefact-note]").exists()).toBe(false);
+        const { port } = hello();
+        port.postMessage({ chosen: "intro", shown: false });
+        await vi.waitFor(() => expect(wrapper!.find("[data-artefact-note]").text()).toBe("sources.html.notVisible"));
+        port.close();
     });
 
     it("says how many external references are blocked, and only when there are some", async () => {

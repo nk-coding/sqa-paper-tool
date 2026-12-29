@@ -118,7 +118,7 @@ function saved(row: SourceBrief) {
         <div v-else class="sheet flex min-h-0 flex-1 flex-col overflow-hidden">
             <SourceSelectionBar
                 :address="compare ? null : address"
-                :hint="compare ? t('sources.selection.comparing') : t('sources.selection.hint')"
+                :hint="compare ? t('sources.selection.comparing') : detail.kind === 'html' ? t('sources.html.hint') : t('sources.selection.hint')"
                 :kind="detail.kind"
                 :project-id="ctx.projectId.value"
                 :can-link="canLink"

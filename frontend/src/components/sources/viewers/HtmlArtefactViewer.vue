@@ -3,20 +3,22 @@
  * An HTML artefact (ADR 2 §9; rules in docs/develop/claim-verification.md "The sandboxed viewer"): the
  * page runs in `<iframe sandbox="allow-scripts">` from `srcdoc` only, an opaque origin with the server's
  * no-network policy in front of it, rendered only after that policy is checked against the ADR's
- * literal. Nothing comes back from the frame (no `message` listener): what can be cited is the
- * *Elements* list beside it, the static text the checker judges; choosing one selects `el:<key>`.
+ * literal. What is cited is marked on the page itself, and clicking a passage selects `el:<key>`: a
+ * script of ours in the frame (artefactMarks.js, useArtefactMarks.ts) draws the marks and names the
+ * clicked element. The evidence is always the server's static text of that element, never the page's.
  * Guard: htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts.
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RotateCcw, ShieldAlert, ShieldCheck } from "@lucide/vue";
-import Findable from "@/components/common/find/Findable.vue";
 import { Button, TooltipButton } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/api";
-import { artefactFrameIsSafe, elementOf, elementSelector, type ArtefactDocument } from "@/lib/sources/artefact";
+import { artefactFrameIsSafe, artefactPage, elementOf, elementSelector, type ArtefactDocument } from "@/lib/sources/artefact";
+import type { SourceDetail } from "@/lib/sources/types";
 import type { SourceViewerProps } from "../registry";
-import ArtefactElementList from "./ArtefactElementList.vue";
+import marksScript from "./artefactMarks.js?raw";
+import { useArtefactMarks } from "./useArtefactMarks";
 
 const props = defineProps<SourceViewerProps>();
 const emit = defineEmits<{ select: [selector: string] }>();
@@ -27,7 +29,28 @@ const showRefs = ref(false);
 /** Bumped by *Reload*: a page that tried to navigate away is left blank (the navigation is refused). */
 const reloads = ref(0);
 const safe = computed(() => artefactFrameIsSafe(doc.value));
+const page = computed(() => (doc.value && safe.value ? artefactPage(doc.value, marksScript) : ""));
 const chosen = computed(() => elementOf(props.selector));
+/** The elements of this version that claims cite (the source view knows them; Verify shows one evidence alone). */
+const cited = computed(() => {
+    const evidence = props.mode === "view" ? ((props.source as Partial<SourceDetail>).evidence ?? []) : [];
+    const keys = evidence.filter((e) => e.state === "current" && e.version === props.version).map((e) => elementOf(e.selector));
+    return [...new Set(keys.filter((k): k is string => !!k))];
+});
+const frame = ref<HTMLIFrameElement | null>(null);
+const { hidden } = useArtefactMarks({
+    frame,
+    elements: () => doc.value?.elements ?? [],
+    marks: () => ({ chosen: chosen.value, cited: cited.value, pick: props.mode !== "focus" }),
+    onPick: (key) => props.mode !== "focus" && emit("select", elementSelector(key)),
+});
+/** What the page cannot show about the chosen element: that it is not visible, or has nothing to judge. */
+const note = computed(() => {
+    const element = doc.value?.elements.find((e) => e.key === chosen.value);
+    if (!element) return null;
+    if (!element.chars) return t("sources.html.scriptOnly");
+    return hidden.value === element.key ? t("sources.html.notVisible", { text: element.text ?? "" }) : null;
+});
 
 watch(() => [props.source.key, props.version] as const, async ([key, version], _old, onCleanup) => {
     let stale = false;
@@ -42,10 +65,6 @@ watch(() => [props.source.key, props.version] as const, async ([key, version], _
         if (!stale) error.value = errorText(err);
     }
 }, { immediate: true });
-
-function choose(key: string) {
-    if (props.mode !== "focus") emit("select", elementSelector(key));
-}
 </script>
 
 <template>
@@ -83,36 +102,24 @@ function choose(key: string) {
                     {{ t("sources.html.moreRefs", { n: doc.external_ref_count - doc.external_refs.length }) }}
                 </li>
             </ul>
-            <div class="flex min-h-0 flex-1" :class="mode === 'pick' ? 'flex-col' : 'flex-row'">
-                <!-- A page draws on a browser's white canvas: light, whatever the app's theme. -->
-                <div class="relative min-h-0 min-w-0 flex-1 bg-white [color-scheme:light]" :class="mode === 'pick' && 'max-h-[45%]'">
-                    <iframe
-                        v-if="safe"
-                        :key="`${doc.version}:${reloads}`"
-                        sandbox="allow-scripts"
-                        referrerpolicy="no-referrer"
-                        allow=""
-                        :srcdoc="doc.srcdoc"
-                        :title="t('sources.html.frameTitle', { name: source.name })"
-                        class="block size-full border-0"
-                        data-artefact-frame
-                    />
-                    <div v-else class="flex size-full items-center justify-center gap-2 p-6 text-xs text-destructive" role="alert" data-artefact-unsafe>
-                        <ShieldAlert class="size-4 shrink-0" aria-hidden="true" />{{ t("sources.html.unsafe") }}
-                    </div>
+            <p v-if="note" class="shrink-0 px-3 pb-1 text-[11px] text-accent-amber" role="status" data-artefact-note>{{ note }}</p>
+            <!-- A page draws on a browser's white canvas: light, whatever the app's theme. -->
+            <div class="relative min-h-0 min-w-0 flex-1 bg-white [color-scheme:light]">
+                <iframe
+                    v-if="safe"
+                    ref="frame"
+                    :key="`${doc.version}:${reloads}`"
+                    sandbox="allow-scripts"
+                    referrerpolicy="no-referrer"
+                    allow=""
+                    :srcdoc="page"
+                    :title="t('sources.html.frameTitle', { name: source.name })"
+                    class="block size-full border-0"
+                    data-artefact-frame
+                />
+                <div v-else class="flex size-full items-center justify-center gap-2 p-6 text-xs text-destructive" role="alert" data-artefact-unsafe>
+                    <ShieldAlert class="size-4 shrink-0" aria-hidden="true" />{{ t("sources.html.unsafe") }}
                 </div>
-                <!-- The frame's page cannot be searched from here (nothing comes back from it); Ctrl/Cmd+F
-                     inside the frame is the browser's. The Elements list, its static text, can. -->
-                <Findable class="min-h-0 shrink-0" :class="mode === 'pick' ? 'flex-1 border-t border-border/60' : 'w-80 max-w-[45%] border-l border-border/60'">
-                    <ArtefactElementList
-                        class="min-h-0 flex-1"
-                        :elements="doc.elements"
-                        :truncated="doc.elements_truncated"
-                        :chosen="chosen"
-                        :read-only="mode === 'focus'"
-                        @choose="choose"
-                    />
-                </Findable>
             </div>
         </template>
     </div>

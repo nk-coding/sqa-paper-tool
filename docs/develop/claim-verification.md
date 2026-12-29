@@ -727,7 +727,7 @@ file name). Kind `html`, origin `artefact` or `upload`; resolver `sources/resolv
   publishes or uploads (`external_refs` ≤ 50, `external_ref_count`, `blocked` = "blocked at view
   time") and in the viewer's payload. Only the count goes into the version's `meta`, so a confidential
   page's URLs do not reach tokens through `get_source`.
-- **Static text** (what the checker judges and the viewer lists): `script`, `style`, `template`,
+- **Static text** (what the checker judges): `script`, `style`, `template`,
   `noscript`, `head`, `iframe`, `object` and `embed` are dropped; blocks (`p`, `div`, `li`, `tr`,
   headings, …) start a new line, table cells are joined with ` | `, `pre` keeps its line breaks, other
   whitespace collapses. Version `meta`: `title`, `chars`, `elements`, `ids`, `scripts`,
@@ -780,13 +780,14 @@ file name). Kind `html`, origin `artefact` or `upload`; resolver `sources/resolv
 
 #### The sandboxed viewer
 
-What the html viewer (`components/sources/viewers/HtmlArtefactViewer.vue`, `ArtefactElementList.vue`,
-`lib/sources/artefact.ts`) does, from ADR 2 §9; the guard
+What the html viewer (`components/sources/viewers/HtmlArtefactViewer.vue`, `useArtefactMarks.ts`,
+`artefactMarks.js`, `lib/sources/artefact.ts`) does, from ADR 2 §9; the guard
 `htmlArtefactFrameIsSandboxedWithoutSameOriginOrNetwork.test.ts` checks every point (it also compares
 the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/artefacts.py`):
 
 1. **One way in.** Load `GET …/sources/{source}/document?version=` and render
-   `<iframe sandbox="allow-scripts" :srcdoc="doc.srcdoc" referrerpolicy="no-referrer" allow="">`.
+   `<iframe sandbox="allow-scripts" :srcdoc="page" referrerpolicy="no-referrer" allow="">`, `page` being the
+   checked `doc.srcdoc` with our marks script (point 3) right behind the policy (`artefactPage`).
    `sandbox` is a static attribute in the template, exactly `allow-scripts` and nothing else: never
    `allow-same-origin` (scripts plus same origin escape the sandbox), `allow-top-navigation*`,
    `allow-popups*`, `allow-forms`, `allow-modals`, `allow-downloads`, `allow-pointer-lock`,
@@ -798,12 +799,25 @@ the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/
    starts with exactly `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="<constant>">`
    (`ARTEFACT_SRCDOC_PREFIX`; a plain string prefix comparison, no pattern over the page's text);
    otherwise show an error and no frame.
-3. **No channel back.** No `message` listener for the frame; the element choice comes from the
-   *Elements* list (`doc.elements`), never from anything the frame sends. Selecting an element gives
-   the selector `el:<key>` and the address `src:<source key>@<version>#el:<key>` (pick mode: *Attach*).
-4. **Elements list** (rows, not cards): key, tag, a `generated` pill for generated keys, the static
-   text (what the checker judges); an element with `chars == 0` says that its text comes from scripts
-   and cannot be judged. `elements_truncated` shows that the page has more than 10 000.
+3. **One channel back, which only names an element.** `artefactMarks.js` (plain text to the app, `?raw`)
+   is the first script of the page: it creates a `MessageChannel` and posts one port to the app before any
+   script of the page runs, and keeps the other port in its closure. The app (`useArtefactMarks.ts`, the only
+   place that listens) takes the first port that comes from this frame's window and ignores every later
+   `message`. Over the port the app sends the elements, the chosen and the cited keys and whether picking is
+   on; the frame answers `{pick: key}` for a real (`isTrusted`) click and `{chosen, shown}`. `artefactReply`
+   drops everything that does not name an element of `doc.elements`. So the worst a hostile page can do is
+   make a click hit another of its own elements: the selection (`el:<key>`, address
+   `src:<source key>@<version>#el:<key>`) is shown before a person links it, and the evidence is always the
+   server's static text of that element, never anything the frame sent.
+4. **Marks on the page** instead of a list beside it: the chosen element has a frame and a tint and is
+   scrolled into view (until the reader scrolls), the elements claims cite have a light tint, the element
+   under the pointer a dashed outline. They are drawn in one overlay element with a closed shadow root;
+   nothing else of the page is touched. Clicks on links, buttons, fields and whatever shows a pointer cursor
+   stay the page's; a drag selects the element around the marked text. Elements are found by id, those with
+   a generated key by tag and text (equal ones in document order), because a script that adds a paragraph
+   would shift every count. Text that only scripts wrote is therefore not citable, except inside an element
+   with an id. A line above the page says when the chosen element has no static text (`chars == 0`: the
+   checker cannot judge it) or cannot be seen on the page now (its text is shown there).
 5. **Blocked references**: when `external_ref_count > 0`, a notice "n external references blocked"
    listing `external_refs`.
 6. **No navigation away** (found while building S4): a sandboxed frame with `allow-scripts` may still
@@ -820,9 +834,7 @@ the frontend's constant with the ADR's literal and with `FRAME_CSP` in `sources/
    drawn by the page), `fetch` and remote images are refused by the meta policy, and `document.cookie`,
    `localStorage` and `parent.document` throw `SecurityError` (opaque origin).
 
-The list is windowed (`useRowWindow`, a page may have 10 000 elements) with a filter; in `focus` mode
-(Verify) the cited element is marked (`aria-current`) and scrolled into view and choosing does nothing.
-`pick` mode stacks the frame over the list. The diff between two versions stays the default text diff
+In `focus` mode (Verify) the cited element is marked and clicking selects nothing. The diff between two versions stays the default text diff
 over the static text (what the checker judges).
 
 

@@ -31,7 +31,7 @@ Share-link guests read the open sources, read-only; a confidential one is listed
 content stays closed (agent tokens get it only in capped excerpts).
 
 **Find in a source** with Ctrl+F (⌘F on a Mac) once you clicked into it: text, code, notes and logs
-search with the editor's own find; a web link's text and an HTML artefact's *Elements* list get the
+search with the editor's own find; a web link's text gets the
 find bar on top (Enter / Shift+Enter or F3 / Shift+F3 step through the hits, Esc closes). The page
 inside an HTML artefact's frame is searched by the browser's own find when you clicked into the frame.
 Tables and JSON trees are not searched yet: they load their rows as you scroll.
@@ -176,11 +176,16 @@ scripts included, but **sandboxed**: it has no network (images or scripts from o
 the header says how many), no cookies or storage, no access to the tool, and it cannot navigate away (a
 link or redirect inside it leaves the frame blank; the reload button brings the page back).
 
-Beside the page, the **Elements** list shows every element that can be cited, with the text the checker
-reads: the page's static text, without running its scripts. An element whose text only the page's
-scripts fill says so; the checker cannot judge it, people can. Elements without an `id` on the page get
-a generated key (`p.3`, marked *generated*). Choose an element in the list to cite it (`el:summary`);
-the frame itself never decides what is cited. In the Claims area the cited element is marked in the list.
+**Cite a passage by clicking it.** The element under the pointer (a heading, paragraph, list item, table
+row, figure, or anything with an `id`) gets a dashed outline; a click selects it (`el:summary`, or a
+generated key such as `el:p.3` when it has no `id`) and frames it in blue. Dragging over text selects the
+element around it. Links, buttons and sortable headers keep working as the page made them. What claims
+already cite is tinted, and opening a citation, here or in the Claims area, scrolls the page to the
+framed element.
+
+The checker reads the page's static text, without running its scripts. Text that a script wrote can only be
+cited through an element with an `id`, and a line above the page then says that the checker cannot judge
+it; people can.
 **Compare** shows the static text of two versions side by side.
 
 ## In the Claims area

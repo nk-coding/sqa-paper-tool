@@ -74,12 +74,31 @@ export function elementOf(selector: string | null | undefined): string | null {
     return m ? m[1] : null;
 }
 
-/** Elements whose key, tag or text contains every word of `query` (case-insensitive). */
-export function filterElements(elements: ArtefactElement[], query: string): ArtefactElement[] {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return elements;
-    return elements.filter((e) => {
-        const hay = `${e.key} ${e.tag} ${e.text ?? ""}`.toLowerCase();
-        return words.every((w) => hay.includes(w));
-    });
+/** What the app tells the marks script in the frame (viewers/artefactMarks.js); a part changes only what it names. */
+export interface ArtefactMarks {
+    elements?: Pick<ArtefactElement, "key" | "tag" | "generated" | "text">[];
+    /** The chosen (or, in Verify, the cited) element: marked strongly and brought into view. */
+    chosen: string | null;
+    /** The other elements claims cite: marked lightly. */
+    cited: string[];
+    /** Hovering outlines and clicking picks an element. */
+    pick: boolean;
+}
+
+/** What the frame answers: an element was clicked, or whether the chosen one can be seen on the page. */
+export type ArtefactReply = { pick: string } | { chosen: string; shown: boolean };
+
+/** The page for the frame: the checked policy, then our marks script, then the author's page unchanged. */
+export function artefactPage(doc: Pick<ArtefactDocument, "srcdoc">, marksScript: string): string {
+    return `${ARTEFACT_SRCDOC_PREFIX}<script>${marksScript}</script>${doc.srcdoc.slice(ARTEFACT_SRCDOC_PREFIX.length)}`;
+}
+
+/** A reply of the frame that names an element of this document, else null (nothing else is acted on). */
+export function artefactReply(data: unknown, elements: ArtefactElement[]): ArtefactReply | null {
+    if (typeof data !== "object" || data === null) return null;
+    const d = data as Record<string, unknown>;
+    const known = (key: unknown): key is string => typeof key === "string" && elements.some((e) => e.key === key);
+    if (known(d.pick)) return { pick: d.pick };
+    if (known(d.chosen) && typeof d.shown === "boolean") return { chosen: d.chosen, shown: d.shown };
+    return null;
 }

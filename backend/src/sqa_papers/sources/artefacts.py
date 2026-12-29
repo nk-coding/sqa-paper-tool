@@ -3,7 +3,7 @@
 - :func:`publish` stores a page as an ``html`` source (origin ``artefact``), or as a new version of the
   html source ``key``; the answer lists the external references, blocked at view time.
 - :func:`document` is what the sandboxed viewer needs: the page as ``srcdoc`` with the no-network policy
-  already in front of it, plus the *Elements* list (the static text the checker sees).
+  already in front of it, plus its citable elements (the static text the checker sees).
 
 Nothing here serves the page as ``text/html``: the raw route answers a ``text/plain`` attachment and the
 viewer renders ``srcdoc`` in ``<iframe sandbox="allow-scripts">`` (never ``allow-same-origin``). See
