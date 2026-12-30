@@ -74,7 +74,8 @@ def parse_basic(header: str | None) -> tuple[str, str] | None:
 
 
 def _project(conn, slug: str) -> dict | None:
-    return conn.execute("SELECT id, slug FROM projects WHERE slug = %s", (slug,)).fetchone()
+    return conn.execute("SELECT id, slug FROM projects WHERE slug = %s AND deleted_at IS NULL",
+                        (slug,)).fetchone()
 
 
 def by_share_token(slug: str, token: str) -> GitAccess | None:

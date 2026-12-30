@@ -206,7 +206,8 @@ def cmd_export_project(args: argparse.Namespace) -> int:
     from .projects.archive.export import export_project
 
     with db.connection() as conn:
-        row = conn.execute("SELECT id, owner_id FROM projects WHERE id::text = %s OR slug = %s",
+        row = conn.execute("SELECT id, owner_id FROM projects"
+                           " WHERE (id::text = %s OR slug = %s) AND deleted_at IS NULL",
                            (args.project, args.project)).fetchone()
     if row is None:
         print(f"error: no project {args.project!r}", file=sys.stderr)

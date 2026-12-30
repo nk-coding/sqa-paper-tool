@@ -102,14 +102,16 @@ def insert_project(conn, title: str, owner_id: str, *, manuscript: bool = True,
 
 def get_project(conn, project_id: str) -> dict | None:
     return conn.execute(
-        f"SELECT {_PROJECT_COLS} FROM projects p JOIN users u ON u.id = p.owner_id WHERE p.id = %s",
+        f"SELECT {_PROJECT_COLS} FROM projects p JOIN users u ON u.id = p.owner_id"
+        " WHERE p.id = %s AND p.deleted_at IS NULL",
         (project_id,),
     ).fetchone()
 
 
 def project_exists(conn, project_id: str) -> bool:
     """Cheap existence check for the access gate (the full row computes the automatic-archiving date)."""
-    return conn.execute("SELECT 1 FROM projects WHERE id = %s", (project_id,)).fetchone() is not None
+    return conn.execute("SELECT 1 FROM projects WHERE id = %s AND deleted_at IS NULL",
+                        (project_id,)).fetchone() is not None
 
 
 def require_project(conn, project_id: str) -> dict:
@@ -214,10 +216,6 @@ def update_project(conn, project_id: str, fields: dict) -> dict:
         conn.execute(f"UPDATE projects SET {sets}, updated_at = now() WHERE id = %s",
                      (*clean.values(), project_id))
     return require_project(conn, project_id)
-
-
-def delete_project(conn, project_id: str) -> None:
-    conn.execute("DELETE FROM projects WHERE id = %s", (project_id,))
 
 
 def touch(conn, project_id: str, dirty: bool = True) -> None:

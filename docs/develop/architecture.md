@@ -19,7 +19,7 @@
   first admin from `ADMIN_USERNAME`/`ADMIN_PASSWORD` when no account exists.
 - **Jobs** live in the `jobs` table and are claimed with `FOR UPDATE SKIP LOCKED`; no
   Redis or Celery. Job kinds: `ingest_file`, `resolve_metadata`, `describe_figures`,
-  `verify_claim`, `claim_check`, `git_snapshot`, `git_apply_push`. Oldest first, except that due
+  `verify_claim`, `claim_check`, `git_snapshot`, `git_apply_push`, `delete_project`. Oldest first, except that due
   jobs of the model the worker used last go before jobs of another model
   ([model calls and switches](./llm-calls)).
 - **A job never wedges the worker.** A worker runs one job at a time, so one job stuck in a lock wait

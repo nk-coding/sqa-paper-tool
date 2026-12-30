@@ -600,7 +600,7 @@ _CLAIM_SQL = f"""
 UPDATE projects SET claims_checked_at = now()
 WHERE id = (
     SELECT p.id FROM projects p
-    WHERE {_CHANGED} > {_SWEPT}
+    WHERE {_CHANGED} > {_SWEPT} AND p.deleted_at IS NULL
       AND ({_CHANGED} <= now() - make_interval(secs => %(debounce)s)
            OR coalesce(p.claims_checked_at, p.created_at) <= now() - make_interval(secs => %(max)s))
       AND EXISTS (SELECT 1 FROM claims c WHERE c.project_id = p.id AND c.deleted_at IS NULL)

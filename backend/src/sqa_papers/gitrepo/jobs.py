@@ -81,7 +81,8 @@ def sweep(idle: int | None = None) -> int:
     with db.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('sqa-git-sweep'))")
         rows = conn.execute(
-            "SELECT p.id, p.dirty_at FROM projects p WHERE p.dirty_at IS NOT NULL AND NOT EXISTS ("
+            "SELECT p.id, p.dirty_at FROM projects p WHERE p.dirty_at IS NOT NULL AND p.deleted_at IS NULL"
+            " AND NOT EXISTS ("
             " SELECT 1 FROM jobs j WHERE j.kind = 'git_snapshot' AND j.status IN ('queued', 'running')"
             " AND j.payload->>'project_id' = p.id::text)"
         ).fetchall()

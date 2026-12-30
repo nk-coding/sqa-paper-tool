@@ -105,7 +105,7 @@ def find_project(conn, ident: str) -> dict | None:
     ident = str(ident or "").strip()
     col = "id" if _is_uuid(ident) else "slug"
     return conn.execute(f"SELECT id, slug, title, main_path, engine, archived, updated_at FROM projects "
-                        f"WHERE {col} = %s", (ident,)).fetchone()
+                        f"WHERE {col} = %s AND deleted_at IS NULL", (ident,)).fetchone()
 
 
 def member_projects(conn, user_id: str) -> list[dict]:

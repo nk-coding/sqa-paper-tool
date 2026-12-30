@@ -37,8 +37,8 @@ Progress = Callable[[str, int, int], None]
 BATCH_ROWS = 500
 # The new project's own values, not the archive's (ADR 8 §2); it starts unarchived and quiet.
 _OWN_COLUMNS = {"id", "slug", "owner_id", "created_at", "updated_at", "archived", "auto_archived_at",
-                "auto_archive_baseline", "autobuild_since", "git_synced_upto", "title", "manuscript",
-                "description"}
+                "auto_archive_baseline", "autobuild_since", "deleted_at", "git_synced_upto", "title",
+                "manuscript", "description"}
 
 
 def _check(conn, archive: Archive) -> None:

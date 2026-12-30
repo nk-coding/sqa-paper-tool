@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 
 from ... import db
 from ...chat.sse import SSE_HEADERS
-from ...projects import access, auto_archive, copying, events, invitations, share, store, textdocs
+from ...projects import access, auto_archive, copying, deletion, events, invitations, share, store, textdocs
 from ...projects.access import ProjectViewer, project_viewer
 from ...projects.errors import ProjectError
 from ...ydocs import presence
@@ -145,8 +145,9 @@ def set_review_rule(project_id: UUID, body: ReviewRuleBody,
 
 @router.delete("/{project_id}", status_code=204)
 def delete_project(project_id: UUID, viewer: ProjectViewer = Depends(OWNER_ONLY)) -> None:
+    """Gone for everyone when this returns; the worker removes its rows (``projects.deletion``)."""
     with db.connection() as conn:
-        store.delete_project(conn, str(project_id))
+        deletion.request(conn, str(project_id))
 
 
 @router.get("/{project_id}/members")

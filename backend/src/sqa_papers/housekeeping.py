@@ -168,6 +168,12 @@ def _project_archives() -> int:
     return service.collect_files()
 
 
+def _deleted_projects() -> int:
+    from .projects import deletion
+
+    return deletion.requeue()
+
+
 TASKS: tuple[tuple[str, Callable[[], object]], ...] = (
     ("purge expired sessions", _purge_sessions),
     ("blob garbage collection", collect_blobs),
@@ -176,6 +182,7 @@ TASKS: tuple[tuple[str, Callable[[], object]], ...] = (
     ("automatic archiving", _auto_archive),
     ("notification retention", _notification_retention),
     ("project archives", _project_archives),
+    ("deleted projects", _deleted_projects),
 )
 
 

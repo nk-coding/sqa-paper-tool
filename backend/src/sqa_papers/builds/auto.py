@@ -89,7 +89,7 @@ _CLAIM_SQL = """
 UPDATE projects p SET autobuild_since = NULL
 WHERE p.id = (
     SELECT id FROM projects
-    WHERE autobuild_since IS NOT NULL
+    WHERE autobuild_since IS NOT NULL AND deleted_at IS NULL
       AND (sources_changed_at <= now() - make_interval(secs => %(debounce)s)
            OR autobuild_since <= now() - make_interval(secs => %(max_delay)s))
     ORDER BY autobuild_since LIMIT 1 FOR UPDATE SKIP LOCKED)
@@ -100,7 +100,7 @@ _NEXT_DUE_SQL = """
 SELECT extract(epoch FROM due - now()) AS wait FROM (
     SELECT min(least(sources_changed_at + make_interval(secs => %(debounce)s),
                      autobuild_since + make_interval(secs => %(max_delay)s))) AS due
-    FROM projects WHERE autobuild_since IS NOT NULL) pending
+    FROM projects WHERE autobuild_since IS NOT NULL AND deleted_at IS NULL) pending
 """
 
 _STALE_SQL = """

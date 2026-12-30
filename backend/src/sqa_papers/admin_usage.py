@@ -138,6 +138,7 @@ def overview(conn) -> dict:
     usage tied to no project."""
     projects = conn.execute(
         "SELECT p.id, p.title, u.username, u.display_name FROM projects p JOIN users u ON u.id = p.owner_id"
+        " WHERE p.deleted_at IS NULL"
     ).fetchall()
     files, papers, tokens = store.usage_by_project(conn), _papers(conn), _tokens(conn)
     builds, agents = _builds(conn), _agents(conn)

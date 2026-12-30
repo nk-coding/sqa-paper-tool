@@ -28,6 +28,7 @@ HANDLER_MODULES = (
     "sqa_papers.ingest.backfill",
     "sqa_papers.ingest.citations",
     "sqa_papers.projects.archive.service",
+    "sqa_papers.projects.deletion",
     "sqa_papers.writing.cited_quotes",
 )
 IDLE_SECONDS = 2.0

@@ -129,10 +129,13 @@ async function act(p: ProjectSummary, action: "archive" | "restore" | "delete" |
         return;
     }
     try {
-        if (action === "delete") await projectsApi.remove(p.id);
-        else await projectsApi.update(p.id, { archived: action === "archive" });
+        if (action === "delete") {
+            projects.value = projects.value.filter((x) => x.id !== p.id); // gone at once; a refusal brings it back
+            await projectsApi.remove(p.id);
+        } else await projectsApi.update(p.id, { archived: action === "archive" });
         await load();
     } catch (err) {
+        if (action === "delete") await load();
         error.value = errorText(err);
     }
 }

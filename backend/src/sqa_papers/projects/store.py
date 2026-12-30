@@ -20,7 +20,6 @@ from ..config import settings
 from . import paths, templates, textdocs
 from .errors import Conflict, HasFiles, Invalid, NotFound, QuotaExceeded, ReadOnly
 from .registry import (  # noqa: F401 - re-exported: ``projects.store`` is the public facade
-    delete_project,
     get_project,
     insert_project,
     list_for_user,

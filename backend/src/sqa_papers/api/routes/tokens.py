@@ -49,6 +49,7 @@ def list_all_tokens(user: User = Depends(current_user)) -> list[dict]:
         rows = conn.execute(
             f"SELECT {_COLS}, p.title AS project_title FROM api_tokens t"
             " LEFT JOIN projects p ON p.id = t.project_id WHERE t.user_id = %s AND t.kind = 'agent'"
+            " AND p.deleted_at IS NULL"
             " ORDER BY t.created_at DESC",
             (user.id,),
         ).fetchall()
