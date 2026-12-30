@@ -39,7 +39,7 @@ _pool_lock = threading.Lock()
 # Session settings of every pooled connection (docs/develop/architecture.md, "Jobs"). A transaction
 # left open by a bug (a connection leaked mid-transaction, a request that died between statements)
 # would hold its row locks forever and wedge everyone waiting on them; Postgres ends such a session.
-# The worker adds a ``lock_timeout`` (``set_session``) so its own waits fail loudly instead.
+# The worker and the API each add a ``lock_timeout`` (``set_session``) so their own waits fail loudly.
 _session: dict[str, str] = {"idle_in_transaction_session_timeout": "10min"}
 
 

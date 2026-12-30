@@ -48,7 +48,7 @@ def cmd_migrate(_: argparse.Namespace) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
-    from . import logscrub
+    from . import db, logscrub
 
     logscrub.install()
     from .api.app import check_settings
@@ -59,6 +59,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
         raise SystemExit(str(exc)) from exc
     if not args.no_migrate:
         cmd_migrate(args)
+        db.close_pool()  # migrations may wait for locks; the API's connections get its lock timeout
     # Development reload watches the package only (a test file written elsewhere must not restart the
     # API) and does not wait for open live connections (editor sockets, event streams) on a reload.
     dev = {"reload_dirs": [str(Path(__file__).resolve().parent)], "timeout_graceful_shutdown": 3} \

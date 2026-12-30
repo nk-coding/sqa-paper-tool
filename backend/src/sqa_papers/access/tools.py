@@ -23,6 +23,7 @@ import typing
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from psycopg.errors import LockNotAvailable
 from pydantic import TypeAdapter, ValidationError
 
 from .. import agent_guide, db, llm_usage, papers
@@ -30,7 +31,7 @@ from ..auth.models import holds
 from ..config import settings
 from ..ingest import gaps
 from . import audit, budget, items, references, search, verify, visibility
-from .common import AccessError, Viewer, address, deep_link, jsonable, origin_of
+from .common import BUSY_DETAIL, AccessError, Viewer, address, deep_link, jsonable, origin_of
 from .resolve import find_papers, get_paper, require_ready, state_hint
 
 MCP_IMAGE_PX = 1024
@@ -147,6 +148,8 @@ def _call(name: str, viewer: Viewer, args: dict) -> Result:
                     result = spec.fn(conn, viewer, **kwargs)
                 except (ValueError, TypeError) as exc:  # bad argument values → 422, not 500
                     raise AccessError(f"bad arguments for {name}: {exc}", "invalid", 422) from exc
+                except LockNotAvailable as exc:  # the API's lock_timeout passed
+                    raise AccessError(BUSY_DETAIL, "busy", 503) from exc
         except AccessError as exc:
             refusal = exc
             audit.record(conn, viewer, name, status=exc.code, project_id=viewer.project_id,

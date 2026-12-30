@@ -227,6 +227,18 @@ recording](./llm-calls#usage-recording)); read by the admin overview
 no LangGraph checkpointer), `chat_sources` (citation registry), `reports` (Markdown with
 sources; private, shared with users or with everyone via `shared_all`).
 
+## Deleting a project
+
+`DELETE FROM projects` removes everything the project owns through `ON DELETE CASCADE`, in the request's
+transaction. For every deleted row Postgres looks up the rows that reference it, so every foreign key
+into a table the cascade reaches needs an index that starts with its columns
+(`044_project_delete_uses_indexes.sql`; columns that may be NULL get a partial index `WHERE … IS NOT
+NULL`). Without one, each lookup reads the whole table: before `items.parent_id` had its index, a project
+with 25,000 items took over 20 minutes to delete. Guard:
+`test_deleting_a_project_finds_every_dependent_row_by_index.py`. Foreign keys to `users` are left out:
+a project delete never follows them. Requests that meet the delete's locks give up after 10 s
+([architecture](./architecture), "A request never waits long for a lock").
+
 ## Storage quotas and housekeeping
 
 **Per-project quota** (`projects.store.check_quota`): every new file or folder and every binary

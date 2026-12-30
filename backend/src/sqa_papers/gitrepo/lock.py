@@ -12,13 +12,25 @@ from contextlib import contextmanager
 
 from .. import db
 
+# Waiting for this lock is meant (a restore or a second push behind a running push), so it may take
+# longer than the API's general ``lock_timeout`` (api/app.py) allows.
+LOCK_WAIT = "2min"
+
 
 def key(project_id) -> str:
     return f"sqa-git:{project_id}"
 
 
+def _lock(conn, function: str, project_id) -> None:
+    """Take the lock with ``LOCK_WAIT``; the transaction's other waits keep the session's limit."""
+    usual = conn.execute("SELECT current_setting('lock_timeout') AS value").fetchone()["value"]
+    conn.execute("SELECT set_config('lock_timeout', %s, true)", (LOCK_WAIT,))
+    conn.execute(f"SELECT {function}(hashtext(%s))", (key(project_id),))
+    conn.execute("SELECT set_config('lock_timeout', %s, true)", (usual,))
+
+
 def xact_lock(conn, project_id) -> None:
-    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (key(project_id),))
+    _lock(conn, "pg_advisory_xact_lock", project_id)
 
 
 @contextmanager
@@ -29,7 +41,7 @@ def held(project_id) -> Iterator:
     it raises; the lock is released either way.
     """
     with db.connection() as conn:
-        conn.execute("SELECT pg_advisory_lock(hashtext(%s))", (key(project_id),))
+        _lock(conn, "pg_advisory_lock", project_id)
         conn.commit()
         try:
             yield conn

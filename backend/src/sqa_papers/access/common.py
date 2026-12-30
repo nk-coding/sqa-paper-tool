@@ -7,6 +7,9 @@ from typing import Any
 
 from ..config import settings
 
+# Answer to a call that gave up waiting for a database lock (code ``busy``, HTTP 503; api/app.py).
+BUSY_DETAIL = "Another operation is still working on this data. Nothing was changed; try again shortly."
+
 
 def is_external(token_id: Any, share_link_id: Any, user_id: Any) -> bool:
     """The one definition of "external" (ADR 3 §1, docs/develop/auth.md): an agent token, anyone who

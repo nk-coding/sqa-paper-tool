@@ -23,6 +23,12 @@ from .origin import OriginCheck
 
 log = logging.getLogger(__name__)
 
+# How long a request waits for a row or advisory lock before it is answered 503 ``busy`` (errors.py).
+# Well below the pool's 30 s checkout wait: requests stuck behind one long transaction (a project being
+# deleted) would otherwise keep all pooled connections and stall everyone else. The git lock, which
+# waits for a push on purpose, has its own limit (gitrepo/lock.py).
+LOCK_TIMEOUT = "10s"
+
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager]
 
 
@@ -93,6 +99,7 @@ def create_app(with_mcp: bool = True) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        db.set_session(lock_timeout=LOCK_TIMEOUT)  # before the pool opens its connections
         _startup()
         if mcp_lifespan is not None:
             async with mcp_lifespan(app):

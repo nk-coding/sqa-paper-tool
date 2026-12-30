@@ -38,6 +38,14 @@
   claims changed (`UPDATE projects`), the row every live-editor update writes too.
   Every 60 s the worker also runs the notification delivery sweep (mail, Rocket.Chat;
   [notifications](./notifications)); only the worker sends.
+- **A request never waits long for a lock.** The API's pooled connections set `lock_timeout = 10s`
+  (`LOCK_TIMEOUT` in `api/app.py`), well below the pool's 30 s checkout wait: requests stuck behind one
+  long transaction would otherwise hold all ten connections and stall every other project too. A wait
+  that times out rolls back and answers 503 `busy` with `Retry-After` (`api/errors.py`); an agent tool
+  call gets the same code and its audit row. A live editor's socket is closed and reconnects, and the
+  browser sends its unsaved edits again. Only the git lock may wait longer (`LOCK_WAIT = 2min` in
+  `gitrepo/lock.py`): a restore or a second push waits for a running push on purpose. Migrations run
+  without a lock timeout.
 - **One service layer, two doors**: REST (`/api/v1/agent/*`) and MCP (`/mcp`) call the
   same tool functions in `sqa_papers.access.tools`, so caps, budget and audit apply to both.
 - **Models** are reached only through the institute llm-proxy. Every model role other than
