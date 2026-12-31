@@ -22,6 +22,10 @@ one (``layout``). The PDF the user sees and downloads is always the real one.
   ``start``/``end`` and ``sentences`` (``path, line, col, side, edge``) with ``pos = {page, x, y,
   h}`` in PDF points, top-left origin (``y`` the baseline, ``h`` the baselineskip there). A
   ``positions`` project event announces every final state.
+- **Refresh.** Comments, claims and suggestions made after the position build are not in it, and
+  compiling unchanged sources reuses the build. So a reused build whose positions do not know every
+  anchor of the project (``anchors`` in the blob) is queued again (``refresh``). Its positions stay
+  in use (``ready``) until the new ones are stored, and also when that attempt fails.
 """
 
 from __future__ import annotations
@@ -51,23 +55,28 @@ WHERE b.id = (
       AND NOT EXISTS (SELECT 1 FROM project_builds r WHERE r.project_id = c.project_id
                       AND (r.status = 'running' OR r.positions_status = 'running'))
     ORDER BY c.positions_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-RETURNING b.id, b.project_id, b.number, b.engine, b.main_path, b.source_sha256, b.pdf_sha256
+RETURNING b.id, b.project_id, b.number, b.engine, b.main_path, b.source_sha256, b.pdf_sha256,
+          b.positions_sha256
 """
 
 _SUPERSEDED_SQL = """
-UPDATE project_builds b SET positions_status = 'unavailable', positions_at = now(),
-       positions_reason = 'superseded by a newer build of this document'
+UPDATE project_builds b SET positions_at = now(),
+       positions_status = CASE WHEN positions_sha256 IS NULL THEN 'unavailable' ELSE 'ready' END,
+       positions_reason = CASE WHEN positions_sha256 IS NULL
+                               THEN 'superseded by a newer build of this document' END
 WHERE b.positions_status = 'pending' AND EXISTS (
     SELECT 1 FROM project_builds n WHERE n.project_id = b.project_id AND n.main_path = b.main_path
     AND n.number > b.number AND n.pdf_sha256 IS NOT NULL)
-RETURNING b.project_id, b.number, b.main_path
+RETURNING b.project_id, b.number, b.main_path, b.positions_status
 """
 
 _INTERRUPTED_SQL = """
-UPDATE project_builds SET positions_status = 'unavailable', positions_at = now(),
-       positions_reason = 'interrupted (the worker stopped during the position build)'
+UPDATE project_builds SET positions_at = now(),
+       positions_status = CASE WHEN positions_sha256 IS NULL THEN 'unavailable' ELSE 'ready' END,
+       positions_reason = CASE WHEN positions_sha256 IS NULL
+                               THEN 'interrupted (the worker stopped during the position build)' END
 WHERE positions_status = 'running' AND positions_at < now() - make_interval(secs => %s)
-RETURNING project_id, number, main_path
+RETURNING project_id, number, main_path, positions_status
 """
 
 
@@ -78,6 +87,23 @@ def initial(has_pdf: bool) -> tuple[str | None, str | None]:
     return ("pending", None) if settings.pdf_positions else ("unavailable", OFF)
 
 
+def refresh(conn, build: dict) -> None:
+    """Queue a reused build's position build again if its positions lack an anchor of the project."""
+    sha = build.get("positions_sha256")
+    if build.get("positions_status") != "ready" or not settings.pdf_positions:
+        return
+    if not sha or not blobs.exists(sha):
+        return
+    data = json.loads(blobs.path_for(sha).read_bytes())
+    known = set(data.get("anchors", data.get("items", {})))  # blobs from before the refresh list no anchors
+    rows = conn.execute("SELECT id FROM anchors WHERE project_id = %s",
+                        (str(build["project_id"]),)).fetchall()
+    if all(str(r["id"]) in known for r in rows):
+        return
+    conn.execute("UPDATE project_builds SET positions_status = 'pending', positions_at = now()"
+                 " WHERE id = %s AND positions_status = 'ready'", (build["id"],))
+
+
 def _publish(conn, project_id, number: int, main_path: str, status: str) -> None:
     from ..projects import events
 
@@ -86,9 +112,12 @@ def _publish(conn, project_id, number: int, main_path: str, status: str) -> None
 
 
 def _settle(build: dict, status: str, reason: str | None = None, sha: str | None = None) -> None:
+    if status == "unavailable" and build.get("positions_sha256"):
+        log.info("positions of build %s/%s not refreshed: %s", build["project_id"], build["number"], reason)
+        status, reason = "ready", None  # the ones it had stay valid
     with db.connection() as conn:
         conn.execute("UPDATE project_builds SET positions_status = %s, positions_reason = %s,"
-                     " positions_sha256 = %s, positions_at = now() WHERE id = %s",
+                     " positions_sha256 = coalesce(%s, positions_sha256), positions_at = now() WHERE id = %s",
                      (status, reason, sha, build["id"]))
         if status != "pending":
             _publish(conn, build["project_id"], build["number"], build["main_path"], status)
@@ -101,14 +130,17 @@ def _project_off(conn, project_id) -> bool:
     return bool(row) and (row["settings"] or {}).get("pdf_positions") is False
 
 
-def _anchors(conn, project_id: str) -> list[dict]:
+def _anchors(conn, project_id: str) -> tuple[list[dict], list[str]]:
+    """The anchors with a place in the sources, and the ids of all (``refresh`` compares them)."""
     from .. import anchors
 
     resolved = anchors.resolve_many(conn, str(project_id))
-    return [a for a in resolved.values() if a["state"] != "orphaned" and a["path"] and a["start"] is not None]
+    placed = [a for a in resolved.values()
+              if a["state"] != "orphaned" and a["path"] and a["start"] is not None]
+    return placed, [str(i) for i in resolved]
 
 
-def _snapshot(build: dict) -> tuple[dict[str, bytes], list[dict]] | str:
+def _snapshot(build: dict) -> tuple[dict[str, bytes], list[dict], list[str]] | str:
     """The build's sources and anchors, or why there is no such snapshot any more."""
     from . import service
 
@@ -121,7 +153,7 @@ def _snapshot(build: dict) -> tuple[dict[str, bytes], list[dict]] | str:
             return exc.detail
         if service.source_key(build["engine"], build["main_path"], srcs) != build["source_sha256"]:
             return "the sources changed since this build (a newer build follows)"
-        return srcs, _anchors(conn, str(build["project_id"]))
+        return srcs, *_anchors(conn, str(build["project_id"]))
 
 
 def _pos(record: tuple[int, int, int, float], heights: list[float]) -> dict | None:
@@ -161,7 +193,8 @@ def _compile(build: dict, inst: markers.Instrumented) -> tuple[dict, dict[str, b
                           background=True)
 
 
-def _outcome(build: dict, inst: markers.Instrumented, result: dict, outputs: dict[str, bytes]) -> tuple:
+def _outcome(build: dict, inst: markers.Instrumented, result: dict, outputs: dict[str, bytes],
+             known: list[str]) -> tuple:
     """``("ready", None, sha)`` or ``("unavailable", reason, None)`` for a finished shadow compile."""
     if result.get("status") not in ("success", "failed") or "output.pdf" not in outputs:
         return "unavailable", f"the position build ended {result.get('status')} without a PDF", None
@@ -172,6 +205,7 @@ def _outcome(build: dict, inst: markers.Instrumented, result: dict, outputs: dic
     if reason:
         return "unavailable", f"the layout differs from the real build: {reason}", None
     data = assemble(inst, markers.parse_records(outputs["output.sqapos"]), layout.page_heights(real))
+    data["anchors"] = known
     return "ready", None, blobs.put(json.dumps(data, separators=(",", ":")).encode("utf-8"))
 
 
@@ -181,7 +215,7 @@ def run(build: dict) -> str:
     if isinstance(snap, str):
         _settle(build, "unavailable", snap)
         return "unavailable"
-    srcs, anchors = snap
+    srcs, anchors, known = snap
     inst = markers.instrument(srcs, build["main_path"], anchors, settings.pdf_positions_max_markers)
     if not inst.placed:
         _settle(build, "unavailable", "no safe place for a marker (no document body?)")
@@ -194,7 +228,7 @@ def run(build: dict) -> str:
     except client.CompilerError as exc:
         _settle(build, "unavailable", f"compile service: {exc}"[:500])
         return "unavailable"
-    status, reason, sha = _outcome(build, inst, result, outputs)
+    status, reason, sha = _outcome(build, inst, result, outputs, known)
     _settle(build, status, reason, sha)
     return status
 
@@ -204,7 +238,7 @@ def _housekeeping() -> None:
         rows = conn.execute(_SUPERSEDED_SQL).fetchall()
         rows += conn.execute(_INTERRUPTED_SQL, (settings.compile_timeout + 120,)).fetchall()
         for r in rows:
-            _publish(conn, r["project_id"], r["number"], r["main_path"], "unavailable")
+            _publish(conn, r["project_id"], r["number"], r["main_path"], r["positions_status"])
 
 
 def claim() -> dict | None:
@@ -259,9 +293,16 @@ def api_status(status: str | None) -> str:
     return {"ready": "ready", "pending": "pending", "running": "pending"}.get(status or "", "unavailable")
 
 
+def row_status(row: dict) -> str:
+    """A build's status as the API says it: positions being refreshed are still ``ready``."""
+    if row.get("positions_sha256") and row.get("positions_status") in ("pending", "running"):
+        return "ready"
+    return api_status(row.get("positions_status"))
+
+
 def to_api(row: dict) -> dict:
     """``GET …/builds/{n}/positions``: ``{status, reason?, items, sentences}``."""
-    status = api_status(row.get("positions_status"))
+    status = row_status(row)
     out: dict = {"status": status, "items": {}, "sentences": []}
     if status == "unavailable":
         out["reason"] = row.get("positions_reason") or (

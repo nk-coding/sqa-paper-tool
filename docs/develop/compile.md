@@ -288,12 +288,19 @@ is tried again after `DEBOUNCE`. Same sandbox, limits and `COMPILE_TIMEOUT`. Rea
 an instance with `PDF_POSITIONS=false` (Helm `config.pdfPositions`), for one project with the
 setting `pdf_positions: false`.
 
+**Refresh.** A comment, claim or suggestion made after the position build is not in it, and Compile
+reuses the build while the sources are unchanged. So a reused build whose blob does not list every
+anchor of the project (`anchors`, placed or not) goes back to `pending` (`positions.refresh`): only the
+shadow build runs again. The API keeps answering `ready` with the positions it has until the new ones
+are stored; if the attempt fails they stay. Guard:
+`test_compiling_unchanged_sources_places_the_comments_made_since.py`.
+
 **API.** `GET /api/projects/{id}/builds/{n}/positions` (gate and rules of the build's PDF and
 SyncTeX: members, view links, `projects:read` tokens; the parity table lists it with the SyncTeX
 tools, and `find_pdf_for_source` adds `exact` {start, end} of the line) answers
 `{status: ready|pending|unavailable, reason?, items: {<anchor id>: {start, end}}, sentences: [{path,
 line, col, side, edge, pos}]}` with `pos = {page, x, y, h}` in PDF points from the page's top-left:
-`y` the baseline, `h` the baselineskip there. A final answer of a numbered build is cacheable. Builds
+`y` the baseline, `h` the baselineskip there. Answers are revalidated (ETag). Builds
 carry `positions` (the status) and `positions_url`; a `positions` project event announces every final
 state.
 

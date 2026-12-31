@@ -114,11 +114,11 @@ describe("a mark is exact from the build positions and word matched without", ()
     });
 });
 
-describe("positions are fetched once and again after a pending position build finished", () => {
+describe("positions are fetched once and again after a position build finished", () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it("re-fetches a pending answer after the positions event, keeps a final one", async () => {
-        const answers = [positions({ status: "pending", items: {}, sentences: [] }), positions()];
+    it("re-fetches a pending answer after the positions event, and a final one, which a refresh may have replaced", async () => {
+        const answers = [positions({ status: "pending", items: {}, sentences: [] }), positions(), positions({ items: { late: { start: pos(1, 2), end: pos(3, 2) } } })];
         const fetchMock = vi.fn(async () => new Response(JSON.stringify(answers.shift())));
         vi.stubGlobal("fetch", fetchMock);
         const url = "/api/projects/p/builds/7/positions";
@@ -128,8 +128,10 @@ describe("positions are fetched once and again after a pending position build fi
         positionsChanged();
         expect(positionsEpoch.value).toBe(epoch + 1);
         expect((await loadPositions(url))?.status).toBe("ready");
-        positionsChanged();
-        expect((await loadPositions(url))?.status).toBe("ready");
+        expect((await loadPositions(url))?.items.late).toBeUndefined();
         expect(fetchMock).toHaveBeenCalledTimes(2);
+        positionsChanged();
+        expect((await loadPositions(url))?.items.late).toBeDefined();
+        expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 });

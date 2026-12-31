@@ -1,9 +1,9 @@
 /**
  * A build's exact PDF positions (`GET …/builds/{n}/positions`, backend builds/positions.py): where every
  * anchored passage (by anchor id) and every source line's text starts and ends, recorded by the
- * server's position build. Fetched once per URL (a numbered build's final answer never changes); a
- * `pending` answer is kept only until the `positions` project event says the position build finished
- * (`positionsChanged`), so the next mark asks again. Errors give null (the marks fall back quietly).
+ * server's position build. Fetched once per URL and kept until the `positions` project
+ * event says a position build finished (`positionsChanged`): a pending answer is then final, and a final
+ * one may know the comments made since (the server refreshes a reused build), so the next mark asks again. Errors give null (the marks fall back quietly).
  */
 import { ref } from "vue";
 
@@ -34,15 +34,15 @@ export interface BuildPositions {
 }
 
 const cache = new Map<string, Promise<BuildPositions | null>>();
-/** Answers that arrived, by URL (to drop the pending ones synchronously). */
-const arrived = new Map<string, BuildPositions | null>();
+/** The URLs whose answer arrived (one still on its way is newer than the event). */
+const arrived = new Set<string>();
 const KEEP = 6;
 
 /** Bumped whenever a position build finished: marks that follow it look again. */
 export const positionsEpoch = ref(0);
 
 async function fetchPositions(url: string): Promise<BuildPositions | null> {
-    const res = await fetch(url, { credentials: "include" });
+    const res = await fetch(url, { credentials: "include", cache: "no-cache" });
     if (!res.ok) return null;
     const body = (await res.json()) as BuildPositions;
     return body && typeof body.status === "string" ? body : null;
@@ -62,16 +62,16 @@ export function loadPositions(url: string): Promise<BuildPositions | null> {
         void mine.then((v) => {
             if (cache.get(url) !== mine) return;
             if (v === null) forget(url); // a failed fetch is tried again next time
-            else arrived.set(url, v);
+            else arrived.add(url);
         });
         while (cache.size > KEEP) forget(cache.keys().next().value as string);
     }
     return p;
 }
 
-/** A position build finished (project event `positions`): forget pending answers, recompute marks. */
+/** A position build finished (project event `positions`): forget the answers, recompute marks. */
 export function positionsChanged(): void {
-    for (const [url, v] of [...arrived]) if (v?.status === "pending") forget(url);
+    for (const url of [...arrived]) forget(url);
     positionsEpoch.value++;
 }
 

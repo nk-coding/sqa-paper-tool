@@ -85,7 +85,7 @@ def to_api(row: dict, with_diagnostics: bool = True) -> dict:
         "synctex_url": f"{base}/output.synctex.gz" if row["synctex_sha256"] else None,
         "log_url": f"{base}/log" if row["log_sha256"] else None,
         # exact PDF positions from the position build (builds/positions.py): ready | pending | unavailable
-        "positions": positions.api_status(row["positions_status"]) if row.get("positions_status") else None,
+        "positions": positions.row_status(row) if row.get("positions_status") else None,
         "positions_url": f"{base}/positions" if row.get("positions_status") else None,
     }
     if with_diagnostics:
@@ -314,6 +314,8 @@ def _decide(conn_factory: ConnFactory, project_id: str, user_id: str | None, lim
         decision, row = _claim(conn, project_id, project, key, limited, user_id, link_id)
         if decision == "start":
             _publish(conn, project_id, row)
+        elif decision == "reuse":
+            positions.refresh(conn, row)  # comments made since then get their place in the PDF
     return decision, project, srcs, row
 
 

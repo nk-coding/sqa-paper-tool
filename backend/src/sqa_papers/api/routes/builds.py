@@ -150,16 +150,20 @@ def build_synctex(project_id: UUID, n: str, request: Request, viewer: Viewer) ->
 
 
 @router.get("/{project_id}/builds/{n}/positions")
-def build_positions(project_id: UUID, n: str, viewer: Viewer) -> Response:
+def build_positions(project_id: UUID, n: str, request: Request, viewer: Viewer) -> Response:
     """Exact PDF positions from the build's position build (``builds.positions``): ``{status: ready |
     pending | unavailable, reason?, items: {<anchor id>: {start, end}}, sentences: [{path, line, col,
     side, edge, pos}]}``, ``pos = {page, x, y, h}`` in PDF points from the page's top-left (``y`` the
-    baseline). Same access as the build's PDF and SyncTeX."""
+    baseline). Same access as the build's PDF and SyncTeX. Revalidated on each use: a build's positions
+    are refreshed for comments made after it."""
     row = _row_or_404(project_id, n)
     body = positions.to_api(row)
-    final = body["status"] != "pending" and n != "latest"
-    cache = "private, max-age=86400, immutable" if final else "private, no-cache"
-    return JSONResponse(body, headers={"Cache-Control": cache})
+    headers = {"Cache-Control": "private, no-cache"}
+    if body["status"] == "ready":
+        headers["ETag"] = f'"{row["positions_sha256"]}"'
+        if request.headers.get("if-none-match") == headers["ETag"]:
+            return Response(status_code=304, headers=headers)
+    return JSONResponse(body, headers=headers)
 
 
 @router.get("/{project_id}/builds/{n}/log")

@@ -33,7 +33,7 @@ def _exact_line(conn, project_id: str, number: int, path: str, line: int) -> dic
     from ...builds import positions, service
 
     row = service.get(conn, project_id, number)
-    if row is None or row["positions_status"] != "ready":
+    if row is None or positions.row_status(row) != "ready":
         return None
     ends = {s["side"]: s["pos"] for s in positions.to_api(row)["sentences"]
             if s["path"] == path and s["line"] == line and s["edge"]}
