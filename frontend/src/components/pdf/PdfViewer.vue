@@ -29,7 +29,7 @@ import { firstSpan, itemMarksByPage, type ItemMark, type PageItemMark, type PdfM
 import type { PdfViewerGeometry } from "./geometry";
 import { createReveal, isScrollKey, type RevealGoal } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
-import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionEnds, type PdfSelection } from "./selection";
+import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionContext, selectionEnds, type PdfSelection } from "./selection";
 import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
 import { useMarksWhereTheyStand } from "./markPages";
 import { usePageWindow } from "./usePageWindow";
@@ -68,8 +68,8 @@ const { t } = useI18n();
 const pdfStore = usePdfStore();
 const emit = defineEmits<{
     quote: [{ page_from: number; page_to: number; text: string }];
-    /** The item mark under the pointer (null: none). */
-    itemHover: [key: string | null];
+    /** The item mark under the pointer and its line's box on screen (null: none). */
+    itemHover: [key: string | null, box: DOMRect | null];
     /** An item mark was clicked (not a text selection). */
     itemClick: [key: string];
     /** The link under the pointer (pdfLinks.ts) and its box on screen, or null (the manuscript's citation card). */
@@ -570,7 +570,7 @@ function updateSelection() {
 /** The live selection for the `selection-actions` slot, its ends as page points. */
 function currentSelection(): PdfSelection | null {
     const s = selection.value;
-    return s ? { text: s.text, from: s.from, to: s.to, ...selectionEnds(s.range, pdf.scale.value) } : null;
+    return s ? { text: s.text, from: s.from, to: s.to, ...selectionEnds(s.range, pdf.scale.value), ...selectionContext(s.range) } : null;
 }
 
 function dropSelection() {
@@ -713,7 +713,7 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
                                     :items="itemsOn(n)"
                                     :root="scrollRoot"
                                     @size="(size) => pdf.notePageSize(n, size)"
-                                    @item-hover="(key) => emit('itemHover', key)"
+                                    @item-hover="(key, box) => emit('itemHover', key, box)"
                                     @item-click="(key) => emit('itemClick', key)"
                                     @link="followLink"
                                     @link-hover="(l, box) => emit('linkHover', l?.target ?? null, box)"

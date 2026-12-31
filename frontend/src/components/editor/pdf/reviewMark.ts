@@ -21,6 +21,7 @@ import { exactPages } from "@/lib/positions/exact";
 import { loadPositions, positionIndex, positionsEpoch, type BuildPositions, type PdfPos } from "@/lib/positions/load";
 import { forwardSearchRange, lineSpan, loadSyncTex, type PdfSyncObject } from "@/lib/synctex";
 import type { EditorLayout } from "@/lib/writing/prefs";
+import { expandMacros, type MacroTexts } from "./selectionSource";
 
 /** What the mark needs from the annotations store (pinia store or a test double). */
 export interface MarkSource {
@@ -108,6 +109,11 @@ export function itemTarget(
     };
 }
 
+/** `t` with the project's macros spelled out, so the words they print are found in the PDF. */
+function spelledOut(t: MarkTarget | null, macros?: MacroTexts): MarkTarget | null {
+    return t && macros?.size ? { ...t, text: expandMacros(t.text, macros) } : t;
+}
+
 const DRAFT_TONE: Record<DraftKind, MarkTone> = { comment: "thread", claim: "claim", suggest: "suggestion", needsEvidence: "thread" };
 /** One nonce per draft (negative, never a focus nonce): a draft scrolls the PDF once. */
 const draftNonces = new WeakMap<object, number>();
@@ -180,9 +186,9 @@ export function markOf(sync: PdfSyncObject, t: MarkTarget, positions: BuildPosit
  */
 export function itemMarkOf(
     item: { id: string; kind: AnnotKind; anchor: Anchor }, range: { from: number; to: number } | null,
-    src: { sync: PdfSyncObject | null; positions: BuildPositions | null; textOf: (fileId: string) => string | null },
+    src: { sync: PdfSyncObject | null; positions: BuildPositions | null; textOf: (fileId: string) => string | null; macros?: MacroTexts },
 ): ItemMark | null {
-    const t = src.sync && itemTarget(item.anchor, range, item.kind, 0, src.textOf);
+    const t = src.sync && spelledOut(itemTarget(item.anchor, range, item.kind, 0, src.textOf), src.macros);
     const m = t && markOf(src.sync!, t, src.positions);
     return m ? { key: item.id, pages: m.pages, segments: m.segments, tone: m.tone, exact: m.exact } : null;
 }
@@ -253,11 +259,13 @@ export function useReviewMark(opts: {
     textOf: (fileId: string) => string | null;
     /** Changes when `textOf` may answer for more files (a fetched text arrived). */
     texts?: WatchSource;
+    /** What the project's macros print. */
+    macros?: () => MacroTexts;
 }): Ref<PdfMark | null> {
     return followMark(
         // The focused item arriving counts too: a focus set from another view before the lists (re)loaded.
         [() => opts.source.focus, () => !!focusedItem(opts.source), () => opts.source.draft, opts.layout, opts.synctexUrl, ...(opts.texts ? [opts.texts] : [])],
-        () => (opts.layout.value === "source" ? null : markTarget(opts.source, opts.textOf)),
+        () => (opts.layout.value === "source" ? null : spelledOut(markTarget(opts.source, opts.textOf), opts.macros?.())),
         () => opts.synctexUrl.value,
         loadSyncTex,
         { url: () => opts.positionsUrl?.value ?? null },

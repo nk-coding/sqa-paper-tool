@@ -13,6 +13,7 @@ import { placeOf, type PdfPlace } from "@/lib/annotations/pdfPlaces";
 import { loadPositions, positionsEpoch, type BuildPositions } from "@/lib/positions/load";
 import { loadSyncTex, type PdfSyncObject } from "@/lib/synctex";
 import { itemMarkOf } from "./reviewMark";
+import type { MacroTexts } from "./selectionSource";
 
 export interface PlacedItems {
     threads: readonly { id: string; anchor: Anchor }[];
@@ -82,11 +83,13 @@ export function usePdfPlaces(opts: TextsAndSwitch & { items: PlacedItems }): Ref
 export function useItemMarks(opts: TextsAndSwitch & {
     listed: () => readonly { key: string; kind: AnnotKind; item: { anchor: Anchor } }[];
     liveRange(id: string): { from: number; to: number } | null;
+    /** What the project's macros print. */
+    macros?: () => MacroTexts;
 }): Ref<readonly ItemMark[]> {
     return computed(() => {
         if (!opts.enabled()) return NO_MARKS;
         void opts.textsArrived.value;
-        const src = { positions: opts.sources.positions.value, sync: opts.sources.sync.value, textOf: opts.textOf };
+        const src = { positions: opts.sources.positions.value, sync: opts.sources.sync.value, textOf: opts.textOf, macros: opts.macros?.() };
         if (!src.sync) return NO_MARKS;
         return opts.listed().flatMap((e) => itemMarkOf({ id: e.key, kind: e.kind, anchor: e.item.anchor }, opts.liveRange(e.key), src) ?? []);
     });

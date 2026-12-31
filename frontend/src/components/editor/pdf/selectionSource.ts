@@ -10,6 +10,10 @@
  *   the build's positions or SyncTeX know it), the words before and after it are chained on, each run
  *   within a short gap of the last. Text TeX made up (citation labels, numbering, math) is not found
  *   and the range spans across it.
+ * - A project macro without arguments (`\tool` for "MDEO-Cloud") projects to the text it prints
+ *   (`macroTexts`), every character of it standing for the whole command.
+ * - A selection of made-up text only ("[12]", a number, a macro with arguments) is placed by the words
+ *   around it in the PDF (`between`): the source between them is what it shows.
  *
  * Pure (no DOM); offsets are UTF-16 offsets of the source.
  */
@@ -18,12 +22,17 @@ import type { PagePoint } from "@/components/pdf/selection";
 
 export interface Projection {
     text: string;
-    /** Source offset of each character of `text`. */
+    /** Source offset of each character of `text`, and where what printed it ends (exclusive). */
     map: number[];
+    ends: number[];
 }
 
+/** What the project's macros without arguments print, by name (without the backslash). */
+export type MacroTexts = ReadonlyMap<string, string>;
+const NO_MACROS: MacroTexts = new Map();
+
 /** Commands whose arguments never show as text (all their [..] and {..} groups go). */
-const SILENT = /^(?:[a-zA-Z]*cite[a-zA-Z]*|[a-zA-Z]*ref|label|url|includegraphics|input|include|bibliography(?:style)?|color|[hv]space\*?|begin|end|documentclass|usepackage|(?:re)?newcommand|def|setlength|addbibresource)$/;
+const SILENT = /^(?:[a-zA-Z]*cite[a-zA-Z]*|[a-zA-Z]*ref|label|url|includegraphics|input|include|bibliography(?:style)?|color|[hv]space\*?|begin|end|documentclass|usepackage|(?:re)?newcommand|def|setlength|addbibresource|fontsize)$/;
 /** Commands whose first {..} argument never shows (a colour, a link target). */
 const FIRST_SILENT = /^(?:textcolor|colorbox|href)$/;
 /** One-character commands that print their character. */
@@ -55,7 +64,7 @@ function skipGroups(src: string, i: number, max: number): number {
 }
 
 /** After `\` at `i`: where the command ends, what it prints (with the source offset of that text). */
-function command(src: string, i: number): { next: number; out: string; at: number } {
+function command(src: string, i: number, macros: MacroTexts): { next: number; out: string; at: number } {
     const c = src[i + 1] ?? "";
     if (/[a-zA-Z]/.test(c)) {
         let k = i + 1;
@@ -68,7 +77,7 @@ function command(src: string, i: number): { next: number; out: string; at: numbe
             while (src[j] === "[") j = groupEnd(src, j, "[", "]");
             return { next: src[j] === "{" ? groupEnd(src, j, "{", "}") : k, out: "", at: i };
         }
-        return { next: k, out: "", at: i };
+        return { next: k, out: macros.get(name) ?? "", at: i };
     }
     if (c === "(" || c === "[") {
         const close = src.indexOf(c === "(" ? "\\)" : "\\]", i + 2);
@@ -80,12 +89,16 @@ function command(src: string, i: number): { next: number; out: string; at: numbe
 }
 
 /** The text the source `src` renders, with a map back to source offsets. */
-export function renderedText(src: string): Projection {
+export function renderedText(src: string, macros: MacroTexts = NO_MACROS): Projection {
     let text = "";
     const map: number[] = [];
-    const put = (s: string, at: number) => {
+    const ends: number[] = [];
+    const put = (s: string, at: number, end = at + 1) => {
         text += s;
-        for (let k = 0; k < s.length; k++) map.push(at);
+        for (let k = 0; k < s.length; k++) {
+            map.push(at);
+            ends.push(end);
+        }
     };
     for (let i = 0; i < src.length; ) {
         const ch = src[i];
@@ -93,8 +106,8 @@ export function renderedText(src: string): Projection {
             const eol = src.indexOf("\n", i);
             i = eol < 0 ? src.length : eol;
         } else if (ch === "\\") {
-            const c = command(src, i);
-            if (c.out) put(c.out, c.at);
+            const c = command(src, i, macros);
+            if (c.out) put(c.out, c.at, c.next);
             i = c.next;
         } else if (ch === "$") {
             const double = src[i + 1] === "$";
@@ -108,7 +121,35 @@ export function renderedText(src: string): Projection {
             i++;
         }
     }
-    return { text, map };
+    return { text, map, ends };
+}
+
+/** How deep macros in macros are followed (a macro that names itself ends there). */
+const MACRO_DEPTH = 4;
+
+/** What the macros without arguments among `defs` print (later definitions win); silent ones are left out. */
+export function macroTexts(defs: Iterable<{ name: string; body: string; nargs?: number }>): MacroTexts {
+    const plain = new Map<string, string>();
+    for (const d of defs) {
+        const name = d.name.replace(/^\\/, "");
+        if (d.nargs) plain.delete(name);
+        else plain.set(name, d.body);
+    }
+    let out: MacroTexts = NO_MACROS;
+    for (let n = 0; n < MACRO_DEPTH; n++) {
+        const known = out;
+        out = new Map([...plain].map(([name, body]) => [name, renderedText(body, known).text.trim()] as const).filter(([, text]) => text));
+    }
+    return out;
+}
+
+/** `latex` with those macros replaced by what they print (for matching it in the PDF, passageMatch.ts). */
+export function expandMacros(latex: string, macros: MacroTexts): string {
+    if (!macros.size) return latex;
+    return latex.replace(/(\\\\)|\\([a-zA-Z]+)(?:\{\})?/g, (all, _newline, name: string | undefined) => {
+        const text = name && macros.get(name);
+        return text ? text.replace(/[%&_#$]/g, "\\$&") : all;
+    });
 }
 
 /** A run longer than this (normalised) is a safe anchor; shorter ones only chain on. */
@@ -125,12 +166,14 @@ interface Hay {
     norm: string;
     /** Source offset of each normalised character. */
     src: (k: number) => number;
+    /** Where the source of each normalised character ends (exclusive). */
+    end: (k: number) => number;
 }
 
-function hayOf(source: string): Hay {
-    const p = renderedText(source);
+function hayOf(source: string, macros: MacroTexts): Hay {
+    const p = renderedText(source, macros);
     const { norm, map } = normalizeLoose(p.text);
-    return { norm, src: (k) => p.map[map[k]] };
+    return { norm, src: (k) => p.map[map[k]], end: (k) => p.ends[map[k]] };
 }
 
 /** Largest `n` in [lo, hi] with `ok(n)`, for a monotone `ok` (true up to some point); lo - 1 if none. */
@@ -186,7 +229,7 @@ function chainForward(hay: Hay, pin: (i: number, j: number) => string, n: number
     let last = run;
     for (let i = run.j; i < n; ) {
         const startAfter = last.end;
-        const gapTo = (at: number) => hay.src(at) - hay.src(Math.max(0, startAfter - 1)) - 1;
+        const gapTo = (at: number) => hay.src(at) - hay.end(Math.max(0, startAfter - 1));
         const near = (p: string) => {
             const at = hay.norm.indexOf(p, startAfter);
             return at >= 0 && gapTo(at) <= GAP ? at : -1;
@@ -208,7 +251,7 @@ function chainBackward(hay: Hay, pin: (i: number, j: number) => string, run: Run
     let first = run;
     for (let j = run.i; j > 0; ) {
         const endBefore = first.at;
-        const gapTo = (at: number, len: number) => hay.src(endBefore) - hay.src(at + len - 1) - 1;
+        const gapTo = (at: number, len: number) => hay.src(endBefore) - hay.end(at + len - 1);
         const near = (p: string) => {
             if (endBefore < p.length) return -1;
             const at = hay.norm.lastIndexOf(p, endBefore - p.length);
@@ -268,25 +311,84 @@ function balance(src: string, start: number, end: number): { start: number; end:
     return { start, end };
 }
 
+/** What stands around a selection in the PDF, and what the project's macros print. */
+export interface SelectionContext {
+    before?: string;
+    after?: string;
+    macros?: MacroTexts;
+}
+
+/** Most normalised characters of the surrounding text compared, on each side. */
+const CONTEXT = 40;
+/** The least of them that must be found: on each side, and on both together. */
+const CONTEXT_SIDE = 2;
+const CONTEXT_BOTH = 10;
+
+/** The words right before and after a selection, without the rest of a label it was cut from ("[5, " and "]"). */
+function sides(ctx: SelectionContext): { before: string; after: string } {
+    const inLabel = /[[(][^\])]{0,60}$/.exec(ctx.before ?? "");
+    const before = inLabel ? ctx.before!.slice(0, inLabel.index) : (ctx.before ?? "");
+    const after = inLabel ? (ctx.after ?? "").replace(/^[^[(]{0,60}[\])]/, "") : (ctx.after ?? "");
+    return { before: normalizeLoose(before).norm.slice(-CONTEXT), after: normalizeLoose(after).norm.slice(0, CONTEXT) };
+}
+
+/**
+ * The source between the words around a selection, nearest `hint`: what printed a selection whose own
+ * text the source does not spell out. Null when those words are not found close together.
+ */
+function between(source: string, hay: Hay, ctx: SelectionContext, hint: number): { start: number; end: number } | null {
+    const { before, after } = sides(ctx);
+    const b = largest(CONTEXT_SIDE, before.length, (n) => hay.norm.includes(before.slice(-n)));
+    const a = largest(CONTEXT_SIDE, after.length, (n) => hay.norm.includes(after.slice(0, n)));
+    if (b < CONTEXT_SIDE || a < CONTEXT_SIDE || a + b < CONTEXT_BOTH) return null;
+    const [head, tail] = [before.slice(-b), after.slice(0, a)];
+    let best: { start: number; end: number } | null = null;
+    for (let at = hay.norm.indexOf(head); at >= 0; at = hay.norm.indexOf(head, at + 1)) {
+        const next = hay.norm.indexOf(tail, at + b);
+        if (next < 0) break;
+        // A selection that starts or ends inside a macro's text takes the whole command.
+        const from = hay.src(at + b) === hay.src(at + b - 1) ? hay.src(at + b) : hay.end(at + b - 1);
+        const to = hay.src(next - 1) === hay.src(next) ? hay.end(next) : hay.src(next);
+        const raw = source.slice(from, to);
+        if (raw.length > GAP) continue;
+        const lead = /^[\s~}]*/.exec(raw)![0].length;
+        const text = raw.slice(lead).replace(/(?:[\s~{]|\\[a-zA-Z]+\*?\{)+$/, "");
+        const start = from + lead;
+        if (text && (!best || Math.abs(start - hint) < Math.abs(best.start - hint))) best = { start, end: start + text.length };
+    }
+    return best && balance(source, best.start, best.end);
+}
+
+/** A selection too short to be an anchor: where the words before it lead to it, else what stands between
+ *  the words around it, else its occurrence nearest `hint`. */
+function locateShort(source: string, hay: Hay, pin: string, ctx: SelectionContext, hint: number): { start: number; end: number } | null {
+    const range = (at: number) => ({ start: hay.src(at), end: hay.end(at + pin.length - 1) });
+    const lead = normalizeLoose(ctx.before ?? "").norm.slice(-MIN_ANCHOR);
+    const led = lead ? nearest(hay, lead + pin, hint) : -1;
+    if (led >= 0) return range(led + lead.length);
+    const around = between(source, hay, ctx, hint);
+    if (around) return around;
+    const at = nearest(hay, pin, hint);
+    return at < 0 ? null : range(at);
+}
+
 /**
  * The source range `[start, end)` of `source` that renders the PDF selection `selected`, placed nearest
- * the source offset `hint`; null when no run of its words is found.
+ * the source offset `hint`; null when neither its words nor the words around it (`ctx`) are found.
  */
-export function locateSelection(source: string, selected: string, hint: number): { start: number; end: number } | null {
-    const hay = hayOf(source);
+export function locateSelection(source: string, selected: string, hint: number, ctx: SelectionContext = {}): { start: number; end: number } | null {
+    const hay = hayOf(source, ctx.macros ?? NO_MACROS);
     const words = selected.split(/\s+/).map((w) => normalizeLoose(w).norm).filter(Boolean);
     const pin = (i: number, j: number) => words.slice(i, j).join("");
     const total = pin(0, words.length).length;
     const anchor = anchorRun(hay, pin, words.length, hint);
     if (!anchor || anchor.at < 0) {
-        // A selection shorter than an anchor (one short word) is found as a whole, near the hint.
-        if (!total || total >= MIN_ANCHOR) return null;
-        const at = nearest(hay, pin(0, words.length), hint);
-        return at < 0 ? null : { start: hay.src(at), end: hay.src(at + total - 1) + 1 };
+        if (!total) return null;
+        return total < MIN_ANCHOR ? locateShort(source, hay, pin(0, words.length), ctx, hint) : between(source, hay, ctx, hint);
     }
     const first = chainBackward(hay, pin, anchor);
     const last = chainForward(hay, pin, words.length, anchor);
-    let end = hay.src(last.end - 1) + 1;
+    let end = hay.end(last.end - 1);
     if (last.j < words.length) {
         // The selection goes on with words the source does not spell out: take the citation or math there.
         for (let m = LABEL_AFTER.exec(source.slice(end)); m; m = LABEL_AFTER.exec(source.slice(end))) end += m[0].length;

@@ -11,6 +11,7 @@ import { useAnnotationsStore } from "@/lib/annotations/store";
 import type { MarginEntry } from "@/lib/annotations/marginEntries";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import type { EditorSession } from "../shell/session";
+import { projectMacroTexts } from "./projectMacroTexts";
 import { useReviewMark } from "./reviewMark";
 import { useDocumentTexts } from "./useDocumentTexts";
 import { useItemMarks, usePdfPlaces, usePdfSources } from "./usePdfPlaces";
@@ -62,12 +63,13 @@ export function useManuscriptPdf(opts: {
 
     const texts = useProjectTexts(() => session);
     const textOf = texts.textOf;
-    const reviewMark = useReviewMark({ source: annotations, layout: opts.markLayout, synctexUrl, positionsUrl, textOf, texts: texts.arrived });
+    const macros = () => projectMacroTexts(session);
+    const reviewMark = useReviewMark({ source: annotations, layout: opts.markLayout, synctexUrl, positionsUrl, textOf, texts: texts.arrived, macros });
 
     const placed = () => !!pdfUrl.value && opts.itemsShown();
     const placing = { sources: usePdfSources({ positionsUrl, synctexUrl, enabled: placed }), textOf, textsArrived: texts.arrived, enabled: placed };
     const places = usePdfPlaces({ ...placing, items: annotations });
-    const itemMarks = useItemMarks({ ...placing, listed: opts.listed, liveRange: (id) => annotations.liveRange(id) });
+    const itemMarks = useItemMarks({ ...placing, listed: opts.listed, macros, liveRange: (id) => annotations.liveRange(id) });
 
-    return { shown, pdfUrl, synctexUrl, positionsUrl, filename, syncTex, textOf, reviewMark, places, itemMarks };
+    return { shown, pdfUrl, synctexUrl, positionsUrl, filename, syncTex, textOf, macros, reviewMark, places, itemMarks };
 }

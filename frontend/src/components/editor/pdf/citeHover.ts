@@ -6,12 +6,11 @@
  * pointer ("[10]"), SyncTeX's source line at that point and the one `\cite` on that line (several on
  * the line: no card rather than a wrong one). Timing: hoverCard.ts.
  */
-import { onScopeDispose, shallowRef } from "vue";
-import { useEventListener } from "@vueuse/core";
+import { shallowRef } from "vue";
 import { citeKeyOf, type LinkTarget } from "@/components/pdf/pdfLinks";
-import { createHoverCard } from "@/components/pdf/hoverCard";
 import type { CiteCardData } from "../latex/citeCard";
 import type { KeySite } from "../latex/structure";
+import { usePdfHoverCard } from "./usePdfHoverCard";
 import { citeLabelAt, pdfPointOf } from "./textAtPoint";
 import type { PagePoint } from "@/components/pdf/selection";
 
@@ -51,13 +50,7 @@ export function useCiteHover(opts: {
         const entries = keys?.length ? await opts.entries(keys) : [];
         if (shownFor === t) card.value = entries.length ? { entries, box: t.box } : null;
     }
-    const ctl = createHoverCard<Target>({
-        later: (fn, ms) => {
-            const timer = window.setTimeout(fn, ms);
-            return () => window.clearTimeout(timer);
-        },
-        show: (t) => void show(t),
-    });
+    const ctl = usePdfHoverCard<Target>((t) => void show(t));
 
     /** PdfViewer's `linkHover`: a citation link shows its paper, any other link none. */
     function onLinkHover(target: LinkTarget | null, box: DOMRect | null) {
@@ -76,11 +69,6 @@ export function useCiteHover(opts: {
         const id = `label:${point.page}:${label.label}:${Math.round(label.box.top)}:${Math.round(label.box.left)}`;
         ctl.enter({ id, box: label.box, keys: () => opts.keysAt!(point) });
     }
-
-    // Scrolling moves the citation away from its card, Escape closes it.
-    useEventListener(document, "scroll", () => ctl.current() && ctl.dismiss(), { capture: true, passive: true });
-    useEventListener(document, "keydown", (e: KeyboardEvent) => e.key === "Escape" && ctl.current() && ctl.dismiss());
-    onScopeDispose(() => ctl.dismiss());
 
     return {
         card,

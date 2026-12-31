@@ -9,6 +9,7 @@ import { computed, type Ref } from "vue";
 import type { ItemMark } from "@/components/pdf/mark";
 import type { EditorSession } from "@/components/editor/shell/session";
 import { useProjectTexts } from "@/components/editor/pdf/useManuscriptPdf";
+import { projectMacroTexts } from "@/components/editor/pdf/projectMacroTexts";
 import { useItemMarks, usePdfSources } from "@/components/editor/pdf/usePdfPlaces";
 import { MARKER_STATES, markerLook, markerState, type MarkerState } from "@/lib/annotations/review";
 import type { VerifyItem } from "@/lib/annotations/types";
@@ -60,6 +61,7 @@ export function useDocumentMarks(opts: {
         listed: () => opts.listed().map((i) => ({ key: i.id, kind: "claim" as const, item: i })),
         // The queue's anchors are resolved against the file's current text, which textOf reads.
         liveRange: () => null,
+        macros: () => projectMacroTexts(opts.session.value),
     });
     const marks = computed(() => coverageMarks(raw.value, opts.listed()));
     const counts = computed(() => coverageCounts(opts.listed(), new Set(marks.value.map((m) => m.key))));

@@ -10,7 +10,7 @@
  * (useSelectionDrafts.ts).
  *
  * While the rail's Review panel is open (ADR 11), in every layout, every listed item's passage is
- * marked faintly in the PDF: hovering one marks its row, clicking it opens the row. The items the PDF
+ * marked faintly in the PDF: hovering one marks its row and shows a comment or suggestion in a card (itemHover.ts), clicking it opens the row. The items the PDF
  * places are handed to the panel (`pdfShows`), which pins the others in the PDF layout, and so is the
 viewer's geometry (`pdfRail`), which the PDF layout's cards line up with (ADR 11 §2a). A selection's
  * comment or suggestion is written in a popover at the selection, a claim in the panel, the source
@@ -54,6 +54,9 @@ import { TooltipButton } from "@/components/ui/button";
 import type { PagePoint } from "@/components/pdf/selection";
 import { useProjectCiteHover } from "./projectCiteHover";
 import PdfCiteCard from "./PdfCiteCard.vue";
+import { useItemHover } from "./itemHover";
+import PdfItemCard from "./PdfItemCard.vue";
+import { guestRights, rightsOf } from "@/lib/annotations/roles";
 
 const { t } = useI18n();
 const session = useSession();
@@ -73,7 +76,7 @@ const itemsShown = computed(() => !detached.value && reviewMargin.open);
 /** The panel's items (its kind, resolved and group filters), each marked faintly over its passage: hover marks the row, a click opens it. */
 const listedItems = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
 const m = useManuscriptPdf({ session, markLayout, itemsShown: () => itemsShown.value, listed: () => listedItems.value });
-const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, reviewMark, itemMarks } = m;
+const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, macros, reviewMark, itemMarks } = m;
 /** What the PDF places, for the panel's "not in the PDF" group (nothing known before anything is placed). */
 watch([() => m.places.value, itemsShown], ([places, on]) => (pdfShows.value = on && places.size ? new Set(places.keys()) : null), { immediate: true });
 /** The *PDF* layout's Review panel lines its cards up with this PDF (margin/geometry.ts). */
@@ -84,7 +87,7 @@ onBeforeUnmount(() => {
     if (pdfRail.value === rail) pdfRail.value = null;
 });
 /** Drafts from a PDF selection open in the Review panel, the source in the background (the layout stays). */
-const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, flash, background: true, anchor: selectionAnchor });
+const drafts = useSelectionDrafts({ session, syncTex, positionsUrl, macros, flash, background: true, anchor: selectionAnchor });
 /** The PDF's text selection on screen, for a comment's or suggestion's popover (null: nothing selected). */
 function selectionAnchor() {
     const sel = window.getSelection();
@@ -92,11 +95,29 @@ function selectionAnchor() {
     return rect && rect.width ? rectDraftAnchor(rect) : null;
 }
 
-function onItemHover(key: string | null) {
+/** Pointing at a comment's or suggestion's mark shows it in a card (itemHover.ts), like a citation's paper. */
+const itemCard = useItemHover(annotations);
+const canResolve = computed(() => guestRights(rightsOf(session.ctx.role.value), !!session.ctx.shareToken).comment);
+
+function onItemHover(key: string | null, box: DOMRect | null) {
     hoveredItem.value = key;
+    itemCard.onItemHover(key, box);
+}
+
+/** The card's "Show in the Review panel". */
+function openItemCard() {
+    const c = itemCard.card.value;
+    itemCard.dismiss();
+    if (c) annotations.focusItem(c.kind, c.kind === "thread" ? c.thread.id : c.suggestion.id, true);
+}
+
+async function resolveFromCard(id: string) {
+    itemCard.dismiss();
+    await annotations.api().threads.resolve(id).then(() => annotations.reload("threads")).catch(() => undefined);
 }
 
 function onItemClick(key: string) {
+    itemCard.dismiss();
     const e = listedItems.value.find((x) => x.key === key);
     if (e) annotations.focusItem(e.kind, key, false);
 }
@@ -197,6 +218,8 @@ bridgePdfWindow({
                     {{ session.builds.running.value ? t("editor.build.compiling") : t("editor.pdf.compileFirst") }}
                 </div>
                 <PdfCiteCard :card="cite.card.value" :can-open="true" @open="cite.open" @enter="cite.cardEnter" @leave="cite.cardLeave" />
+                <!-- A citation inside a commented passage shows its paper: one card at a time. -->
+                <PdfItemCard :card="cite.card.value ? null : itemCard.card.value" :can-resolve="canResolve" @open="openItemCard" @resolve="resolveFromCard" @enter="itemCard.cardEnter" @leave="itemCard.cardLeave" />
                 <div class="pointer-events-none absolute top-12 right-3 flex items-center gap-2 text-xs">
                     <span v-if="notice" class="rounded-full bg-popover px-2.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border">{{ notice }}</span>
                 </div>

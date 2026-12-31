@@ -21,7 +21,7 @@ import { relRange } from "../annotations/editor/rel";
 import type * as Y from "yjs";
 import type { EditorFile } from "@/lib/writing/types";
 import type { EditorSession } from "../shell/session";
-import { lineStart, locateSelection, sentenceBefore } from "./selectionSource";
+import { lineStart, locateSelection, sentenceBefore, type MacroTexts } from "./selectionSource";
 
 const KINDS: DraftKind[] = ["comment", "claim", "suggest", "needsEvidence"];
 
@@ -64,7 +64,7 @@ export interface DraftSource {
 export async function locateDraft<S extends DraftSource>(
     kind: DraftKind,
     sel: PdfSelection,
-    build: { syncTex: () => Promise<PdfSyncObject>; positionsUrl: string | null },
+    build: { syncTex: () => Promise<PdfSyncObject>; positionsUrl: string | null; macros?: MacroTexts },
     open: (path: string) => Promise<S | null>,
 ): Promise<{ src: S; start: number; end: number } | string> {
     let sync: PdfSyncObject;
@@ -77,7 +77,8 @@ export async function locateDraft<S extends DraftSource>(
     const src = guess ? await open(guess.path) : null;
     if (!guess || !src) return "editor.pdf.notFound";
     if (kind === "suggest" && src.file.generated) return "editor.pdf.generatedFile";
-    const range = locateSelection(src.text, sel.text, lineStart(src.text, guess.line) + guess.col);
+    const range = locateSelection(src.text, sel.text, lineStart(src.text, guess.line) + guess.col,
+        { before: sel.before, after: sel.after, macros: build.macros });
     return range ? { src, start: range.start, end: range.end } : "editor.pdf.selectionNotFound";
 }
 
@@ -92,6 +93,8 @@ export function useSelectionDrafts(opts: {
     syncTex: () => Promise<PdfSyncObject>;
     positionsUrl: Ref<string | null>;
     flash: (key: string) => void;
+    /** What the project's macros print (macroTexts of its LaTeX index). */
+    macros?: () => MacroTexts;
     /** Open the source in the background (the layout stays). */
     background?: boolean;
     /** Where a comment or suggestion's popover sits (the selection on screen; ADR 11 §4), read when one is
@@ -102,7 +105,7 @@ export function useSelectionDrafts(opts: {
     /** The draft kinds the role allows (as the editor's selection menu). */
     const kinds = computed(() => draftKinds(opts.session.ctx.role.value, !!opts.session.ctx.shareToken));
     async function start(kind: DraftKind, sel: PdfSelection, at?: DraftAnchor | null): Promise<void> {
-        const found = await locateDraft(kind, sel, { syncTex: opts.syncTex, positionsUrl: opts.positionsUrl.value },
+        const found = await locateDraft(kind, sel, { syncTex: opts.syncTex, positionsUrl: opts.positionsUrl.value, macros: opts.macros?.() },
             (path) => opts.session.openSource(path, { background: !!opts.background }));
         if (typeof found === "string") return opts.flash(found);
         annotations.startDraft({ ...draftOn(kind, found), ...(at ? { at } : {}) });

@@ -673,6 +673,14 @@ comes from hyperref's links only and has no *Open in Literature* (the window has
 Guards: `aCitationInThePdfShowsItsPaperLikeTheEditorsHover.test.ts`,
 `theClaimsPdfShowsACitationsCardLikeTheEditorsPdf.test.ts`; e2e as above.
 
+**Comment cards** (`components/editor/pdf/itemHover.ts`, `PdfItemCard.vue`). While the Review panel
+is open the editor's PDF marks its items faintly; pointing at the mark of a comment or suggestion
+shows it in a card with the citation card's frame and timing (`PdfHoverCard.vue`,
+`usePdfHoverCard.ts`) and the content of the editor's hover (`lib/annotations/hoverCard.ts`): author,
+date, text, the latest replies or the change, *Show in the Review panel* and *Resolve*. Claims have no
+card. A citation inside a commented passage shows its paper instead: one card at a time.
+Guard: `aCommentInThePdfShowsItsThreadInACardLikeACitation.test.ts`.
+
 **Reference cards** (ADR 12; `components/related/citations/`). The same idea for an *analysed* paper:
 a marker like "[34]" in its PDF, or in one of its sentences shown as text, names entries of its
 reference list (docs/develop/ingest.md, "Citations"). `PaperPdf` wraps `PdfViewer` wherever a paper's

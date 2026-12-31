@@ -68,17 +68,26 @@ function header(name: string, iso: string, ctx: HoverContext, extra?: string): s
     return [`**${literal(name)}**`, literal(ctx.date(iso)), extra].filter(Boolean).join(" · ");
 }
 
+/** Who wrote a comment, as the cards name them. */
+export function commentAuthor(c: Comment, ctx: HoverContext): string {
+    return author(c.author, c.guest_name, ctx, ctx.t("annotations.review.member"));
+}
+
+/** The comments of a thread a card shows (the first, then the latest replies) and how many it leaves out. */
+export function shownComments(th: Thread): { shown: Comment[]; hidden: number } {
+    const [first, ...replies] = th.comments;
+    const latest = replies.slice(-REPLIES_SHOWN);
+    return { shown: first ? [first, ...latest] : [], hidden: replies.length - latest.length };
+}
+
 function commentMd(c: Comment, ctx: HoverContext): string {
     const edited = c.edited_at ? `*${literal(ctx.t("annotations.comments.edited"))}*` : undefined;
-    const name = author(c.author, c.guest_name, ctx, ctx.t("annotations.review.member"));
-    return `${header(name, c.created_at, ctx, edited)}  \n${plainMd(c.body)}`;
+    return `${header(commentAuthor(c, ctx), c.created_at, ctx, edited)}  \n${plainMd(c.body)}`;
 }
 
 /** Hover markdown of a comment thread: first comment, the latest replies, links. */
 export function threadHoverMd(th: Thread, ctx: HoverContext, canComment: boolean): string {
-    const [first, ...replies] = th.comments;
-    const shown = replies.slice(-REPLIES_SHOWN);
-    const hidden = replies.length - shown.length;
+    const { shown: [first, ...shown], hidden } = shownComments(th);
     const parts = first ? [commentMd(first, ctx)] : [];
     if (hidden > 0) parts.push(`*${literal(ctx.t("annotations.comments.replies", { n: hidden }, hidden))}*`);
     parts.push(...shown.map((c) => commentMd(c, ctx)));

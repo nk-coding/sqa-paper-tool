@@ -51,7 +51,7 @@ const kind = `project:${session.ctx.projectId}`;
 const markLayout = ref<EditorLayout>("pdf");
 const listed = computed(() => documentEntries(store, FILTER_KINDS[reviewTab.filter], !reviewTab.openOnly).placed);
 const m = useManuscriptPdf({ session, markLayout, itemsShown: () => pdfTab.comments, listed: () => listed.value });
-const drafts = useSelectionDrafts({ session: { ctx: session.ctx, openSource: serverSourceReader(session) }, syncTex: m.syncTex, positionsUrl: m.positionsUrl, flash });
+const drafts = useSelectionDrafts({ session: { ctx: session.ctx, openSource: serverSourceReader(session) }, syncTex: m.syncTex, positionsUrl: m.positionsUrl, macros: m.macros, flash });
 
 const page = computed(() => viewer.value?.currentPage ?? 1);
 const onPage = computed(() => (pdfTab.comments ? listed.value.filter((e) => m.places.value.get(e.key)?.page === page.value) : []));

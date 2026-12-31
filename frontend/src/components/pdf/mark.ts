@@ -104,10 +104,10 @@ export interface MarkHit {
 }
 
 /**
- * The item under the point (layer pixels), or null: of the boxes containing it, the smallest, so a
+ * The item mark box under the point (layer pixels), or null: of the boxes containing it, the smallest, so a
  * comment on a few words inside a claim's sentence is reachable.
  */
-export function markKeyAt(hits: readonly MarkHit[], x: number, y: number): string | null {
+export function markAt(hits: readonly MarkHit[], x: number, y: number): MarkHit | null {
     let best: MarkHit | null = null;
     let bestArea = Infinity;
     for (const h of hits) {
@@ -116,5 +116,5 @@ export function markKeyAt(hits: readonly MarkHit[], x: number, y: number): strin
         const area = (right - left) * (bottom - top);
         if (area < bestArea) [best, bestArea] = [h, area];
     }
-    return best?.key ?? null;
+    return best;
 }

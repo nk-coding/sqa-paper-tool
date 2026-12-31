@@ -11,7 +11,7 @@ import {
 import { scrollIntoContainer } from "@/lib/utils";
 import { locateQuote } from "./evidence";
 import { paintMark } from "./markPainter";
-import { markKeyAt, type MarkHit, type PageItemMark } from "./mark";
+import { markAt, type MarkHit, type PageItemMark } from "./mark";
 import type { Box } from "./passageMatch";
 import type { LooseMatch } from "./looseMatch";
 import { pageBox } from "./pageWindow";
@@ -57,7 +57,7 @@ const props = defineProps<{
  *  stands in for the page while it is not mounted (pageWindow.ts). */
 const emit = defineEmits<{
     size: [size: PageSize];
-    itemHover: [key: string | null];
+    itemHover: [key: string | null, box: DOMRect | null];
     itemClick: [key: string];
     /** A link into the document was clicked (PdfLinkLayer). */
     link: [target: LinkTarget];
@@ -381,13 +381,16 @@ function paintHighlights() {
 let itemHits: MarkHit[] = [];
 const hoveredKey = ref<string | null>(null);
 
-/** The item mark under a pointer event, or null. The highlight layer takes no pointer events (text stays selectable). */
-function itemAt(e: MouseEvent): string | null {
+/** The item mark under a pointer event and its box on screen, or null. The highlight layer takes no pointer events (text stays selectable). */
+function itemAt(e: MouseEvent): { key: string; box: DOMRect } | null {
     const root = rootEl.value;
     if (!itemHits.length || !root) return null;
     const base = root.getBoundingClientRect();
     const s = (bridgeScale.value || 1) * markScale.value;
-    return markKeyAt(itemHits, (e.clientX - base.left) / s, (e.clientY - base.top) / s);
+    const hit = markAt(itemHits, (e.clientX - base.left) / s, (e.clientY - base.top) / s);
+    if (!hit) return null;
+    const b = hit.box;
+    return { key: hit.key, box: new DOMRect(base.left + b.left * s, base.top + b.top * s, (b.right - b.left) * s, (b.bottom - b.top) * s) };
 }
 
 /** The hovered item's boxes carry `data-hovered` (a stronger tint). */
@@ -397,11 +400,12 @@ function showHovered() {
     }
 }
 
-function setHovered(key: string | null) {
+function setHovered(hit: { key: string; box: DOMRect } | null) {
+    const key = hit?.key ?? null;
     if (key === hoveredKey.value) return;
     hoveredKey.value = key;
     showHovered();
-    emit("itemHover", key);
+    emit("itemHover", key, hit?.box ?? null);
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -411,7 +415,7 @@ function onPointerMove(e: PointerEvent) {
 }
 
 function onClick(e: MouseEvent) {
-    const key = itemAt(e);
+    const key = itemAt(e)?.key;
     const sel = window.getSelection();
     if (key && (!sel || sel.isCollapsed)) emit("itemClick", key);
 }
@@ -456,7 +460,7 @@ onBeforeUnmount(() => {
     disposed = true;
     observer?.disconnect();
     observer = null;
-    if (hoveredKey.value) emit("itemHover", null);
+    if (hoveredKey.value) emit("itemHover", null, null);
     clearRenderTimer();
     cancelRender();
     page.value?.cleanup();

@@ -72,6 +72,29 @@ export interface PdfSelection {
     /** The middle of the first line's left edge and of the last line's right edge; null when unknown. */
     start: PagePoint | null;
     end: PagePoint | null;
+    /** The page's text right before and after it (what a selection of generated text is placed by). */
+    before?: string;
+    after?: string;
+}
+
+/** Characters of the page's text handed on around a selection. */
+const CONTEXT_CHARS = 160;
+
+/** The text of a range's pages right before and after it. */
+export function selectionContext(range: Range): { before: string; after: string } {
+    const layer = (node: Node) => (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest("[data-page]")?.querySelector(".pdf-text-layer");
+    const text = (node: Node, set: (r: Range) => void) => {
+        const el = layer(node);
+        if (!el) return "";
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        set(r);
+        return r.toString();
+    };
+    return {
+        before: text(range.startContainer, (r) => r.setEnd(range.startContainer, range.startOffset)).slice(-CONTEXT_CHARS),
+        after: text(range.endContainer, (r) => r.setStart(range.endContainer, range.endOffset)).slice(0, CONTEXT_CHARS),
+    };
 }
 
 function pagePoint(node: Node, clientX: number, clientY: number, scale: number): PagePoint | null {

@@ -10,6 +10,7 @@
 import { computed, shallowRef, toRaw, type Ref } from "vue";
 import type { PdfSelection } from "@/components/pdf/selection";
 import { draftKinds, draftOn, locateDraft, type DraftSource } from "@/components/editor/pdf/useSelectionDrafts";
+import type { MacroTexts } from "@/components/editor/pdf/selectionSource";
 import type { EditorSession } from "@/components/editor/shell/session";
 import { useAnnotationsStore, type Draft, type DraftKind } from "@/lib/annotations/store";
 import { loadSyncTex } from "@/lib/synctex";
@@ -29,6 +30,8 @@ export function useVerifyPdfDrafts(opts: {
     session: Ref<EditorSession | null>;
     synctexUrl: Ref<string | null>;
     positionsUrl: Ref<string | null>;
+    /** What the project's macros print (macroTexts of its LaTeX index). */
+    macros?: () => MacroTexts;
     /** A notice key when the selection cannot be placed (`editor.pdf.*`). */
     flash: (key: string) => void;
 }) {
@@ -44,7 +47,7 @@ export function useVerifyPdfDrafts(opts: {
         const session = opts.session.value;
         const url = opts.synctexUrl.value;
         if (!session || !url) return (opts.flash("editor.pdf.noSynctex"), false);
-        const found = await locateDraft(kind, sel, { syncTex: () => loadSyncTex(url), positionsUrl: opts.positionsUrl.value },
+        const found = await locateDraft(kind, sel, { syncTex: () => loadSyncTex(url), positionsUrl: opts.positionsUrl.value, macros: opts.macros?.() },
             (path) => readSource(session, path));
         if (typeof found === "string") return (opts.flash(found), false);
         const d = draftOn(kind, found);

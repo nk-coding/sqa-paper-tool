@@ -7,6 +7,7 @@ import type { PdfSelection } from "@/components/pdf/selection";
 import PdfDraftActions from "@/components/editor/pdf/PdfDraftActions.vue";
 import PdfCiteCard from "@/components/editor/pdf/PdfCiteCard.vue";
 import { useProjectCiteHover } from "@/components/editor/pdf/projectCiteHover";
+import { projectMacroTexts } from "@/components/editor/pdf/projectMacroTexts";
 import { loadSyncTex } from "@/lib/synctex";
 import { highlightLines } from "@/lib/annotations/review";
 import type { DraftKind } from "@/lib/annotations/store";
@@ -40,7 +41,7 @@ const cite = useProjectCiteHover({
     syncTex: () => (synctexUrl.value ? loadSyncTex(synctexUrl.value) : Promise.reject(new Error("no synctex"))),
     scale: () => viewer.value?.scale ?? 0,
 });
-const drafts = useVerifyPdfDrafts({ session, synctexUrl, positionsUrl, flash: (key) => emit("notice", key) });
+const drafts = useVerifyPdfDrafts({ session, synctexUrl, positionsUrl, macros: () => projectMacroTexts(session.value), flash: (key) => emit("notice", key) });
 const markAll = useMarkAllClaims();
 /** Every listed claim is marked: the desktop queue's PDF view with "Mark all claims" on. */
 const coverage = computed(() => props.view === "pdf" && !!props.listed && markAll.value);

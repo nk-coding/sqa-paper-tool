@@ -3,7 +3,7 @@
 // them, and the item under the pointer is the one with the smallest box there, so a comment on a few
 // words inside a claim's sentence can still be hovered and clicked.
 import { describe, expect, it } from "vitest";
-import { itemMarksByPage, markKeyAt, type ItemMark } from "./mark";
+import { itemMarksByPage, markAt, type ItemMark } from "./mark";
 
 const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 
@@ -25,10 +25,10 @@ describe("item marks in the PDF", () => {
             { key: "comment", box: box(120, 0, 180, 14) },
             { key: "claim", box: box(0, 16, 300, 30) },
         ];
-        expect(markKeyAt(hits, 150, 7)).toBe("comment");
-        expect(markKeyAt(hits, 50, 7)).toBe("claim");
-        expect(markKeyAt(hits, 50, 20)).toBe("claim");
-        expect(markKeyAt(hits, 350, 20)).toBeNull();
-        expect(markKeyAt([], 1, 1)).toBeNull();
+        expect(markAt(hits, 150, 7)?.key).toBe("comment");
+        expect(markAt(hits, 50, 7)?.key).toBe("claim");
+        expect(markAt(hits, 50, 20)).toBe(hits[2]);
+        expect(markAt(hits, 350, 20)).toBeNull();
+        expect(markAt([], 1, 1)).toBeNull();
     });
 });
