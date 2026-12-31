@@ -37,11 +37,14 @@ def _trailer_name(value: str) -> str:
     return value[:mail].rstrip() if value.endswith(">") and mail > 0 else value
 
 
-def log(repo: Path, limit: int = 50, path: str | None = None, start: str = "refs/heads/main") -> list[dict]:
-    """``[{sha, message, authors, at, files:[{path, status}]}]`` from ``start`` back, newest first."""
+def log(repo: Path, limit: int = 50, path: str | None = None, start: str = "refs/heads/main",
+        skip: int = 0) -> list[dict]:
+    """``[{sha, message, authors, at, files:[{path, status}]}]`` from ``start`` back, newest first, without
+    the newest ``skip``."""
     if repo_mod.main_head(repo) is None:
         return []
-    args = ["log", f"--max-count={limit}", "-M", "--name-status", f"--format={LOG_FORMAT}", start]
+    args = ["log", f"--max-count={limit}", f"--skip={skip}", "-M", "--name-status",
+            f"--format={LOG_FORMAT}", start]
     out = git.run(repo, *args, *(["--", path] if path else []))
     commits = []
     for chunk in out.decode("utf-8", errors="replace").split(RS)[1:]:

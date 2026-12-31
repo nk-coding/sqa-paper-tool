@@ -362,6 +362,7 @@ export default {
         dirty: "Änderungen noch nicht in Git",
         versionLabel: "Name dieser Version, z. B. Eingereicht",
         nameVersion: "Version benennen",
+        older: "Ältere Commits anzeigen",
         empty: "Noch kein Verlauf — Änderungen werden einige Minuten nach dem Bearbeiten übernommen.",
         restore: "Wiederherstellen",
         restoreAll: "Alle Dateien dieses Commits wiederherstellen",

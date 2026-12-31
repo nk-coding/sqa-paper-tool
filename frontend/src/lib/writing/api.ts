@@ -160,7 +160,7 @@ function historyRoutes(base: string, auth: ShareAuth | null) {
     const req = <T>(path: string, opts = {}) => writingRequest<T>(base + path, opts, auth);
     return {
         git: () => req<GitInfo>("/git"),
-        history: (limit = 50, path?: string) => req<Commit[]>("/history", { query: { limit, path } }),
+        history: (limit = 50, skip = 0) => req<Commit[]>("/history", { query: { limit, skip } }),
         diff: (sha: string, path?: string) => req<CommitDiff>(`/history/${enc(sha)}/diff`, { query: { path } }),
         fileAtUrl: (sha: string, path: string) => directUrl(`${base}/history/${enc(sha)}/files/${encodePath(path)}`, auth),
         restore: (sha: string, paths?: string[]) =>

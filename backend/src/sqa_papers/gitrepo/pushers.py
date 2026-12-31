@@ -14,7 +14,7 @@ from pathlib import Path
 from . import git
 
 MAX_PUSHES = 100  # the history looks at the newest pushes only
-MAX_COMMITS = 2000  # commits per pushed range it marks
+MAX_COMMITS = 100_000  # commits per pushed range it marks (a first push brings a whole history)
 
 
 def record(conn, access, old: str | None, new: str) -> None:

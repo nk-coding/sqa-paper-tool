@@ -28,14 +28,17 @@ def _commit(project_id: str, sha: str) -> tuple:
 
 @tool("list_history", "projects:read",
       "Commits of the project's history, newest first (sha, message, authors, time, changed files); "
-      "`path` limits to one file. `replaced` (owners): the state before each force push; its sha works "
+      "`path` limits to one file, `skip` leaves out the newest (for the next page). "
+      "`replaced` (owners): the state before each force push; its sha works "
       "like any other.")
-def list_history(conn, viewer: Viewer, limit: int = 20, path: str | None = None) -> Result:
+def list_history(conn, viewer: Viewer, limit: int = 20, path: str | None = None,
+                 skip: int = 0) -> Result:
     from ...gitrepo import history
 
     _row, who = project(conn, viewer)
     repo = _repo(who.project_id)
-    commits = history.log(repo, max(1, min(int(limit), 200)), path or None)
+    commits = history.log(repo, max(1, min(int(limit), 200)), path or None,
+                          skip=max(0, min(int(skip), 1_000_000)))
     return result(who, {"commits": commits,
                         **({"replaced": history.replaced(repo)} if who.role == "owner" else {})})
 

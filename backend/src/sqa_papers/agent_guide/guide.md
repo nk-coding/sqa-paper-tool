@@ -355,7 +355,7 @@ sources as `POST <base>/api/projects/{id}/sources/upload` (`file`, optional `key
 | `review_suggestion` | projects:write | `suggestion`, `decision` (`accept` \| `reject`) | applies or rejects a suggestion; changed text makes it `stale` |
 | `review_all_suggestions` | projects:write | `decision`, `path`, `author` (user id or `agent`) | accepts or rejects every pending suggestion (of a file / an author); stale ones are skipped and counted |
 | `reattach_suggestion` | projects:write | `suggestion`, `path`, `quote` | re-attaches a pending or stale suggestion |
-| `list_history` | projects:read | `limit`, `path` | commits, newest first, with changed files |
+| `list_history` | projects:read | `limit`, `path`, `skip` | commits, newest first, with changed files; `skip` = how many you already have |
 | `get_history_diff` | projects:read | `sha`, `path` | the commit's unified diff (capped) |
 | `read_file_at_version` | projects:read | `sha`, `path`, `start_line`, `end_line` | a text file as it was at that commit |
 | `restore_version` | projects:write | `sha`, `paths` | brings files (or the whole project) back as live edits; itself a commit |

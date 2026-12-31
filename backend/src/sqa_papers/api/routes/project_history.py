@@ -112,11 +112,11 @@ def git_info(project_id: UUID, viewer=Depends(VIEWER)) -> dict:
 
 @router.get("/history")
 def list_history(project_id: UUID, limit: int = Query(50, ge=1, le=500), path: str | None = None,
-                 viewer=Depends(VIEWER)) -> list[dict]:
+                 skip: int = Query(0, ge=0, le=1_000_000), viewer=Depends(VIEWER)) -> list[dict]:
     from ...gitrepo import pushers
 
     repo = repo_mod.ensure(project_id)
-    commits = history.log(repo, limit, path or None)
+    commits = history.log(repo, limit, path or None, skip=skip)
     with db.connection() as conn:  # pushed commits: their git authors are the pusher's claim (ADR 3 §9)
         return pushers.mark(commits, pushers.pushed_commits(conn, repo, str(project_id)))
 

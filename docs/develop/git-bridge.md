@@ -127,7 +127,8 @@ When main moved,
   sidecar listed it: a clone made before ADR 10 never saw it, so its push keeps it; a claim's `group` names its validation group, created if missing, `null`
   ungroups, sign-offs never come from the file);
 - then `anchors.reanchor_project` and a snapshot on top of the pushed commit ("Merge live edits
-  into push …"), so main equals the live state again.
+  into push …") if the live state differs, so main equals it again. Either way a `git` project event
+  names the new head and open History panels reload.
 
 The push itself has already succeeded at that point; if applying fails, a `git_apply_push` job
 retries it (skipped if main has moved past it meanwhile).
@@ -172,7 +173,9 @@ snapshot can commit between the ref update and the merge.
 
 ## History, restore, versions
 
-`history.py`: `git log` with authors from `Co-authored-by`, per-commit diffs, file at a commit.
+`history.py`: `git log` with authors from `Co-authored-by`, per-commit diffs, file at a commit. The log
+comes in pages (`limit`, `skip`); the panel shows 50 commits and loads older ones on request. Guard
+`test_a_pushed_history_reaches_the_open_history_panel_whole.py`.
 **Pushers** (ADR 3 §9, `pushers.py`): the author and trailers of a pushed commit are the pusher's
 claim. `smart_http.after_push` records the authenticated pusher of every pushed range in
 `git_pushes` (user, token or share link, `old..new`, committed before the push is applied), and

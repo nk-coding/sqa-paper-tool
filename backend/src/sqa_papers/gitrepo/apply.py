@@ -207,6 +207,8 @@ def apply_push(conn, project_id, old: str, new: str, user_id: str | None = None)
     sha = snapshot(conn, pid, f"Merge live edits into push {new[:8]}", after_push=new)
     result = {**out.as_dict(), "head": sha or new}
     bridge.publish(conn, pid, "files", {"source": "git", "paths": out.applied})
+    if not sha:  # no merge snapshot announced the new head: the history changed all the same
+        bridge.publish(conn, pid, "git", {"head": new})
     if out.conflicts:
         log.warning("push %s to project %s: conflicting hunks took the pushed side in %s",
                     new[:12], pid, ", ".join(out.conflicts))

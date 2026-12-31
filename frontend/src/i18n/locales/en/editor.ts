@@ -362,6 +362,7 @@ export default {
         dirty: "changes not yet in git",
         versionLabel: "Name of this version, e.g. Submitted",
         nameVersion: "Name version",
+        older: "Show older commits",
         empty: "No history yet — changes are committed a few minutes after editing.",
         restore: "Restore",
         restoreAll: "Restore all files of this commit",

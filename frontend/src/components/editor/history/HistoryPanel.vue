@@ -2,7 +2,8 @@
 /**
  * The rail's Git & history panel (git): git sign-in setup for this computer, clone URL, named versions (editors name the
  * live state), commits with per-file diffs and restore. A project nobody wrote in yet shows how to push
- * an existing repository into it; owners also see what force pushes replaced. Follows `git` events.
+ * an existing repository into it; owners also see what force pushes replaced. Follows `git` events. Older
+ * commits load page by page.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -26,6 +27,8 @@ const git = ref<GitInfo | null>(null);
 const commits = ref<Commit[]>([]);
 const versions = ref<ProjectVersion[]>([]);
 const error = ref<string | null>(null);
+/** Whether git has commits older than the listed ones. */
+const more = ref(false);
 const loading = ref(false);
 const label = ref("");
 const list = ref<HTMLElement | null>(null);
@@ -38,17 +41,42 @@ const versionOf = computed(() => {
     return m;
 });
 
+const PAGE = 50;
+let run = 0;
+
+/** The newest page; what an older page added is dropped, since a push may have replaced the history. */
 async function load() {
+    const mine = ++run;
     loading.value = true;
     error.value = null;
     try {
-        [git.value, commits.value, versions.value] = await Promise.all([
-            session.api.git(), session.api.history(50), session.api.versions(),
+        const [info, newest, named] = await Promise.all([
+            session.api.git(), session.api.history(PAGE), session.api.versions(),
         ]);
+        if (mine !== run) return;
+        [git.value, commits.value, versions.value] = [info, newest, named];
+        more.value = newest.length === PAGE;
     } catch (err) {
-        error.value = errorText(err);
+        if (mine === run) error.value = errorText(err);
     } finally {
-        loading.value = false;
+        if (mine === run) loading.value = false;
+    }
+}
+
+async function loadOlder() {
+    const mine = ++run;
+    loading.value = true;
+    error.value = null;
+    try {
+        const older = await session.api.history(PAGE, commits.value.length);
+        if (mine !== run) return;
+        const known = new Set(commits.value.map((c) => c.sha));
+        commits.value = [...commits.value, ...older.filter((c) => !known.has(c.sha))];
+        more.value = older.length === PAGE;
+    } catch (err) {
+        if (mine === run) error.value = errorText(err);
+    } finally {
+        if (mine === run) loading.value = false;
     }
 }
 
@@ -101,6 +129,11 @@ onBeforeUnmount(() => off?.());
             <ul ref="list" class="divide-y divide-border">
                 <CommitRow v-for="c in commits" :key="c.sha" :commit="c" :version="versionOf.get(c.sha)" @restored="load" />
             </ul>
+            <div v-if="more" class="border-t border-border p-2">
+                <Button variant="ghost" size="sm" class="h-8 w-full text-xs" :disabled="loading" data-history-older @click="loadOlder">
+                    {{ t("editor.history.older") }}
+                </Button>
+            </div>
             <section v-if="git?.replaced?.length" class="border-t border-border" data-git-replaced>
                 <h3 class="px-3 pt-3 text-xs font-semibold">{{ t("editor.history.replaced") }}</h3>
                 <p class="px-3 pb-1 text-[11px] text-muted-foreground">{{ t("editor.history.replacedHint") }}</p>
