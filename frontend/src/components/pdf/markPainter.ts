@@ -7,7 +7,7 @@
  * or the empty end of its last line stay unmarked). The boxes drawn are returned, so the page can
  * tell which item mark is under the pointer.
  */
-import { matchPassage, mergeLineRects, type Box } from "./passageMatch";
+import { itemAt, itemsInRegion, matchPassage, mergeLineRects, type Box } from "./passageMatch";
 import { matchItemRanges } from "./pdfSearch";
 
 export interface TextLayerInfo {
@@ -41,27 +41,6 @@ function toLayer(r: DOMRect, base: DOMRect, s: number): Box {
     return { left: (r.left - base.left) / s, top: (r.top - base.top) / s, right: (r.right - base.left) / s, bottom: (r.bottom - base.top) / s };
 }
 
-/** Which text items lie in the region (a line above or below still counts: SyncTeX is coarse). */
-function itemsInRegion(p: MarkPaint): boolean[] {
-    return p.info.divs.map((div) => {
-        const r = toLayer(div.getBoundingClientRect(), p.base, p.scale);
-        const slack = Math.max(r.bottom - r.top, 4) * 1.5;
-        return p.region.some((g) => r.bottom >= g.top - slack && r.top <= g.bottom + slack && r.right >= g.left && r.left <= g.right);
-    });
-}
-
-/** Item index of a character offset (binary search in `starts`). */
-function itemAt(starts: number[], offset: number): number {
-    let lo = 0;
-    let hi = starts.length - 2;
-    while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (starts[mid] <= offset) lo = mid;
-        else hi = mid - 1;
-    }
-    return lo;
-}
-
 /** Layer boxes of the characters `start`..`end` of the page text (one per item fragment). */
 function rangeBoxes(p: MarkPaint, start: number, end: number): Box[] {
     const out: Box[] = [];
@@ -90,8 +69,9 @@ export function trimToText(region: readonly Box[], items: readonly Box[]): Box[]
 }
 
 function boxesOf(p: MarkPaint): Box[] {
-    if (p.exact) return trimToText(p.region, p.info.divs.map((div) => toLayer(div.getBoundingClientRect(), p.base, p.scale)));
-    const inRegion = itemsInRegion(p);
+    const items = p.info.divs.map((div) => toLayer(div.getBoundingClientRect(), p.base, p.scale));
+    if (p.exact) return trimToText(p.region, items);
+    const inRegion = itemsInRegion(items, p.region);
     const match = p.segments.length
         ? matchPassage(p.info.text, p.segments, (offset) => inRegion[itemAt(p.info.starts, offset)] ?? false)
         : null;

@@ -647,7 +647,10 @@ region. The page then finds the passage's words in pdf.js's text layer (`compone
 the LaTeX is cut into the runs it renders (comments and simple markup dropped, cut at `\cite`,
 `\ref`, math), each run is matched loosely (whitespace, line-end hyphens, ligatures) in reading
 order inside the region, runs cut by a page or column break by their longest prefix or suffix, and
-the mark spans first to last run, rendered citations between them included. A passage that starts
+the mark spans first to last run, rendered citations between them included. A source line that crosses
+a page break has a region on both pages: when one page shows the whole passage, the viewer drops the
+other pages' regions (`components/pdf/markPages.ts`), so a page without the words is not marked with
+SyncTeX's rough box and the PDF scrolls to the page that has them. A passage that starts
 or ends with a `\cite` or `\ref` (`embeddings~\cite{…}`) keeps an empty run at that edge, and the
 mark takes in the marker the page shows beside its first or last run (`[10], [12], [14]`,
 `(Smith, 2024)`, `3.2`); math or a footnote at an edge stays outside, its rendering is unknown. The DOM rects of that range are

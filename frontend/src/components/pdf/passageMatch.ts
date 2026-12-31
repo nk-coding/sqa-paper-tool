@@ -99,22 +99,20 @@ function findPart(hay: Hay, run: string, from: number): { at: number; len: numbe
     return null;
 }
 
-/**
- * The character range of `text` (a page's joined text items) that shows the passage `segments`,
- * or null. `allowed(offset)` narrows where a run may start (the SyncTeX region of the page).
- */
-export function matchPassage(text: string, segments: readonly string[], allowed: (offset: number) => boolean = () => true): LooseMatch | null {
-    const hay = { ...normalizeLoose(text), allowed };
+/** The normalised span of the runs found in `hay`, and whether every run was found uncut; or null. */
+function findRuns(hay: Hay, segments: readonly string[]): { first: number; last: number; whole: boolean } | null {
     let cursor = 0;
     let first = -1;
     let last = -1;
     let wanted = 0;
+    let whole = true;
     for (const run of segments) {
         if (!run) continue;
         const pin = normalizeLoose(run).norm;
         wanted += pin.length;
         const at = find(hay, pin, cursor);
         const hit = at >= 0 ? { at, len: pin.length } : findPart(hay, run, cursor);
+        if (at < 0) whole = false;
         if (!hit) continue;
         if (first < 0) first = hit.at;
         last = hit.at + hit.len - 1;
@@ -123,7 +121,22 @@ export function matchPassage(text: string, segments: readonly string[], allowed:
     if (first < 0) return null;
     // Runs found far apart are not one passage (a run matched somewhere else on the page).
     if (last - first + 1 > wanted * 2 + 200) return null;
-    return withMarkers(text, segments, { start: hay.map[first], end: hay.map[last] + 1 });
+    return { first, last, whole };
+}
+
+/**
+ * The character range of `text` (a page's joined text items) that shows the passage `segments`,
+ * or null. `allowed(offset)` narrows where a run may start (the SyncTeX region of the page).
+ */
+export function matchPassage(text: string, segments: readonly string[], allowed: (offset: number) => boolean = () => true): LooseMatch | null {
+    const hay = { ...normalizeLoose(text), allowed };
+    const found = findRuns(hay, segments);
+    return found && withMarkers(text, segments, { start: hay.map[found.first], end: hay.map[found.last] + 1 });
+}
+
+/** Whether `text` shows every run of the passage, none cut by a page break (`allowed` as in matchPassage). */
+export function holdsWholePassage(text: string, segments: readonly string[], allowed: (offset: number) => boolean): boolean {
+    return findRuns({ ...normalizeLoose(text), allowed }, segments)?.whole ?? false;
 }
 
 export interface Box {
@@ -131,6 +144,26 @@ export interface Box {
     top: number;
     right: number;
     bottom: number;
+}
+
+/** Which text items (`boxes`) lie in the SyncTeX region (a line above or below still counts: SyncTeX is coarse). */
+export function itemsInRegion(boxes: readonly Box[], region: readonly Box[]): boolean[] {
+    return boxes.map((r) => {
+        const slack = Math.max(r.bottom - r.top, 4) * 1.5;
+        return region.some((g) => r.bottom >= g.top - slack && r.top <= g.bottom + slack && r.right >= g.left && r.left <= g.right);
+    });
+}
+
+/** Item index of a character offset (binary search in `starts`, see joinTextItems). */
+export function itemAt(starts: readonly number[], offset: number): number {
+    let lo = 0;
+    let hi = starts.length - 2;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (starts[mid] <= offset) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
 }
 
 function sameLine(a: Box, b: Box): boolean {

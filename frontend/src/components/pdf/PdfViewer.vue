@@ -31,6 +31,7 @@ import { createReveal, isScrollKey, type RevealGoal } from "./reveal";
 import { focusGoal, markGoal } from "./revealGoals";
 import { cleanPdfSelection, pagesOfRange, selectionBarPlace, selectionEnds, type PdfSelection } from "./selection";
 import { COLUMN_PAD, PAGE_GAP, fitWidthScale } from "./pageWindow";
+import { useMarksWhereTheyStand } from "./markPages";
 import { usePageWindow } from "./usePageWindow";
 import { usePdfDocument } from "./usePdfDocument";
 import { usePdfZoom } from "./usePdfZoom";
@@ -76,6 +77,8 @@ const emit = defineEmits<{
 }>();
 
 const pdf = usePdfDocument({ url: () => props.url });
+/** The marks on the pages that really show their passage (markPages.ts); one still being looked up is left out. */
+const placed = useMarksWhereTheyStand(pdf.doc, () => props.mark ?? null, () => props.items ?? []);
 
 const totalPages = computed(() => pdf.numPages.value || 0);
 const zoomPct = computed(() => Math.round(pdf.scale.value * 100));
@@ -406,7 +409,7 @@ function openAt(goal: RevealGoal) {
  */
 function flushMark() {
     void nextTick(() => {
-        const m = props.mark;
+        const m = placed.mark.value;
         if (!m || !showing.value || !ready.value) return;
         const page = firstSpan(m)?.page;
         if (page) currentPage.value = page;
@@ -417,18 +420,18 @@ function flushMark() {
     });
 }
 
-watch(() => props.mark?.nonce, flushMark);
+watch(() => placed.mark.value?.nonce, flushMark);
 // Page sizes arrive, the zoom changes: a reveal that has not settled yet follows its target.
 watch(pages.tops, () => reveal.layoutChanged(), { flush: "post" });
 
 /** One stable object per page while the mark stays (a new object would repaint the page). */
 const markByPage = computed(() => {
-    const m = props.mark;
+    const m = placed.mark.value;
     return new Map((m?.pages ?? []).filter((p) => p.rects.length).map((p) => [p.page, { rects: p.rects, tone: m!.tone, segments: m!.segments, exact: m!.exact, rings: m!.rings }]));
 });
 const markOn = (n: number) => markByPage.value.get(n) ?? null;
 const NO_ITEMS: readonly PageItemMark[] = [];
-const itemsByPage = computed(() => itemMarksByPage(props.items ?? []));
+const itemsByPage = computed(() => itemMarksByPage(placed.items.value));
 const itemsOn = (n: number) => itemsByPage.value.get(n) ?? NO_ITEMS;
 
 // A new query starts at the first hit on or after the page being read, not
