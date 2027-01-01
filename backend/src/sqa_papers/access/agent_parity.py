@@ -401,6 +401,13 @@ ROWS: tuple[Row, ...] = (
     _r("build.pdf", "Compile", TOOL, "Compiled PDF (view, download)",
        "The project's own output, not literature.", tools=["get_project_pdf"],
        routes=["GET /builds/{n}/output.pdf"]),
+    _r("build.suggestion_preview", "Compile", NO, "Preview the PDF with every pending suggestion applied",
+       "It prints suggestions no member has accepted yet; an agent's unaccepted text is withheld from tokens "
+       "and guests because it may quote confidential papers (ADR 3 §12). Agents read their own proposals "
+       "with list_suggestions.",
+       routes=["POST /suggestion-preview", "GET /suggestion-preview/{preview_id}/output.pdf",
+               "GET /suggestion-preview/{preview_id}/output.synctex.gz",
+               "GET /suggestion-preview/{preview_id}/positions"]),
     _r("build.synctex", "Compile", TOOL, "SyncTeX and exact positions: source line ↔ PDF position",
        "Agents cannot click; the tools answer both directions (with the position build's exact point).",
        tools=["find_pdf_for_source", "find_source_for_pdf"],

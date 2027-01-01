@@ -672,6 +672,8 @@ defineExpose({ goPage, currentPage, totalPages, scale: pdf.scale, geometry });
             <template #status><slot name="toolbar-status" /></template>
             <template #actions><slot name="toolbar-actions" /></template>
         </PdfToolbar>
+        <!-- What the document shown is, as a line of its own (the preview with suggestions). -->
+        <slot name="below-toolbar" />
 
         <PdfSearchBar
             v-if="searchOpen"

@@ -138,6 +138,24 @@ The project agent's reason for a suggestion may quote papers, so share-link gues
 tokens see its suggestions without the reason; reasons people write themselves stay visible to
 everyone.
 
+## Preview the PDF with all suggestions
+
+While suggestions or tracked changes are pending, the bar above the PDF has a switch: **Current** and
+**With suggestions**. The second shows the PDF as it would look if every pending suggestion were
+accepted. Nothing is accepted by looking: the text stays as it is for everybody.
+
+- The line below the bar says how many suggestions are applied and how many are *left out*, because
+  their text changed since or an older suggestion changes the same passage. Click the number for the list.
+- Changed passages are tinted green; a thin red bar stands where text was deleted. Point at a mark to
+  read the suggestion, click it to open its card with *Accept* and *Reject*. *Mark the changes* switches
+  the marks off for a clean read.
+- The preview follows along: accept, reject or add a suggestion and it is made again.
+- If the suggestions break the document, the line shows the LaTeX error and leads to the suggestion at
+  that place, before anybody accepts it.
+
+Only members of the project see the preview, not guests of a share link. It is not available in the
+separate PDF window or on the phone.
+
 ## Track changes
 
 With **Track changes** on (the pen button in the editor toolbar, *Tracking* while it is on), what

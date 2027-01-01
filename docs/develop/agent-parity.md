@@ -189,6 +189,7 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Compile | How the compiled PDF cites each paper | tool | projects:read | `list_project_claims` | `cited_as` on every paper evidence. |
 | Compile | Raw log | tool | projects:read | `get_project_build_log` | Paged. |
 | Compile | Compiled PDF (view, download) | tool | projects:read | `get_project_pdf` | The project's own output, not literature. |
+| Compile | Preview the PDF with every pending suggestion applied | excluded | – | – | It prints suggestions no member has accepted yet; an agent's unaccepted text is withheld from tokens and guests because it may quote confidential papers (ADR 3 §12). Agents read their own proposals with list_suggestions. |
 | Compile | SyncTeX and exact positions: source line ↔ PDF position | tool | projects:read | `find_pdf_for_source`, `find_source_for_pdf` | Agents cannot click; the tools answer both directions (with the position build's exact point). |
 | Compile | Switch the main file | tool | projects:write | `set_project_main_file` | Editor role. |
 | Compile | Engine and auto-compile | tool | projects:write | `update_project_settings` | Project settings → Manuscript. |
@@ -201,5 +202,5 @@ How the gate is read: `projects.access.project_viewer(…, tokens_ok=…)` marks
 | Internal agent | Project chat | excluded | – | – | The internal agent reads confidential papers and uncapped text; an external agent is its own agent and asks about a paper with ask_paper. |
 | Internal agent | Reports | excluded | – | – | Written from chats with uncapped paper text. |
 
-104 → tool: 78, REST only: 6, git: 1, excluded: 19, in progress: 0
+105 → tool: 78, REST only: 6, git: 1, excluded: 20, in progress: 0
 <!-- parity:end -->

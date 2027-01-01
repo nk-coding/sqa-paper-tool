@@ -204,6 +204,8 @@ compiled and viewed on its own:
   while it is open; with no `.tex` file open the outline shows the main file. Guard:
   `theOutlineShowsOnlyTheRootDocumentTheOpenFileBelongsTo.test.ts`.
 
+The PDF *with suggestions* is not a build of this list: see [Preview PDF](./track-changes#preview-pdf).
+
 ### Position builds (exact PDF marks)
 
 SyncTeX records source *lines*, files the text of a macro argument under the argument's closing line

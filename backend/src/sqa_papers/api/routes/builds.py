@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ... import blobs, db
-from ...builds import auto, cite_labels, positions, service
+from ...builds import auto, cite_labels, positions, preview, service
 from ...projects.access import ProjectViewer, project_viewer
 from ..errors import api_error
 
@@ -25,6 +25,9 @@ router = APIRouter(prefix="/projects", tags=["builds"])
 Target = Annotated[str | None, Query(alias="main", max_length=1024)]
 
 Viewer = Annotated[ProjectViewer, Depends(project_viewer("viewer"))]
+# The preview prints suggestions nobody accepted yet, which tokens and share links never see of an agent
+# (``writing.suggestions._withheld``): members only.
+MemberOnly = Annotated[ProjectViewer, Depends(project_viewer("viewer", tokens_ok=False, guests_ok=False))]
 _ARTIFACTS = {
     "output.pdf": ("pdf_sha256", "application/pdf"),
     "output.synctex.gz": ("synctex_sha256", "application/gzip"),
@@ -179,3 +182,47 @@ async def wordcount(project_id: UUID, viewer: Viewer, main: Target = None) -> di
         return await run_in_threadpool(service.wordcount, db.connection, str(project_id), main)
     except service.BuildError as exc:
         _raise(exc)
+
+
+def _preview_or_404(project_id: UUID, preview_id: UUID) -> dict:
+    with db.connection() as conn:
+        row = preview.get(conn, str(project_id), str(preview_id))
+    if not row:
+        raise api_error(404, "no such preview")
+    return row
+
+
+@router.post("/{project_id}/suggestion-preview")
+async def make_suggestion_preview(project_id: UUID, viewer: MemberOnly,
+                                  body: CompileBody | None = None) -> dict:
+    """The PDF as if every pending suggestion had been accepted (``builds.preview``); the live text stays
+    as it is. Identical text and suggestions answer from the last preview."""
+    try:
+        return await run_in_threadpool(preview.make, db.connection, str(project_id),
+                                       body.main_path if body else None)
+    except service.BuildError as exc:
+        _raise(exc)
+
+
+@router.get("/{project_id}/suggestion-preview/{preview_id}/positions")
+def suggestion_preview_positions(project_id: UUID, preview_id: UUID, viewer: MemberOnly) -> dict:
+    """Where the changes sit in the preview PDF, in the shape of a build's positions."""
+    return preview.positions_of(db.connection, str(project_id), _preview_or_404(project_id, preview_id))
+
+
+def _preview_artifact(request: Request, project_id: UUID, preview_id: UUID, artifact: str) -> Response:
+    row = {**_preview_or_404(project_id, preview_id), "number": "preview"}
+    path, sha = _blob_path(row, artifact)
+    return _ranged(request, path, sha, _ARTIFACTS[artifact][1], "private, no-cache")
+
+
+@router.get("/{project_id}/suggestion-preview/{preview_id}/output.pdf")
+def suggestion_preview_pdf(project_id: UUID, preview_id: UUID, request: Request,
+                           viewer: MemberOnly) -> Response:
+    return _preview_artifact(request, project_id, preview_id, "output.pdf")
+
+
+@router.get("/{project_id}/suggestion-preview/{preview_id}/output.synctex.gz")
+def suggestion_preview_synctex(project_id: UUID, preview_id: UUID, request: Request,
+                               viewer: MemberOnly) -> Response:
+    return _preview_artifact(request, project_id, preview_id, "output.synctex.gz")

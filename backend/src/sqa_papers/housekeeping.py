@@ -47,6 +47,8 @@ BLOB_REFERENCES: tuple[tuple[str, str], ...] = (
     ("project_builds", "synctex_sha256"),
     ("project_builds", "log_sha256"),
     ("project_builds", "positions_sha256"),
+    ("suggestion_previews", "pdf_sha256"),
+    ("suggestion_previews", "synctex_sha256"),
     ("source_versions", "sha256"),
 )
 # Hash columns that are not blob addresses (fingerprints of content, not stored bytes).

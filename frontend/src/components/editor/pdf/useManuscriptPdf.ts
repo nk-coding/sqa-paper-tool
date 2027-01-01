@@ -4,6 +4,9 @@
  * URLs; every file's text (`useDocumentTexts`: the open editor's, else the server's); the focused
  * review item's mark (reviewMark.ts); and, while `itemsShown`, where each review item sits in the PDF
  * and the faint marks of the `listed` ones (usePdfPlaces.ts) — never without a PDF.
+ *
+ * With a `preview` (the PDF with the pending suggestions applied, useSuggestionPreview.ts) everything
+ * here is the preview's: its PDF, SyncTeX and positions, its texts, and the items at their place in it.
  */
 import { computed, type Ref } from "vue";
 import { loadSyncTex } from "@/lib/synctex";
@@ -11,6 +14,7 @@ import { useAnnotationsStore } from "@/lib/annotations/store";
 import type { MarginEntry } from "@/lib/annotations/marginEntries";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import type { EditorSession } from "../shell/session";
+import type { PreviewView } from "./usePreviewView";
 import { projectMacroTexts } from "./projectMacroTexts";
 import { useReviewMark } from "./reviewMark";
 import { useDocumentTexts } from "./useDocumentTexts";
@@ -45,15 +49,20 @@ export function useManuscriptPdf(opts: {
     itemsShown: () => boolean;
     /** The items to mark faintly. */
     listed: () => readonly MarginEntry[];
+    preview?: PreviewView;
 }) {
     const { session } = opts;
-    const annotations = useAnnotationsStore();
+    const store = useAnnotationsStore();
+    const { preview } = opts;
+    const annotations = preview?.items ?? store;
+    const previewUrl = (name: "output.pdf" | "output.synctex.gz" | "positions") =>
+        preview?.shown.value ? session.api.suggestionPreviewUrl(preview.shown.value.id, name) : null;
     /** The build whose PDF is shown: the latest one that has a PDF (also while a newer one runs or failed). */
     const shown = session.builds.shown;
-    const pdfUrl = computed(() => (shown.value ? session.api.pdfUrl(shown.value.number) : null));
-    const synctexUrl = computed(() => (shown.value?.synctex_url ? session.api.synctexUrl(shown.value.number) : null));
+    const pdfUrl = computed(() => previewUrl("output.pdf") ?? (shown.value ? session.api.pdfUrl(shown.value.number) : null));
+    const synctexUrl = computed(() => previewUrl("output.synctex.gz") ?? (shown.value?.synctex_url ? session.api.synctexUrl(shown.value.number) : null));
     /** The shown build's exact positions (its position build), when it has one. */
-    const positionsUrl = computed(() => (shown.value?.positions ? session.api.positionsUrl(shown.value.number) : null));
+    const positionsUrl = computed(() => previewUrl("positions") ?? (shown.value?.positions ? session.api.positionsUrl(shown.value.number) : null));
     const filename = computed(() => `${session.ctx.title.value || "output"}.pdf`);
 
     async function syncTex() {
@@ -62,14 +71,15 @@ export function useManuscriptPdf(opts: {
     }
 
     const texts = useProjectTexts(() => session);
-    const textOf = texts.textOf;
+    const textOf = (fileId: string) => preview?.shown.value?.texts[fileId] ?? texts.textOf(fileId);
     const macros = () => projectMacroTexts(session);
     const reviewMark = useReviewMark({ source: annotations, layout: opts.markLayout, synctexUrl, positionsUrl, textOf, texts: texts.arrived, macros });
 
     const placed = () => !!pdfUrl.value && opts.itemsShown();
     const placing = { sources: usePdfSources({ positionsUrl, synctexUrl, enabled: placed }), textOf, textsArrived: texts.arrived, enabled: placed };
     const places = usePdfPlaces({ ...placing, items: annotations });
-    const itemMarks = useItemMarks({ ...placing, listed: opts.listed, macros, liveRange: (id) => annotations.liveRange(id) });
+    const wordMarks = useItemMarks({ ...placing, listed: () => preview?.placed(opts.listed()) ?? opts.listed(), macros, liveRange: (id) => annotations.liveRange(id) });
+    const itemMarks = computed(() => preview?.marks(wordMarks.value, placing.sources.positions.value) ?? wordMarks.value);
 
-    return { shown, pdfUrl, synctexUrl, positionsUrl, filename, syncTex, textOf, macros, reviewMark, places, itemMarks };
+    return { sources: placing.sources, shown, pdfUrl, synctexUrl, positionsUrl, filename, syncTex, textOf, liveTextOf: texts.textOf, macros, reviewMark, places, itemMarks };
 }

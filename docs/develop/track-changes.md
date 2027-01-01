@@ -142,3 +142,39 @@ Guards: `trackedTypingCoalescesIntoOneChangePerPassage.test.ts`,
 `trackedChangesShowTheirAuthorAndTheCaretAfterTheirText.test.ts`,
 `test_writing_tracked_changes_are_revised_by_their_author_and_decided_in_bulk.py`,
 `test_writing_agents_revise_withdraw_and_decide_all_tracked_changes.py`.
+
+## Preview PDF
+
+*With suggestions* in the PDF's bar shows the document as if every pending suggestion had been accepted.
+Code: `writing/suggestion_preview.py` (the text), `builds/preview.py` (compile, storage, positions),
+routes `…/suggestion-preview` in `api/routes/builds.py`, migration 046; in the browser
+`lib/suggestionPreview.ts`, `components/editor/pdf/useSuggestionPreview.ts`, `usePreviewView.ts`,
+`PdfPreviewBar.vue`.
+
+- **A copy, never the live text.** The pending suggestions are applied to a copy of the sources by the
+  rules of *Accept all*: oldest first, each against the text it was made on. What *Accept all* would turn
+  stale (changed text, a passage an older suggestion already changed) or refuse (a generated file) is left
+  out and listed with its reason. Guard: `test_the_preview_reads_exactly_like_accept_all.py` compares both
+  on random and touching edits.
+- **Not a build.** Previews live in `suggestion_previews`, not in `project_builds`: *latest build*,
+  downloads, citation labels, agents and the project archive cannot pick one up. The last 3 per document
+  are kept. They compile in their own warm directory (`<warm id>-prev`).
+- **On request only.** Nothing is compiled until a member switches it on; then again 0.7 s after the
+  suggestions or the finished build change. The key covers the sources and which changes were applied, so
+  the same state answers from the stored preview and two readers share one compile.
+- **Members only.** An agent's unaccepted text is withheld from tokens and share-link guests (ADR 3 §12);
+  the preview prints it, so its routes refuse both (`tokens_ok=False, guests_ok=False`) and the parity
+  table lists it as excluded.
+- **Marks.** `GET …/positions` runs the position build of the preview on its first request
+  ([Position builds](./compile#position-builds-exact-pdf-marks)), with every anchor moved to where it
+  stands in the preview's text. Replacements are tinted like any suggestion, a deletion is a thin bar at
+  the word beside it. Where no marker may stand (headings, math) the words are matched as for other marks;
+  a change with nothing to match is listed as *not marked*. A busy compile service gives no exact marks
+  this time; the next request tries again.
+- **Two texts.** Pages, SyncTeX and positions belong to the preview's text. The answer carries that text
+  (changed files), the edits and the moved anchors, and the browser translates lines both ways
+  (`liveLine`, `previewLine`). Comments cannot be started on the preview's pages.
+- **Errors.** If the applied text does not compile, the bar names LaTeX's first error and the suggestion
+  on that line; the last preview with a PDF stays on screen.
+- **Limits.** The PDF window and the phone show the current PDF only. With automatic builds off, a change
+  of the text alone refreshes the preview at the next *Compile*.

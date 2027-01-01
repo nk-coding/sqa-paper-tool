@@ -25,13 +25,20 @@ viewer's geometry (`pdfRail`), which the PDF layout's cards line up with (ADR 11
  * With the PDF in its own window (pdfWindowEditor.ts, docs/develop/pdf-window.md) the pane is
  * collapsed and has no viewer, but keeps working for the window: forward search, the review mark,
  * double-clicks and selection drafts there go through it (pdfWindowBridge.ts), its notices go there.
+ *
+ * "With suggestions" (members, while suggestions are pending) shows the preview PDF instead
+ * (useSuggestionPreview.ts, docs/develop/track-changes.md): its changes are marked whether the Review
+ * panel is open or not, a click opens the suggestion there, jumps are translated between the preview's
+ * lines and the live text's, and nothing is drafted on it.
  */
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { PictureInPicture2 } from "@lucide/vue";
+import { useElementSize } from "@vueuse/core";
+import { FileText, GitPullRequestArrow, PictureInPicture2 } from "@lucide/vue";
 import PdfViewer from "@/components/pdf/PdfViewer.vue";
 import { forwardSearch, inverseSearch } from "@/lib/synctex";
 import { loadPositions } from "@/lib/positions/load";
+import type { AnnotKind } from "@/lib/annotations/ranges";
 import type { EditorLayout } from "@/lib/writing/prefs";
 import { useAnnotationsStore } from "@/lib/annotations/store";
 import { usePdfStore } from "@/stores/pdf";
@@ -48,6 +55,11 @@ import { documentEntries } from "@/lib/annotations/marginEntries";
 import { reviewMargin } from "@/lib/annotations/margin";
 import { pdfShows } from "@/lib/annotations/reviewPanel";
 import { pdfRail, type PdfRail } from "../annotations/margin/geometry";
+import { liveLine, previewLine } from "@/lib/suggestionPreview";
+import Segmented from "../shell/Segmented.vue";
+import PdfPreviewBar from "./PdfPreviewBar.vue";
+import { useSuggestionPreview } from "./useSuggestionPreview";
+import { usePreviewView } from "./usePreviewView";
 import PdfDraftActions from "./PdfDraftActions.vue";
 import { rectDraftAnchor } from "../annotations/editor/draftAnchor";
 import { TooltipButton } from "@/components/ui/button";
@@ -75,7 +87,48 @@ const annotations = useAnnotationsStore();
 const itemsShown = computed(() => !detached.value && reviewMargin.open);
 /** The panel's items (its kind, resolved and group filters), each marked faintly over its passage: hover marks the row, a click opens it. */
 const listedItems = computed(() => documentEntries(annotations, reviewMargin.filter, reviewMargin.showResolved, reviewMargin.group).placed);
-const m = useManuscriptPdf({ session, markLayout, itemsShown: () => itemsShown.value, listed: () => listedItems.value });
+/** The PDF as if the pending suggestions were accepted; never for a share link, never in the PDF window. */
+const preview = useSuggestionPreview({
+    make: (target) => session.api.suggestionPreview(target),
+    target: session.builds.target,
+    build: () => (session.builds.running.value ? null : (session.builds.lastBuild.value?.number ?? null)),
+    suggestions: () => annotations.pending,
+});
+const previewOffered = computed(() => !session.ctx.shareToken && (preview.on.value || annotations.pending.length > 0));
+watch(detached, (away) => away && (preview.on.value = false));
+const version = computed({ get: () => (preview.on.value ? "preview" : "current"), set: (v) => (preview.on.value = v === "preview") });
+/** The pane's width (px) from which the switch's names fit beside the bar's centred controls. */
+const VERSION_LABELS_FROM = 820;
+const pane = ref<HTMLElement | null>(null);
+const { width: paneWidth } = useElementSize(pane);
+const versions = computed(() => [
+    { value: "current", label: t("editor.preview.current"), icon: FileText },
+    { value: "preview", label: t("editor.preview.withSuggestions"), icon: GitPullRequestArrow },
+]);
+/** The preview's changes are marked, with the Review panel closed too. */
+const changesMarked = computed(() => !!preview.shown.value && preview.marks.value);
+/** The items marked in the PDF: the panel's, and the preview's changes. */
+const markedItems = computed(() => {
+    const ids = new Set(changesMarked.value ? preview.shown.value!.changes.map((c) => c.id) : []);
+    const panel = itemsShown.value ? listedItems.value : [];
+    const more = documentEntries(annotations, ["suggestion"], false).placed.filter((e) => ids.has(e.key) && !panel.some((x) => x.key === e.key));
+    return [...panel, ...more];
+});
+const m = useManuscriptPdf({
+    session, markLayout, itemsShown: () => itemsShown.value || changesMarked.value, listed: () => markedItems.value,
+    preview: usePreviewView(preview.shown, annotations, () => preview.marks.value),
+});
+/** Applied suggestions still pending that carry no mark (null: where they are is still being looked up). */
+const unmarked = computed(() => {
+    if (!changesMarked.value || !m.sources.positions.value || !m.sources.sync.value) return null;
+    const marked = new Set(itemMarks.value.map((i) => i.key));
+    return preview.shown.value!.changes.filter((c) => !marked.has(c.id) && annotations.pending.some((s) => s.id === c.id)).map((c) => c.id);
+});
+/** How the preview's bar lists a suggestion: what it writes, or what it deletes. */
+function suggestionName(id: string): string {
+    const s = annotations.suggestions.find((x) => x.id === id);
+    return s ? s.replacement.trim() || s.anchor.quote : id;
+}
 const { shown, pdfUrl, positionsUrl, filename, syncTex, textOf, macros, reviewMark, itemMarks } = m;
 /** What the PDF places, for the panel's "not in the PDF" group (nothing known before anything is placed). */
 watch([() => m.places.value, itemsShown], ([places, on]) => (pdfShows.value = on && places.size ? new Set(places.keys()) : null), { immediate: true });
@@ -104,11 +157,21 @@ function onItemHover(key: string | null, box: DOMRect | null) {
     itemCard.onItemHover(key, box);
 }
 
+/** Open an item in the Review panel. The panel opens the file of an item focused while it is there
+ *  (useReviewPanel.ts), so a closed one is opened first. */
+async function openInReview(kind: AnnotKind, id: string) {
+    if (!reviewMargin.open) {
+        await reviewMargin.setOpen(true);
+        await nextTick();
+    }
+    annotations.focusItem(kind, id, false);
+}
+
 /** The card's "Show in the Review panel". */
 function openItemCard() {
     const c = itemCard.card.value;
     itemCard.dismiss();
-    if (c) annotations.focusItem(c.kind, c.kind === "thread" ? c.thread.id : c.suggestion.id, true);
+    if (c) void openInReview(c.kind, c.kind === "thread" ? c.thread.id : c.suggestion.id);
 }
 
 async function resolveFromCard(id: string) {
@@ -118,8 +181,8 @@ async function resolveFromCard(id: string) {
 
 function onItemClick(key: string) {
     itemCard.dismiss();
-    const e = listedItems.value.find((x) => x.key === key);
-    if (e) annotations.focusItem(e.kind, key, false);
+    const e = markedItems.value.find((x) => x.key === key);
+    if (e) void openInReview(e.kind, key);
 }
 /** The last forward search's line, until a margin item is selected (that mark takes over). */
 const cursorMark = shallowRef<PdfMark | null>(null);
@@ -137,6 +200,20 @@ async function lineMark(sync: Awaited<ReturnType<typeof syncTex>>, path: string,
     return markOf(sync, target, positions);
 }
 
+/** The live text of a file, for translating lines to and from the preview's. */
+function liveText(path: string): string | null {
+    const file = session.ctx.files.value.find((f) => f.path === path);
+    return file ? m.liveTextOf(file.id) : null;
+}
+function lineInPdf(path: string, line: number): number {
+    const text = preview.shown.value && liveText(path);
+    return text ? previewLine(preview.shown.value!, path, line, text) : line;
+}
+function lineInSource(path: string, line: number): number {
+    const text = preview.shown.value && liveText(path);
+    return text ? liveLine(preview.shown.value!, path, line, text) : line;
+}
+
 /** A notice over the PDF: here, or in the PDF window while that shows it. */
 function flash(key: string) {
     if (detached.value) return pdfWindow.notice(key);
@@ -150,12 +227,13 @@ watch(
         if (!req) return;
         try {
             const sync = await syncTex();
-            const marked = await lineMark(sync, req.path, req.line, -req.nonce); // own nonce range: never equals a margin item's
+            const line = lineInPdf(req.path, req.line);
+            const marked = await lineMark(sync, req.path, line, -req.nonce); // own nonce range: never equals a margin item's
             if (marked) {
                 cursorMark.value = marked;
                 return;
             }
-            const pos = forwardSearch(sync, req.path, req.line);
+            const pos = forwardSearch(sync, req.path, line);
             if (!pos) flash("editor.pdf.notFound");
             else if (detached.value) pdfWindow.reveal({ page: pos.page, rects: [pos.rect] });
             else pdfStore.openAt(kind, pos.page, { rects: [pos.rect] });
@@ -179,7 +257,7 @@ function onDblClick(e: MouseEvent) {
 async function inverseAt(point: PagePoint, around: { before: string; after: string }) {
     try {
         const src = inverseSearch(await syncTex(), point.page, point.x, point.y);
-        if (src) await session.revealFromPdf(src.input, src.line, around.before, around.after);
+        if (src) await session.revealFromPdf(src.input, lineInSource(src.input, src.line), around.before, around.after);
         else flash("editor.pdf.notFound");
     } catch {
         flash("editor.pdf.noSynctex");
@@ -187,7 +265,7 @@ async function inverseAt(point: PagePoint, around: { before: string; after: stri
 }
 
 /** Hovering a citation shows the cited paper (projectCiteHover.ts); without hyperref's links SyncTeX finds the \cite. */
-const cite = useProjectCiteHover({ session: () => session, syncTex, scale: () => viewer.value?.scale ?? 0 });
+const cite = useProjectCiteHover({ session: () => session, syncTex: () => (preview.shown.value ? Promise.reject(new Error("preview lines")) : syncTex()), scale: () => viewer.value?.scale ?? 0 });
 
 bridgePdfWindow({
     link: pdfWindow, mark, shown, kinds: drafts.kinds, inverse: inverseAt,
@@ -197,12 +275,13 @@ bridgePdfWindow({
 </script>
 
 <template>
-    <div class="flex h-full min-h-0 flex-col" data-testid="pdf-pane">
+    <div ref="pane" class="flex h-full min-h-0 flex-col" data-testid="pdf-pane">
         <div v-if="!pdfUrl" class="h-10 shrink-0 bg-tab-band" />
         <div class="flex min-h-0 flex-1">
             <div class="relative flex min-h-0 min-w-0 flex-1 flex-col" @dblclick="onDblClick" @pointermove="cite.onPointerMove" @pointerleave="cite.onPointerLeave">
                 <PdfViewer v-if="pdfUrl && !detached" ref="viewer" :kind="kind" :label="session.ctx.title.value" :url="pdfUrl" :active="true" :filename="filename" :mark="mark" :items="itemMarks" keep-view @item-hover="onItemHover" @item-click="onItemClick" @link-hover="cite.onLinkHover">
                     <template #toolbar-status>
+                        <Segmented v-if="previewOffered" v-model="version" :options="versions" :label="t('editor.preview.label')" size="row" :icon-only="paneWidth < VERSION_LABELS_FROM" data-pdf-version />
                         <PdfBuildState :builds="session.builds" :shown="shown" :on-open-problems="() => (session.problemsOpen.value = true)" />
                     </template>
                     <template #toolbar-actions>
@@ -210,8 +289,11 @@ bridgePdfWindow({
                             <PictureInPicture2 class="size-4" />
                         </TooltipButton>
                     </template>
+                    <template #below-toolbar>
+                        <PdfPreviewBar v-if="preview.on.value" v-model:marks="preview.marks.value" :latest="preview.latest.value" :loading="preview.loading.value" :error="preview.error.value" :unmarked="unmarked" :name-of="suggestionName" @open="(id) => openInReview('suggestion', id)" />
+                    </template>
                     <template #selection-actions="{ selection, close }">
-                        <PdfDraftActions :kinds="drafts.kinds.value" @pick="(k) => drafts.fromSelection(k, selection, close)" />
+                        <PdfDraftActions v-if="!preview.shown.value" :kinds="drafts.kinds.value" @pick="(k) => drafts.fromSelection(k, selection, close)" />
                     </template>
                 </PdfViewer>
                 <div v-else-if="!detached" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">

@@ -88,6 +88,7 @@ EXCLUDED: dict[str, str] = {
     "project_share_links": "share links never travel: an imported project starts without any",
     "project_invitations": "pending invitations belong to this instance's people; matched people are "
                            "invited anew by the import",
+    "suggestion_previews": "made on request from the suggestions, which do travel; made again when asked for",
     "project_presence": "who has the project open right now",
     "project_tag_links": "personal tags of each user, not part of the project",
     "notification_events": "notifications were delivered on this instance",

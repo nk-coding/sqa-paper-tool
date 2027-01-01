@@ -5,6 +5,7 @@
  */
 import type { CiteLabels } from "@/lib/citeLabels";
 import { apiUrl } from "@/lib/api";
+import type { SuggestionPreview } from "@/lib/suggestionPreview";
 import { shareQuery, writingRequest, type ShareAuth } from "./http";
 import type {
     Build, Commit, CommitDiff, ConfidentialityChange, CompileTarget, EditorFile, GitInfo, Member, MemberCandidate,
@@ -151,6 +152,10 @@ function buildRoutes(base: string, auth: ShareAuth | null) {
             if (!res.ok) throw new Error(res.statusText || `HTTP ${res.status}`);
             return res.text();
         },
+        /** The PDF as if every pending suggestion were accepted (members only; lib/suggestionPreview.ts). */
+        suggestionPreview: (main?: string) => req<SuggestionPreview>("/suggestion-preview", { body: main ? { main_path: main } : {} }),
+        suggestionPreviewUrl: (id: string, name: "output.pdf" | "output.synctex.gz" | "positions") =>
+            directUrl(`${base}/suggestion-preview/${enc(id)}/${name}`, auth),
         wordcount: (main?: string) => req<WordCount>("/wordcount", { query: { main } }),
     };
 }
